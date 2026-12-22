@@ -33,7 +33,7 @@ export function questList(app: App, seen: ReadonlySet<number>): string {
   const lost = by(PS.dead); if (lost.length) L.push(`<p class="tip">จากไปแล้ว: ${lost.map(f => WHO[f.w].n).join(' ')}</p>`);
   const ev = proofs(S), pg = pages(S), D = [...S.docs].reverse().filter(d => DOCS[d[0]]), next = trail(s, () => true);
   const docs = D.map(([i]) => { const d = DOCS[i]; return `<button class="dc${seen.has(i) ? '' : ' new'}" data-read="${i}">${ui(KI[d.k])}<span><b>${esc(d.t)}</b><small>${esc(d.by)} · ${d.d}</small></span>${d.ev ? '<em>หลักฐาน</em>' : d.f ? '<em class="fx">สูตรยา</em>' : ''}</button>`; }).join('');
-  return `<div class="cols qs"><section class="scroll"><header><b>ภารกิจ</b><span>วันที่ ${s.day} · ${clock(s.hour)}</span></header>${L.join('')}</section><section class="scroll dcs"><header><b>จดหมาย ${D.length}/${DOCS.length}</b><span>หลักฐาน ${ev}/${PROOF} · สูตรยา ${pg}/${PAGES}</span></header>${next ? `<h4>รู้ที่อยู่แล้ว</h4>${next}` : ''}${docs ? `${next ? '<h4>ที่อ่านแล้ว</h4>' : ''}${docs}` : '<p class="none">ยังไม่เจอจดหมาย ลองเดินดูในบ้านแต่ละหลัง จะเห็นประกายจาง ๆ บนพื้น</p>'}</section></div>`;
+  return `<div class="cols qs"><section class="scroll"><header><b>ภารกิจ</b><span>วันที่ ${s.day} · ${clock(s.hour)}</span></header>${L.join('')}</section><section class="scroll dcs"><header><b>จดหมาย ${D.length}/${DOCS.length}</b><span>หลักฐาน ${ev}/${PROOF} · สูตรยา ${pg}/${PAGES}</span></header>${next ? `<h4>รู้ที่อยู่แล้ว</h4>${next}` : ''}${docs ? `${next ? '<h4>ที่เจอแล้ว</h4>' : ''}${docs}` : '<p class="none">ยังไม่เจอจดหมาย ลองเดินดูในบ้านแต่ละหลัง จะเห็นประกายจาง ๆ บนพื้น</p>'}</section></div>`;
 }
 
 export function paper(app: App, i: number): string {

@@ -318,8 +318,8 @@ input[type=range]{width:min(320px,100%);height:34px;accent-color:#48b56e;touch-a
 /* ───── แนวตั้ง ───── */
 @media (max-aspect-ratio:1/1){
 .panel{top:auto;left:0;width:100%!important;height:62%;border-left:0;border-top:3px solid var(--sign);grid-template-columns:1fr;grid-template-rows:52px 1fr}
-.panel nav{flex-direction:row;padding:0 44px 0 0;overflow-x:auto;overflow-y:hidden;touch-action:pan-x}.panel nav button{flex:1 1 auto;min-width:0;padding:0 2px}.panel nav .act{box-shadow:inset 0 -4px 0 var(--warn)}
-.panel .close{top:6px;right:2px}.panel .body{padding:10px 12px var(--b)}
+.panel nav{flex-direction:row;padding:0;overflow-x:auto;overflow-y:hidden;touch-action:pan-x}.panel nav button{flex:1 1 auto;min-width:33px;padding:0 1px}.panel nav .act{box-shadow:inset 0 -4px 0 var(--warn)}
+.panel .close{top:-57px;right:var(--r);width:46px;height:46px;border-radius:50%;background:rgba(15,20,17,.86);box-shadow:inset 0 0 0 1.5px rgba(244,246,238,.35)}.panel .body{padding:10px 12px var(--b)}
 .oth header,.hd,.cht header{padding-right:0}.cht{padding-top:0}
 .hl,.panel[data-t=team] .cols,.panel .qs{display:flex;flex-direction:column;overflow-y:auto;touch-action:pan-y}.hl section,.panel[data-t=team] .cols section,.panel .qs section{flex:none;overflow:visible}.panel[data-t=team] .hist{max-height:120px}
 .need{max-width:128px}
