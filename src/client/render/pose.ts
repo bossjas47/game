@@ -42,11 +42,13 @@ const T1 = {
   punch: track([0, { ar_x: -.8, fr_x: -2, al_x: -.8, fl_x: -2 }], [.45, { ar_x: -1.5, fr_x: -.05, ch_y: .6, al_x: -.7, fl_x: -2.1, ch_x: .2, tl_x: -.35, tr_x: .3 }], [1, { ar_x: -.8, fr_x: -2, ch_y: 0, al_x: -.8, fl_x: -2, ch_x: 0, tl_x: 0, tr_x: 0 }]),
   climb: track([0, { y: 0 }], [.25, { al_x: -2.2, ar_x: -2.2, fl_x: -.6, fr_x: -.6, ch_x: .3, tl_x: -1.5, sl_x: 1.8, y: .1 }], [.55, { al_x: -.6, ar_x: -.6, fl_x: -.3, fr_x: -.3, ch_x: .9, tl_x: -1.9, sl_x: 1.9, tr_x: .3, sr_x: 1.2, y: .62, p: .1 }], [.8, { ch_x: .5, tl_x: -.6, sl_x: .6, tr_x: -1.5, sr_x: 1.7, y: .3 }], [1, { al_x: 0, ar_x: 0, fl_x: -.2, fr_x: -.2, ch_x: 0, tl_x: 0, sl_x: 0, tr_x: 0, sr_x: 0, y: 0, p: 0 }]),
   hit: track([0, { ch_x: 0 }], [.25, { ch_x: -.35, ch_y: .35, he_x: -.3, al_z: .7, ar_z: -.7, al_x: -.4, ar_x: -.4, tl_x: .2, f: -.06 }], [1, { ch_x: 0, ch_y: 0, he_x: 0, al_z: 0, ar_z: 0, al_x: 0, ar_x: 0, tl_x: 0, f: 0 }]),
+  puke: track([0, { ch_x: 0, he_x: 0, al_x: -.2, ar_x: -.2, fl_x: -.3, fr_x: -.3, tl_x: 0, sl_x: 0, tr_x: 0, sr_x: 0, y: 0 }], [.2, { ch_x: .8, he_x: .4, al_x: -.95, ar_x: -.95, fl_x: -.45, fr_x: -.45, tl_x: -.5, sl_x: .8, tr_x: -.35, sr_x: .65, y: -.09 }], [.34, { ch_x: 1.02, he_x: .02, y: -.12 }], [.52, { ch_x: .82, he_x: .42 }], [.66, { ch_x: 1.02, he_x: .05 }], [.84, { ch_x: .6, he_x: .35 }], [1, { ch_x: 0, he_x: 0, al_x: -.2, ar_x: -.2, fl_x: -.3, fr_x: -.3, tl_x: 0, sl_x: 0, tr_x: 0, sr_x: 0, y: 0 }]),
+  cough: track([0, { ch_x: 0, he_x: 0, ar_x: -.4, fr_x: -.9, ar_z: 0 }], [.22, { ch_x: .12, he_x: .1, ar_x: -1.3, fr_x: -2.05, ar_z: .42 }], [.34, { ch_x: .42, he_x: .34 }], [.48, { ch_x: .16, he_x: .12 }], [.6, { ch_x: .42, he_x: .34 }], [.78, { ch_x: .14, he_x: .1, ar_x: -1.3, fr_x: -2.05, ar_z: .42 }], [1, { ch_x: 0, he_x: 0, ar_x: -.4, fr_x: -.9, ar_z: 0 }]),
   muay: track([0, { al_x: -1.3, fl_x: -2.1, ar_x: -1.3, fr_x: -2.1, al_z: .1, ar_z: -.1 }], [.35, { tr_x: -.9, sr_x: 1.9, ch_x: -.2, ch_y: -.4 }], [.5, { tr_x: -1.55, sr_x: .1, ch_x: -.45, ch_y: .3, al_z: .5 }], [1, { tr_x: 0, sr_x: 0, ch_x: 0, ch_y: 0, al_z: .1 }]),
 };
 export interface PAnim {
   speed: number; ph: number; sneak: number; aim: number; /** 0 มือเปล่า 1 มือเดียว 2 สองมือ 3 ปืนพก 4 ปืนยาว 5 ไฟฉาย/คบเพลิง */ hold: number;
-  act: number; at: number; /** 0-1 */ down: number; dead: number; seat: number; /** 1 เก้าอี้ 2 มอเตอร์ไซค์ 3 คนขับ */ sleep: number; time: number; seed: number; limp: number; back: number; strafe: number; recoil: number;
+  act: number; at: number; /** 0-1 */ down: number; dead: number; seat: number; /** 1 เก้าอี้ 2 มอเตอร์ไซค์ 3 คนขับ */ sleep: number; time: number; seed: number; limp: number; back: number; strafe: number; recoil: number; /** ลากศพอยู่ */ drag: number; /** หนาวสั่นหรือป่วย 0–1 */ chill: number;
 }
 export function posePlayer(p: Pose, a: PAnim): void {
   p.e.fill(0); p.r.fill(0); const e = p.e, r = p.r, t = a.time;
@@ -72,6 +74,8 @@ export function posePlayer(p: Pose, a: PAnim): void {
     else { r[0] = -.42; e[27] = -1.45; e[36] = -1.45; e[30] = 1.35; e[39] = 1.35; e[3] = -.05; e[9] = -.5; e[18] = -.5; e[12] = -.6; e[21] = -.6; if (a.seat === 3) { e[9] = -1.15; e[18] = -1.15; e[12] = -.35; e[21] = -.35; e[11] = -.1; e[20] = .1; } }
     return;
   }
+  if (a.drag > 0) { const k = Math.sin(a.ph * 2) * .05 * mv; e[3] = .72 + k; e[6] = -.42; e[9] = -1.02 - k; e[18] = -1.02 - k; e[11] = -.1; e[20] = .1; e[12] = -.16; e[21] = -.16; e[27] -= .42; e[36] -= .3; e[30] += .62; e[39] += .55; r[0] -= .13; return; }
+  if (a.chill > 0) { const q = Math.sin(t * 41 + a.seed) * .014 * a.chill, h = a.hold || a.act || v > 2.6 || a.aim > .1 ? 0 : a.chill; e[3] += .1 * a.chill + q; e[6] += .1 * a.chill; e[7] += q * 2; if (h) { e[9] = lerp(e[9], -.72, h); e[11] = lerp(e[11], -.4, h); e[12] = lerp(e[12], -1.85, h) + q * 3; e[18] = lerp(e[18], -.62, h); e[20] = lerp(e[20], .42, h); e[21] = lerp(e[21], -1.95, h) - q * 3; } }
   const ho = a.hold, am = a.aim;
   if (ho === 1 || ho === 5) { e[18] = lerp(e[18] * .5 - .25, -.75, am); e[21] = lerp(-.55 - run * .7, -1.25, am); e[20] = -.12; if (ho === 5) { e[18] = lerp(-.55, -1.2, am); e[21] = lerp(-.95, -.35, am); } if (am) { e[9] = lerp(e[9], -.6, am); e[12] = lerp(e[12], -1.3, am); e[4] += -.15 * am; } }
   else if (ho === 2) { const k = Math.max(.35, am); e[18] = lerp(e[18] * .4 - .35, -.75, am); e[21] = lerp(-.95, -1.15, am); e[20] = lerp(-.05, .12, k); e[9] = lerp(e[9] * .4 - .5, -.85, am); e[11] = lerp(-.25, -.42, k); e[12] = lerp(-1.0, -.95, am); e[4] += lerp(-.1, -.3, am); }
@@ -83,7 +87,7 @@ export function posePlayer(p: Pose, a: PAnim): void {
   switch (a.act) {
     case ACT.swing: play(p, T1.swing, q, env(q), up); break; case ACT.swing2: play(p, T1.swing2, q, env(q), up); break; case ACT.stab: play(p, T1.stab, q, env(q), up); break;
     case ACT.shove: play(p, T1.shove, q, env(q), up); break; case ACT.stomp: play(p, T1.stomp, q, env(q)); break; case ACT.throw: play(p, T1.throw, q, env(q), up); break; case ACT.punch: play(p, T1.punch, q, env(q), up); break;
-    case ACT.climb: play(p, T1.climb, q); break; case ACT.hit: play(p, T1.hit, q, 1, up); break; case ACT.muay: play(p, T1.muay, q, env(q)); break;
+    case ACT.climb: play(p, T1.climb, q); break; case ACT.hit: play(p, T1.hit, q, 1, up); break; case ACT.muay: play(p, T1.muay, q, env(q)); break; case ACT.puke: play(p, T1.puke, q, env(q)); break; case ACT.cough: play(p, T1.cough, q, env(q), up); break;
     case ACT.reload: { const w = Math.min(1, q * 6, (1 - q) * 6), k = Math.sin(q * 14); e[18] = lerp(e[18], -.75, w); e[21] = lerp(e[21], -1.25, w); e[9] = lerp(e[9], -.7 + k * .25, w); e[11] = lerp(e[11], -.45, w); e[12] = lerp(e[12], -1.35 + k * .3, w); e[6] = lerp(e[6], .35, w); break; }
     case ACT.search: case ACT.heal: { const k = Math.sin(t * 7), l = Math.sin(t * 5.3 + 1); e[9] = -.85 + k * .16; e[18] = -.85 - l * .16; e[12] = -.8 + l * .2; e[21] = -.8 - k * .2; e[11] = -.1; e[20] = .1; e[3] += .28; e[6] = .25; break; }
     case ACT.craft: { const k = Math.max(0, Math.sin(t * 9)); e[18] = -.8 - k * .9; e[21] = -1.3 - k * .4; e[9] = -.9; e[12] = -.8; e[11] = -.25; e[3] += .25; e[6] = .3; break; }

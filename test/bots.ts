@@ -4,6 +4,7 @@ import { OBJS } from '../src/shared/defs';
 import { generate } from '../src/shared/gen';
 import { def, type Item } from '../src/shared/items';
 import { decodeSnap, encodeMove, type C2S, type Eq, type MeS, type S2C, type Snap } from '../src/shared/net';
+import { needOf } from '../src/shared/body';
 import type { World } from '../src/shared/world';
 
 export class Bot {
@@ -27,7 +28,7 @@ export class Bot {
       this.t = 1 + R() * 3; const near: { id: number; d: number; c: boolean }[] = []; w.near(this.x, this.z, 9, o => near.push({ id: o.id, d: w.objDist(o, this.x, this.z), c: !!OBJS[o.t].cont })); const c = near.filter(o => o.c && !this.seen.has('o' + o.id)).sort((a, b) => a.d - b.d)[0];
       if (c && c.d < 1.3) { this.seen.add('o' + c.id); this.cmd({ k: 'op', o: 'obj', id: c.id, op: 'cont' }); this.t = 1.2; } else if (this.cont?.items?.length) { this.cmd({ k: 'takeall' }); this.cont = null; }
       else if (c && R() < .7) { const o = w.objs.get(c.id)!, [x, y] = w.objCenter(o); this.gx = x; this.gz = y; } else { const a = R() * 6.28, d = 4 + R() * 16; this.gx = this.x + Math.sin(a) * d; this.gz = this.z + Math.cos(a) * d; }
-      const food = this.inv.find(i => def(i.t).eat && !def(i.t).raw), drink = this.inv.find(i => def(i.t).id === 'water' && (i.c ?? 0) > 0); if (this.me && this.me.hu < 55 && food) this.cmd({ k: 'use', u: food.u }); else if (this.me && this.me.th < 55 && drink) this.cmd({ k: 'use', u: drink.u }); else if (this.me?.w.some(q => !q.q)) this.cmd({ k: 'heal' });
+      const food = this.inv.find(i => def(i.t).eat && !def(i.t).raw), drink = this.inv.find(i => def(i.t).id === 'water' && (i.c ?? 0) > 0); if (this.me && this.me.hu < 55 && food) this.cmd({ k: 'use', u: food.u }); else if (this.me && this.me.th < 55 && drink) this.cmd({ k: 'use', u: drink.u }); else if (this.me?.w.some(q => needOf(q) && !['stitch', 'splint'].includes(needOf(q)))) this.cmd({ k: 'heal' });
       const best = this.inv.filter(i => def(i.t).melee).sort((a, b) => def(b.t).melee!.dmg - def(a.t).melee!.dmg)[0]; if (best && best.u !== this.eq.main) this.cmd({ k: 'eq', s: 'main', u: best.u }); for (let e = 0; e < 8; e++) { const tx = Math.floor(this.x), tz = Math.floor(this.z), k = [w.getK(((tz * 256 + tx) * 2)), w.getK((tz * 256 + tx) * 2 + 1), w.getK(((tz + 1) * 256 + tx) * 2), w.getK((tz * 256 + tx + 1) * 2 + 1)], id = [(tz * 256 + tx) * 2, (tz * 256 + tx) * 2 + 1, ((tz + 1) * 256 + tx) * 2, (tz * 256 + tx + 1) * 2 + 1]; for (let i = 0; i < 4; i++) if ((k[i] === 3 || k[i] === 8 || k[i] === 7) && R() < .3) { const s = w.getS(id[i]); if (!(s & 1)) this.cmd({ k: 'op', o: 'edge', id: id[i], op: s & 4 ? 'kick' : 'open' }); } break; }
     }
     const dx = this.gx - this.x, dz = this.gz - this.z, d = Math.hypot(dx, dz); if (d > .3 && !(this.me?.dn)) { const s = Math.min(d, sp * dt); [this.x, this.z] = w.move(this.x, this.z, dx / d * s, dz / d * s, PLAYER_R); this.a = angTo(dx, dz); this.send(encodeMove(this.x, this.z, this.a, sp > 3 ? 4 : 0)); }

@@ -4,7 +4,7 @@ import { OBJS, VEHS } from '../shared/defs';
 import { count } from '../shared/inv';
 import { def } from '../shared/items';
 import type { VehS } from '../shared/net';
-import { EDGE_N, beastOps, edgeOps, objOps, powered, vehOps, waterNear, waterOps, type Op } from '../shared/state';
+import { EDGE_N, beastOps, corpseOps, donorFor, edgeOps, objOps, powered, vehOps, waterNear, waterOps, type Op } from '../shared/state';
 import { edgeKey, idx, inMap } from '../shared/world';
 import { BA, BEAST_N } from '../shared/zombies';
 import type { Sim } from './world';
@@ -13,17 +13,20 @@ export type TKind = 'obj' | 'edge' | 'veh' | 'water' | 'corpse' | 'beast' | 'ite
 export interface Target { kind: TKind; id: number; n: string; x: number; y: number; z: number; d: number; ops: Op[]; score: number }
 export const vehDist = (v: { x: number; z: number; a: number }, k: number, x: number, z: number): number => { const d = VEHS[k], dx = x - v.x, dz = z - v.z, c = Math.cos(v.a), s = Math.sin(v.a), lx = Math.abs(dx * c - dz * s) - d.hw, lz = Math.abs(dx * s + dz * c) - d.hl; return Math.hypot(Math.max(0, lx), Math.max(0, lz)); };
 const op = (o: string, n: string, ok = true, why = ''): Op => ({ op: o, n, t: 0, ok, why });
+/** ของที่ใช้ทำแผลหรือรักษาเพื่อนได้ */
+const CARE = ['bandage', 'rag', 'firstaid', 'betadine', 'suture', 'splint', 'saline'], CURE = ['ors', 'coldmed'];
 /** ศพที่ค้นแล้วว่างเปล่า ไม่ต้องชวนให้ค้นอีก */
 export const emptied = new Set<string>();
 
 export function targets(s: Sim): Target[] {
   const out: Target[] = [], { w, x, z } = s, me = s.actor, add = (kind: TKind, id: number, n: string, tx: number, y: number, tz: number, d: number, ops: Op[], bias = 0): void => { if (!ops.length) return; const a = d < .35 ? 0 : Math.abs(angDiff(s.a, angTo(tx - x, tz - z))); out.push({ kind, id, n, x: tx, y, z: tz, d, ops, score: d + a * .38 + bias }); }; if (s.car) return out;
-  for (const p of s.pls.values()) { if (p.id === s.id || p.s.fl & 128) continue; const d = Math.hypot(p.x - x, p.z - z), n = s.pubs.get(p.id)?.name ?? 'เพื่อน'; if (p.s.fl & 16) { if (d < 1.9) add('mate', p.id, n, p.x, 1, p.z, d, [op('revive', `ช่วย ${n}`)], -4); } else if (d < 2 && p.s.hp < 82 && ['bandage', 'rag', 'firstaid', 'betadine'].some(i => count(s.inv, i) > 0)) add('mate', p.id, n, p.x, 1.3, p.z, d, [op('heal', `ทำแผลให้ ${n}`)], -.2); }
+  for (const p of s.pls.values()) { if (p.id === s.id || p.s.fl & 128) continue; const d = Math.hypot(p.x - x, p.z - z), n = s.pubs.get(p.id)?.name ?? 'เพื่อน'; if (p.s.fl & 16) { if (d < 1.9) add('mate', p.id, n, p.x, 1, p.z, d, [op('revive', `ช่วย ${n}`)], -4); } else if (d < 2 && ((p.s.hp < 82 || p.s.ail & 1) && CARE.some(i => count(s.inv, i) > 0))) add('mate', p.id, n, p.x, 1.3, p.z, d, [op('heal', `ทำแผลให้ ${n}`)], p.s.ail & 1 ? -.6 : -.2); else if (d < 2 && p.s.ail & 4 && CURE.some(i => count(s.inv, i) > 0)) add('mate', p.id, n, p.x, 1.3, p.z, d, [op('heal', `ป้อนยาให้ ${n}`)], .2); }
   for (const i of s.items.values()) { const d = Math.hypot(i.x - x, i.z - z); if (d < 1.85) add('item', i.u, def(i.t).n + (i.n > 1 ? ` ×${i.n}` : ''), i.x, .25, i.z, d, [op('grab', 'หยิบ' + def(i.t).n)], -.35); }
   w.near(x, z, 3, o => { const d = w.objDist(o, x, z); if (d > 1.65) return; const D = OBJS[o.t], ops = objOps(s, me, o); if (!ops.length) return; const [cx, cz] = w.objCenter(o), key = 'o' + o.id, main = ops.find(q => q.op !== 'dis' && q.op !== 'chop'); add('obj', o.id, D.n, cx, Math.min(1.7, D.h + .25), cz, d, ops, main ? (emptied.has(key) ? .8 : D.cont ? 0 : .12) : 2.4); });
   const tx = Math.floor(x), tz = Math.floor(z); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { if (!inMap(tx + i, tz + j)) continue; for (const west of [false, true]) { const e = edgeKey(tx + i, tz + j, west), k = w.getK(e); if (!k || k === 1) continue; const [mx, mz] = w.edgeMid(e), d = Math.hypot(mx - x, mz - z); if (d > 1.7) continue; const ops = edgeOps(s, me, e); if (ops.length) add('edge', e, EDGE_N[k] ?? '', mx, 1.35, mz, Math.max(0, d - .5), ops, ops[0].op === 'plank' || ops[0].op === 'climb' ? .55 : ops[0].op === 'close' ? .3 : .05); } }
-  for (const v of s.vehs.values()) { const d = vehDist(v, v.d.k, x, z); if (d > 1.6) continue; const free = v.d.seats.indexOf(0); add('veh', v.id, VEHS[v.d.k].n, v.x, 1.7, v.z, d, vehOps(me, v.d as VehS, free), .1); }
-  for (const r of s.corpses.values()) { const d = Math.hypot(r.c.x - x, r.c.z - z), key = 'c' + r.c.id; if (d < 1.85 && !emptied.has(key)) add('corpse', r.c.id, r.c.p ? 'ศพ ' + r.c.p.name : 'ศพ', r.c.x, .5, r.c.z, d, [op('cont', 'ค้นศพ')], .1); }
+  for (const v of s.vehs.values()) { const d = vehDist(v, v.d.k, x, z); if (d > 1.6) continue; const free = v.d.seats.indexOf(0), dn = v.d.bat < 25 && donorFor({ id: v.id, k: v.d.k, x: v.x, z: v.z }, [...s.vehs.values()].map(r => ({ id: r.id, k: r.d.k, x: r.x, z: r.z, bat: r.d.hp > 0 ? r.d.bat : 0 }))); add('veh', v.id, VEHS[v.d.k].n, v.x, 1.7, v.z, d, vehOps(me, v.d as VehS, free, !!dn), .1); }
+  if (s.me.dg) { let c = [x, z, 0], q = 9; for (const r of s.corpses.values()) { const d = Math.hypot(r.c.x - x, r.c.z - z); if (d < q) { q = d; c = [r.c.x, r.c.z, r.c.id]; } } add('corpse', c[2], 'ศพที่ลากอยู่', c[0], .5, c[1], .1, [op('dropc', 'วางศพลง')], -6); }
+  else for (const r of s.corpses.values()) { const d = Math.hypot(r.c.x - x, r.c.z - z), em = emptied.has('c' + r.c.id); if (d >= 1.85) continue; const ops = corpseOps(s, me, r.c); add('corpse', r.c.id, r.c.p ? 'ศพ ' + r.c.p.name : 'ศพ', r.c.x, .5, r.c.z, d, em ? ops.slice(1) : ops, em ? 1.6 : .1); }
   for (const b of s.beasts.values()) { if (b.s.st === BA.die) continue; const d = Math.hypot(b.x - x, b.z - z); if (d < 2.05) { const ops = beastOps(me, b.s.k, b.s.own, s.id, b.s.st === BA.sit || b.s.st === BA.sleep); if (ops.length) add('beast', b.id, BEAST_N[b.s.k], b.x, .9, b.z, d, ops, .15); } }
   if (waterNear(w, x, z)) add('water', 0, 'คลอง', x + Math.sin(s.a) * .8, .1, z + Math.cos(s.a) * .8, .4, waterOps(me), 1.2);
   const rm = inMap(tx, tz) ? w.room[idx(tx, tz)] : 0; if (rm) { const i = w.lamps.findIndex(l => l.kind === 'room' && l.room === rm); if (i >= 0) { const l = w.lamps[i], p = powered(s, x, z); add('lamp', i, 'ไฟห้อง', l.x, 2.2, l.z, 1, [op('lamp', s.lit.has(i) ? 'ปิดไฟห้อง' : 'เปิดไฟห้อง', p, 'ไฟดับอยู่')], 2); } }

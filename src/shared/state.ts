@@ -3,14 +3,15 @@ import { E, ES, FL, planksOf } from './const';
 import { OBJS, OT, VEHS, footprint } from './defs';
 import { TOOL_N, count, needsMet } from './inv';
 import { T, def, hasTool, type Item } from './items';
-import type { VehS } from './net';
+import type { CorpseS, VehS } from './net';
+import { hash01 } from './rng';
 import { BARRICADE, BUILDS, CROPS, levelOf, type Build, type Prof, type Skill } from './recipes';
 import { BEAST } from './zombies';
 import { edgeSolid, idx, inMap, type Obj, type World } from './world';
 
 export interface ObjState {
   /** แปลงผัก: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ crop?: { k: string; g: number; w: number };
-  gen?: { f: number; on: boolean }; /** ชั่วโมงไฟที่เหลือ */ fire?: number; /** น้ำในโอ่ง */ jar?: number; hp?: number; /** ชั่วโมงเกมที่เก็บผลได้อีกครั้ง */ pick?: number;
+  gen?: { f: number; on: boolean }; /** ชั่วโมงไฟที่เหลือ */ fire?: number; /** น้ำในโอ่ง */ jar?: number; hp?: number; /** ชั่วโมงเกมที่เก็บผลได้อีกครั้ง */ pick?: number; /** แก๊สในถังเหลือทำอาหารได้กี่ครั้ง */ gas?: number;
 }
 export interface Quest { /** บิตชิ้นส่วนที่ติดตั้งแล้ว */ parts: number; /** ชั่วโมงเกมที่ ฮ. มาถึง (0 = ยังไม่เรียก) */ eta: number; done: boolean; /** ชื่อสถานที่ที่มีชิ้นส่วน รู้หลังตรวจดูวิทยุ */ at?: string[] }
 export interface State { w: World; os: Map<number, ObjState>; hour: number; rain: number; power: boolean; water: boolean; q: Quest }
@@ -34,8 +35,10 @@ export function powered(s: State, x: number, z: number): boolean {
 export const ripe = (s: State, id: number): boolean => (s.os.get(id)?.pick ?? 0) <= s.hour;
 export const jarOf = (s: State, o: Obj): number => s.os.get(o.id)?.jar ?? (OBJS[o.t].jar ?? 0) * .55;
 export const maxWater = (me: Actor): boolean => me.inv.some(i => i.t === T('water') && (i.c ?? 0) < 5);
+/** แก๊สหุงต้มที่เหลือในเตา แต่ละบ้านเหลือไม่เท่ากัน */
+export const gasOf = (s: State, o: Obj): number => s.os.get(o.id)?.gas ?? 6 + Math.floor(hash01(o.id * 131 + 5) * 19);
 /** ไฟหุงต้มที่ใช้ได้ */
-export const hot = (s: State, o: Obj): boolean => !!OBJS[o.t].heat && (OBJS[o.t].id !== 'campfire' || (s.os.get(o.id)?.fire ?? 0) > 0);
+export const hot = (s: State, o: Obj): boolean => !!OBJS[o.t].heat && (OBJS[o.t].id === 'campfire' ? (s.os.get(o.id)?.fire ?? 0) > 0 : gasOf(s, o) > 0);
 const FRUIT: Record<string, [string, number, number, number, string]> = { mango: ['mango', 2, 4, 60, 'สอยมะม่วง'], banana: ['banana', 3, 6, 72, 'ตัดกล้วย'], coconut: ['coconut', 1, 3, 72, 'สอยมะพร้าว'] };
 export const fruitOf = (id: string): [string, number, number, number, string] | undefined => FRUIT[id];
 const FOODY = new Set(['food', 'drink']);
@@ -63,9 +66,9 @@ export function objOps(s: State, me: Actor, o: Obj): Op[] {
     r.push(O('dis', 'รื้อกองไฟ', 1.5)); return r;
   }
   if (d.id === 'torchstand') { const f = st?.fire ?? 0; r.push(f > 0 ? O('douse', 'ดับคบ', .5) : O('light', 'จุดคบ', 1, tool(me, 'fire') && (has(me, 'rag') || f < 0), 'ต้องมีไฟแช็กกับเศษผ้า')); r.push(O('dis', 'รื้อ', 1.5)); return r; }
-  if (d.heat) r.push(O('cook', 'ทำอาหาร'));
+  if (d.heat) { const q = gasOf(s, o); r.push(O('cook', q > 0 ? `ทำอาหาร (แก๊สเหลือ ${q} ครั้ง)` : 'ทำอาหาร', 0, q > 0, 'แก๊สหมดแล้ว ต้องก่อกองไฟแทน')); }
   if (d.tap) { const w = s.water; r.push(O('fill', 'เติมน้ำใส่ขวด', 1.6, w && maxWater(me), w ? 'ไม่มีขวดว่าง' : 'น้ำไม่ไหลแล้ว')); r.push(O('drink', 'ดื่มน้ำ', 1.4, w, 'น้ำไม่ไหลแล้ว')); }
-  if (d.jar) { const j = jarOf(s, o); r.push(O('fill', `ตักน้ำใส่ขวด (${Math.floor(j)}/${d.jar})`, 1.6, j >= 1 && maxWater(me), j >= 1 ? 'ไม่มีขวดว่าง' : 'น้ำแห้งแล้ว')); r.push(O('drink', 'ดื่มน้ำ', 1.4, j >= 1, 'น้ำแห้งแล้ว')); }
+  if (d.jar) { const j = jarOf(s, o); r.push(O('fill', `ตักน้ำใส่ขวด (${Math.floor(j)}/${d.jar})`, 1.6, j >= 1 && maxWater(me), j >= 1 ? 'ไม่มีขวดว่าง' : 'น้ำแห้งแล้ว')); r.push(O('drink', 'ดื่มน้ำ', 1.4, j >= 1, 'น้ำแห้งแล้ว')); r.push(O('bathe', 'ตักน้ำราดตัวคลายร้อน', 2.5, j >= 4, 'น้ำไม่พอ', 3)); }
   if (d.sleep) r.push(O('sleep', 'นอนพัก'));
   if (d.id === 'mat') r.push(O('home', 'ตั้งเป็นจุดเกิดใหม่', 1));
   if (d.id === 'pump') { const p = powered(s, o.x, o.z), can = me.inv.some(i => i.t === T('gascan') && (i.c ?? 0) < 20); r.push(O('gas', 'เติมน้ำมันใส่แกลลอน', 3, p && can, !p ? 'ไม่มีไฟ ต้องใช้เครื่องปั่นไฟ' : 'ไม่มีแกลลอนว่าง', 10)); }
@@ -113,12 +116,22 @@ export function waterOps(me: Actor): Op[] {
 }
 export const waterNear = (w: World, x: number, z: number): boolean => { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, tx = Math.floor(x + Math.sin(a) * 1.1), tz = Math.floor(z + Math.cos(a) * 1.1); if (inMap(tx, tz) && w.floor[idx(tx, tz)] === FL.water) return true; } return false; };
 
-export function vehOps(me: Actor, v: VehS, seat: number): Op[] {
+/** รถคันข้าง ๆ ที่พ่วงแบตได้ */
+export function donorFor<T extends { id: number; k: number; x: number; z: number; bat: number }>(v: { id: number; k: number; x: number; z: number }, all: Iterable<T>): T | undefined { for (const o of all) if (o.id !== v.id && o.bat >= 40 && VEHS[o.k].id !== 'moto' && Math.hypot(o.x - v.x, o.z - v.z) < VEHS[o.k].hl + VEHS[v.k].hl + 3.2) return o; return undefined; }
+/** ศพ: ค้น ลาก ฝัง เผา */
+export function corpseOps(s: State, me: Actor, c: Pick<CorpseS, 'x' | 'z'>): Op[] {
+  const x = Math.floor(c.x), z = Math.floor(c.z), i = idx(x, z), f = s.w.floor[i], soil = inMap(x, z) && (f === FL.grass || f === FL.dirt) && !s.w.bld[i] && !s.w.at[i], dig = tool(me, 'dig'), fire = tool(me, 'fire'), fuel = has(me, 'gascan') || has(me, 'stick') || has(me, 'plank') || has(me, 'bamboo');
+  return [O('cont', 'ค้นศพ'), O('drag', 'ลากศพ', .6), O('bury', 'ฝังศพ', fast(me, 'fit', 7), dig && soil, dig ? 'ต้องลากไปฝังบนพื้นดินหรือหญ้า' : 'ต้องมีจอบหรือพลั่ว', 6), O('burn', 'เผาศพ', 2.5, fire && fuel, fire ? 'ต้องมีน้ำมันหรือไม้เป็นเชื้อเพลิง' : 'ต้องมีไฟแช็ก')];
+}
+export function vehOps(me: Actor, v: VehS, seat: number, donor = false): Op[] {
   const d = VEHS[v.k], r: Op[] = [];
   if (seat >= 0) r.push(O('seat:' + seat, seat ? 'นั่ง' + d.n : 'ขับ' + d.n, .5)); else r.push(O('seat', 'ขึ้น' + d.n, 0, false, 'ที่นั่งเต็ม'));
   r.push(O('cont', d.id === 'moto' ? 'เปิดใต้เบาะ' : 'เปิดท้ายรถ'));
   r.push(O('vgas', `เติมน้ำมัน (${Math.floor(v.fuel)}/${d.tank} ลิตร)`, 3, has(me, 'gascan') && v.fuel < d.tank - 1, v.fuel >= d.tank - 1 ? 'ถังเต็มแล้ว' : 'ไม่มีน้ำมัน'));
   if (v.hp < d.hp) r.push(O('vfix', `ซ่อมรถ (${Math.floor(v.hp / d.hp * 100)}%)`, fast(me, 'mech', 6), tool(me, 'wrench') && has(me, 'scrap'), 'ต้องมีประแจกับเศษเหล็ก', 8));
+  if (v.flat) r.push(O('vtire', 'เปลี่ยนยางที่แบน', fast(me, 'mech', 7), tool(me, 'wrench') && has(me, 'tire'), 'ต้องมีประแจกับยางรถ', 7));
+  if (v.bat < 25 && d.id !== 'moto') { r.push(O('vjump', `พ่วงแบต (ไฟเหลือ ${Math.floor(v.bat)}%)`, 4, has(me, 'wire') && donor, has(me, 'wire') ? 'ต้องมีรถที่แบตยังดีจอดใกล้ ๆ' : 'ต้องมีสายไฟ')); r.push(O('vbat', 'เปลี่ยนแบตเตอรี่', fast(me, 'mech', 5), tool(me, 'wrench') && has(me, 'carbatt'), 'ต้องมีประแจกับแบตเตอรี่รถยนต์')); }
+  if (v.fuel >= 1) r.push(O('vsip', `ดูดน้ำมันออก (${Math.floor(v.fuel)} ลิตร)`, 3.5, me.inv.some(i => i.t === T('gascan') && (i.c ?? 0) < 20), 'ต้องมีแกลลอนที่ยังไม่เต็ม'));
   return r;
 }
 
@@ -146,7 +159,7 @@ export function buildWhy(s: State, me: Actor, b: Build, x: number, z: number, r:
   const d = OBJS[OT(b.out)], [fw, fd] = footprint(d, r); if (Math.hypot(x + fw / 2 - px, z + fd / 2 - pz) > 3) return 'ไกลเกินไป';
   for (let q = z; q < z + fd; q++) for (let c = x; c < x + fw; c++) {
     if (!inMap(c, q)) return 'นอกแผนที่'; const i = idx(c, q), f = w.floor[i]; if (w.at[i]) return 'มีของวางอยู่แล้ว'; if (f === FL.water || f === FL.paddy) return 'วางในน้ำไม่ได้';
-    if (b.id === 'plot' && ((f !== FL.grass && f !== FL.dirt) || w.bld[i])) return 'ต้องเป็นพื้นดินหรือหญ้า'; if (b.id === 'jar' && w.bld[i]) return 'ต้องวางกลางแจ้งให้รับฝนได้'; if (b.id === 'gen' && w.bld[i]) return 'ต้องวางนอกบ้าน ควันพิษอันตราย';
+    if (b.id === 'plot' && ((f !== FL.grass && f !== FL.dirt) || w.bld[i])) return 'ต้องเป็นพื้นดินหรือหญ้า'; if (b.id === 'jar' && w.bld[i]) return 'ต้องวางกลางแจ้งให้รับฝนได้'; if (b.id === 'gen' && w.bld[i]) return 'ต้องวางนอกบ้าน ควันพิษอันตราย'; if (b.out === 'campfire' && w.bld[i]) return 'ควันจะเต็มบ้าน ต้องก่อไฟข้างนอก';
     if (d.solid && Math.abs(c + .5 - px) < .75 && Math.abs(q + .5 - pz) < .75) return 'ยืนขวางอยู่';
   }
   return w.ray(px, pz, x + fw / 2, z + fd / 2, edgeSolid) >= 0 ? 'มีกำแพงกั้น' : '';

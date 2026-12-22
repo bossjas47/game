@@ -13,14 +13,15 @@ export const clock = (h: number): string => { const m = Math.floor(((h % 24) + 2
 /** สภาพของ: สัดส่วน 0–1 หรือ -1 ถ้าไม่มี */
 export function wear(i: Item): number { const d = def(i.t), m = d.gun ? d.gun.mag : maxC(d); return m ? Math.max(0, Math.min(1, (i.c ?? m) / m)) : -1; }
 export function wearText(i: Item, hour: number): string {
-  const d = def(i.t), r: string[] = []; if (d.gun) r.push(`กระสุน ${i.c ?? 0}/${d.gun.mag}`); else if (d.uses) r.push(`เหลือ ${Math.floor(i.c ?? 0)}/${d.uses} ${d.unit ?? 'ครั้ง'}`); else if (d.melee?.cond) r.push(`ความทน ${Math.round((i.c ?? d.melee.cond) / d.melee.cond * 100)}%`); if (d.id === 'water' && i.f === -1) r.push('น้ำยังไม่ได้ต้ม');
+  const d = def(i.t), r: string[] = []; if (d.gun) { r.push(`กระสุน ${i.c ?? 0}/${d.gun.mag}`); if (i.j) r.push('ขัดลำอยู่'); if (d.id !== 'slingshot') r.push((i.d ?? 0) < .2 ? 'ลำกล้องสะอาด' : (i.d ?? 0) < .5 ? 'มีเขม่า ควรล้าง' : 'เขม่าหนา ขัดลำง่าย'); } else if (d.uses) r.push(`เหลือ ${Math.floor(i.c ?? 0)}/${d.uses} ${d.unit ?? 'ครั้ง'}`); else if (d.melee?.cond) r.push(`ความทน ${Math.round((i.c ?? d.melee.cond) / d.melee.cond * 100)}%`); if (d.id === 'water' && i.f === -1) r.push('น้ำยังไม่ได้ต้ม');
   if (d.spoil) { const f = freshness(i, hour); r.push(f <= 0 ? 'เน่าแล้ว' : f < .35 ? 'ใกล้เสีย' : 'ยังสด'); } return r.join(' · ');
 }
 /** คำอธิบายความสามารถของชิ้นนี้ */
 export function stats(t: number): string {
   const d = def(t), r: string[] = []; const s = (n: string, v: number | undefined, u = ''): void => { if (v) r.push(`${n} ${v > 0 && u !== ' ' ? '+' : ''}${v}${u}`); };
   if (d.melee && d.id !== 'fist') r.push(`แรงตี ${d.melee.dmg}`, `ระยะ ${d.melee.range.toFixed(1)} ม.`, d.melee.time < .56 ? 'เหวี่ยงไว' : d.melee.time > .85 ? 'เหวี่ยงช้า' : 'เหวี่ยงปานกลาง'); if (d.gun) r.push(`แรงยิง ${d.gun.dmg}${d.gun.pellets ? '×' + d.gun.pellets : ''}`, `ระยะ ${d.gun.range} ม.`, d.gun.noise > 20 ? 'เสียงดังมาก' : 'เงียบ');
-  if (d.eat) { s('อิ่ม', d.eat.h); s('น้ำ', d.eat.t); s('พักผ่อน', d.eat.rest); s('แรง', d.eat.stam); if (d.eat.sick) r.push('เสี่ยงท้องเสีย'); } if (d.armor) r.push(`กันบาดเจ็บ ${Math.round(d.armor.def * 100)}%`, `กันกัด ${Math.round(d.armor.bite * 100)}%`); if (d.bag) r.push(`แบกเพิ่ม ${d.bag} กก.`); return r.join(' · ');
+  if (d.eat) { s('อิ่ม', d.eat.h); s('น้ำ', d.eat.t); s('พักผ่อน', d.eat.rest); s('แรง', d.eat.stam); if (d.eat.sick) r.push('เสี่ยงท้องเสีย'); } if (d.armor) r.push(`กันบาดเจ็บ ${Math.round(d.armor.def * 100)}%`, `กันกัด ${Math.round(d.armor.bite * 100)}%`); if (d.bag) r.push(`แบกเพิ่ม ${d.bag} กก.`); if (d.warm) r.push(`อุ่นขึ้น ${d.warm}°`); if (d.dry) r.push(`กันฝน ${Math.round(d.dry * 100)}%`);
+  const M = d.med; if (M) { if (M.pain) r.push('ลดปวด 6 ชม.'); if (M.gut) r.push('แก้ท้องเสีย'); if (M.flu) r.push('แก้หวัด'); if (M.cureSick) r.push('ลดการติดเชื้อ'); if (M.blood) r.push(`เติมเลือด ${M.blood}%`); s('น้ำ', M.th); } return r.join(' · ');
 }
 export const CATN: Record<string, string> = { weapon: 'อาวุธ', gun: 'ปืน', ammo: 'กระสุน', food: 'อาหาร', drink: 'เครื่องดื่ม', med: 'ยา', tool: 'เครื่องมือ', mat: 'วัสดุ', wear: 'เครื่องสวมใส่', seed: 'เมล็ดพันธุ์', quest: 'ชิ้นส่วนวิทยุ' };
 export const CATO = ['quest', 'weapon', 'gun', 'ammo', 'med', 'food', 'drink', 'tool', 'wear', 'mat', 'seed'];

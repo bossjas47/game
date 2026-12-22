@@ -16,8 +16,9 @@ export interface Eat {
   time?: number; leaves?: string;
 }
 export interface Med {
-  /** bandage: ปิดแผลห้ามเลือด, clean: ฆ่าเชื้อ, kit: ทั้งสองอย่าง, pill: กินแล้วมีผลกับร่างกาย */
-  kind: 'bandage' | 'clean' | 'kit' | 'pill' | 'serum'; q: number; pain?: number; cureSick?: number;
+  /** bandage: ปิดแผลห้ามเลือด, clean: ฆ่าเชื้อ, kit: ทั้งสองอย่าง, splint: ดามกระดูก, stitch: เย็บแผลลึก, pill: กินแล้วมีผลกับร่างกาย, iv: ให้ทางเส้นเลือด */
+  kind: 'bandage' | 'clean' | 'kit' | 'pill' | 'serum' | 'splint' | 'stitch' | 'iv'; q: number; pain?: number; cureSick?: number;
+  /** แก้ท้องเสีย แก้หวัด เพิ่มน้ำ เพิ่มเลือด และน้ำที่ต้องใช้ละลาย (อึก) */ gut?: number; flu?: number; th?: number; blood?: number; water?: number;
 }
 export interface ItemDef {
   id: string; n: string; w: number; cat: Cat; m: (string | number)[]; d?: string;
@@ -27,7 +28,7 @@ export interface ItemDef {
   uses?: number; unit?: string;
   spoil?: number; raw?: boolean;
   eat?: Eat; melee?: Melee; gun?: Gun; med?: Med;
-  tool?: string[]; bag?: number; armor?: { slot: 'head' | 'body'; def: number; bite: number };
+  tool?: string[]; bag?: number; armor?: { slot: 'head' | 'body'; def: number; bite: number }; /** ใส่แล้วอุ่นขึ้นกี่องศา และกันฝนได้กี่ส่วน */ warm?: number; dry?: number;
   light?: { r: number; cone: boolean }; throws?: 'fire' | 'noise' | 'stone';
   seed?: string; place?: string;
 }
@@ -112,7 +113,7 @@ I('rag', 'เศษผ้า', 0.08, 'mat', ['cloth', 0xc9c2b4], { st: 20, med: 
 I('bandage', 'ผ้าพันแผล', 0.05, 'med', ['roll', 0xf5f2ea], { st: 10, med: { kind: 'bandage', q: 1 } });
 I('betadine', 'เบตาดีน', 0.12, 'med', ['vial', 0x5a2416, 0xf0d23a], { uses: 5, unit: 'ครั้ง', med: { kind: 'clean', q: 1 } });
 I('para', 'พาราเซตามอล', 0.05, 'med', ['pills', 0xf4f4f4, 0x2f8f5a], { uses: 6, unit: 'เม็ด', med: { kind: 'pill', q: 1, pain: 45, cureSick: 6 } });
-I('antibio', 'ยาแก้อักเสบ', 0.05, 'med', ['pills', 0xd8452e, 0xf0c23a], { uses: 4, unit: 'เม็ด', med: { kind: 'pill', q: 1, cureSick: 55 } });
+I('antibio', 'ยาแก้อักเสบ', 0.05, 'med', ['pills', 0xd8452e, 0xf0c23a], { uses: 4, unit: 'เม็ด', med: { kind: 'pill', q: 1, cureSick: 55, gut: 40 } });
 I('firstaid', 'กระเป๋าพยาบาล', 1, 'med', ['kit', 0x1f8f52, 0xffffff], { uses: 5, unit: 'ครั้ง', med: { kind: 'kit', q: 1.2 } });
 I('inhaler', 'ยาดม', 0.03, 'med', ['vial', 0x2f9a6a, 0xf0f0e8], { uses: 12, unit: 'สูด', eat: { panic: -35, rest: 4, time: 0.8 }, d: 'สูดแล้วสดชื่น หายตกใจ' });
 I('serum', 'เซรั่มต้านไวรัส', 0.1, 'med', ['syringe', 0x4ad0c0], { med: { kind: 'serum', q: 1 }, d: 'รักษาการติดเชื้อจากรอยกัด หายากมาก' });
@@ -154,8 +155,8 @@ I('schoolbag', 'กระเป๋านักเรียน', 0.7, 'wear', ['b
 I('hikingbag', 'เป้เดินป่า', 1.4, 'wear', ['backpack', 0x4a6a3a, 0x2f4526], { bag: 16 });
 I('helmet', 'หมวกกันน็อก', 1.2, 'wear', ['helmet', 0xd8452e], { armor: { slot: 'head', def: 0.55, bite: 0.7 } });
 I('hardhat', 'หมวกนิรภัย', 0.5, 'wear', ['hardhat', 0xf0c23a], { armor: { slot: 'head', def: 0.35, bite: 0.25 } });
-I('jacket', 'แจ็กเก็ตยีนส์', 1.3, 'wear', ['jacket', 0x3f5f8f], { armor: { slot: 'body', def: 0.25, bite: 0.35 } });
-I('vest', 'เสื้อเกราะตำรวจ', 2.6, 'wear', ['vest', 0x23282e], { armor: { slot: 'body', def: 0.5, bite: 0.45 } });
+I('jacket', 'แจ็กเก็ตยีนส์', 1.3, 'wear', ['jacket', 0x3f5f8f], { armor: { slot: 'body', def: 0.25, bite: 0.35 }, warm: 3 });
+I('vest', 'เสื้อเกราะตำรวจ', 2.6, 'wear', ['vest', 0x23282e], { armor: { slot: 'body', def: 0.5, bite: 0.45 }, warm: 2 });
 I('takrut', 'ตะกรุดหลวงปู่', 0.05, 'wear', ['takrut', 0xd8b04a], { d: 'พกติดตัวไว้ บางทีก็แคล้วคลาดจากเขี้ยว' });
 
 // ───────────── ของภารกิจ (ซ่อมวิทยุ) ─────────────
@@ -171,6 +172,20 @@ I('dogfood', 'อาหารหมา', 0.5, 'food', ['pack', 0xb5522a, 0xf0d48
 I('duckm', 'เป็ดสด', 1.2, 'food', ['meat', 0xd89a88, 0xf0d8c4], { st: 3, spoil: 36, raw: true, eat: { h: 14, sick: 55, time: 3 } });
 I('grillduck', 'เป็ดย่าง', 0.9, 'food', ['skewer', 0x8a4420], { st: 3, spoil: 60, eat: { h: 62, panic: -18, time: 3.5 } });
 
+// ───────────── ของสำหรับระบบร่างกาย ปืน และรถแบบสมจริง ─────────────
+I('splint', 'เฝือกไม้ดาม', 0.5, 'med', ['splint', 0xc29a62, 0xe8e2d2], { st: 4, med: { kind: 'splint', q: 1 }, d: 'ดามแขนขาหรือซี่โครงที่หัก' });
+I('suture', 'ชุดเย็บแผล', 0.1, 'med', ['kit', 0x2f6fb0, 0xffffff], { uses: 4, unit: 'ครั้ง', med: { kind: 'stitch', q: 1 }, d: 'เย็บปิดแผลลึก เจ็บมากแต่หยุดเลือดได้' });
+I('ors', 'ผงเกลือแร่', 0.02, 'med', ['pack', 0xf08a2a, 0xffffff], { st: 10, med: { kind: 'pill', q: 1, gut: 26, th: 32, water: 1 }, d: 'ละลายน้ำ 1 อึก ดื่มเมื่อท้องเสียหรือขาดน้ำ' });
+I('coldmed', 'ยาแก้หวัด', 0.05, 'med', ['pills', 0xf4f4f4, 0xd8a02a], { uses: 4, unit: 'เม็ด', med: { kind: 'pill', q: 1, flu: 45 }, d: 'ลดไอจาม กินแล้วง่วงนิดหน่อย' });
+I('saline', 'น้ำเกลือพร้อมสาย', 1, 'med', ['bottle', 0xe6f0f4, 0x2f8fd8], { st: 2, med: { kind: 'iv', q: 1, blood: 22, th: 40 }, d: 'ให้ทางเส้นเลือดเมื่อเสียเลือดหรือขาดน้ำหนัก คนทำต้องมีปฐมพยาบาลระดับ 2' });
+I('mask', 'หน้ากากอนามัย', 0.02, 'med', ['cloth', 0x7fb8d8], { uses: 24, unit: 'ชม.', d: 'พกไว้จะสวมให้เองเมื่ออยู่ใกล้ศพเน่าหรือคนเป็นหวัด' });
+I('pakaoma', 'ผ้าขาวม้า', 0.25, 'wear', ['cloth', 0xc2453a], { uses: 4, unit: 'ครั้ง', d: 'เช็ดตัวให้แห้ง ผึ่งไว้แล้วใช้ใหม่ได้' });
+I('raincoat', 'เสื้อกันฝน', 0.5, 'wear', ['jacket', 0xe0b92e], { armor: { slot: 'body', def: 0.04, bite: 0.06 }, warm: 1.5, dry: 0.9, d: 'กันฝนได้เกือบหมด แต่ใส่กลางแดดแล้วอบ' });
+I('dirtyrag', 'ผ้าเปื้อนเลือด', 0.08, 'mat', ['cloth', 0x7a3a30], { st: 20, d: 'ต้มให้สะอาดแล้วใช้เป็นเศษผ้าได้อีก' });
+I('gunkit', 'ชุดล้างปืน', 0.4, 'tool', ['kit', 0x3a4a3a, 0xc9a24a], { uses: 6, unit: 'ครั้ง', d: 'ถือปืนไว้แล้วกดใช้ ปืนสะอาดจะไม่ขัดลำ' });
+I('carbatt', 'แบตเตอรี่รถยนต์', 9, 'tool', ['carbat', 0x2a2f36, 0x2f6fb0], { d: 'เปลี่ยนให้รถที่แบตหมด ต้องใช้ประแจ' });
+I('tire', 'ยางรถ', 7, 'tool', ['tire', 0x1c1d1f], { d: 'เปลี่ยนยางที่แบน ต้องใช้ประแจ' });
+
 export const ITEMS: readonly ItemDef[] = L;
 const byId = new Map(L.map((d, i) => [d.id, i]));
 /** หมายเลขชนิดจาก id */
@@ -181,7 +196,7 @@ export const T = (id: string): number => {
 };
 export const def = (t: number): ItemDef => L[t];
 
-export interface Item { u: number; t: number; n: number; /** ความทน/จำนวนครั้ง/กระสุนในแม็ก */ c?: number; /** ชั่วโมงเกมที่เกิด (ใช้คิดของเน่า) */ f?: number }
+export interface Item { u: number; t: number; n: number; /** ความทน/จำนวนครั้ง/กระสุนในแม็ก */ c?: number; /** ชั่วโมงเกมที่เกิด (ใช้คิดของเน่า) */ f?: number; /** ปืน: คราบเขม่า 0–1 */ d?: number; /** ปืน: ขัดลำอยู่ */ j?: number }
 export const maxC = (d: ItemDef): number | undefined => d.melee?.cond || d.uses || undefined;
 export const itemWeight = (it: Item): number => {
   const d = L[it.t];
@@ -202,36 +217,36 @@ export type Loot = { rolls: [number, number]; none: number; t: [string, number, 
 export const LOOT: Record<string, Loot> = {
   kitchen: { rolls: [1, 4], none: .12, t: [['noodle', 14, 1, 4], ['cannedfish', 11, 1, 3], ['rice', 8, 1, 2], ['fishsauce', 6], ['knife', 6], ['cleaver', 3], ['pan', 4], ['pot', 5], ['pestle', 4], ['chips', 5, 1, 2], ['cracker_s', 5], ['water', 6], ['lighter', 4], ['bottle', 4, 1, 2], ['plasticbag', 4], ['chili', 3, 1, 4], ['cannedfruit', 4], ['coffee', 4, 1, 2], ['dogfood', 3, 1, 2]] },
   fridge: { rolls: [1, 5], none: .08, t: [['egg', 10, 2, 6], ['pork', 9, 1, 2], ['fish', 6], ['morning', 8, 1, 3], ['water', 10], ['soda', 8, 1, 3], ['mango', 6, 1, 3], ['coconut', 3], ['chili', 6, 2, 6], ['corn', 4, 1, 2], ['energy', 5, 1, 2], ['choco', 3], ['liquor', 3]] },
-  wardrobe: { rolls: [1, 3], none: .2, t: [['rag', 14, 2, 5], ['jacket', 4], ['schoolbag', 5], ['yam', 5], ['hikingbag', 1.2], ['helmet', 2.5], ['bat', 1.5], ['takrut', .8], ['sword', .35], ['rope', 1.5]] },
-  drawer: { rolls: [1, 2], none: .28, t: [['battery', 8, 1, 3], ['flashlight', 5], ['lighter', 5], ['para', 5], ['inhaler', 7], ['nails', 4, 5, 15], ['tape', 3], ['screwdriver', 3], ['rag', 4, 1, 2], ['bandage', 3], ['choco', 3], ['ammo9', .8, 4, 10], ['takrut', .6], ['cracker', 1.4, 1, 3], ['s_chili', 2, 2, 5]] },
-  desk: { rolls: [0, 2], none: .3, t: [['battery', 6, 1, 2], ['elec', 4, 1, 2], ['tape', 5], ['inhaler', 5], ['coffee', 6, 1, 2], ['lighter', 4], ['para', 4], ['choco', 4], ['chips', 4], ['flashlight', 2.5]] },
-  bath: { rolls: [0, 2], none: .35, t: [['para', 9], ['bandage', 6, 1, 2], ['betadine', 6], ['rag', 6, 1, 3], ['inhaler', 6], ['antibio', 1.5]] },
-  laundry: { rolls: [1, 2], none: .2, t: [['rag', 14, 2, 5], ['jacket', 3], ['rope', 3]] },
-  shop: { rolls: [2, 5], none: .1, t: [['noodle', 14, 2, 6], ['cannedfish', 10, 1, 4], ['chips', 10, 1, 4], ['cracker_s', 7, 1, 2], ['rice', 6, 1, 3], ['soda', 6, 1, 4], ['water', 8], ['energy', 5, 1, 3], ['choco', 5, 1, 3], ['lighter', 4], ['battery', 4, 1, 4], ['fishsauce', 4], ['inhaler', 3], ['cannedfruit', 5, 1, 2], ['cracker', 1.5, 1, 4], ['plasticbag', 4], ['liquor', 2.5], ['s_morning', 2, 2, 6], ['s_corn', 1.5, 2, 5], ['dogfood', 4, 1, 3]] },
+  wardrobe: { rolls: [1, 3], none: .2, t: [['rag', 14, 2, 5], ['jacket', 4], ['schoolbag', 5], ['yam', 5], ['hikingbag', 1.2], ['helmet', 2.5], ['bat', 1.5], ['takrut', .8], ['sword', .35], ['rope', 1.5], ['pakaoma', 5], ['raincoat', 2.5]] },
+  drawer: { rolls: [1, 2], none: .28, t: [['battery', 8, 1, 3], ['flashlight', 5], ['lighter', 5], ['para', 5], ['inhaler', 7], ['nails', 4, 5, 15], ['tape', 3], ['screwdriver', 3], ['rag', 4, 1, 2], ['bandage', 3], ['choco', 3], ['ammo9', .8, 4, 10], ['takrut', .6], ['cracker', 1.4, 1, 3], ['s_chili', 2, 2, 5], ['coldmed', 2.5], ['ors', 2.5, 1, 3], ['mask', 2]] },
+  desk: { rolls: [0, 2], none: .3, t: [['battery', 6, 1, 2], ['elec', 4, 1, 2], ['tape', 5], ['inhaler', 5], ['coffee', 6, 1, 2], ['lighter', 4], ['para', 4], ['choco', 4], ['chips', 4], ['flashlight', 2.5], ['mask', 3], ['coldmed', 2]] },
+  bath: { rolls: [0, 2], none: .35, t: [['para', 9], ['bandage', 6, 1, 2], ['betadine', 6], ['rag', 6, 1, 3], ['inhaler', 6], ['antibio', 1.5], ['ors', 5, 1, 3], ['coldmed', 5], ['mask', 3], ['pakaoma', 3]] },
+  laundry: { rolls: [1, 2], none: .2, t: [['rag', 14, 2, 5], ['jacket', 3], ['rope', 3], ['pakaoma', 7], ['raincoat', 2]] },
+  shop: { rolls: [2, 5], none: .1, t: [['ors', 4, 1, 4], ['coldmed', 3], ['mask', 4], ['raincoat', 3], ['noodle', 14, 2, 6], ['cannedfish', 10, 1, 4], ['chips', 10, 1, 4], ['cracker_s', 7, 1, 2], ['rice', 6, 1, 3], ['soda', 6, 1, 4], ['water', 8], ['energy', 5, 1, 3], ['choco', 5, 1, 3], ['lighter', 4], ['battery', 4, 1, 4], ['fishsauce', 4], ['inhaler', 3], ['cannedfruit', 5, 1, 2], ['cracker', 1.5, 1, 4], ['plasticbag', 4], ['liquor', 2.5], ['s_morning', 2, 2, 6], ['s_corn', 1.5, 2, 5], ['dogfood', 4, 1, 3]] },
   cooler: { rolls: [2, 5], none: .08, t: [['water', 14], ['soda', 12, 1, 4], ['energy', 8, 1, 4], ['coffee', 8, 1, 3], ['liquor', 4], ['egg', 3, 2, 6]] },
   cash: { rolls: [0, 2], none: .35, t: [['lighter', 6], ['inhaler', 7], ['battery', 5, 1, 3], ['choco', 4], ['plasticbag', 8], ['ammo9', .8, 4, 8], ['bat', .8], ['stick', 2]] },
   crate: { rolls: [1, 4], none: .15, t: [['plank', 9, 1, 3], ['nails', 8, 10, 30], ['rope', 5], ['scrap', 7, 1, 3], ['cannedfish', 5, 2, 5], ['noodle', 5, 2, 6], ['bottle', 5, 1, 4], ['wire', 3], ['gascan', 1.5], ['crowbar', 1.8], ['tape', 3]] },
   boxes: { rolls: [1, 3], none: .2, t: [['rag', 6, 1, 4], ['noodle', 6, 2, 5], ['bottle', 5, 1, 3], ['battery', 4, 1, 3], ['elec', 4, 1, 2], ['tape', 4], ['nails', 5, 5, 20], ['chips', 5, 1, 4], ['cracker', 2, 1, 4], ['pot', 2], ['rope', 3]] },
   rice: { rolls: [1, 2], none: .1, t: [['rice', 20, 1, 4], ['s_corn', 3, 2, 6], ['s_pumpkin', 2, 2, 5], ['s_morning', 3, 3, 8]] },
-  locker: { rolls: [1, 3], none: .2, t: [['jacket', 5], ['rag', 6, 1, 3], ['helmet', 3], ['flashlight', 5], ['schoolbag', 4], ['water', 4], ['vest', 1.6], ['ammo9', 2.5, 4, 12], ['bat', 2], ['choco', 3], ['hardhat', 2]] },
-  guns: { rolls: [2, 4], none: 0, t: [['pistol', 7], ['shotgun', 4], ['rifle', 2], ['ammo9', 12, 10, 24], ['shell', 9, 6, 14], ['ammo308', 5, 5, 12], ['vest', 4]] },
+  locker: { rolls: [1, 3], none: .2, t: [['jacket', 5], ['rag', 6, 1, 3], ['helmet', 3], ['flashlight', 5], ['schoolbag', 4], ['water', 4], ['vest', 1.6], ['ammo9', 2.5, 4, 12], ['bat', 2], ['choco', 3], ['hardhat', 2], ['raincoat', 3], ['mask', 2], ['gunkit', 1.2]] },
+  guns: { rolls: [2, 4], none: 0, t: [['gunkit', 6], ['pistol', 7], ['shotgun', 4], ['rifle', 2], ['ammo9', 12, 10, 24], ['shell', 9, 6, 14], ['ammo308', 5, 5, 12], ['vest', 4]] },
   office: { rolls: [0, 2], none: .35, t: [['tape', 6], ['battery', 5, 1, 2], ['elec', 4, 1, 2], ['coffee', 5], ['inhaler', 4], ['flashlight', 2], ['para', 3]] },
-  med: { rolls: [2, 4], none: .05, t: [['bandage', 14, 1, 4], ['betadine', 9], ['para', 9], ['antibio', 6], ['firstaid', 3.5], ['inhaler', 5], ['serum', .55]] },
-  tools: { rolls: [1, 4], none: .1, t: [['hammer', 8], ['saw', 6], ['wrench', 7], ['screwdriver', 7], ['nails', 10, 10, 40], ['tape', 7], ['crowbar', 3.5], ['axe', 1.8], ['wire', 6], ['scrap', 7, 1, 4], ['elec', 4, 1, 3], ['gascan', 3], ['hardhat', 2.5], ['battery', 4, 1, 4]] },
-  hardware: { rolls: [2, 5], none: .05, t: [['nails', 14, 20, 60], ['hammer', 8], ['saw', 7], ['axe', 3], ['shovel', 5], ['hoe', 5], ['rope', 6, 1, 2], ['wire', 5, 1, 2], ['tape', 6], ['machete', 4], ['hardhat', 4], ['flashlight', 4], ['battery', 5, 2, 6], ['scrap', 4, 1, 3], ['crowbar', 3], ['s_corn', 3, 3, 8], ['s_pumpkin', 2, 2, 6], ['s_chili', 3, 3, 8], ['generator', .5], ['gascan', 2]] },
+  med: { rolls: [2, 5], none: .05, t: [['suture', 6], ['ors', 7, 1, 4], ['coldmed', 5], ['saline', 4.5, 1, 2], ['mask', 5], ['splint', 4, 1, 2], ['bandage', 14, 1, 4], ['betadine', 9], ['para', 9], ['antibio', 6], ['firstaid', 3.5], ['inhaler', 5], ['serum', .55]] },
+  tools: { rolls: [1, 4], none: .1, t: [['carbatt', 2.2], ['tire', 3], ['hammer', 8], ['saw', 6], ['wrench', 7], ['screwdriver', 7], ['nails', 10, 10, 40], ['tape', 7], ['crowbar', 3.5], ['axe', 1.8], ['wire', 6], ['scrap', 7, 1, 4], ['elec', 4, 1, 3], ['gascan', 3], ['hardhat', 2.5], ['battery', 4, 1, 4]] },
+  hardware: { rolls: [2, 5], none: .05, t: [['raincoat', 3], ['nails', 14, 20, 60], ['hammer', 8], ['saw', 7], ['axe', 3], ['shovel', 5], ['hoe', 5], ['rope', 6, 1, 2], ['wire', 5, 1, 2], ['tape', 6], ['machete', 4], ['hardhat', 4], ['flashlight', 4], ['battery', 5, 2, 6], ['scrap', 4, 1, 3], ['crowbar', 3], ['s_corn', 3, 3, 8], ['s_pumpkin', 2, 2, 6], ['s_chili', 3, 3, 8], ['generator', .5], ['gascan', 2]] },
   lumber: { rolls: [2, 3], none: 0, t: [['plank', 20, 2, 6], ['bamboo', 5, 1, 4], ['stick', 6]] },
   market: { rolls: [1, 4], none: .15, t: [['morning', 10, 1, 4], ['chili', 9, 3, 8], ['mango', 8, 1, 4], ['banana', 9, 2, 6], ['coconut', 5, 1, 2], ['corn', 7, 1, 4], ['pumpkin', 5], ['pork', 5, 1, 2], ['fish', 6, 1, 2], ['egg', 5, 2, 8], ['fishsauce', 4], ['cleaver', 2.5], ['knife', 3], ['s_morning', 4, 3, 8], ['s_chili', 4, 3, 8], ['sickle', 1.5], ['plasticbag', 5]] },
   cart: { rolls: [1, 3], none: .2, t: [['pork', 5, 1, 2], ['egg', 6, 2, 5], ['fishsauce', 6], ['noodle', 5, 1, 3], ['pan', 4], ['pot', 4], ['cleaver', 3], ['lighter', 4], ['water', 4], ['chili', 4, 2, 5], ['grillpork', 2, 1, 2]] },
   trash: { rolls: [0, 2], none: .4, t: [['bottle', 9, 1, 2], ['rag', 6, 1, 2], ['scrap', 5], ['plasticbag', 6], ['noodle', 1.5], ['banana', 1.5], ['lighter', 1]] },
-  clothes: { rolls: [1, 3], none: .15, t: [['rag', 12, 2, 5], ['jacket', 6], ['schoolbag', 5], ['yam', 5], ['hikingbag', 2.2], ['helmet', 2], ['rope', 1.5]] },
+  clothes: { rolls: [1, 3], none: .15, t: [['pakaoma', 6], ['raincoat', 4], ['rag', 12, 2, 5], ['jacket', 6], ['schoolbag', 5], ['yam', 5], ['hikingbag', 2.2], ['helmet', 2], ['rope', 1.5]] },
   electronics: { rolls: [1, 3], none: .15, t: [['elec', 12, 1, 3], ['battery', 8, 1, 4], ['wire', 7], ['flashlight', 4], ['screwdriver', 4], ['tape', 3], ['energy', 3, 1, 2], ['chips', 3]] },
-  trunk: { rolls: [0, 3], none: .25, t: [['gascan', 5], ['wrench', 5], ['tape', 4], ['water', 5], ['rope', 4], ['crowbar', 3], ['scrap', 5, 1, 2], ['flashlight', 3], ['stick', 3], ['rag', 4, 1, 3], ['shotgun', .3], ['shell', .6, 3, 8], ['firstaid', .8]] },
+  trunk: { rolls: [0, 3], none: .25, t: [['tire', 4], ['carbatt', .9], ['raincoat', 2], ['gascan', 5], ['wrench', 5], ['tape', 4], ['water', 5], ['rope', 4], ['crowbar', 3], ['scrap', 5, 1, 2], ['flashlight', 3], ['stick', 3], ['rag', 4, 1, 3], ['shotgun', .3], ['shell', .6, 3, 8], ['firstaid', .8]] },
   vending: { rolls: [2, 4], none: 0, t: [['soda', 10, 1, 3], ['water', 10], ['coffee', 7, 1, 2], ['energy', 5, 1, 2]] },
   corpse: { rolls: [0, 1], none: .52, t: [['rag', 12, 1, 2], ['lighter', 4], ['inhaler', 4], ['battery', 3], ['choco', 3], ['chips', 3], ['para', 2], ['cracker', 1], ['nails', 3, 2, 8], ['stone', 2, 1, 4]] },
-  c_police: { rolls: [1, 2], none: .1, t: [['ammo9', 12, 3, 10], ['pistol', 2.2], ['vest', 1.8], ['flashlight', 4], ['shell', 2, 2, 5]] },
-  c_nurse: { rolls: [1, 2], none: .15, t: [['bandage', 10, 1, 2], ['para', 6], ['betadine', 5], ['antibio', 2.5]] },
+  c_police: { rolls: [1, 2], none: .1, t: [['gunkit', 1.5], ['ammo9', 12, 3, 10], ['pistol', 2.2], ['vest', 1.8], ['flashlight', 4], ['shell', 2, 2, 5]] },
+  c_nurse: { rolls: [1, 2], none: .15, t: [['mask', 6], ['suture', 2.2], ['ors', 4, 1, 2], ['saline', 1.2], ['bandage', 10, 1, 2], ['para', 6], ['betadine', 5], ['antibio', 2.5]] },
   c_worker: { rolls: [0, 2], none: .25, t: [['nails', 8, 4, 15], ['hammer', 2.5], ['screwdriver', 3], ['tape', 3], ['hardhat', 4], ['energy', 5], ['wire', 2]] },
-  c_farmer: { rolls: [0, 2], none: .25, t: [['s_morning', 5, 2, 5], ['s_corn', 4, 2, 5], ['s_chili', 4, 2, 5], ['sickle', 2.5], ['rope', 2], ['banana', 4, 1, 3], ['lighter', 3]] },
+  c_farmer: { rolls: [0, 2], none: .25, t: [['pakaoma', 5], ['s_morning', 5, 2, 5], ['s_corn', 4, 2, 5], ['s_chili', 4, 2, 5], ['sickle', 2.5], ['rope', 2], ['banana', 4, 1, 3], ['lighter', 3]] },
   c_vendor: { rolls: [0, 2], none: .25, t: [['fishsauce', 4], ['chili', 4, 2, 5], ['plasticbag', 5], ['knife', 2], ['egg', 3, 1, 4], ['lighter', 3]] },
   c_rider: { rolls: [0, 2], none: .2, t: [['energy', 6], ['soda', 4], ['helmet', 4], ['noodlesoup', 1.5], ['water', 3], ['choco', 3]] },
 };

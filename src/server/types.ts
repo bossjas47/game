@@ -1,3 +1,4 @@
+import type { Steady } from '../shared/aim';
 import type { Item } from '../shared/items';
 import type { CorpseS, Eq, Look3, MeS, S2C, VehS } from '../shared/net';
 import type { Skill } from '../shared/recipes';
@@ -12,6 +13,8 @@ export interface Pl {
   s: MeS; inv: Item[]; eq: Eq; xp: Record<Skill, number>; kills: number; dead: boolean; /** วินาทีที่เหลือก่อนตาย */ down: number; sleep: boolean; /** คุณภาพที่นอน */ bed: number; veh: number; seat: number;
   home: [number, number] | null; cont: string; job: Job | null; budget: number; /** ตีได้อีกครั้งเมื่อ */ cool: number; infected: boolean; born: number; buff: Record<string, number>;
   out: S2C[]; dInv: boolean; /** ระยะที่เดินในรอบนี้ */ mv: number; run: boolean; prot: number; light: boolean; downBy: string; msgs: number; meKey: string; talk: number; watch?: number; saved: boolean; dPub: boolean; /** นับเวลาเสียงฝีเท้า */ ghostT: number; /** จุดที่ยืนก่อนขึ้นเตียง */ back: [number, number] | null;
+  /** ความเร็วเดินเฉลี่ย */ spd: number; /** อาการที่บอกผู้เล่นไปแล้ว */ note: Record<string, number>; stink: number; pukeT: number; coughT: number;
+  /** ซ่อนข้างพุ่มไม้ / อยู่ในห้องที่เปิดไฟ */ hide: boolean; lit: boolean; /** ศพที่กำลังลาก */ drag: number; gunS: Steady;
 }
 export interface Zed {
   id: number; kind: number; x: number; z: number; a: number; hp: number; st: number; t: number; sp: number; tgt: number; gx: number; gz: number; mem: number; cd: number; hit: boolean; blood: number; fire: number;

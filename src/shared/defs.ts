@@ -111,6 +111,7 @@ O('rug', 'พรม', 2, 2, .02, 0, 0, 'free');
 O('lotus', 'กอบัว', 1, 1, .4, 0, 0, 'free');
 O('tuktuk', 'ซากตุ๊กตุ๊ก', 2, 3, 1.8, 1, .25, 'free', { cont: 'trunk', cap: 20, dis: [['scrap', 3]] });
 O('buoy', 'ป้ายหมู่บ้าน', 1, 1, 3, 2, .1, 'front');
+O('grave', 'หลุมศพ', 1, 2, .3, 0, 0, 'free');
 
 export const OBJS: readonly ObjDef[] = L;
 const idx = new Map(L.map((d, i) => [d.id, i]));

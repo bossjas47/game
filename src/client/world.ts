@@ -1,4 +1,6 @@
 /** สำเนาของโลกฝั่งผู้เล่น: รับข้อมูลจากเซิร์ฟเวอร์ เดินล่วงหน้า และเกลี่ยการเคลื่อนไหวของคนอื่น */
+import { newSteady, stepSteady } from '../shared/aim';
+import { BODY0, noRun } from '../shared/body';
 import { ACT, E, ES, MAP, PLAYER_R, TAU, angDiff, angTo, clamp, lerp } from '../shared/const';
 import { OBJS, VEHS, carPush } from '../shared/defs';
 import { generate } from '../shared/gen';
@@ -26,21 +28,21 @@ export interface RP extends Track { id: number; s: SnapP; act: number; actN: num
 export interface RZ extends Track { id: number; s: SnapZ; st: number; stT: number; look?: Look; /** ใช้โมเดลเฉพาะตัวแล้ว */ own?: boolean; alpha: number; flash: number; vis: boolean; chk: number }
 export interface RA extends Track { id: number; s: SnapA; c0: number; t0: number; c1: number; t1: number; w: number; fl2: number }
 export interface RV extends Track { id: number; d: VehS; s: SnapV; roll: number }
-export interface RC { c: CorpseS; look?: Look; keep: Keep; t: number }
+export interface RC { c: CorpseS; look?: Look; keep: Keep; t: number; /** กำลังถูกลากไปที่ [x, z, มุม] */ to?: [number, number, number]; /** เน่าแล้ว */ old?: boolean }
 const mk = <T extends Track>(o: object): T => Object.assign(new Track(), o) as T;
 
 export interface Handlers { msg(m: S2C): void; ready(first: boolean): void; edge(e: number, from: number, to: number, k: number): void; obj(x: number, z: number): void; item(): void; crop(id: number): void; world(): void }
 /** ระยะเวลาของท่าที่เล่นครั้งเดียวจบ */
-const DUR: Record<number, number> = { [ACT.swing]: .62, [ACT.swing2]: .85, [ACT.stab]: .5, [ACT.shove]: .55, [ACT.stomp]: .7, [ACT.throw]: .7, [ACT.shoot]: .22, [ACT.reload]: 1.9, [ACT.climb]: 1.1, [ACT.hit]: .35, [ACT.punch]: .46, [ACT.muay]: .55, [ACT.drink]: 1.4, [ACT.wai]: 1.6, [ACT.wave]: 2.4, [ACT.point]: 2.4 };
+const DUR: Record<number, number> = { [ACT.swing]: .62, [ACT.swing2]: .85, [ACT.stab]: .5, [ACT.shove]: .55, [ACT.stomp]: .7, [ACT.throw]: .7, [ACT.shoot]: .22, [ACT.reload]: 1.9, [ACT.climb]: 1.1, [ACT.hit]: .35, [ACT.punch]: .46, [ACT.muay]: .55, [ACT.drink]: 1.4, [ACT.wai]: 1.6, [ACT.wave]: 2.4, [ACT.point]: 2.4, [ACT.puke]: 1.8, [ACT.cough]: .8 };
 export const actDur = (a: number): number => DUR[a] ?? 1;
 
 export class Sim implements State {
   w = new World(); seed = 0; id = 0; token = ''; opt: Options = DEFAULTS; on = false;
   os = new Map<number, ObjState>(); hour = 8; rain = 0; power = true; water = true; q: Quest = { parts: 0, eta: 0, done: false }; rate = 0; lit = new Set<number>();
   pubs = new Map<number, PubP>(); pls = new Map<number, RP>(); zeds = new Map<number, RZ>(); beasts = new Map<number, RA>(); vehs = new Map<number, RV>(); corpses = new Map<number, RC>(); items = new Map<number, GItem>(); fires = new Map<number, FireS>(); /** หน้าตาของศพผู้เล่นที่ลุกขึ้นมาเป็นซอมบี้ */ who = new Map<number, NonNullable<CorpseS['p']>>();
-  inv: Item[] = []; eq: Eq = { main: 0, head: 0, body: 0, bag: 0 }; xp = Object.fromEntries(SKILL_KEYS.map(k => [k, 0])) as Record<Skill, number>; me: MeS = { hp: 100, hu: 80, th: 80, re: 90, st: 100, pa: 0, pn: 0, si: 0, w: [] };
+  inv: Item[] = []; eq: Eq = { main: 0, head: 0, body: 0, bag: 0 }; xp = Object.fromEntries(SKILL_KEYS.map(k => [k, 0])) as Record<Skill, number>; me: MeS = { hp: 100, hu: 80, th: 80, re: 90, st: 100, pa: 0, pn: 0, si: 0, w: [], ...BODY0 };
   /** ตัวเรา (คำนวณเองทันที ไม่รอเซิร์ฟเวอร์) */
-  x = 0; z = 0; a = 0; vx = 0; vz = 0; ph = 0; fl = 0; dead = false; act = 0; actT = -9; actD = 1; cool = 0; stam = 100;
+  x = 0; z = 0; a = 0; vx = 0; vz = 0; ph = 0; fl = 0; dead = false; act = 0; actT = -9; actD = 1; cool = 0; stam = 100; /** ความนิ่งของมือตอนเล็ง */ steady = newSteady(); /** เซจนถึงเวลานี้เพราะเพิ่งโดนตี */ slowT = 0;
   private off = -Infinity; private jit = 40; private sent = { t: 0, x: 0, z: 0, a: 0, fl: 0 }; private carHit = 0; now = 0; job: { n: string; t: number; d: number } | null = null; ping = 0;
   constructor(public send: (d: string | Uint8Array) => void, private h: Handlers) {}
   cmd(m: C2S): void { this.send(JSON.stringify(m)); }
@@ -80,14 +82,14 @@ export class Sim implements State {
       case 'obj-': { const o = this.w.removeObj(m.id); this.os.delete(m.id); if (o) { this.h.crop(m.id); this.h.obj(o.x, o.z); } break; }
       case 'os': if (m.s) this.os.set(m.id, m.s); else this.os.delete(m.id); this.h.crop(m.id); break;
       case 'gi+': this.items.set(m.i.u, m.i); this.h.item(); break; case 'gi-': this.items.delete(m.u); this.h.item(); break;
-      case 'co+': this.corpse(m.c, false); break; case 'co-': this.corpses.delete(m.id); break;
+      case 'co+': this.corpse(m.c, false); break; case 'co-': this.corpses.delete(m.id); break; case 'cm': { const r = this.corpses.get(m.id); if (r) r.to = [m.x, m.z, m.a]; break; }
       case 'v': this.veh(m.v); break; case 'v-': this.vehs.delete(m.id); break;
       case 'env': this.hour = m.hour; this.rain = m.rain; this.power = m.power; this.water = m.water; this.rate = m.rate; break;
       case 'lit': if (m.on) this.lit.add(m.i); else this.lit.delete(m.i); break;
       case 'act': this.job = { n: m.n, t: this.now, d: m.d }; break; case 'act0': this.job = null; break;
       case 'fire+': this.fires.set(m.f.id, m.f); break; case 'fire-': this.fires.delete(m.id); break;
       case 'q': this.q = m.q; break; case 'dead': this.dead = true; this.job = null; break; case 'pong': this.ping = Math.round(performance.now() - m.t); break;
-      case 'fx': if (m.t === 'hurt' && m.p === this.id) this.cool = Math.max(this.cool, this.now + .12); if (m.t === 'shot') { const r = this.pls.get(m.p ?? 0); if (r) r.rec = 1; } break;
+      case 'fx': if (m.t === 'hurt' && m.p === this.id) { this.cool = Math.max(this.cool, this.now + .12); this.slowT = this.now + .55; } if (m.t === 'shot') { const r = this.pls.get(m.p ?? 0); if (r) r.rec = 1; } break;
     }
     this.h.msg(m);
   }
@@ -111,14 +113,15 @@ export class Sim implements State {
     this.now += dt; if (this.rate) this.hour += this.rate * dt; const t = this.server - 105 - clamp(this.jit * 1.6, 0, 160);
     for (const r of this.pls.values()) { r.at(t, dt); r.aim += ((r.s.fl & PF.aim ? 1 : 0) - r.aim) * Math.min(1, dt * 10); r.rec = Math.max(0, r.rec - dt * 5); r.ph += r.v * dt * TAU / (r.v > 3.2 ? 2.35 : r.s.fl & PF.sneak ? 1.05 : 1.5); }
     for (const r of this.zeds.values()) { r.at(t, dt); r.ph += r.v * dt * TAU / (r.v > 1.9 ? 2 : 1.15); r.flash = Math.max(0, r.flash - dt * 7); }
-    for (const r of this.beasts.values()) { r.at(t, dt); r.w = Math.max(0, r.w - dt * 5); }
+    for (const r of this.beasts.values()) { r.at(t, dt); r.w = Math.max(0, r.w - dt * 5); } stepSteady(this.steady, (this.fl & PF.aim) > 0, Math.hypot(this.vx, this.vz), this.lv('guns'), dt);
+    for (const r of this.corpses.values()) { const o = r.to; if (!o) continue; const c = r.c, k = 1 - Math.exp(-dt * 9), dx = o[0] - c.x, dz = o[1] - c.z; c.x += dx * k; c.z += dz * k; c.a += angDiff(c.a, o[2]) * k; r.keep.row = undefined; if (Math.abs(dx) + Math.abs(dz) < .01) r.to = undefined; }
     for (const v of this.vehs.values()) if (!(v === this.car && this.seat === 0)) { v.at(t, dt); if (v.seen < t - 1500) v.v = 0; }
   }
   /** เดินตามปุ่ม: mx,mz ทิศในโลก ความแรง 0–1 */
   walk(dt: number, mx: number, mz: number, o: { run: boolean; sneak: boolean; aim: boolean; face: number | null }): void {
     const ok = this.ghostOk() || (this.down && !this.dead); let m = Math.min(1, Math.hypot(mx, mz)), v = 0; if (!ok || this.car) { this.vx = this.vz = 0; return; }
-    const run = o.run && !o.sneak && !o.aim && this.me.st > 1 && this.stam > 1 && m > .5; if (this.act === ACT.climb && this.now - this.actT < this.actD) m = 0;
-    if (m > .08) { v = moveSpeed({ sneak: o.sneak, run, aim: o.aim, down: this.down }, this.me, this.load, this.cap, this.lv('fit')) * (run ? 1 : Math.max(.35, m)); const l = Math.hypot(mx, mz), x0 = this.x, z0 = this.z; let dx = mx / l * v * dt, dz = mz / l * v * dt; [dx, dz] = this.bump(dx, dz); [this.x, this.z] = this.w.move(this.x, this.z, dx, dz, PLAYER_R); for (const q of this.vehs.values()) { const c = carPush({ k: q.d.k, x: q.x, z: q.z, a: q.a }, this.x, this.z, PLAYER_R); if (c) [this.x, this.z] = this.w.move(this.x, this.z, c[0] - this.x, c[1] - this.z, PLAYER_R); } const f = 1 - Math.exp(-dt * 14); this.vx += ((this.x - x0) / dt - this.vx) * f; this.vz += ((this.z - z0) / dt - this.vz) * f; }
+    const run = o.run && !o.sneak && !o.aim && this.me.st > 1 && this.stam > 1 && m > .5 && !noRun(this.me), my = this.pls.get(this.id), hold = (this.now < this.slowT ? .55 : 1) * (my?.act === ACT.puke && this.now - my.actT < 1.8 ? .15 : 1); if (this.act === ACT.climb && this.now - this.actT < this.actD) m = 0;
+    if (m > .08) { v = moveSpeed({ sneak: o.sneak, run, aim: o.aim, down: this.down }, this.me, this.load, this.cap, this.lv('fit')) * (run ? 1 : Math.max(.35, m)) * hold; const l = Math.hypot(mx, mz), x0 = this.x, z0 = this.z; let dx = mx / l * v * dt, dz = mz / l * v * dt; [dx, dz] = this.bump(dx, dz); [this.x, this.z] = this.w.move(this.x, this.z, dx, dz, PLAYER_R); for (const q of this.vehs.values()) { const c = carPush({ k: q.d.k, x: q.x, z: q.z, a: q.a }, this.x, this.z, PLAYER_R); if (c) [this.x, this.z] = this.w.move(this.x, this.z, c[0] - this.x, c[1] - this.z, PLAYER_R); } const f = 1 - Math.exp(-dt * 14); this.vx += ((this.x - x0) / dt - this.vx) * f; this.vz += ((this.z - z0) / dt - this.vz) * f; }
     else { const k = Math.exp(-dt * 16); this.vx *= k; this.vz *= k; } const to = o.face ?? (m > .08 ? angTo(mx, mz) : this.a); this.a += angDiff(this.a, to) * (1 - Math.exp(-dt * (o.face !== null ? 24 : 13)));
     const s = Math.hypot(this.vx, this.vz); this.ph += s * dt * TAU / (s > 3.2 ? 2.35 : o.sneak ? 1.05 : 1.5) * (this.back() ? -1 : 1); this.stam = clamp(run && s > 3 ? Math.min(this.stam, this.me.st + 3) - dt * 8 : this.stam + dt * 9, 0, Math.min(100, this.me.st + 10)); this.fl = (o.aim ? PF.aim : 0) | (o.sneak ? PF.sneak : 0) | (run && s > 2.8 ? PF.run : 0); this.push();
   }
@@ -136,9 +139,9 @@ export class Sim implements State {
 
   /** ขับรถ: gas -1..1, steer -1..1 หรือ dir = ทิศที่อยากไป (จอยสติ๊กบนมือถือ) */
   drive(dt: number, gas: number, steer: number, o: { brake: boolean; horn: boolean }): number {
-    const v = this.car; if (!v || this.seat !== 0) return 0; const D = VEHS[v.d.k], s = v.s, on = (s.fl & VF.engine) > 0, top = D.top * (v.d.hp < D.hp * .25 ? .6 : 1); let sp = s.v; const w = this.w, fl = inMap(Math.floor(v.x), Math.floor(v.z)) ? w.floor[idx(Math.floor(v.x), Math.floor(v.z))] : 0, soft = fl === 8 ? .35 : fl === 0 || fl === 1 ? .72 : 1;
+    const v = this.car; if (!v || this.seat !== 0) return 0; const D = VEHS[v.d.k], s = v.s, on = (s.fl & VF.engine) > 0, flat = !!v.d.flat, top = D.top * (v.d.hp < D.hp * .25 ? .6 : 1) * (flat ? .5 : 1); let sp = s.v; const w = this.w, fl = inMap(Math.floor(v.x), Math.floor(v.z)) ? w.floor[idx(Math.floor(v.x), Math.floor(v.z))] : 0, soft = fl === 8 ? .35 : fl === 0 || fl === 1 ? .72 : 1;
     if (on && gas) { if (gas > 0) sp += (sp < 0 ? 12 : D.acc * (1 - Math.max(0, sp) / (top * soft))) * gas * dt; else sp += (sp > .3 ? -13 : -D.acc * .7 * (1 + sp / 5)) * -gas * dt; } const drag = (o.brake ? 16 : on && gas ? .25 : 2.2) + (Math.abs(sp) > top * soft ? 8 : 0); sp = Math.abs(sp) < drag * dt ? 0 : sp - Math.sign(sp) * drag * dt; sp = clamp(sp, -5, top);
-    s.steer += clamp(steer - s.steer, -4.5 * dt, 4.5 * dt); v.a += s.steer * D.turn * clamp(sp / 4.5, -1, 1) * (1 - .45 * Math.abs(sp) / D.top) * dt; let hit = 0; const nx = v.x + Math.sin(v.a) * sp * dt, nz = v.z + Math.cos(v.a) * sp * dt, r = Math.min(D.hw, .8), L = D.hl - r * .8; let px = 0, pz = 0;
+    s.steer += clamp(steer - s.steer, -4.5 * dt, 4.5 * dt); v.a += (s.steer * D.turn * (flat ? .75 : 1) * clamp(sp / 4.5, -1, 1) * (1 - .45 * Math.abs(sp) / D.top) + (flat ? sp * .018 : 0)) * dt; let hit = 0; const nx = v.x + Math.sin(v.a) * sp * dt, nz = v.z + Math.cos(v.a) * sp * dt, r = Math.min(D.hw, .8), L = D.hl - r * .8; let px = 0, pz = 0;
     for (const o2 of L > .5 ? [L, 0, -L] : [0]) { const cx = nx + Math.sin(v.a) * o2, cz = nz + Math.cos(v.a) * o2, [qx, qz] = w.move(cx, cz, 0, 0, r); if (Math.hypot(qx - cx, qz - cz) > .012) { px += qx - cx; pz += qz - cz; hit = 1; } } for (const q of this.vehs.values()) if (q !== v) { const d = Math.hypot(q.x - nx, q.z - nz), R = (D.hl + VEHS[q.d.k].hl) * .62; if (d < R && d > .01) { px += (nx - q.x) / d * (R - d); pz += (nz - q.z) / d * (R - d); hit = 1; } }
     if (hit) { const l = Math.hypot(px, pz) || 1, into = -(Math.sin(v.a) * px + Math.cos(v.a) * pz) / l * Math.sign(sp || 1), imp = Math.abs(sp) * Math.max(0, into); if (imp > 3 && this.now > this.carHit) { this.carHit = this.now + .4; this.cmd({ k: 'crash', v: +imp.toFixed(1) }); } else hit = 0; sp *= 1 - Math.max(0, into) * .9; const m = Math.min(1, .5 / l); px *= l > .5 ? m : 1; pz *= l > .5 ? m : 1; }
     if (!hit || w.ray(v.x, v.z, nx + px, nz + pz, edgeSolid) < 0) { v.x = nx + px; v.z = nz + pz; } s.v = sp; v.v = Math.abs(sp); v.roll += (-s.steer * sp * .006 - v.roll) * Math.min(1, dt * 6); s.x = v.x; s.z = v.z; s.a = v.a; s.fl = (s.fl & (VF.engine | VF.lights)) | (o.horn ? VF.horn : 0) | (o.brake || (gas < 0 && sp > 0) ? VF.brake : 0); this.x = v.x; this.z = v.z; this.a = v.a;

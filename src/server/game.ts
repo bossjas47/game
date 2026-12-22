@@ -4,6 +4,8 @@ import { OBJS, OT, VEHS, type VehDef } from '../shared/defs';
 import { generate } from '../shared/gen';
 import { capOf, fresh, moveSpeed, put, totalW } from '../shared/inv';
 import { LOOT, T, def, type Item } from '../shared/items';
+import { newSteady, stepSteady } from '../shared/aim';
+import { BODY0, needOf, stamCap } from '../shared/body';
 import { DEFAULTS, PF, VF, decodeUp, encodeSnap, type C2S, type FireS, type GItem, type Options, type PubP, type S2C, type SnapA, type SnapP, type SnapV, type SnapZ, type VehS } from '../shared/net';
 import { CROPS, PROFS, SKILLS, SKILL_KEYS, levelOf, type Skill } from '../shared/recipes';
 import { Rng, hash, hash01 } from '../shared/rng';
@@ -12,7 +14,8 @@ import { edgeSolid, idx, inMap, type Obj, type World } from '../shared/world';
 import { ZKINDS, ZS, ZT } from '../shared/zombies';
 import { act } from './acts';
 import { Beasts } from './beasts';
-import { fight, fires, hurt, survive } from './fight';
+import { dragStep, letGo, survive } from './body';
+import { fight, fires, hurt } from './fight';
 import type { Beast, Conn, Corpse, Pl, Veh, Zed } from './types';
 import { Zeds } from './zeds';
 import { cars, drive } from './cars';
@@ -33,7 +36,7 @@ export class Game {
   /** ความเปลี่ยนแปลงจากแผนที่ต้นฉบับ */
   edges = new Map<number, [number, number]>(); added = new Map<number, Obj>(); gone = new Set<number>(); edgeHp = new Map<number, number>(); lit = new Set<number>();
   questAt = new Map<number, string>(); live: Pl[] = []; private tg: Pl[] = []; private later: { t: number; f: () => void }[] = [];
-  nid = 100000; uid = 1; fid = 1; private envT = 0; private hourN = 0; private rainTo = 0; private slow = 0; private waveT = 0; private leaveT = 0; heliLanded = false; dirty = false;
+  nid = 100000; uid = 1; fid = 1; private envT = 0; private hourN = 0; private rainTo = 0; private slow = 0; private waveT = 0; private leaveT = 0; heliLanded = false; dirty = false; /** ฟ้าร้องกลบเสียงถึงเวลานี้ */ boom = 0; private bolt = 0;
 
   constructor(code: string, seed: number, save?: string) { this.code = code; if (!save || !this.load(save)) this.reset(seed); }
 
@@ -42,7 +45,7 @@ export class Game {
     this.seed = seed >>> 0 || 1; this.opt = { ...opt }; this.time = 0; this.hourN = START_HOUR; this.rainTo = 0; this.heliLanded = false; this.waveT = this.leaveT = 0; this.nid = 100000; this.uid = 1;
     for (const m of [this.pls, this.who, this.vehs, this.corpses, this.items, this.fires, this.conts, this.edges, this.added, this.edgeHp, this.questAt]) m.clear(); this.gone.clear(); this.lit.clear(); this.later = []; this.live = this.tg = [];
     this.world(); const r = new Rng(hash(this.seed ^ 0x51ed));
-    this.w.vehs.forEach((v, i) => { const d = VEHS[v.k], id = i + 1; this.vehs.set(id, { id, k: v.k, c: v.c, x: v.x, z: v.z, a: v.a, hp: Math.round(d.hp * r.range(.45, 1)), fuel: r.range(.08, .5) * d.tank, key: r.chance(.5), seats: d.seats.map(() => 0), fl: 0, v: 0, steer: 0, budget: 0, noise: 0, smoke: 0 }); });
+    this.w.vehs.forEach((v, i) => { const d = VEHS[v.k], id = i + 1; this.vehs.set(id, { id, k: v.k, c: v.c, x: v.x, z: v.z, a: v.a, hp: Math.round(d.hp * r.range(.45, 1)), fuel: r.range(.08, .5) * d.tank, key: r.chance(.5), seats: d.seats.map(() => 0), fl: 0, bat: Math.round(r.chance(.3) ? r.range(0, 11) : r.range(30, 100)), flat: r.chance(.14), v: 0, steer: 0, budget: 0, noise: 0, smoke: 0 }); });
     this.w.lamps.forEach((l, i) => { if (l.kind === 'room' && r.chance(.3)) this.lit.add(i); });
     this.plan = { powerOff: r.range(2 * 24 + 10, 5 * 24 + 20), waterOff: r.range(3 * 24 + 8, 7 * 24), rainAt: START_HOUR + r.range(9, 26), rainTo: 0, horde: 24 + r.range(20, 22), ghost: 24 + r.range(21, 24), heli: 24 + r.range(11, 15), wander: START_HOUR + 5, supply: 2 * 24 + r.range(9, 15) };
     this.hideParts(r); this.zeds = new Zeds(this); this.beasts = new Beasts(this); this.zeds.populate(this.zeds.want); this.beasts.populate(); this.dirty = true;
@@ -83,7 +86,7 @@ export class Game {
   private room(again = false): S2C { return { k: 'room', code: this.code, day: this.day, opt: this.opt, ps: [...this.pls.values()].map(p => this.pub(p)), max: MAX_PLAYERS, fresh: this.pls.size === 0 && this.time < 1, seed: this.seed, hour: +this.s.hour.toFixed(2), ...(again ? { again } : {}) }; }
   connect(c: Conn): void { this.conns.add(c); c.send(JSON.stringify([this.room()])); }
   disconnect(c: Conn): void {
-    this.conns.delete(c); const p = this.who.get(c); this.who.delete(c); if (!p || p.conn !== c) return; this.wake(p); p.conn = null; p.job = null; p.cont = ''; if (p.veh) this.exitVeh(p); this.refresh(); this.all({ k: 'p', p: this.pub(p) }); this.say(`${p.name} ออกจากเกม`, 'dim'); this.dirty = true;
+    this.conns.delete(c); const p = this.who.get(c); this.who.delete(c); if (!p || p.conn !== c) return; this.wake(p); letGo(this, p); p.conn = null; p.job = null; p.cont = ''; if (p.veh) this.exitVeh(p); this.refresh(); this.all({ k: 'p', p: this.pub(p) }); this.say(`${p.name} ออกจากเกม`, 'dim'); this.dirty = true;
   }
   private join(c: Conn, m: C2S): void {
     if (this.who.has(c)) return; const err = (t: string): void => c.send(JSON.stringify([{ k: 'err', m: t }])); const tok = text(m.token, 40); let p = tok ? [...this.pls.values()].find(q => q.token === tok) : undefined;
@@ -100,7 +103,7 @@ export class Game {
   private token(): string { let s = ''; for (let i = 0; i < 24; i++) s += 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(R() * 32)]; return s; }
   private make(id: number, name: string, prof: number, look: Pl['look']): Pl {
     const xp = Object.fromEntries(SKILL_KEYS.map(k => [k, 0])) as Record<Skill, number>, P = PROFS[prof]; for (const k in P.skills) { const l = P.skills[k as Skill]!; xp[k as Skill] = 60 * l * l + 40 * l; }
-    const p: Pl = { id, token: this.token(), name, prof, look, conn: null, x: 0, z: 0, a: 0, fl: 0, anim: 0, animEnd: 0, animN: 0, s: { hp: 100, hu: 78, th: 72, re: 88, st: 100, pa: 0, pn: 0, si: 0, w: [] }, inv: [], eq: { main: 0, head: 0, body: 0, bag: 0 }, xp, kills: 0, dead: false, down: 0, sleep: false, bed: 1, veh: 0, seat: 0, home: null, cont: '', job: null, budget: 6, cool: 0, infected: false, born: this.s.hour, buff: {}, out: [], dInv: true, mv: 0, run: false, prot: 0, light: false, downBy: '', msgs: 0, meKey: '', talk: 0, saved: false, dPub: false, ghostT: 0, back: null };
+    const p: Pl = { id, token: this.token(), name, prof, look, conn: null, x: 0, z: 0, a: 0, fl: 0, anim: 0, animEnd: 0, animN: 0, s: { hp: 100, hu: 78, th: 72, re: 88, st: 100, pa: 0, pn: 0, si: 0, w: [], ...BODY0 }, inv: [], eq: { main: 0, head: 0, body: 0, bag: 0 }, xp, kills: 0, dead: false, down: 0, sleep: false, bed: 1, veh: 0, seat: 0, home: null, cont: '', job: null, budget: 6, cool: 0, infected: false, born: this.s.hour, buff: {}, out: [], dInv: true, mv: 0, run: false, prot: 0, light: false, downBy: '', msgs: 0, meKey: '', talk: 0, saved: false, dPub: false, ghostT: 0, back: null, ...body0() };
     this.starter(p); return p;
   }
   starter(p: Pl): void {
@@ -118,8 +121,8 @@ export class Game {
     [p.x, p.z] = this.w.move(at[0], at[1], 0, 0, .27);
   }
   private hello(p: Pl): void {
-    const veh = (v: Veh): VehS => ({ id: v.id, k: v.k, c: v.c, x: v.x, z: v.z, a: v.a, hp: v.hp, fuel: v.fuel, key: v.key, seats: v.seats, fl: v.fl }), s = this.s;
-    this.to(p, { k: 'hi', id: p.id, token: p.token, seed: this.seed, opt: this.opt, hour: s.hour, edges: [...this.edges].map(([e, q]) => [e, q[0], q[1]]), add: [...this.added.values()].map(o => [o.id, o.t, o.x, o.z, o.r, o.v]), del: [...this.gone], os: [...s.os], items: [...this.items.values()], corpses: [...this.corpses.values()], vehs: [...this.vehs.values()].map(veh), ps: [...this.pls.values()].map(q => this.pub(q)), q: s.q, power: s.power, water: s.water, rain: s.rain, lit: [...this.lit], x: p.x, z: p.z, time: Math.round(this.time * 1000), fires: [...this.fires.values()] });
+    const s = this.s;
+    this.to(p, { k: 'hi', id: p.id, token: p.token, seed: this.seed, opt: this.opt, hour: s.hour, edges: [...this.edges].map(([e, q]) => [e, q[0], q[1]]), add: [...this.added.values()].map(o => [o.id, o.t, o.x, o.z, o.r, o.v]), del: [...this.gone], os: [...s.os], items: [...this.items.values()], corpses: [...this.corpses.values()], vehs: [...this.vehs.values()].map(vehS), ps: [...this.pls.values()].map(q => this.pub(q)), q: s.q, power: s.power, water: s.water, rain: s.rain, lit: [...this.lit], x: p.x, z: p.z, time: Math.round(this.time * 1000), fires: [...this.fires.values()] });
     this.envMsg(p); if (p.dead) this.to(p, { k: 'dead', why: p.downBy, day: this.day, kills: p.kills });
   }
   respawn(p: Pl, m: C2S): void {
@@ -146,7 +149,7 @@ export class Game {
   addObj(t: number, x: number, z: number, r: number, v = Math.floor(R() * 256)): Obj { const o: Obj = { id: this.nid++, t, x, z, r, v }; this.w.addObj(o); this.added.set(o.id, o); this.all({ k: 'obj+', o: [o.id, t, x, z, r, v] }); return o; }
   delObj(id: number, brk = false): void { const o = this.w.removeObj(id); if (!o) return; if (this.added.has(id)) this.added.delete(id); else this.gone.add(id); if (this.s.os.delete(id)) this.all({ k: 'os', id, s: null }); this.spill('o' + id, ...this.w.objCenter(o)); this.all({ k: 'obj-', id, ...(brk ? { brk } : {}) }); }
   setOs(id: number, s: ObjState): void { this.s.os.set(id, s); this.all({ k: 'os', id, s }); }
-  spill(key: string, x: number, z: number): void { const c = this.conts.get(key); this.conts.delete(key); for (const p of this.pls.values()) if (p.cont === key) { p.cont = ''; this.to(p, { k: 'cont', c: key, n: '', cap: 0, items: null }); } if (c) for (const i of c.slice(0, 14)) this.dropItem(i, x, z); }
+  spill(key: string, x: number, z: number, keep = true): void { const c = this.conts.get(key); this.conts.delete(key); for (const p of this.pls.values()) if (p.cont === key) { p.cont = ''; this.to(p, { k: 'cont', c: key, n: '', cap: 0, items: null }); } if (c && keep) for (const i of c.slice(0, 14)) this.dropItem(i, x, z); }
   /** ทุบประตู หน้าต่าง กำแพงไม้ */
   hitEdge(e: number, dmg: number, x: number, z: number): void {
     const k = this.w.getK(e), s = this.w.getS(e), base = EDGE_HP[k]; if (!base || !edgeSolid(k, s)) return; const pl = planksOf(s), [mx, mz] = this.w.edgeMid(e); let hp = (this.edgeHp.get(e) ?? (pl ? 90 : base)) - dmg; this.fx(k === E.shutter || k === E.gate ? 'bashm' : 'bash', mx, mz); this.zeds.noise(mx, mz, 9); this.beasts.watch(mx, mz);
@@ -166,7 +169,7 @@ export class Game {
     for (const id of a) { const o = this.w.objs.get(id)!, t = o.t; if (t === SPIKES) { z.acc += dt; if (z.acc > .5) { z.acc = 0; this.fx('spike', z.x, z.z); this.objHp(o, 14); if (this.zeds.damage(z, 26, null, { kd: .15 })) return; } return; } if (t === CANS && z.cd < -3) { z.cd = 0; this.fx('cans', z.x, z.z, { r: 40 }); this.objHp(o, 5); this.zeds.noise(z.x, z.z, 10); return; } }
   }
   zedDead(z: Zed, by: Pl | null, how: string): void {
-    const c: Corpse = { id: z.id, x: +z.x.toFixed(2), z: +z.z.toFixed(2), a: z.a, kind: z.kind, seed: z.id, t: Math.round(this.time * 1000), ...(z.who ? { p: z.who } : {}) }; this.corpses.set(z.id, c); if (z.loot) this.conts.set('c' + z.id, z.loot); this.all({ k: 'co+', c }); this.fx(how === 'gun' ? 'dieg' : 'die', z.x, z.z);
+    const c: Corpse = { id: z.id, x: +z.x.toFixed(2), z: +z.z.toFixed(2), a: z.a, kind: z.kind, seed: z.id, t: Math.round(this.time * 1000), h: +this.s.hour.toFixed(2), ...(z.who ? { p: z.who } : {}) }; this.corpses.set(z.id, c); if (z.loot) this.conts.set('c' + z.id, z.loot); this.all({ k: 'co+', c }); this.fx(how === 'gun' ? 'dieg' : 'die', z.x, z.z);
     if (by) { by.kills++; by.dPub = true; this.to(by, { k: 'mk', b: 2 }); } if (this.corpses.size > 90) for (const q of this.corpses.values()) if (!q.p) { this.corpses.delete(q.id); this.conts.delete('c' + q.id); this.all({ k: 'co-', id: q.id }); break; }
   }
 
@@ -180,7 +183,7 @@ export class Game {
     const L = LOOT[table], out: Item[] = []; if (!L || r.chance(clamp(L.none / this.opt.loot, 0, .9))) return out; const n = Math.round(r.int(L.rolls[0], L.rolls[1]) * (.75 + this.opt.loot * .25)), tot = L.t.reduce((a, b) => a + b[1], 0), cold = table === 'fridge' || table === 'cooler';
     for (let i = 0; i < n; i++) {
       let s = r.next() * tot, e = L.t[0]; for (const q of L.t) if ((s -= q[1]) < 0) { e = q; break; } const d = def(T(e[0])), it = this.item(e[0], r.int(e[2] ?? 1, e[3] ?? e[2] ?? 1));
-      if (d.spoil) it.f = cold ? Math.min(this.s.hour, this.s.power ? this.s.hour : this.plan.powerOff) - r.range(0, d.spoil * .3) : START_HOUR - r.range(0, d.spoil * .35); if (d.gun) it.c = r.int(0, d.gun.mag); else if (it.c !== undefined && it.c > 1) it.c = Math.max(1, Math.round(it.c * (d.id === 'water' ? 1 : r.range(.35, 1)))); put(out, it);
+      if (d.spoil) it.f = cold ? Math.min(this.s.hour, this.s.power ? this.s.hour : this.plan.powerOff) - r.range(0, d.spoil * .3) : START_HOUR - r.range(0, d.spoil * .35); if (d.gun) { it.c = r.int(0, d.gun.mag); if (d.gun.noise > 12) it.d = +r.range(.05, .55).toFixed(2); } else if (it.c !== undefined && it.c > 1) it.c = Math.max(1, Math.round(it.c * (d.id === 'water' ? 1 : r.range(.35, 1)))); put(out, it);
     }
     return out;
   }
@@ -195,7 +198,7 @@ export class Game {
   vd(v: Veh): VehDef { return VEHS[v.k]; }
   /** ระยะจากจุดถึงตัวถังรถ */
   vehDist(v: Veh, x: number, z: number): number { const d = VEHS[v.k], dx = x - v.x, dz = z - v.z, s = Math.sin(v.a), c = Math.cos(v.a), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.hypot(Math.max(0, Math.abs(lx) - d.hw), Math.max(0, Math.abs(lz) - d.hl)); }
-  vehMsg(v: Veh): void { this.all({ k: 'v', v: { id: v.id, k: v.k, c: v.c, x: +v.x.toFixed(2), z: +v.z.toFixed(2), a: v.a, hp: Math.round(v.hp), fuel: +v.fuel.toFixed(2), key: v.key, seats: v.seats, fl: v.fl } }); }
+  vehMsg(v: Veh): void { this.all({ k: 'v', v: vehS(v) }); }
   hurtVeh(v: Veh, dmg: number): void { const was = v.hp; v.hp = Math.max(0, v.hp - dmg); if (v.hp <= 0 && was > 0) { v.fl &= ~VF.engine; this.fx('boom', v.x, v.z, { r: 90 }); this.fire(v.x, v.z, 2.2, 16); this.noise(v.x, v.z, 40); for (const q of v.seats) { const p = this.pls.get(q); if (p) { this.exitVeh(p); hurt(this, p, 18, 'burn', 'รถระเบิด', v.x, v.z); } } } if (Math.floor(was / 40) !== Math.floor(v.hp / 40)) this.vehMsg(v); }
   exitVeh(p: Pl): void {
     const v = this.vehs.get(p.veh); p.veh = 0; if (!v) return; const d = VEHS[v.k], st = d.seats[p.seat] ?? d.seats[0]; v.seats[p.seat] = 0; if (p.seat === 0) { v.fl &= ~(VF.engine | VF.horn); v.v = 0; } const side = st[0] >= 0 ? 1 : -1;
@@ -246,12 +249,12 @@ export class Game {
   }
   private envMsg(p: Pl): void { const s = this.s; this.to(p, { k: 'env', hour: +s.hour.toFixed(4), rain: +s.rain.toFixed(2), power: s.power, water: s.water, rate: this.live.length ? this.rate : 0, time: Math.round(this.time * 1000) }); }
   private stepPl(p: Pl, dt: number): void {
-    const s = p.s, v = p.mv / dt; p.run = (p.fl & PF.run) > 0 && !p.veh; const max = Math.max(1.2, moveSpeed({ sneak: false, run: true, aim: false, down: p.down > 0 }, s, 0, 1, this.lv(p, 'fit'))) * 1.25; p.budget = Math.min(p.budget + max * dt, max * 1.6);
+    const s = p.s, v = p.mv / dt; p.run = (p.fl & PF.run) > 0 && !p.veh; p.spd += (Math.min(9, v) - p.spd) * .2; stepSteady(p.gunS, (p.fl & PF.aim) > 0, v, this.lv(p, 'guns'), dt); if (p.drag) dragStep(this, p); const max = Math.max(1.2, moveSpeed({ sneak: false, run: true, aim: false, down: p.down > 0 }, s, 0, 1, this.lv(p, 'fit'))) * 1.25; p.budget = Math.min(p.budget + max * dt, max * 1.6);
     if (p.anim && this.time > p.animEnd) p.anim = 0; if (p.job && this.time >= p.job.end) { const j = p.job; p.job = null; this.to(p, { k: 'act0', ok: true }); j.done(); }
     // แรง
-    const load = totalW(p.inv, p.eq) / this.cap(p), fit = this.lv(p, 'fit'); if (p.run && v > .5) { s.st = Math.max(0, s.st - 7 * dt * (load > 1 ? 1.5 : 1) * (1 - fit * .06)); if (R() < dt * .5) this.xp(p, 'fit', 1); if (s.st <= 0) p.run = false; } else s.st = Math.min(100 - Math.max(0, 25 - s.re) * 1.6, s.st + (v > .3 ? 5 : 9) * dt * (1 + fit * .05) * (s.hu < 15 || s.th < 15 ? .5 : 1) * (p.buff.energy > this.s.hour ? 1.6 : 1));
+    const load = totalW(p.inv, p.eq) / this.cap(p), fit = this.lv(p, 'fit'); if (p.run && v > .5) { s.st = Math.max(0, s.st - 7 * dt * (load > 1 ? 1.5 : 1) * (1 - fit * .06)); if (R() < dt * .5) this.xp(p, 'fit', 1); if (s.st <= 0) p.run = false; } else s.st = Math.min(Math.max(s.st - 6 * dt, stamCap(s)), s.st + (v > .3 ? 5 : 9) * dt * (1 + fit * .05) * (s.hu < 15 || s.th < 15 ? .5 : 1) * (s.bt >= 38 ? .6 : 1) * (s.co >= 35 ? .75 : 1) * (s.po > 30 ? .7 : 1) * (s.bl < 75 ? .75 : 1) * (p.buff.energy > this.s.hour ? 1.6 : 1)); if (p.drag && v > .4) s.st = Math.max(0, s.st - 6 * dt);
     // เสียงฝีเท้า
-    p.ghostT -= dt; if (v > .3 && p.ghostT <= 0) { p.ghostT = .7; const sn = (p.fl & PF.sneak) > 0; this.zeds.noise(p.x, p.z, sn ? 1 : p.run ? 9 : 3.6); if (sn && this.zeds.list.some(z => (z.x - p.x) ** 2 + (z.z - p.z) ** 2 < 120 && z.tgt !== p.id)) this.xp(p, 'sneak', 1); } p.mv = 0;
+    p.ghostT -= dt; if (v > .3 && p.ghostT <= 0) { p.ghostT = .7; const sn = (p.fl & PF.sneak) > 0; this.zeds.noise(p.x, p.z, (sn ? 1 : p.run ? 9 : 3.6) * (STEP[this.w.floor[idx(Math.floor(p.x), Math.floor(p.z))]] ?? 1) * (load > 1 ? 1.2 : 1) * (p.drag ? 1.3 : 1)); if (sn && this.zeds.list.some(z => (z.x - p.x) ** 2 + (z.z - p.z) ** 2 < 120 && z.tgt !== p.id)) this.xp(p, 'sneak', 1); } p.mv = 0;
     if (p.sleep) { s.re = Math.min(100, s.re + 12.5 * p.bed * this.rate * dt); if (s.re >= 100 && (this.hod > 5.5 && this.hod < 18)) { this.wake(p); this.tell(p, 'ตื่นนอนแล้ว สดชื่นขึ้นมาก', 'good'); } }
     if (p.light) { const l = this.lamp(p); if (!l) { p.light = false; this.tell(p, 'ไฟดับแล้ว', 'warn'); p.meKey = ''; } else if (this.tickN % 40 === 0) { const d = def(l.t); l.c = Math.max(0, (l.c ?? 0) - (d.id === 'torch' ? .55 : .16)); if (Math.floor(l.c) % 5 === 0) p.dInv = true; if (l.c <= 0 && d.id === 'torch') { p.inv.splice(p.inv.indexOf(l), 1); if (p.eq.main === l.u) p.eq.main = 0; p.dInv = p.dPub = true; } } }
   }
@@ -266,6 +269,8 @@ export class Game {
       if (o.gen?.on) { o.gen.f = Math.max(0, o.gen.f - .8); ch = true; if (!o.gen.f) { o.gen.on = false; this.fx('genoff', b.x, b.z); } }
       if (ch) this.setOs(id, o);
     }
+    // ผ้าขาวม้าผึ่งไว้ก็แห้งใช้ใหม่ได้
+    for (const p of this.pls.values()) if (p.s.wt < 50) for (const i of p.inv) if (i.t === TOWEL && (i.c ?? 0) < 4) { i.c = (i.c ?? 0) + 1; p.dInv = true; }
     if (s.rain > .2) for (const o of this.w.objs.values()) { const d = OBJS[o.t]; if (d.jar && !this.w.bld[idx(o.x, o.z)]) { const st = s.os.get(o.id), j = jarOf(s, o); if (j < d.jar) { const n = { ...st, jar: Math.min(d.jar, j + s.rain * 14) }; s.os.set(o.id, n); this.all({ k: 'os', id: o.id, s: n }); } } }
     // ตู้เย็นที่มีไฟช่วยถนอมอาหาร
     for (const [k, c] of this.conts) if (k[0] === 'o' && c.length) { const o = this.w.objs.get(+k.slice(1)); if (o && (OBJS[o.t].id === 'fridge' || OBJS[o.t].id === 'cooler') && powered(s, o.x, o.z)) for (const i of c) if (i.f !== undefined && i.f >= 0) i.f++; }
@@ -277,6 +282,7 @@ export class Game {
     if (s.power && h > P.powerOff) { s.power = false; this.envT = 0; this.big('ไฟฟ้าดับทั้งเมือง', 'ตู้เย็นหยุดทำงาน ต้องพึ่งเครื่องปั่นไฟแล้ว', 'bad'); this.fx('powerdown', pick().x, pick().z, { r: 400 }); }
     if (s.water && h > P.waterOff) { s.water = false; this.envT = 0; this.big('น้ำประปาไม่ไหลแล้ว', 'ใช้น้ำฝนในโอ่ง หรือน้ำคลองต้มสุก', 'bad'); }
     if (h > P.rainAt) { if (this.rainTo > 0) { this.rainTo = 0; P.rainAt = h + rnd(10, 34); } else { this.rainTo = rnd(.35, 1); P.rainAt = h + rnd(2, 7); if (this.rainTo > .5) this.say('เมฆดำมาแล้ว ฝนกำลังจะตก', 'info'); } this.envT = 0; }
+    if (s.rain > .55 && this.time > this.bolt && R() < dt * .05) { const d = rnd(.5, 2.6); this.bolt = this.time + 9; this.after(d, () => { this.boom = this.time + 2.4; }); this.fx('thunder', pick().x, pick().z, { b: +d.toFixed(2), r: 999 }); }
     if (h > P.wander) { P.wander = h + 1.5; const lack = this.zeds.want * Math.min(1.5, 1 + .06 * this.day) - this.zeds.list.length; if (lack > 0) this.zeds.spawnFar(Math.min(14, Math.ceil(lack * .25))); if (R() < .5) { const p = pick(), a = rnd(0, 6.28); this.zeds.noise(p.x + Math.sin(a) * 25, p.z + Math.cos(a) * 25, 60); } }
     if (h > P.horde) { P.horde += R() < .5 ? 24 : 48; const p = pick(), k = Math.round((8 + 4 * n + 3 * this.day) * [.6, 1, 1.35][this.opt.diff]), a = rnd(0, 6.28), g = this.zeds.spawnFar(k, p.x + Math.sin(a) * 12, p.z + Math.cos(a) * 12, 46, 60); for (const z of g) this.zeds.horde.add(z.id); this.big('ฝูงซอมบี้กำลังมา', 'ปิดประตู ดับไฟ หรือเตรียมสู้', 'bad'); this.fx('horde', p.x + Math.sin(a) * 40, p.z + Math.cos(a) * 40, { r: 400 }); }
     if (h > P.ghost) { P.ghost = (Math.floor(h / 24) + 1) * 24 + rnd(20.5, 24); if (this.isNight && R() < .62 && this.day >= 2) { const p = pick(), kind = R() < .66 ? ZS.krasue : ZS.pret, a = rnd(0, 6.28), d = rnd(26, 36), x = clamp(p.x + Math.sin(a) * d, 8, MAP - 8), z = clamp(p.z + Math.cos(a) * d, 8, MAP - 8); if (!this.w.indoor(x, z)) { this.zeds.add(kind, x, z, { st: ZT.walk, wx: p.x, wz: p.z }); this.fx('howl', x, z, { r: 120 }); this.say('หมาหอนรับกันทั้งซอย… มีบางอย่างออกมา', 'ghost'); } } }
@@ -302,7 +308,7 @@ export class Game {
 
   // ───────── ส่งสถานะ ─────────
   private snaps(): void {
-    const ps: SnapP[] = []; for (const p of this.live) { let fl = p.fl; if (p.light) fl |= PF.light; if (p.down > 0) fl |= PF.down; if (p.sleep) fl |= PF.sleep; if (this.time < p.talk + 3 && p.talk > 0) fl |= PF.chat; ps.push({ id: p.id, x: p.x, z: p.z, a: p.a, fl, held: p.inv.find(i => i.u === p.eq.main)?.t ?? 0, act: p.anim | (p.animN << 6), hp: clamp(p.s.hp, 0, 255), veh: p.veh, seat: p.seat }); }
+    const ps: SnapP[] = []; for (const p of this.live) { let fl = p.fl; if (p.light) fl |= PF.light; if (p.down > 0) fl |= PF.down; if (p.sleep) fl |= PF.sleep; if (this.time < p.talk + 3 && p.talk > 0) fl |= PF.chat; ps.push({ id: p.id, x: p.x, z: p.z, a: p.a, fl, held: p.inv.find(i => i.u === p.eq.main)?.t ?? 0, act: p.anim | (p.animN << 6), hp: clamp(p.s.hp, 0, 255), veh: p.veh, seat: p.seat, ail: (p.s.w.some(w => ['bandage', 'stitch', 'splint'].includes(needOf(w))) ? 1 : 0) | (p.drag ? 2 : 0) | (p.s.bt < 35.9 || p.s.co >= 35 || p.s.po > 45 || p.s.bl < 65 ? 4 : 0) | (p.s.w.some(w => w.p >= 5 && w.k > 1 && w.h < .7) ? 8 : 0) }); }
     for (const p of this.pls.values()) {
       if (!p.conn) continue; const eye = p.dead ? this.live.find(q => q.id === p.watch) ?? this.live[0] ?? p : p, X = eye.x, Z = eye.z, R2 = VIEW_R * VIEW_R, vs: SnapV[] = [], as: SnapA[] = []; let zs: SnapZ[] = []; for (const v of this.vehs.values()) if (v.seats[0] || Math.abs(v.v) > .05 || (v.x - X) ** 2 + (v.z - Z) ** 2 < 900) if ((v.x - X) ** 2 + (v.z - Z) ** 2 < 14400) vs.push(v);
       const far: [number, Zed][] = []; for (const z of this.zeds.list) { const d = (z.x - X) ** 2 + (z.z - Z) ** 2; if (d < R2) far.push([d, z]); } if (far.length > 110) { far.sort((a, b) => a[0] - b[0]); far.length = 110; } zs = far.map(([, z]) => ({ id: z.id, x: z.x, z: z.z, a: z.a, st: z.st, kind: z.kind, blood: z.blood, fire: z.fire > 0 }));
@@ -312,7 +318,7 @@ export class Game {
   private flush(): void {
     for (const p of this.pls.values()) {
       if (p.dPub) { p.dPub = false; this.all({ k: 'p', p: this.pub(p) }); } if (!p.conn) continue; if (p.dInv) { p.dInv = false; this.fixEq(p); p.out.push({ k: 'inv', inv: p.inv, eq: p.eq, xp: p.xp }); }
-      if (this.tickN % 5 === p.id % 5 || !p.meKey) { const s = p.s, r = Math.round, b = Object.keys(p.buff).filter(k => p.buff[k] > this.s.hour), m = { hp: r(s.hp), hu: r(s.hu), th: r(s.th), re: r(s.re), st: r(s.st), pa: r(s.pa), pn: r(s.pn), si: r(s.si), w: s.w.map(w => ({ ...w, h: +w.h.toFixed(2), i: +w.i.toFixed(1) })), ...(b.length ? { buff: b } : {}), ...(p.down > 0 ? { dn: r(p.down) } : {}), ...(p.sleep ? { sl: true } : {}), ...(p.light ? { lt: true } : {}) }, k = JSON.stringify(m); if (k !== p.meKey) { p.meKey = k; p.out.push({ k: 'me', s: m }); } }
+      if (this.tickN % 5 === p.id % 5 || !p.meKey) { const s = p.s, r = Math.round, b = Object.keys(p.buff).filter(k => p.buff[k] > this.s.hour), m = { hp: r(s.hp), hu: r(s.hu), th: r(s.th), re: r(s.re), st: r(s.st), pa: r(s.pa), pn: r(s.pn), si: r(s.si), w: s.w.map(w => ({ ...w, h: +w.h.toFixed(2), i: +w.i.toFixed(1), ...(w.d === undefined ? {} : { d: +w.d.toFixed(1) }) })), bl: r(s.bl), wt: r(s.wt), bt: +s.bt.toFixed(1), co: r(s.co), po: r(s.po), ...(s.dg ? { dg: true } : {}), ...(b.length ? { buff: b } : {}), ...(p.down > 0 ? { dn: r(p.down) } : {}), ...(p.sleep ? { sl: true } : {}), ...(p.light ? { lt: true } : {}) }, k = JSON.stringify(m); if (k !== p.meKey) { p.meKey = k; p.out.push({ k: 'me', s: m }); } }
       if (p.out.length) { p.conn.send(JSON.stringify(p.out)); p.out = []; }
     }
   }
@@ -323,18 +329,22 @@ export class Game {
   save(): string {
     const s = this.s; return JSON.stringify({
       ver: 1, seed: this.seed, opt: this.opt, time: this.time, hour: s.hour, rain: s.rain, rainTo: this.rainTo, power: s.power, water: s.water, q: s.q, os: [...s.os], plan: this.plan, nid: this.nid, uid: this.uid, hourN: this.hourN,
-      edges: [...this.edges], added: [...this.added.values()], gone: [...this.gone], edgeHp: [...this.edgeHp], lit: [...this.lit], questAt: [...this.questAt], conts: [...this.conts], items: [...this.items.values()], corpses: [...this.corpses.values()], vehs: [...this.vehs.values()].map(v => ({ ...v, seats: v.seats.map(() => 0), fl: 0, v: 0 })),
-      zeds: this.zeds.list.map(z => [z.kind, +z.x.toFixed(1), +z.z.toFixed(1), Math.round(z.hp), z.id, z.who ?? 0, z.loot ?? 0]), beasts: this.beasts.list, pls: [...this.pls.values()].map(p => ({ ...p, conn: null, out: [], job: null, cont: '', veh: 0, sleep: false, meKey: '' })),
+      edges: [...this.edges], added: [...this.added.values()], gone: [...this.gone], edgeHp: [...this.edgeHp], lit: [...this.lit], questAt: [...this.questAt], conts: [...this.conts], items: [...this.items.values()], corpses: [...this.corpses.values()], vehs: [...this.vehs.values()].map(v => ({ ...v, seats: v.seats.map(() => 0), fl: v.fl & VF.lights, v: 0 })),
+      zeds: this.zeds.list.map(z => [z.kind, +z.x.toFixed(1), +z.z.toFixed(1), Math.round(z.hp), z.id, z.who ?? 0, z.loot ?? 0]), beasts: this.beasts.list, pls: [...this.pls.values()].map(p => ({ ...p, conn: null, out: [], job: null, cont: '', veh: 0, sleep: false, meKey: '', drag: 0 })),
     });
   }
   private load(str: string): boolean {
     try {
       const d = JSON.parse(str); if (d.ver !== 1 || !d.seed) return false; this.seed = d.seed; this.opt = { ...DEFAULTS, ...d.opt }; this.world(); const s = this.s; this.time = d.time; s.hour = d.hour; s.rain = d.rain; s.power = d.power; s.water = d.water; s.q = d.q; s.os = new Map(d.os); this.plan = d.plan; this.nid = d.nid; this.uid = d.uid; this.hourN = d.hourN; this.rainTo = d.rainTo;
       this.edges = new Map(d.edges); for (const [e, [k, t]] of this.edges) this.w.setEdge(e, k, t); this.gone = new Set(d.gone); for (const id of this.gone) this.w.removeObj(id); for (const o of d.added as Obj[]) { this.added.set(o.id, o); this.w.addObj(o); } this.edgeHp = new Map(d.edgeHp); this.lit = new Set(d.lit); this.questAt = new Map(d.questAt); this.conts = new Map(d.conts);
-      for (const i of d.items) this.items.set(i.u, i); for (const c of d.corpses) this.corpses.set(c.id, c); for (const v of d.vehs) this.vehs.set(v.id, v); for (const p of d.pls) this.pls.set(p.id, p); this.zeds = new Zeds(this); for (const [kind, x, z, hp, id, who, loot] of d.zeds) if (kind < ZS.krasue) { const q = this.zeds.add(kind, x, z, { id, hp }); if (who) q.who = who; if (loot) q.loot = loot; }
+      for (const i of d.items) this.items.set(i.u, i); for (const c of d.corpses) this.corpses.set(c.id, { h: d.hour, ...c }); for (const v of d.vehs) this.vehs.set(v.id, { bat: 80, ...v }); for (const p of d.pls) this.pls.set(p.id, { ...body0(), ...p, s: { ...BODY0, ...p.s, dg: undefined }, drag: 0, gunS: newSteady() }); this.zeds = new Zeds(this); for (const [kind, x, z, hp, id, who, loot] of d.zeds) if (kind < ZS.krasue) { const q = this.zeds.add(kind, x, z, { id, hp }); if (who) q.who = who; if (loot) q.loot = loot; }
       this.beasts = new Beasts(this); for (const b of d.beasts as Beast[]) { this.beasts.list.push(b); this.beasts.by.set(b.id, b); } return true;
     } catch (e) { console.error('โหลดเซฟไม่ได้', e); for (const m of [this.pls, this.vehs, this.corpses, this.items, this.conts, this.edges, this.added, this.edgeHp, this.questAt]) m.clear(); this.gone.clear(); this.lit.clear(); return false; }
   }
 }
-const SPIKES = OT('spikes'), CANS = OT('canline');
+const TOWEL = T('pakaoma'), SPIKES = OT('spikes'), CANS = OT('canline');
+/** เสียงฝีเท้าตามพื้น: หญ้าเบา กรวดกับน้ำดัง */
+const STEP: Record<number, number> = { [FL.grass]: .8, [FL.dirt]: .85, [FL.wood]: 1.15, [FL.gravel]: 1.4, [FL.paddy]: 1.5, [FL.tile]: 1.05 };
+const body0 = (): Pick<Pl, 'spd' | 'note' | 'stink' | 'pukeT' | 'coughT' | 'hide' | 'lit' | 'drag' | 'gunS'> => ({ spd: 0, note: {}, stink: 0, pukeT: 20, coughT: 15, hide: false, lit: false, drag: 0, gunS: newSteady() });
+export const vehS = (v: Veh): VehS => ({ id: v.id, k: v.k, c: v.c, x: +v.x.toFixed(2), z: +v.z.toFixed(2), a: v.a, hp: Math.round(v.hp), fuel: +v.fuel.toFixed(2), key: v.key, seats: v.seats, fl: v.fl, bat: Math.round(v.bat), ...(v.flat ? { flat: true } : {}) });
 export { angDiff, angTo, hash01, SPEED };

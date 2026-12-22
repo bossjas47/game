@@ -1,4 +1,5 @@
 /** ฟังก์ชันจัดการช่องเก็บของที่ใช้ทั้งเซิร์ฟเวอร์และหน้าจอ */
+import { pace, noRun } from './body';
 import { SPEED } from './const';
 import { T, def, hasTool, itemWeight, maxC, type Item } from './items';
 import type { Eq, MeS } from './net';
@@ -22,7 +23,7 @@ export function take(inv: Item[], id: string, n: number): boolean {
   return true;
 }
 /** ภาชนะที่ใช้หมดแล้วยังอยู่ */
-export const KEEP = new Set(['water', 'gascan', 'lighter', 'flashlight']);
+export const KEEP = new Set(['water', 'gascan', 'lighter', 'flashlight', 'pakaoma']);
 export const needsMet = (inv: readonly Item[], need: readonly [string, number][]): boolean => need.every(n => count(inv, n[0]) >= n[1]);
 /** ใส่ของ ซ้อนกับกองเดิมถ้าได้ */
 export function put(inv: Item[], it: Item): void {
@@ -44,10 +45,9 @@ export interface Mv { sneak: boolean; run: boolean; aim: boolean; down: boolean 
 /** ความเร็วเดินจริงหลังคิดน้ำหนัก แผล และสภาพร่างกาย */
 export function moveSpeed(m: Mv, s: MeS, load: number, cap: number, fit: number): number {
   if (m.down) return SPEED.crawl;
-  let v = m.sneak ? SPEED.sneak + fit * .02 : m.aim ? SPEED.aim : m.run && s.st > 1 ? SPEED.run + fit * .05 : SPEED.walk;
+  let v = m.sneak ? SPEED.sneak + fit * .02 : m.aim ? SPEED.aim : m.run && s.st > 1 && !noRun(s) ? SPEED.run + fit * .05 : SPEED.walk;
   if (load > cap) v *= Math.max(.45, 1 - (load / cap - 1) * 1.1);
-  let leg = 0; for (const w of s.w) if (w.p >= 5) leg += (w.k === 1 ? .06 : .15) * (w.q ? .5 : 1) * (1 - w.h); v *= Math.max(.55, 1 - leg);
-  if (s.re < 15) v *= .88; if (s.hu < 8 || s.th < 8) v *= .9; if (s.si > 50) v *= .9; return v;
+  return v * pace(s);
 }
 export interface CraftCtx { inv: readonly Item[]; heat: boolean }
 export function craftWhy(r: Recipe, c: CraftCtx): string {

@@ -1,7 +1,9 @@
 /** ซอมบี้และผี: การมองเห็น ได้ยิน เดินหาเหยื่อ พังประตู โจมตี */
+import { bleeding } from '../shared/body';
 import { carPush } from '../shared/defs';
 import { E, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { edgeClimb, edgeSolid, idx, inMap, type Building } from '../shared/world';
+import { VF } from '../shared/net';
 import { ZKINDS, ZPLACE, ZS, ZT, placeOf } from '../shared/zombies';
 import { FAR, Flows, between } from './flow';
 import type { Game } from './game';
@@ -38,7 +40,9 @@ export class Zeds {
   }
   /** เสียงดังที่ (x,z) ได้ยินในรัศมี r */
   noise(x: number, z: number, r: number, hold = 0): void {
-    for (const q of this.list) { if (q.kind >= ZS.krasue) continue; const d = Math.hypot(q.x - x, q.z - z); if (d > r) continue; if (q.tgt && q.mem > 2 && d > 4) continue; if (q.st === ZT.sit && d > r * .7) continue; const e = d * .12; q.gx = x + rnd(-e, e); q.gz = z + rnd(-e, e); q.mem = Math.max(q.mem, 7 + d * 1.2 + hold); q.nav = 0; if (q.st === ZT.sit || q.st === ZT.eat) this.set(q, ZT.idle); }
+    // ฝนและฟ้าร้องกลบเสียง กลางคืนเงียบเสียงเดินทางไกล กำแพงบ้านกั้นเสียงได้ส่วนหนึ่ง
+    const { g } = this, loud = r >= 40, at = (a: number, b: number): number => (inMap(Math.floor(a), Math.floor(b)) ? g.w.bld[idx(Math.floor(a), Math.floor(b))] : 0), here = at(x, z); if (!loud) r *= (g.time < g.boom ? .45 : 1) * (1 - .35 * Math.min(1, g.rain)) * (1 + .12 * g.night);
+    for (const q of this.list) { if (q.kind >= ZS.krasue) continue; const d = Math.hypot(q.x - x, q.z - z); if (d > r || (at(q.x, q.z) !== here && d * (loud ? 1.15 : 1.4) > r)) continue; if (q.tgt && q.mem > 2 && d > 4) continue; if (q.st === ZT.sit && d > r * .7) continue; const e = d * .12; q.gx = x + rnd(-e, e); q.gz = z + rnd(-e, e); q.mem = Math.max(q.mem, 7 + d * 1.2 + hold); q.nav = 0; if (q.st === ZT.sit || q.st === ZT.eat) this.set(q, ZT.idle); }
   }
   set(z: Zed, st: number): void { z.st = st; z.t = 0; }
   update(dt: number): void {
@@ -59,7 +63,7 @@ export class Zeds {
       case ZT.down: if (z.t > z.scared) this.set(z, ZT.getup); return;
       case ZT.getup: if (z.t > 1) this.set(z, base); return;
       case ZT.stagger: if (z.t > .45) this.set(z, base); return;
-      case ZT.climb: if (z.t > 1.6) { z.x = z.cx; z.z = z.cz; this.set(z, base); z.nav = 0; } return;
+      case ZT.climb: if (z.t > 1.6) { z.x = z.cx; z.z = z.cz; z.nav = 0; if (z.kind !== ZS.crawler && R() < .3) { this.set(z, ZT.down); z.scared = rnd(.7, 1.5); g.fx('thud', z.x, z.z); } else this.set(z, base); } return;
       case ZT.scream: if (z.t > 1.7) { this.set(z, base); } return;
       case ZT.attack: {
         const p = g.pls.get(z.tgt); if (p) z.a += angDiff(z.a, angTo(p.x - z.x, p.z - z.z)) * Math.min(1, dt * 8);
@@ -110,7 +114,7 @@ export class Zeds {
   private look(z: Zed, ps: Pl[], night: number): void {
     const { g } = this, w = g.w, H = HARD.sight[g.opt.diff]; let best: Pl | undefined, bd = 1e9;
     for (const p of ps) {
-      const d = Math.hypot(p.x - z.x, p.z - z.z); if (d > 27) continue; let r = (13 - 5 * night) * H; if (p.light && night > .3) r = Math.max(r, 14); if (p.fl & 2) r *= .55; else if (p.run) r *= 1.3; if (p.veh) r *= 1.4; if (g.rain > .3) r *= .85;
+      const d = Math.hypot(p.x - z.x, p.z - z.z); if (d > 27) continue; let r = (13 - 5 * night) * H; if (night > .3) { if (p.light) r = Math.max(r, 14); if (p.lit) r = Math.max(r, 15); if (p.veh && g.vehs.get(p.veh)!.fl & VF.lights) r = Math.max(r, 19); } if (p.fl & 2) r *= p.hide ? .3 : .55; else if (p.run) r *= 1.3; if (p.veh) r *= 1.4; if (g.rain > .3) r *= .85;
       if (Math.abs(angDiff(z.a, angTo(p.x - z.x, p.z - z.z))) > 1.25) r *= .35; if (z.tgt === p.id) r = r * 1.6 + 2; if (d < (p.fl & 2 ? 1.1 : 2.3)) r = 99; if (d < r && d < bd && w.los(z.x, z.z, p.x, p.z)) { best = p; bd = d; }
     }
     if (best) {
@@ -152,7 +156,7 @@ export class Zeds {
   }
   // ───────── ผี ─────────
   private krasue(z: Zed, dt: number, ps: Pl[]): void {
-    const { g } = this; if (!g.isNight) { z.t += dt; this.kill(z, null, 'เช้า'); return; } let best: Pl | undefined, bd = 34; for (const p of ps) { if (p.buff.merit > g.hour) continue; const d = Math.hypot(p.x - z.x, p.z - z.z) * (p.s.w.some(w => !w.q) ? .5 : 1) * (g.pls.size > 1 && ps.some(q => q !== p && Math.hypot(q.x - p.x, q.z - p.z) < 5) ? 1.3 : 1); if (d < bd) { bd = d; best = p; } }
+    const { g } = this; if (!g.isNight) { z.t += dt; this.kill(z, null, 'เช้า'); return; } let best: Pl | undefined, bd = 34; for (const p of ps) { if (p.buff.merit > g.hour) continue; const d = Math.hypot(p.x - z.x, p.z - z.z) * (bleeding(p.s) ? .5 : 1) * (g.pls.size > 1 && ps.some(q => q !== p && Math.hypot(q.x - p.x, q.z - p.z) < 5) ? 1.3 : 1); if (d < bd) { bd = d; best = p; } }
     const lit = this.lightOn(z.x, z.z, ps); if (lit) { if (z.scared <= 0) g.fx('hiss', z.x, z.z); z.scared = 6; } z.scared -= dt; let tx = z.wx, tz = z.wz, sp = 1.1; const real = best ? Math.hypot(best.x - z.x, best.z - z.z) : 99;
     if (z.scared > 0 && best) { const a = angTo(z.x - best.x, z.z - best.z); tx = z.x + Math.sin(a) * 6; tz = z.z + Math.cos(a) * 6; sp = 4.2; z.tgt = 0; }
     else if (best) { z.tgt = best.id; const side = Math.sin(g.time * .9 + z.id) * Math.min(3, real * .4), a = angTo(best.x - z.x, best.z - z.z); tx = best.x + Math.cos(a) * side; tz = best.z - Math.sin(a) * side; sp = z.sp * (real > 8 ? 1 : 1.25); if (real < 1.25 && z.cd <= 0) { z.cd = 2.2; this.set(z, ZT.attack); g.hurt(best, rnd(8, 14) * HARD.dmg[g.opt.diff], 'ghost', 'กระสือ', z.x, z.z); best.s.pa = Math.min(100, best.s.pa + 30); z.scared = 1.6; } else if (real < 16) best.s.pa = Math.min(100, best.s.pa + dt * 3.5); }
@@ -166,7 +170,7 @@ export class Zeds {
   }
   private pret(z: Zed, dt: number, ps: Pl[]): void {
     const { g } = this; if (!g.isNight) { this.drop(z); return; } let best: Pl | undefined, bd = 40; for (const p of ps) { const d = Math.hypot(p.x - z.x, p.z - z.z); if (d < bd && !g.w.indoor(p.x, p.z) && !(p.buff.merit > g.hour)) { bd = d; best = p; } }
-    if (z.st === ZT.attack) { if (!z.hit && z.t > .8) { z.hit = true; for (const p of ps) if (Math.hypot(p.x - z.x, p.z - z.z) < 3.1 && Math.abs(angDiff(z.a, angTo(p.x - z.x, p.z - z.z))) < 1) { g.hurt(p, rnd(16, 24) * HARD.dmg[g.opt.diff], 'ghost', 'เปรต', z.x, z.z); p.s.pa = Math.min(100, p.s.pa + 35); } } if (z.t > 2) this.set(z, ZT.idle); return; }
+    if (z.st === ZT.attack) { if (!z.hit && z.t > .8) { z.hit = true; for (const p of ps) if (Math.hypot(p.x - z.x, p.z - z.z) < 3.1 && Math.abs(angDiff(z.a, angTo(p.x - z.x, p.z - z.z))) < 1) { g.hurt(p, rnd(16, 24) * HARD.dmg[g.opt.diff], 'pret', 'เปรต', z.x, z.z); p.s.pa = Math.min(100, p.s.pa + 35); } } if (z.t > 2) this.set(z, ZT.idle); return; }
     if (z.st === ZT.scream) { if (z.t > 2.4) this.set(z, ZT.idle); return; } if (z.cd <= 0 && best) { z.cd = rnd(14, 24); this.set(z, ZT.scream); g.fx('wail', z.x, z.z); this.noise(z.x, z.z, 34); for (const p of ps) if (Math.hypot(p.x - z.x, p.z - z.z) < 30) p.s.pa = Math.min(100, p.s.pa + 26); return; }
     if (best) { z.wx = best.x; z.wz = best.z; if (bd < 2.7) { this.set(z, ZT.attack); z.hit = false; return; } } else if (z.t > 9) { z.t = 0; z.wx = clamp(z.x + rnd(-14, 14), 10, MAP - 40); z.wz = clamp(z.z + rnd(-14, 14), 10, MAP - 10); }
     const dx = z.wx - z.x, dz = z.wz - z.z, d = Math.hypot(dx, dz); if (d > .4) { const nx = z.x + dx / d * z.sp * dt, nz = z.z + dz / d * z.sp * dt; if (!g.w.indoor(nx, nz)) { z.x = nx; z.z = nz; } else z.wx = z.x + rnd(-6, 6); z.a += clamp(angDiff(z.a, angTo(dx, dz)), -1.8 * dt, 1.8 * dt); z.st = ZT.walk; } else z.st = ZT.idle;

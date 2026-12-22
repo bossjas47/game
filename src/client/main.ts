@@ -1,4 +1,6 @@
 /** จุดรวมของเกมฝั่งผู้เล่น: ต่อห้อง โหลดภาพ อ่านปุ่ม และวาดทุกเฟรม */
+import { kickOf } from '../shared/aim';
+import { armBad } from '../shared/body';
 import { ACT, angDiff, angTo, clamp } from '../shared/const';
 import { OBJS, OT, footprint } from '../shared/defs';
 import { count } from '../shared/inv';
@@ -47,7 +49,7 @@ export class App {
   tier = ''; get q(): Quality { this.tier ||= this.set.gfx === 'auto' ? this.guess() : TIERS.includes(this.set.gfx) ? this.set.gfx : 'phone'; return QUALITY[this.tier]; }
   private load(): Promise<Art> { return (this.artP ??= loadArt(this.q.tex, this.q.lite ? 2 : 4, (d, n) => { this.artK = d / n; this.menu.progress(this.artK); }).then(a => (this.art = a), e => { this.artP = undefined; throw e; })); }
   private mount(): void {
-    if (this.view) return; this.view = new View(this.canvas, this.sim.w, this.q, this.art!); this.scene = new Scene(this.view, this.sim, this.snd); this.size(); if (!this.icons) { this.icons = true; makeIcons(this.view.r); } if (this.input.touch) this.view.zoom = this.view.zoomTo = 19;
+    if (this.view) return; this.view = new View(this.canvas, this.sim.w, this.q, this.art!); this.scene = new Scene(this.view, this.sim, this.snd); this.size(); if (!this.icons) { this.icons = true; makeIcons(this.view.r); } if (this.input.touch) this.view.zoom = this.view.zoomTo = 19; this.view.bright = this.set.lum;
   }
   private size(): void { const r = document.documentElement.style; r.setProperty('--vh', innerHeight + 'px'); this.view?.resize(); this.shift(); if (this.panels.cur === 'map') this.panels.dirty(); }
   /** เลื่อนกล้องให้ตัวละครอยู่กลางพื้นที่ว่างข้างแผงเมนู */
@@ -154,13 +156,15 @@ export class App {
   private busyCool(t: number): void { this.sim.cool = this.sim.now + t; this.lastCool = t; }
   private attack(a: number, z?: RZ, at?: [number, number]): void {
     const s = this.sim, k = this.arm; if (s.now < s.cool || !s.ghostOk()) return; const car = s.car; if (car && s.seat === 0) return; if (s.job) s.job = null; s.face(a);
-    if (k.gun) { const c = k.it!.c ?? 0; if (c <= 0) { this.reload(true); return; } s.cmd({ k: 'shoot', a: +a.toFixed(3) }); k.it!.c = c - 1; this.busyCool(k.gun.time); s.play(ACT.shoot, .22); const r = s.pls.get(s.id); if (r) r.rec = 1; return; }
+    if (k.gun) { const c = k.it!.c ?? 0; if (k.it!.j) { this.unjam(a); return; } if (c <= 0) { this.reload(true); return; } s.cmd({ k: 'shoot', a: +a.toFixed(3) }); k.it!.c = c - 1; this.busyCool(k.gun.time); s.play(ACT.shoot, .22); s.steady.kick = Math.min(1.6, s.steady.kick + (def(k.it!.t).id === 'slingshot' ? .1 : kickOf(k.gun.two) * (1 + armBad(s.me)))); s.steady.t *= .55; const r = s.pls.get(s.id); if (r) r.rec = 1; return; }
     if (k.thr && (at || def(k.it!.t).id !== 'stone')) { const [x, y] = at ?? (z ? [z.x, z.z] : [s.x + Math.sin(a) * 6, s.z + Math.cos(a) * 6]); s.cmd({ k: 'throw', x: +x.toFixed(1), z: +y.toFixed(1) }); this.busyCool(.84); s.play(ACT.throw, .7); return; } if (car) return;
-    const M = k.m, fist = M === FIST, t = M.time * (s.me.st < M.stam ? 1.35 : 1) / (1 + s.lv('melee') * .025); let low = false, up = false; for (const q of s.zeds.values()) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (q.st === ZT.down && d < 1.3) low = true; else if (q.st !== ZT.down && q.st !== ZT.dead && d < M.range + .3) up = true; }
+    const M = k.m, fist = M === FIST, t = M.time * (s.me.st < M.stam ? 1.35 : 1) * (1 + armBad(s.me) * .7) / (1 + s.lv('melee') * .025); let low = false, up = false; for (const q of s.zeds.values()) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (q.st === ZT.down && d < 1.3) low = true; else if (q.st !== ZT.down && q.st !== ZT.dead && d < M.range + .3) up = true; }
     s.cmd({ k: 'atk', a: +a.toFixed(3) }); this.busyCool(t * .98); s.play(low && !up ? ACT.stomp : fist ? ACT.punch : M.kind === 'stab' ? ACT.stab : M.two ? ACT.swing2 : ACT.swing, t); this.snd.play(M.two ? 'swing1' : 'swing', .34, 0, t * .24, .95 + Math.random() * .1); this.chase = .5;
   }
   private shove(): void { const s = this.sim; if (s.now < s.cool || !s.ghostOk() || s.car) return; const z = this.input.touch ? this.target(2.2) : undefined, a = z ? angTo(z.x - s.x, z.z - s.z) : s.a; s.face(a); s.job = null; s.cmd({ k: 'shove', a: +a.toFixed(3) }); this.busyCool(.65); s.play(PROFS[s.prof].id === 'boxer' ? ACT.muay : ACT.shove, .55); this.snd.play('swing', .24, 0, .06, .8); }
-  private reload(auto = false): void { const s = this.sim, k = this.arm; if (!k.gun || s.now < s.cool || !s.ghostOk()) return; const need = k.gun.mag - (k.it!.c ?? 0); if (need <= 0) return; if (!count(s.inv, k.gun.ammo)) { if (s.now > this.dry) { this.dry = s.now + 1.5; this.hud.say(`ไม่มี${def(T(k.gun.ammo)).n}แล้ว`, 'warn'); this.snd.play('click', .5); } this.busyCool(.35); return; } s.cmd({ k: 'reload' }); const t = k.gun.reload * (1 - s.lv('guns') * .045); this.busyCool(t); s.play(ACT.reload, t); void auto; }
+  /** ปืนขัดลำ: กระชากลำเลื่อน */
+  private unjam(a?: number): void { const s = this.sim, t = 1.15 * (1 - s.lv('guns') * .05) * (1 + armBad(s.me) * .6); s.cmd(a === undefined ? { k: 'reload' } : { k: 'shoot', a: +a.toFixed(3) }); this.busyCool(t + .15); s.play(ACT.reload, t); }
+  private reload(auto = false): void { const s = this.sim, k = this.arm; if (!k.gun || s.now < s.cool || !s.ghostOk()) return; if (k.it!.j) { this.unjam(); return; } const need = k.gun.mag - (k.it!.c ?? 0); if (need <= 0) return; if (!count(s.inv, k.gun.ammo)) { if (s.now > this.dry) { this.dry = s.now + 1.5; this.hud.say(`ไม่มี${def(T(k.gun.ammo)).n}แล้ว`, 'warn'); this.snd.play('click', .5); } this.busyCool(.35); return; } s.cmd({ k: 'reload' }); const t = k.gun.reload * (1 - s.lv('guns') * .045) * (1 + armBad(s.me)) * (s.me.pa > 70 ? 1.2 : 1); this.busyCool(t); s.play(ACT.reload, t); void auto; }
   /** ปล่อยนิ้วจากปุ่มโจมตี */
   private release(A: Aim): void {
     const s = this.sim, k = this.arm; if (this.state !== 'play' || A.cancel) return; const ranged = !!k.gun || k.thr; if (A.man) { if (ranged) { const d = this.reach(A.a, 2 + A.d * 13); this.attack(A.a, undefined, k.thr ? [s.x + Math.sin(A.a) * d, s.z + Math.cos(A.a) * d] : undefined); } return; } if (this.grow) return; const z = this.target(k.gun ? Math.min(k.gun.range, 20) : k.thr && def(k.it!.t).id !== 'stone' ? 13 : k.m.range + 2.4); this.attack(z ? angTo(z.x - s.x, z.z - s.z) : s.a, z);
@@ -175,7 +179,7 @@ export class App {
     }
     const A = I.atk; this.grow = A && !A.man ? this.grow : 0; if (!A) { this.scene!.guide(null); if (this.chase > 0 && !ranged) { const z = this.target(k.m.range + 1.4); if (z) return { face: angTo(z.x - s.x, z.z - s.z), aim: false, dir: this.close(z, k.m.range) }; } return { face: null, aim: false }; }
     if (A.man) { const far = !!k.gun || k.thr; if (far) { const d = k.gun ? this.reach(A.a, Math.min(k.gun.range, 15)) : this.reach(A.a, 2 + A.d * 13); this.scene!.guide({ a: A.a, d, r: k.gun ? 0 : def(k.it!.t).throws === 'fire' ? 2.4 : .6, bad: A.cancel }); this.aim.on = !A.cancel; this.aim.a = A.a; this.aim.gun = true; } else if (!A.cancel) { this.attack(A.a); this.aim.on = true; this.aim.a = A.a; this.aim.gun = false; } return { face: A.cancel ? null : A.a, aim: far }; }
-    const held = performance.now() - I.atkT; if (held < (ranged ? 210 : 90)) return { face: null, aim: false }; const z = this.target(k.gun ? Math.min(k.gun.range, 20) : ranged ? 13 : k.m.range + 2.4); if (k.gun) { if (z) { const a = angTo(z.x - s.x, z.z - s.z); this.scene!.guide({ a, d: Math.hypot(z.x - s.x, z.z - s.z), r: 0 }); this.aim.on = true; this.aim.a = a; this.aim.gun = true; if (held > 420) { this.grow = 1; this.attack(a, z); } return { face: a, aim: true }; } return { face: null, aim: true }; } if (ranged) return { face: null, aim: true };
+    const held = performance.now() - I.atkT; if (held < (ranged ? 210 : 90)) return { face: null, aim: false }; const z = this.target(k.gun ? Math.min(k.gun.range, 20) : ranged ? 13 : k.m.range + 2.4); if (k.gun) { if (z) { const a = angTo(z.x - s.x, z.z - s.z); this.scene!.guide({ a, d: Math.hypot(z.x - s.x, z.z - s.z), r: 0 }); this.aim.on = true; this.aim.a = a; this.aim.gun = true; if (held > 420 && (s.steady.t > .5 || held > 1100 || Math.hypot(z.x - s.x, z.z - s.z) < 4.5)) { this.grow = 1; this.attack(a, z); } return { face: a, aim: true }; } return { face: null, aim: true }; } if (ranged) return { face: null, aim: true };
     const d = z ? Math.hypot(z.x - s.x, z.z - s.z) : 0, a = z ? angTo(z.x - s.x, z.z - s.z) : s.a; if (!z || d < k.m.range + .35 || held < 260) { this.grow = 1; this.attack(a, z); } return { face: z ? a : null, aim: false, dir: z ? this.close(z, k.m.range) : undefined };
   }
   /** ก้าวเข้าหาเป้าเล็กน้อยเมื่อไม่ได้โยกจอยอยู่ */
