@@ -40,6 +40,7 @@ export const RECIPES: Recipe[] = [
   { id: 'grillpork', out: 'grillpork', n: 1, time: 5, need: [['pork', 1]], heat: true, tab: 'cook', skill: 'cook', xp: 7 },
   { id: 'grillfish', out: 'grillfish', n: 1, time: 5, need: [['fish', 1]], heat: true, tab: 'cook', skill: 'cook', xp: 7 },
   { id: 'grillchicken', out: 'grillchicken', n: 1, time: 6, need: [['chicken', 1]], heat: true, tab: 'cook', skill: 'cook', xp: 10 },
+  { id: 'grillduck', out: 'grillduck', n: 1, time: 6, need: [['duckm', 1]], heat: true, tab: 'cook', skill: 'cook', xp: 10 },
   { id: 'grillcorn', out: 'grillcorn', n: 1, time: 4, need: [['corn', 1]], heat: true, tab: 'cook', skill: 'cook', xp: 5 },
   { id: 'stirveg', out: 'stirveg', n: 1, time: 4, need: [['morning', 2], ['chili', 1], ['fishsauce', 1]], tools: ['cook'], heat: true, tab: 'cook', skill: 'cook', xp: 9 },
 ];

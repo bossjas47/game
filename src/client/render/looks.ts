@@ -1,61 +1,73 @@
-/** หน้าตาและเครื่องแต่งกายของผู้เล่น/ซอมบี้ */
+/** หน้าตาและเครื่องแต่งกายของผู้เล่น/ซอมบี้: เลือกชิ้นส่วนจากโมเดล Blender แล้วย้อมสี */
 import { hash01 } from '../../shared/rng';
 import { PROFS } from '../../shared/recipes';
 import { ZKINDS } from '../../shared/zombies';
-import { ATT, attMask } from './body';
+import type { Look } from './chars';
 import { mixHex, shade } from './geo';
 
-export interface Look { pal: number[]; pat: number[]; mask: number; scale: number; fat: number }
-export const SKINS = [0xc98e63, 0xb87a50, 0xe0ab82, 0x9a6240, 0xedc4a0];
+export const SKINS = [0xcfa583, 0xb98d6b, 0xddb999, 0x9c7458, 0xe6cab0];
 export const HAIRS = [0x17120f, 0x2a1c14, 0x4a3322, 0x5a5552, 0x8a5a2c];
+/** style 0-3 ผู้ชาย 4-7 ผู้หญิง */
 export interface Custom { skin: number; hair: number; style: number }
-const HAT: Record<string, number> = { cap: ATT.cap, ngob: ATT.ngob, helmet: ATT.hardhat, band: ATT.band, chef: ATT.chef };
+export const STYLES = ['ผมสั้น', 'ผมปัดข้าง', 'ผมยุ่ง', 'ผมเกรียน', 'ผมยาว', 'ผมหางม้า', 'ผมมวย', 'ผมบ๊อบ'];
+const HAIR = ['hair_short', 'hair_side', 'hair_mess', 'hair_buzz', 'hair_long', 'hair_pony', 'hair_bun', 'hair_bob'];
+/** หมวกที่ครอบหัว ผมส่วนบนต้องหุบลง */
+const COVER = new Set(['cap', 'hardhat', 'police', 'chef', 'ngob']);
 
+interface Dress { fem: boolean; z?: boolean; top: string; bottom: string; shoe: string; hair: string; hat: string; gear: string[]; bag: string }
+/** รวมรายการชิ้นส่วน โดยไม่วาดส่วนของร่างกายที่เสื้อผ้าคลุมมิดแล้ว */
+function dress(d: Dress): string[] {
+  const p = [d.z ? 'headz' : 'head'], long = d.bottom === 'pants', open = !d.shoe || d.shoe === 'flip';
+  if (d.top) p.push('arms', d.top); else p.push('bare');
+  if (d.bottom) p.push(d.bottom); if (long) { if (open) p.push('feet'); } else p.push(open ? 'legs' : 'shins'); if (d.shoe) p.push(d.shoe);
+  if (d.hair && d.hat !== 'moto') p.push(d.hair); if (d.hat) p.push(d.hat); p.push(...d.gear); if (d.bag) p.push(d.bag); return p;
+}
+const make = (d: Dress, pal: number[], pat: number[], scale: number, fat: number): Look => ({ m: d.fem ? 'woman' : 'man', parts: dress(d), pal, pat, hat: COVER.has(d.hat), scale, fat });
+
+const WHITE = 0xf2f2ee;
 export function playerLook(prof: number, c: Custom, wear: { head?: string; body?: string; bag?: string }): Look {
-  const p = PROFS[prof] ?? PROFS[0], skin = SKINS[c.skin % 5], hair = HAIRS[c.hair % 5], style = [ATT.hairShort, ATT.hairLong, ATT.hairBun, ATT.hairMess][c.style % 4];
-  let mask = 0; const pal = [skin, p.shirt, p.pants, hair, 0x2a2622, p.acc, p.shirt, p.pants], pat = [0, 0, 0, 0, 0, 0, 0, 0];
-  let hat: number = p.hat ? HAT[p.hat] : 0;
+  const p = PROFS[prof] ?? PROFS[0], st = c.style & 7, fem = st > 3, d: Dress = { fem, top: 'tee', bottom: 'pants', shoe: 'shoes', hair: HAIR[st], hat: '', gear: [], bag: '' };
+  const pal = [SKINS[c.skin % 5], p.shirt, p.pants, HAIRS[c.hair % 5], 0x2a2622, p.acc, 0xc8d838, 0x7a3a2a], pat = [0, 0, 0, 0, 0, 0, 0, 0];
   switch (p.id) {
-    case 'rescue': mask |= attMask(ATT.reflect); break;
-    case 'nurse': hat = ATT.nurse; pal[5] = 0xc8322a; pal[4] = 0xe8ecec; break;
-    case 'police': hat = ATT.police; pal[4] = 0x1a1614; break;
-    case 'carpenter': pat[1] = 1; pal[6] = skin; pal[1] = 0x8f3a2a; break;
-    case 'mechanic': pal[4] = 0x3a2a1e; break;
-    case 'farmer': pal[5] = 0xd2b06a; pal[7] = skin; pal[4] = 0x3a5a44; pat[1] = 0; break;
-    case 'cook': pal[6] = skin; mask |= attMask(ATT.apron); pal[2] = 0x3a3a40; break;
-    case 'boxer': pal[1] = skin; pal[6] = skin; pal[7] = skin; pal[4] = skin; pat[2] = 0; break;
+    case 'rescue': d.top = 'shirtL'; d.shoe = 'boots'; d.gear.push('reflect'); d.hat = 'hardhat'; pal[4] = 0x241d18; pal[5] = 0xf0f0ea; break;
+    case 'nurse': d.top = 'shirtS'; pal[4] = 0xe8ecec; pal[5] = WHITE; if (fem) d.hat = 'nurse'; break;
+    case 'police': d.top = 'shirtS'; d.shoe = 'boots'; d.hat = 'police'; pal[4] = 0x16130f; pal[5] = 0x8a7048; break;
+    case 'carpenter': d.top = 'shirtS'; d.shoe = 'boots'; d.hat = 'hardhat'; pat[1] = 1; pal[1] = 0x9f4030; pal[4] = 0x5a3c22; pal[5] = 0xf0c23a; break;
+    case 'mechanic': d.top = 'shirtS'; d.shoe = 'boots'; d.hat = 'cap'; pal[4] = 0x2e2119; break;
+    case 'farmer': d.top = 'shirtL'; d.shoe = 'flip'; d.hat = 'ngob'; d.gear.push('sash'); pal[4] = 0x3a5a7a; pal[5] = 0xd8b878; pal[6] = 0xb23a3a; break;
+    case 'cook': d.top = 'shirtS'; d.hat = 'chef'; d.gear.push('apron'); pal[4] = 0x24201e; pal[5] = WHITE; pal[6] = 0xb8493a; break;
+    case 'boxer': d.top = fem ? 'tee' : ''; d.bottom = 'shorts'; d.shoe = fem ? 'shoes' : ''; d.hat = 'band'; pal[1] = 0x24201e; break;
   }
-  const hatHidesHair = hat === ATT.ngob || hat === ATT.chef;
-  if (wear.head === 'helmet') { mask |= attMask(ATT.moto); hat = -1; } else if (wear.head === 'hardhat') hat = ATT.hardhat;
-  if (hat > 0) { mask |= attMask(hat); if (hat === ATT.cap || hat === ATT.hardhat || hat === ATT.police || hatHidesHair) { if (style === ATT.hairLong) mask |= attMask(ATT.hairLong); else if (style === ATT.hairBun) mask |= attMask(ATT.hairBun); else mask |= attMask(ATT.hairShort); } else mask |= attMask(style); }
-  else if (hat === 0) mask |= attMask(style);
-  if (wear.body === 'vest') mask |= attMask(ATT.vest);
-  if (wear.body === 'jacket') { pal[1] = 0x3f5f8f; pal[6] = 0x3f5f8f; pat[1] = 0; }
-  if (wear.bag === 'schoolbag') mask |= attMask(ATT.bagS); else if (wear.bag === 'hikingbag') mask |= attMask(ATT.bagL); else if (wear.bag === 'yam' || wear.bag === 'plasticbag') mask |= attMask(ATT.yam);
-  return { pal, pat, mask, scale: 1, fat: p.id === 'boxer' ? 1.08 : 1 };
+  if (wear.head === 'helmet') { d.hat = 'moto'; pal[5] = 0x2a3038; } else if (wear.head === 'hardhat') { d.hat = 'hardhat'; pal[5] = 0xf0c23a; }
+  if (wear.body === 'vest') { d.gear = d.gear.filter(g => g !== 'reflect' && g !== 'sash'); d.gear.push('vest'); pal[6] = 0x2b3126; if (!d.top) { d.top = 'tee'; pal[1] = 0x24201e; } }
+  if (wear.body === 'jacket') { d.top = 'shirtL'; pal[1] = 0x3f5f8f; pat[1] = 0; }
+  if (wear.bag === 'schoolbag') { d.bag = 'bagS'; pal[7] = 0x33507a; } else if (wear.bag === 'hikingbag') { d.bag = 'bagL'; pal[7] = 0x4a5a34; } else if (wear.bag === 'yam' || wear.bag === 'plasticbag') { d.bag = 'yam'; pal[7] = 0xb0563a; }
+  if (d.bag && !d.top) { d.top = 'tee'; pal[1] = 0x24201e; } // สายสะพายปั้นตามผิวเสื้อ
+  return make(d, pal, pat, 1, p.id === 'boxer' && !fem ? 1.05 : 1);
 }
 
 const SH = [0xb8473a, 0x3f6f9a, 0x4a7f5a, 0xc9a24a, 0x8a5a8f, 0xd8cfc0, 0x3a3f46, 0xc77a4a, 0xe8e4da, 0x2f5a5a, 0xd88aa0, 0x7a8a4a];
-const PT = [0x2a3444, 0x3a3630, 0x4a4640, 0x5a4a3a, 0x20242a, 0x6a6a5a];
+const PT = [0x2a3444, 0x3a3630, 0x4a4640, 0x5a4a3a, 0x20242a, 0x6a6a5a], SK = [0x6a2f5a, 0x2f5a6a, 0x8a4a2a, 0x3a5a3a, 0x7a2f35];
 export function zombieLook(kind: number, seed: number): Look {
-  const h = (n: number): number => hash01(seed * 131 + n * 977), pick = (a: number[], n: number): number => a[Math.floor(h(n) * a.length)], k = ZKINDS[kind] ?? ZKINDS[0], fem = h(1) < (k.female ?? 0);
-  const skin = mixHex(pick([0x8f9a72, 0x9aa085, 0x7f8a6a, 0xa39a7a, 0x8a8f86], 2), pick(SKINS, 3), .22), hair = pick([0x17120f, 0x2a1c14, 0x4a4542, 0x6a6562], 4);
-  const pal = [skin, pick(SH, 5), pick(PT, 6), hair, pick([0x2a2622, 0x4a3a2a, 0x7a5a3a, 0x3a4a5a], 7), pick(SH, 8), skin, 0], pat = [0, 0, 0, 0, 0, 0, 0, 0]; let mask = 0, bald = false, hat = 0;
-  if (h(9) < .35) pal[6] = pal[1]; pal[7] = h(10) < .3 ? skin : pal[2]; pat[1] = h(11) < .5 ? 1 + Math.floor(h(12) * 4) : 0;
+  const h = (n: number): number => hash01(seed * 131 + n * 977), pick = <T>(a: T[], n: number): T => a[Math.floor(h(n) * a.length)], k = ZKINDS[kind] ?? ZKINDS[0], fem = h(1) < (k.female ?? 0);
+  const d: Dress = { fem, z: true, top: h(9) < .45 ? 'tee' : h(9) < .8 ? 'shirtS' : 'shirtL', bottom: h(10) < .28 ? 'shorts' : 'pants', shoe: pick(['shoes', 'shoes', 'flip', ''], 7), hair: '', hat: '', gear: [], bag: '' };
+  // ผิวซอมบี้ในภาพเป็นสีซีดอยู่แล้ว จึงย้อมด้วยสีผิวเดิมเพียงจาง ๆ
+  const skin = mixHex(0xe8e4d4, pick(SKINS, 3), .38 + h(2) * .3), hair = pick([0x17120f, 0x2a1c14, 0x4a4542, 0x6a6562], 4), pal = [skin, pick(SH, 5), pick(PT, 6), hair, pick([0x2a2622, 0x4a3a2a, 0x7a5a3a, 0x3a4a5a], 8), pick(SH, 13), 0xc8d838, pick(SH, 14)], pat = [0, 0, 0, 0, 0, 0, 0, 0];
+  pat[1] = h(11) < .45 ? 1 + Math.floor(h(12) * 4) : 0; let bald = !fem && h(38) < .1, sarong = false;
   switch (k.id) {
-    case 'office': pal[1] = pick([0xe8e6de, 0xc9d6e0, 0xd8cfe0, 0x2a2d34], 13); pal[6] = pal[1]; pal[2] = pick([0x24272e, 0x3a3630, 0x2a3444], 14); pat[1] = 0; if (fem) { mask |= attMask(ATT.skirt); pal[7] = skin; } else mask |= attMask(ATT.tie); break;
-    case 'nurse': pal[1] = 0xe6eaea; pal[6] = h(15) < .5 ? 0xe6eaea : skin; pal[2] = 0xe0e4e4; pal[7] = pal[2]; pal[4] = 0xd8dcdc; pat[1] = 0; if (fem) hat = ATT.nurse; pal[5] = 0xc8322a; break;
-    case 'police': pal[1] = 0x8f7850; pal[2] = 0x7a6642; pal[6] = 0x8f7850; pal[7] = pal[2]; pal[4] = 0x1a1614; pat[1] = 0; if (h(16) < .6) hat = ATT.police; if (h(17) < .25) mask |= attMask(ATT.vest); break;
-    case 'worker': pal[5] = pick([0xf0c23a, 0xe8641e, 0xf0f0ea], 18); if (h(19) < .65) hat = ATT.hardhat; mask |= attMask(ATT.reflect); pal[1] = pick([0x3f5f8f, 0x5a5a52, 0xe8641e], 20); pal[6] = pal[1]; pat[1] = 0; break;
-    case 'farmer': pal[1] = pick([0x2b3a6b, 0x3a4a6a, 0x8a3a3a], 21); pal[6] = pal[1]; pat[1] = h(22) < .4 ? 1 : 0; pal[5] = 0xc9a862; if (h(23) < .55) hat = ATT.ngob; if (h(24) < .4) { mask |= attMask(ATT.skirt); pat[2] = 1; pal[2] = pick([0x8a3a3a, 0x3a5a8a, 0x5a7a4a], 25); } pal[7] = skin; pal[4] = h(26) < .5 ? skin : 0x3a5a44; break;
-    case 'vendor': mask |= attMask(ATT.apron); if (fem) { mask |= attMask(ATT.skirt); pat[2] = 3; pal[2] = pick([0x6a2f5a, 0x2f5a6a, 0x8a4a2a], 27); pal[7] = skin; } pat[1] = h(28) < .6 ? 3 : 0; break;
-    case 'rider': pal[1] = pick([0x2f9a4a, 0xd8569a, 0xe8781e], 29); pal[6] = pal[1]; pal[5] = pal[1]; pat[1] = 4; if (h(30) < .6) hat = ATT.moto; break;
-    case 'patient': mask |= attMask(ATT.gown); pal[1] = 0xa9c9c4; pal[6] = skin; pal[7] = skin; pal[4] = skin; pal[2] = 0xa9c9c4; pat[1] = 0; break;
-    case 'mechanic': pal[1] = 0x33507a; pal[2] = 0x33507a; pal[6] = pal[1]; pal[7] = pal[2]; pat[1] = 0; if (h(31) < .4) { hat = ATT.cap; pal[5] = 0xb83228; } break;
-    default: if (fem && h(32) < .45) { mask |= attMask(ATT.skirt); pat[2] = Math.floor(h(33) * 4); pal[2] = pick([0x6a2f5a, 0x2f5a6a, 0x8a4a2a, 0x3a5a3a], 34); pal[7] = skin; } else if (h(35) < .14) { hat = ATT.cap; } else if (h(36) < .14) mask |= attMask(ATT.bagS); if (!fem && h(37) < .08) { pal[1] = skin; pal[6] = skin; pat[1] = 0; }
+    case 'office': d.top = 'shirtS'; d.shoe = 'shoes'; d.bottom = fem ? 'skirt' : 'pants'; pal[1] = pick([0xe8e6de, 0xc9d6e0, 0xd8cfe0, 0x8a9ab0], 15); pal[2] = pick([0x24272e, 0x3a3630, 0x2a3444], 16); pal[4] = 0x201c1a; pat[1] = 0; if (!fem) { d.gear.push('tie'); pal[6] = pick([0x7a2428, 0x28406a, 0x3a3a3a], 17); } break;
+    case 'nurse': d.top = 'shirtS'; d.bottom = 'pants'; d.shoe = 'shoes'; pal[1] = 0xe6eaea; pal[2] = 0xe0e4e4; pal[4] = 0xd8dcdc; pal[5] = WHITE; pat[1] = 0; if (fem) d.hat = 'nurse'; break;
+    case 'police': d.top = 'shirtS'; d.bottom = 'pants'; d.shoe = 'boots'; pal[1] = 0x8f7850; pal[2] = 0x7a6642; pal[4] = 0x1a1614; pal[5] = 0x7a6642; pat[1] = 0; if (h(18) < .6) d.hat = 'police'; if (h(19) < .25) { d.gear.push('vest'); pal[6] = 0x23272c; } break;
+    case 'worker': d.top = h(20) < .6 ? 'shirtL' : 'tee'; d.bottom = 'pants'; d.shoe = 'boots'; pal[1] = pick([0x3f5f8f, 0x5a5a52, 0xe8641e], 21); pal[4] = 0x4a3422; pal[5] = pick([0xf0c23a, 0xe8641e, 0xf0f0ea], 22); pat[1] = 0; if (h(23) < .65) d.hat = 'hardhat'; d.gear.push('reflect'); pal[6] = h(24) < .5 ? 0xc8d838 : 0xe86a22; break;
+    case 'farmer': d.top = 'shirtL'; d.shoe = h(25) < .5 ? '' : 'flip'; sarong = h(26) < .45; pal[1] = pick([0x2b3a6b, 0x3a4a6a, 0x8a3a3a], 27); pat[1] = h(28) < .4 ? 1 : 0; pal[5] = 0xc9a862; pal[6] = pick([0xb23a3a, 0x3a5a9a], 29); if (h(30) < .55) d.hat = 'ngob'; if (h(31) < .5) d.gear.push('sash'); break;
+    case 'vendor': d.gear.push('apron'); pal[6] = pick([0xb8493a, 0x3a6a5a, 0xd8a23a], 32); sarong = fem; pat[1] = h(33) < .6 ? 3 : 0; break;
+    case 'rider': d.top = 'shirtL'; d.bottom = 'pants'; d.shoe = 'shoes'; pal[1] = pick([0x2f9a4a, 0xd8569a, 0xe8781e], 34); pal[5] = pal[1]; pat[1] = 4; if (h(35) < .6) d.hat = 'moto'; if (h(36) < .3) d.bag = 'bagS'; pal[7] = pal[1]; break;
+    case 'patient': d.top = 'gown'; d.bottom = ''; d.shoe = ''; pal[1] = 0xa9c9c4; pat[1] = 0; break;
+    case 'mechanic': d.top = 'shirtS'; d.bottom = 'pants'; d.shoe = 'boots'; pal[1] = 0x33507a; pal[2] = 0x33507a; pal[4] = 0x2e2119; pat[1] = 0; if (h(37) < .45) { d.hat = 'cap'; pal[5] = 0xb83228; } break;
+    default: sarong = h(39) < (fem ? .35 : .1); if (fem && !sarong && h(40) < .3) d.bottom = 'skirt'; if (h(41) < .14) d.hat = 'cap'; else if (h(42) < .14) d.bag = h(43) < .5 ? 'bagS' : 'yam'; if (!fem && h(44) < .08) { d.top = ''; d.bag = ''; }
   }
-  if (!fem && h(38) < .12) bald = true;
-  if (hat) mask |= attMask(hat); if (!bald && hat !== ATT.moto) mask |= attMask(fem ? (h(39) < .6 ? ATT.hairLong : ATT.hairBun) : h(40) < .55 ? ATT.hairMess : ATT.hairShort);
-  for (const i of [1, 2, 6, 7]) pal[i] = mixHex(shade(pal[i], .82), 0x5a5040, .2);
-  return { pal, pat, mask, scale: (fem ? .95 : 1) * (.96 + h(41) * .09), fat: h(42) < .16 ? 1.22 + h(43) * .15 : fem ? .92 : .97 + h(44) * .08 };
+  if (sarong) { d.bottom = 'sarong'; pal[2] = pick(SK, 45); if (!fem) { pat[2] = 1; pal[2] = pick([0x8a3a3a, 0x3a5a8a, 0x5a7a4a], 46); } }
+  if (!bald) d.hair = fem ? HAIR[4 + Math.floor(h(47) * 4)] : HAIR[[0, 2, 2, 1, 3][Math.floor(h(48) * 5)]]; else bald = true;
+  for (const i of [1, 2, 6]) pal[i] = mixHex(shade(pal[i], .86), 0x5a5040, .2);
+  return make(d, pal, pat, (.96 + h(49) * .09), h(50) < .16 ? 1.2 + h(51) * .13 : .97 + h(52) * .07);
 }

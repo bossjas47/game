@@ -1,6 +1,7 @@
 /** ท่าทางทั้งหมดของผู้เล่นและซอมบี้ คำนวณมุมข้อต่อแล้วแปลงเป็นเมทริกซ์กระดูก */
 import { clamp, lerp } from '../../shared/const';
-import { PARENT, REST } from './body';
+import type { Bone } from './models';
+import { B } from './skin';
 
 /** e[กระดูก*3 + แกน], r = [ยกสะโพก, เอียงหน้า, เอียงข้าง, หมุนตัว, เลื่อนหน้า, เลื่อนข้าง] */
 export interface Pose { e: Float32Array; r: Float32Array }
@@ -139,10 +140,28 @@ export function poseZombie(p: Pose, a: ZAnim): void {
   else if (a.st === ZA.climb) { const q = clamp(a.t / 1.6, 0, 1); play(p, T1.climb, q, 1); }
 }
 
+/** โครงกระดูกคนหนึ่งแบบ: โมเดลปั้นในท่ากางแขน แต่ท่าทางทั้งหมดคิดจากท่ายืนตรงแขนแนบตัว q จึงหมุนจากท่าปั้นมาเป็นท่ายืน */
+export interface Rig { par: Int8Array; /** ระยะจากข้อแม่ในท่ายืน */ off: Float32Array; q: Float32Array; o: Float32Array; /** สัดส่วนความสูงสะโพกเทียบกับท่ามาตรฐาน */ k: number }
+/** ทิศของแขนขาในท่ายืน (ซ้าย = +x) */
+const DOWN: Record<number, [number, number, number]> = { [B.armL]: [.20, -.98, -.02], [B.foreL]: [.07, -.99, .10], [B.thighL]: [.02, -1, .012], [B.shinL]: [.015, -1, -.03] };
+export function humanRig(bones: Bone[]): Rig {
+  const n = 16, par = new Int8Array(n), off = new Float32Array(n * 3), q = new Float32Array(n * 9), o = new Float32Array(n * 3); bones.forEach((b, i) => { par[i] = b.p; o.set(b.o, i * 3); });
+  const child: Record<number, number> = { [B.armL]: B.foreL, [B.foreL]: B.handL, [B.armR]: B.foreR, [B.foreR]: B.handR, [B.thighL]: B.shinL, [B.shinL]: B.footL, [B.thighR]: B.shinR, [B.shinR]: B.footR };
+  for (let i = 0; i < n; i++) {
+    const c = child[i], m = q.subarray(i * 9, i * 9 + 9); m[0] = m[4] = m[8] = 1;
+    if (c !== undefined) { // หมุนสั้นที่สุดจากแนวกระดูกตอนปั้นไปแนวตอนยืน
+      const right = i === B.armR || i === B.foreR || i === B.thighR || i === B.shinR, t = DOWN[right ? i - (i < 9 ? 3 : 3) : i]; let ax = o[c * 3] - o[i * 3], ay = o[c * 3 + 1] - o[i * 3 + 1], az = o[c * 3 + 2] - o[i * 3 + 2], bx = t[0] * (right ? -1 : 1), by = t[1], bz = t[2]; const la = Math.hypot(ax, ay, az), lb = Math.hypot(bx, by, bz); ax /= la; ay /= la; az /= la; bx /= lb; by /= lb; bz /= lb;
+      const vx = ay * bz - az * by, vy = az * bx - ax * bz, vz = ax * by - ay * bx, d = ax * bx + ay * by + az * bz, h = 1 / (1 + d); m[0] = d + h * vx * vx; m[1] = h * vx * vy - vz; m[2] = h * vx * vz + vy; m[3] = h * vx * vy + vz; m[4] = d + h * vy * vy; m[5] = h * vy * vz - vx; m[6] = h * vx * vz - vy; m[7] = h * vy * vz + vx; m[8] = d + h * vz * vz;
+    } else if (i === B.handL || i === B.handR) m.set(q.subarray((i - 1) * 9, i * 9));
+  }
+  for (let i = 1; i < n; i++) { const p = par[i], d = [0, 1, 2].map(k => o[i * 3 + k] - o[p * 3 + k]), m = q.subarray(p * 9, p * 9 + 9); for (let k = 0; k < 3; k++) off[i * 3 + k] = m[k * 3] * d[0] + m[k * 3 + 1] * d[1] + m[k * 3 + 2] * d[2]; }
+  return { par, off, q, o, k: o[1] / .93 };
+}
+
 /** คำนวณเมทริกซ์กระดูกลงใน out (3 แถว x 4 ต่อกระดูก) */
 const W = new Float32Array(16 * 12);
-export function solve(p: Pose, x: number, y: number, z: number, a: number, sc: number, fat: number, out: Float32Array, o: number): void {
-  const { e, r } = p;
+export function solve(p: Pose, rig: Rig, x: number, y: number, z: number, a: number, sc: number, fat: number, out: Float32Array, o: number): void {
+  const { e, r } = p, { par: PA, off, q: QB, o: J, k: hk } = rig;
   // ราก: เลื่อน + หมุนตัว + เอียงรอบสะโพก
   const ca = Math.cos(a + r[3]), sa = Math.sin(a + r[3]), cp = Math.cos(r[1]), sp = Math.sin(r[1]), cr = Math.cos(r[2]), sr = Math.sin(r[2]);
   // R = Ry * Rx * Rz
@@ -150,16 +169,16 @@ export function solve(p: Pose, x: number, y: number, z: number, a: number, sc: n
   for (let b = 0; b < 16; b++) {
     const ex = e[b * 3], ey = e[b * 3 + 1], ez = e[b * 3 + 2], w = b * 12, cx = Math.cos(ex), sx = Math.sin(ex), cy = Math.cos(ey), sy = Math.sin(ey), cz = Math.cos(ez), sz = Math.sin(ez);
     const m0 = cy * cz + sy * sx * sz, m1 = -cy * sz + sy * sx * cz, m2 = sy * cx, m3 = cx * sz, m4 = cx * cz, m5 = -sx, m6 = -sy * cz + cy * sx * sz, m7 = sy * sz + cy * sx * cz, m8 = cy * cx;
-    let a0, a1, a2, a3, a4, a5, a6, a7, a8, tx, ty, tz; const par = PARENT[b];
-    if (par < 0) { a0 = R0 * sc; a1 = R1 * sc; a2 = R2 * sc; a3 = R3 * sc; a4 = R4 * sc; a5 = R5 * sc; a6 = R6 * sc; a7 = R7 * sc; a8 = R8 * sc; tx = x + (sa * r[4] + ca * r[5]) * sc; ty = y + (REST[0][1] + r[0]) * sc; tz = z + (ca * r[4] - sa * r[5]) * sc; }
-    else { const q = par * 12, dx = REST[b][0] - REST[par][0], dy = REST[b][1] - REST[par][1], dz = REST[b][2] - REST[par][2]; a0 = W[q]; a1 = W[q + 1]; a2 = W[q + 2]; a3 = W[q + 4]; a4 = W[q + 5]; a5 = W[q + 6]; a6 = W[q + 8]; a7 = W[q + 9]; a8 = W[q + 10]; tx = a0 * dx + a1 * dy + a2 * dz + W[q + 3]; ty = a3 * dx + a4 * dy + a5 * dz + W[q + 7]; tz = a6 * dx + a7 * dy + a8 * dz + W[q + 11]; }
+    let a0, a1, a2, a3, a4, a5, a6, a7, a8, tx, ty, tz; const par = PA[b];
+    if (par < 0) { a0 = R0 * sc; a1 = R1 * sc; a2 = R2 * sc; a3 = R3 * sc; a4 = R4 * sc; a5 = R5 * sc; a6 = R6 * sc; a7 = R7 * sc; a8 = R8 * sc; tx = x + (sa * r[4] + ca * r[5]) * sc; ty = y + (J[1] + r[0] * hk) * sc; tz = z + (ca * r[4] - sa * r[5]) * sc; }
+    else { const q = par * 12, dx = off[b * 3], dy = off[b * 3 + 1], dz = off[b * 3 + 2]; a0 = W[q]; a1 = W[q + 1]; a2 = W[q + 2]; a3 = W[q + 4]; a4 = W[q + 5]; a5 = W[q + 6]; a6 = W[q + 8]; a7 = W[q + 9]; a8 = W[q + 10]; tx = a0 * dx + a1 * dy + a2 * dz + W[q + 3]; ty = a3 * dx + a4 * dy + a5 * dz + W[q + 7]; tz = a6 * dx + a7 * dy + a8 * dz + W[q + 11]; }
     W[w] = a0 * m0 + a1 * m3 + a2 * m6; W[w + 1] = a0 * m1 + a1 * m4 + a2 * m7; W[w + 2] = a0 * m2 + a1 * m5 + a2 * m8; W[w + 3] = tx;
     W[w + 4] = a3 * m0 + a4 * m3 + a5 * m6; W[w + 5] = a3 * m1 + a4 * m4 + a5 * m7; W[w + 6] = a3 * m2 + a4 * m5 + a5 * m8; W[w + 7] = ty;
     W[w + 8] = a6 * m0 + a7 * m3 + a8 * m6; W[w + 9] = a6 * m1 + a7 * m4 + a8 * m7; W[w + 10] = a6 * m2 + a7 * m5 + a8 * m8; W[w + 11] = tz;
   }
   for (let b = 0; b < 16; b++) {
-    const w = b * 12, k = o + w, rx = REST[b][0], ry = REST[b][1], rz = REST[b][2], f = b <= 1 || b === 9 || b === 12 ? fat : 1;
-    for (let i = 0; i < 12; i += 4) { const a0 = W[w + i] * f, a1 = W[w + i + 1], a2 = W[w + i + 2] * f; out[k + i] = a0; out[k + i + 1] = a1; out[k + i + 2] = a2; out[k + i + 3] = W[w + i + 3] - a0 * rx - a1 * ry - a2 * rz; }
+    const w = b * 12, k = o + w, g = b * 9, rx = J[b * 3], ry = J[b * 3 + 1], rz = J[b * 3 + 2], f = b <= 1 || b === 9 || b === 12 ? fat : 1;
+    for (let i = 0; i < 12; i += 4) { const u = W[w + i] * f, v = W[w + i + 1], t = W[w + i + 2] * f, a0 = u * QB[g] + v * QB[g + 3] + t * QB[g + 6], a1 = u * QB[g + 1] + v * QB[g + 4] + t * QB[g + 7], a2 = u * QB[g + 2] + v * QB[g + 5] + t * QB[g + 8]; out[k + i] = a0; out[k + i + 1] = a1; out[k + i + 2] = a2; out[k + i + 3] = W[w + i + 3] - a0 * rx - a1 * ry - a2 * rz; }
   }
 }
 /** เมทริกซ์โลกของกระดูกจาก solve ล่าสุด (คอลัมน์เมเจอร์สำหรับ three.js) */

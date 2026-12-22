@@ -1,4 +1,6 @@
 """ของที่สวมใส่: ผม หมวก รองเท้า กระเป๋า เสื้อเกราะ ฯลฯ ปั้นด้วย SDF ให้เข้ากับหุ่นแต่ละเพศ"""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from human import *
 from mathutils import kdtree
 import openvdb as vdb
@@ -153,43 +155,62 @@ def hats(hd):
 
 class Torso:
     """พื้นที่ทำงานรอบลำตัว ใช้หุ่น + เสื้อเป็นผิวอ้างอิง"""
-    def __init__(s, sex, man, J): s.sex, s.man, s.J = sex, man, J; s.w = J['chest'][2] - .05; s.sh = J['armL'][2]; s.nk = J['head'][2] - .04
+    def __init__(s, sex, man, out, J): s.sex, s.body, s.man, s.J = sex, man, out, J; s.w = J['chest'][2] - .05; s.sh = J['armL'][2]; s.nk = J['head'][2] - .04
     def new(s, lo=(-.27, -.27, .78), hi=(.27, .40, 1.50), st=.0042): S = Sculpt(lo, hi, st); s.T = sdf_of(S, s.man, .16); return S
 
-def body_gear(to):
-    out = {}; J = to.J; w, sh, nk = to.w, to.sh, to.nk; f = to.sex == 'f'; a = .118 if f else .135  # ครึ่งกว้างช่วงไหล่
-    def fin(n, S, lim=.006, base=None): o = S.mesh(n); prune(S, o, to.T if base is None else base, lim); out[n] = o; return o
-    def trunk(S, bottom, top=None): # ขอบเขตลำตัวไม่รวมแขน + ช่องคอ
-        arm = np.abs(S.X) - np.interp(S.Z, [bottom, sh - .12, sh - .02, sh + .05, sh + .2], [.4, .4, a + .035, a, a]).astype(np.float32); d = smax(arm, bottom - S.Z, .006); n = np.hypot(S.X / 1.05, S.Y - (.0 if f else .005)) - .083 + (S.Z - nk) * .35; nv = np.abs(S.X) * 1.25 - (S.Z - (nk - .13)) * .62; nv = np.where(S.Y < .0, nv, 1.); return d, n, nv
+def trunk_only(o):
+    """ลำตัวไม่มีแขน ปิดรูที่หัวไหล่ ใช้วัดระยะของเสื้อกั๊กและสายกระเป๋า"""
+    t = dup(o, 'trunk'); r = fattr(t, 'reg'); bm = bmesh.new(); bm.from_mesh(t.data); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[f for f in bm.faces if r[f.index] in (4, 5, 6, 7, 8, 9)], context='FACES')
+    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(t.data); bm.free(); t.hide_render = True; return t
+
+def body_gear(to, only=None):
+    """ของสวมทับเสื้อ ผิวอ้างอิง T = ผิวนอกสุดของเสื้อทุกแบบ (0 = ผิวเสื้อ)"""
+    out = {}; J = to.J; w, sh, nk = to.w, to.sh, to.nk; f = to.sex == 'f'; a = .118 if f else .135; top = nk - .012; want = lambda n: only is None or n in only
+    def fin(n, S, lim=.0, base=None): o = S.mesh(n); prune(S, o, to.T if base is None else base, lim); out[n] = o; return o
+    def trunk(S, bottom): # ขอบเขตลำตัวไม่รวมแขน ช่องคอ และแนวคอวีด้านหน้า
+        arm = np.abs(S.X) - np.interp(S.Z, [bottom, sh - .13, sh - .03, sh + .04, sh + .2], [.4, .4, a + .040, a + .008, a]).astype(np.float32); d = smax(smax(arm, bottom - S.Z, .006), S.Z - top, .004); n = np.hypot(S.X / 1.05, S.Y - .004) - .088 + np.maximum(0, nk - .06 - S.Z) * 1.2; nv = np.where(S.Y < .0, np.abs(S.X) * 1.3 - (S.Z - (nk - .17)) * .60, 1.); return d, n, nv
+    cb = co(to.man)[vreg(to.man, 'belly', 'pelvis', 'thighL', 'thighR')]
+    tr = trunk_only(to.body)
     # เสื้อกั๊กสะท้อนแสง
-    S = to.new(); T = to.T; d, n, nv = trunk(S, w - .06); S.d = smax(smax(T - .024, d, .005), -n, .004).astype(np.float32); S.cut(np.where(S.Y < 0, -nv, 1.), .004); S.cut(smax(np.abs(S.X) - .004, S.Y, .001) - 0., .003); fin('reflect', S, .015)
+    if want('reflect'):
+        S = to.new(); T = to.T = sdf_of(S, tr, .14); d, n, nv = trunk(S, w - .07); S.d = smax(smax(T - .009, d, .005), -n, .004).astype(np.float32); S.cut(np.where(S.Y < 0, nv, 1.), .004); S.cut(np.where(S.Y < 0, np.abs(S.X) - .0035, 1.), .002); fin('reflect', S, .003)
     # เกราะ
-    S = to.new(); T = to.T; d, n, nv = trunk(S, w + .03); d = np.maximum(d, np.abs(S.X) - (.150 if f else .17)); S.d = smax(smax(T - .036, d, .012), -n + .01, .008).astype(np.float32)
-    for y0, x0, z0, h in ((-1, -.075, w + .085, (.036, .02, .05)), (-1, .0, w + .085, (.034, .02, .05)), (-1, .075, w + .085, (.036, .02, .05)), (-1, .062, w + .235, (.042, .012, .035))): yy = (S.Y[0, :, 0])[np.argmax(T[int((x0 - S.lo[0]) / S.step), :, int((z0 - S.lo[2]) / S.step)] < .034)]; S.add(box(S, (x0, yy - .006, z0), h, .008), .003)
-    S.d += (.0009 * np.sin(S.Z * 2 * np.pi / .02) * (S.Z < w + .20) * (S.Z > w + .14)).astype(np.float32); fin('vest', S, .02)
+    if want('vest'):
+        S = to.new(); T = to.T = sdf_of(S, tr, .14); d, n, nv = trunk(S, w + .02); d = np.maximum(d, np.abs(S.X) - (.158 if f else .182)); S.d = smax(smax(T - .017, d, .010), -n + .004, .008).astype(np.float32); S.cut(np.where(S.Y < 0, nv + .03, 1.), .008)
+        for x0, z0, h in ((-.075, w + .085, (.035, .018, .046)), (.0, w + .085, (.034, .018, .046)), (.075, w + .085, (.035, .018, .046)), (.066, w + .225, (.040, .010, .032))): yy = (S.Y[0, :, 0])[np.argmax(T[int((x0 - S.lo[0]) / S.step), :, int((z0 - S.lo[2]) / S.step)] < .017)]; S.add(box(S, (x0, yy - .004, z0), h, .008), .003)
+        S.d += (.0010 * np.sin(S.Z * 2 * np.pi / .022) * (S.Z < w + .30) * (S.Z > w + .13)).astype(np.float32); fin('vest', S, .004)
     # ผ้ากันเปื้อน: อกโค้งตามตัว ช่วงล่างทิ้งตรง
-    S = Sculpt((-.24, -.30, .46), (.24, .2, sh + .02), .0045); T = to.T = sdf_of(S, to.man, .16); cb = co(to.man)[vreg(to.man, 'belly', 'pelvis', 'thighL', 'thighR')]; Z = np.linspace(.46, w, 14); V = silhouette(cb, Z, .0); V[:, 0] = np.maximum(V[:, 0], np.interp(Z, [.46, .9], [V[-6:, 0].max(), V[-6:, 0].max()]) * (Z < .92)); V[:, 1] = np.where(Z < .9, V[Z > .84, 1].max(), V[:, 1]); rx, ry, yc = [np.interp(S.Z, Z, V[:, i]) for i in range(3)]; el = (np.hypot(S.X / rx, (S.Y - yc) / ry) - 1) * np.minimum(rx, ry); base = np.where(S.Z < w + .02, np.minimum(el, T), T); base = np.where(S.Z < .9, el, base); wd = np.interp(S.Z, [.46, .55, w - .01, w + .03, sh - .05], [.165, .17, .165, .11, .085]); S.d = smax(smax(base - .030 - .004 * np.sin(S.X * 55) * sstep(-S.Z, -.8, -.5), np.abs(S.X) - wd, .006), S.Y - .01, .004).astype(np.float32); S.d = smax(S.d, S.Z - (sh - .045), .006); S.d = smax(S.d, .50 - S.Z, .006); fin('apron', S, .021, base.astype(np.float32))
+    if want('apron'):
+        S = Sculpt((-.26, -.32, .46), (.26, .2, sh + .02), .0045); T = to.T = sdf_of(S, to.man, .16); Z = np.linspace(.46, w + .02, 16); V = silhouette(cb, Z, .0); hz = Z > w - .16; V[~hz] = V[hz][0]; V[:, 0] = np.maximum(V[:, 0] * 1.3, .23); rx, ry, yc = [np.interp(S.Z, Z, V[:, i]) for i in range(3)]; el = (np.hypot(S.X / rx, (S.Y - yc) / ry) - 1) * np.minimum(rx, ry); t = sstep(S.Z, w - .12, w - .02); base = (el * (1 - t) + np.minimum(T, el + .02 * t) * t).astype(np.float32); wd = np.interp(S.Z, [.46, .55, w - .02, w + .02, w + .05, sh - .05], [.165, .172, .168, .150, .108, .080])
+        S.d = smax(smax(base - .011 - .004 * np.sin(S.X * 55 + 1) * sstep(-S.Z, -.8, -.5), np.abs(S.X) - wd, .006), S.Y - .01, .004).astype(np.float32); S.d = smax(smax(S.d, S.Z - (sh - .045), .006), .50 - S.Z, .006); S.add(smax(smax(T - .012, np.abs(S.Z - (w - .005)) - .013, .003), S.Y - .15, .003), .003); fin('apron', S, .004, base)
     # เนกไท
-    S = to.new((-.1, -.24, w - .02), (.1, .05, nk + .03), .0028); T = to.T; wd = np.interp(S.Z, [w + .0, w + .03, w + .10, nk - .06], [.002, .030, .026, .013]); S.d = smax(smax(T - .025, np.abs(S.X) - wd, .003), np.maximum((w + .01) - S.Z, S.Z - (nk - .045)), .004).astype(np.float32); S.d = np.where(S.Y < 0, S.d, .05).astype(np.float32); j = int((nk - .040 - S.lo[2]) / S.step); yy = S.Y[0, :, 0][np.argmax(T[S.n[0] // 2, :, j] < .02)]; S.add(S.ell((0, yy + .002, nk - .040), (.017, .012, .016)), .004); fin('tie', S, .015)
+    if want('tie'):
+        S = to.new((-.1, -.27, w - .02), (.1, .05, nk + .03), .0028); T = to.T; wd = np.interp(S.Z, [w + .0, w + .03, w + .10, nk - .06], [.002, .030, .026, .013]); S.d = smax(smax(T - .008, np.abs(S.X) - wd, .003), np.maximum((w + .01) - S.Z, S.Z - (nk - .045)), .004).astype(np.float32); S.d = np.where(S.Y < 0, S.d, .05).astype(np.float32); j = int((nk - .040 - S.lo[2]) / S.step); yy = S.Y[0, :, 0][np.argmax(T[S.n[0] // 2, :, j] < .004)]; S.add(S.ell((0, yy + .002, nk - .040), (.017, .012, .016)), .004); fin('tie', S, .002)
     # ผ้าขาวม้าคาดเอว
-    S = to.new((-.26, -.27, w - .32), (.26, .25, w + .10), .0042); T = to.T; zz = S.Z - (w - .015 + .02 * S.X); S.d = smax(T - .034, np.abs(zz) - .038, .016).astype(np.float32); S.d += (.0035 * np.sin((zz + .3 * S.X * np.sign(S.Y)) * 2 * np.pi / .021)).astype(np.float32); j = int((w - .01 - S.lo[2]) / S.step); i = int((.06 - S.lo[0]) / S.step); yy = S.Y[0, :, 0][np.argmax(T[i, :, j] < .034)]; S.add(S.ell((.06, yy, w - .015), (.030, .022, .026)), .008)
-    for dx, L in ((-.012, .20), (.028, .26)):
-        for q in range(3): S.add(S.tube([(.06 + dx * .5, yy - .004, w - .03, .012), (.06 + dx * 1.3 + (q - 1) * .016, yy - .010, w - .11, .010), (.06 + dx * 1.7 + (q - 1) * .022, yy - .002, w - .03 - L, .008)], .006), .005)
-    fin('sash', S, .016)
+    if want('sash'):
+        S = to.new((-.27, -.29, w - .32), (.27, .26, w + .10), .0042); T = to.T; V = silhouette(cb, [w - .02], .05)[0]; zz = S.Z - (w - .015 + .02 * S.X); S.d = smax(smax(T - .017, np.abs(zz) - .038, .016), np.hypot(S.X / V[0], (S.Y - V[2]) / V[1]) * V[1] - V[1], .004).astype(np.float32); S.d += (.0035 * np.sin((zz + .3 * S.X * np.sign(S.Y)) * 2 * np.pi / .021)).astype(np.float32); j = int((w - .01 - S.lo[2]) / S.step); i = int((.06 - S.lo[0]) / S.step); yy = S.Y[0, :, 0][np.argmax(T[i, :, j] < .016)]; S.add(S.ell((.06, yy, w - .015), (.030, .022, .026)), .008)
+        for dx, L in ((-.012, .20), (.028, .26)):
+            for q in range(3): S.add(S.tube([(.06 + dx * .5, yy - .004, w - .03, .012), (.06 + dx * 1.3 + (q - 1) * .016, yy - .010, w - .11, .010), (.06 + dx * 1.7 + (q - 1) * .022, yy - .002, w - .03 - L, .008)], .006), .005)
+        fin('sash', S, .001)
     # เป้ / กระเป๋า
-    def straps(S, T, x0, x1, off, low): return smax(smax(T - off, np.abs(np.abs(S.X) - (x0 + x1) / 2 - .10 * np.maximum(0, sh - .1 - S.Z)) - (x1 - x0) / 2, .004), low - S.Z, .006)
-    S = to.new((-.24, -.27, w - .06), (.24, .36, sh + .16), .0046); T = to.T; bk = .098 if not f else .075; st = straps(S, T, .072, .108, .032, w + .14); S.d = np.where(S.Y < bk + .06, st, .05).astype(np.float32); zc = w + .20
-    S.add(box(S, (0, bk + .075, zc), (.135, .070, .185), .050), .004); S.add(box(S, (0, bk + .150, zc - .07), (.098, .030, .085), .026), .006); S.cut(smax(np.abs(S.Z - (zc + .085 - .35 * (S.Y - bk - .07))) - .0022, -(S.Y - bk - .02), .001) , .002); S.add(S.tube([(-.03, bk + .06, zc + .18, .006), (-.02, bk + .07, zc + .215, .006), (.02, bk + .07, zc + .215, .006), (.03, bk + .06, zc + .18, .006)], .003), .004); fin('bagS', S, .018)
-    S = to.new((-.29, -.27, w - .22), (.29, .46, sh + .30), .0052); T = to.T; st = straps(S, T, .070, .116, .036, w + .10); hipb = smax(T - .034, np.abs(S.Z - (w - .02)) - .024, .008); S.d = np.minimum(np.where(S.Y < bk + .06, st, .05), hipb).astype(np.float32); zc = w + .19
-    S.add(box(S, (0, bk + .105, zc), (.158, .095, .27), .060), .006); S.add(box(S, (0, bk + .205, zc - .09), (.115, .032, .11), .030), .008); S.add(box(S, (0, bk + .10, zc + .275), (.150, .098, .055), .045), .006)
-    for sx in (-1, 1): S.add(box(S, (sx * .165, bk + .10, zc - .12), (.036, .060, .10), .030), .006); S.add(smax(np.abs(np.abs(S.X) - .075) - .010, smax(box(S, (0, bk + .105, zc + .06), (.163, .101, .33), .06), -(S.Y - bk - .06), .002), .002), .002)
-    rl = np.hypot(S.Y - (bk + .11), S.Z - (zc - .30)) - .055; S.add(smax(rl + .002 * np.sin(np.arctan2(S.Y - bk - .11, S.Z - zc + .30) * 3 + np.hypot(S.Y - bk - .11, S.Z - zc + .30) * 300) * (np.abs(S.X) > .16), np.abs(S.X) - .17, .012), .005); fin('bagL', S, .018)
+    def straps(S, T, x0, x1, off, low): return smax(smax(smax(T - off, np.abs(np.abs(S.X) - (x0 + x1) / 2 - .10 * np.maximum(0, sh - .1 - S.Z)) - (x1 - x0) / 2, .004), low - S.Z, .006), S.Z - top - .02, .004)
+    bk = .110 if not f else .088
+    if want('bagS'):
+        S = to.new((-.24, -.29, w - .06), (.24, .38, sh + .16), .0046); T = to.T; st = straps(S, T, .074, .110, .015, w + .14); S.d = np.where(S.Y < bk + .06, st, .05).astype(np.float32); zc = w + .20
+        S.add(box(S, (0, bk + .075, zc), (.140, .070, .19), .050), .004); S.add(box(S, (0, bk + .150, zc - .07), (.100, .030, .085), .026), .006); S.cut(smax(np.abs(S.Z - (zc + .085 - .35 * (S.Y - bk - .07))) - .0022, -(S.Y - bk - .02), .001) , .002); S.add(S.tube([(-.03, bk + .06, zc + .185, .006), (-.02, bk + .07, zc + .22, .006), (.02, bk + .07, zc + .22, .006), (.03, bk + .06, zc + .185, .006)], .003), .004); fin('bagS', S, .001)
+    if want('bagL'):
+        S = to.new((-.29, -.29, w - .22), (.29, .48, sh + .30), .0052); T = to.T; st = straps(S, T, .072, .118, .019, w + .10); V = silhouette(cb, [w - .02], .06)[0]; hipb = smax(smax(T - .017, np.abs(S.Z - (w - .02)) - .024, .008), np.hypot(S.X / V[0], (S.Y - V[2]) / V[1]) * V[1] - V[1], .004); S.d = np.minimum(np.where(S.Y < bk + .06, st, .05), hipb).astype(np.float32); zc = w + .19
+        S.add(box(S, (0, bk + .105, zc), (.158, .095, .27), .060), .006); S.add(box(S, (0, bk + .205, zc - .09), (.115, .032, .11), .030), .008); S.add(box(S, (0, bk + .10, zc + .275), (.150, .098, .055), .045), .006)
+        for sx in (-1, 1): S.add(box(S, (sx * .165, bk + .10, zc - .12), (.036, .060, .10), .030), .006); S.add(smax(np.abs(np.abs(S.X) - .075) - .010, smax(box(S, (0, bk + .105, zc + .06), (.163, .101, .275), .06), -(S.Y - bk - .06), .002), .002), .002)
+        rl = np.hypot(S.Y - (bk + .11), S.Z - (zc - .30)) - .055; S.add(smax(rl + .002 * np.sin(np.arctan2(S.Y - bk - .11, S.Z - zc + .30) * 3 + np.hypot(S.Y - bk - .11, S.Z - zc + .30) * 300) * (np.abs(S.X) > .16), np.abs(S.X) - .17, .012), .005); fin('bagL', S, .001)
     # ย่าม
-    S = to.new((-.34, -.27, w - .36), (.24, .27, sh + .14), .0044); T = to.T; p0 = np.array([.085, 0, sh + .06]); p1 = np.array([-.175, 0, w - .02]); e = p1 - p0; n_ = np.array([-e[2], 0, e[0]]) / np.linalg.norm(e); pl = (S.X - p0[0]) * n_[0] + (S.Z - p0[2]) * n_[2]; S.d = smax(smax(T - .027, np.abs(pl) - .021, .004), (w - .04) - S.Z, .01).astype(np.float32); hx = -(silhouette(cb, [w - .12], 0)[0, 0] + .032); b = box(S, (hx, .0, w - .155), (.036, .125, .125), .032); S.add(b, .01); S.d += (.0016 * np.sin(S.Y * 2 * np.pi / .03 + S.Z * 20) * (S.X < hx + .02) * (S.Z < w - .05)).astype(np.float32)
-    for q in range(9): S.add(S.cone((hx, -.105 + q * .026, w - .275), (hx - .002, -.105 + q * .026, w - .315), .0052, .003), .003)
-    fin('yam', S, .014)
+    if want('yam'):
+        S = to.new((-.36, -.29, w - .40), (.24, .29, sh + .14), .0044); T = to.T; p0 = np.array([.085, 0, sh + .06]); p1 = np.array([-.175, 0, w - .02]); e = p1 - p0; n_ = np.array([-e[2], 0, e[0]]) / np.linalg.norm(e); pl = (S.X - p0[0]) * n_[0] + (S.Z - p0[2]) * n_[2]; S.d = smax(smax(smax(T - .012, np.abs(pl) - .021, .004), (w - .04) - S.Z, .01), S.Z - top - .02, .004).astype(np.float32); hx = -(silhouette(cb, [w - .12], 0)[0, 0] + .040); b_ = box(S, (hx, .0, w - .165), (.042, .150, .140), .036); S.add(b_, .01); S.d += (.0016 * np.sin(S.Y * 2 * np.pi / .03 + S.Z * 20) * (S.X < hx + .02) * (S.Z < w - .05)).astype(np.float32)
+        for q in range(10): S.add(S.cone((hx, -.126 + q * .028, w - .30), (hx - .002, -.126 + q * .028, w - .35), .0056, .003), .003)
+        fin('yam', S, .0)
     # ปลอกแขน
-    A, F = J['armL'], J['foreL']; u = (F - A) / np.linalg.norm(F - A); m = A + (F - A) * .40; S = Sculpt(m - .11, m + .11, .003); T = to.T = sdf_of(S, to.man, .1); t = (S.X - m[0]) * u[0] + (S.Y - m[1]) * u[1] + (S.Z - m[2]) * u[2]; S.d = smax(T - .026, np.abs(t) - .036, .004).astype(np.float32); fin('armband', S, .018)
+    if want('armband'):
+        A, F = J['armL'], J['foreL']; u = (F - A) / np.linalg.norm(F - A); m = A + (F - A) * .40; S = Sculpt(m - .12, m + .12, .003); T = to.T = sdf_of(S, to.man, .1); t = (S.X - m[0]) * u[0] + (S.Y - m[1]) * u[1] + (S.Z - m[2]) * u[2]; S.d = smax(T - .007, np.abs(t) - .036, .004).astype(np.float32); fin('armband', S, .001)
     return out
 
 def shoes(sex, body, J):
@@ -213,10 +234,67 @@ def shoes(sex, body, J):
     for i in range(5): y = P(.34 + .055 * i); zt = np.interp(.34 + .055 * i, [.3, .6], [.074, .100]); S.add(S.tube([(-.026, y, zt - .012, .0032), (0, y - .004, zt + .001, .0034), (.026, y, zt - .012, .0032)], .003), .0015)
     S.add(S.ell((0, P(.60), .103), (.020, .012, .016)), .004); out['shoes'] = frame(S.mesh('shoes'))
     # บูต
-    S = new(.30); d = upper(S, .008, .29); d = smax(d, np.maximum(-S.Z, S.Z - .285), .004); S.d = d.astype(np.float32); S.cut(S.cone((0, P(.76), .20), (0, P(.76), .32), .034, .040), .003); S.d -= (.003 * sstep(-S.Y, -P(.20), -P(.12)) * (S.Z < .05)).astype(np.float32); s = poly2(S.X, S.Y, sole); lug = .004 * (np.sin(S.Y * 2 * np.pi / .024) > 0) * (S.Z < .012); S.add(smax(s - .006 + lug, np.maximum(-S.Z, S.Z - .034), .003), .0015); S.d += (.0022 * np.sin(S.Z * 2 * np.pi / .035 + S.Y * 30) * np.exp(-((S.Z - .13) / .04) ** 2)).astype(np.float32); S.add(smax(d - .003, np.abs(S.Z - .278) - .007, .003), .002)
-    for i in range(8): z = .088 + .024 * i; y = np.interp(z, [.08, .11, .28], [P(.56), P(.60), P(.60)]) - .012; S.add(S.tube([(-.022, y + .008, z, .0028), (0, y - .002, z + .004, .003), (.022, y + .008, z, .0028)], .002), .0015)
+    S = new(.17); d = upper(S, .007, .155); d = smax(d, np.maximum(-S.Z, S.Z - .142), .004); S.d = d.astype(np.float32); S.cut(S.cone((0, P(.76), .115), (0, P(.76), .2), .032, .036), .003); S.d -= (.003 * sstep(-S.Y, -P(.20), -P(.12)) * (S.Z < .05)).astype(np.float32); s = poly2(S.X, S.Y, sole); lug = .004 * (np.sin(S.Y * 2 * np.pi / .024) > 0) * (S.Z < .012); S.add(smax(s - .006 + lug, np.maximum(-S.Z, S.Z - .034), .003), .0015); S.d += (.0022 * np.sin(S.Z * 2 * np.pi / .035 + S.Y * 30) * np.exp(-((S.Z - .13) / .04) ** 2)).astype(np.float32); S.add(smax(d - .003, np.abs(S.Z - .136) - .006, .003), .002)
+    for i in range(5): z = .066 + .016 * i; y = np.interp(z, [.06, .09, .14], [P(.44), P(.56), P(.60)]) - .008; S.add(S.tube([(-.022, y + .008, z, .0028), (0, y - .002, z + .004, .003), (.022, y + .008, z, .0028)], .002), .0015)
     out['boots'] = frame(S.mesh('boots'))
     # รองเท้าแตะหูหนีบ
     S = new(.10); s = poly2(S.X, S.Y, sole); S.d = smax(s - .004, np.maximum(-S.Z, S.Z - (.013 + .006 * sstep(S.Y, P(.45), P(.9)))), .003).astype(np.float32); a = W / .046
     for sx in (-1, 1): S.add(S.tube([(-.014 * a, P(.17), .014, .0048), (-.012 * a, P(.24), .046, .0058), (sx * .028 * a, P(.38), .050, .0072), (sx * .043 * a, P(.52), .014, .0075)], .008), .003)
     out['flip'] = frame(S.mesh('flip')); return out
+
+
+# ───────────── น้ำหนักกระดูก + บันทึกเป็นชุด ─────────────
+def groups_of(o):
+    n = [g.name for g in o.vertex_groups]; W = np.zeros((len(o.data.vertices), len(BONES)), np.float32); m = {i: BONES.index(k) for i, k in enumerate(n) if k in BONES}
+    for v in o.data.vertices:
+        for g in v.groups:
+            if g.group in m: W[v.index, m[g.group]] = g.weight
+    return W
+def put_weights(o, W):
+    for g in list(o.vertex_groups): o.vertex_groups.remove(g)
+    a = np.argsort(-W, 1)[:, :2]; r = np.arange(len(W)); w0, w1 = W[r, a[:, 0]], W[r, a[:, 1]]; t = np.maximum(w0 + w1, 1e-6); G = [o.vertex_groups.new(name=b) for b in BONES]
+    for i in r:
+        G[a[i, 0]].add([int(i)], float(w0[i] / t[i]), 'REPLACE')
+        if w1[i] / t[i] > .02: G[a[i, 1]].add([int(i)], float(w1[i] / t[i]), 'REPLACE')
+def like(o, src, W, allow, k=4):
+    """ลอกน้ำหนักจากผิวที่ใกล้ที่สุดของ src เฉพาะกระดูกที่อนุญาต"""
+    ids = [BONES.index(b) for b in allow]; w = np.zeros_like(W); w[:, ids] = W[:, ids]; ok = np.nonzero(w.sum(1) > .3)[0]; c = co(src); t = kdtree.KDTree(len(ok)); [t.insert(c[i], j) for j, i in enumerate(ok)]; t.balance(); out = np.zeros((len(o.data.vertices), len(BONES)), np.float32)
+    for i, p in enumerate(co(o)):
+        for q, j, d in t.find_n(p, k): out[i] += w[ok[j]] / (d + .004)
+    put_weights(o, out / np.maximum(1e-9, out.sum(1, keepdims=True)))
+def rigid(o, b): W = np.zeros((len(o.data.vertices), len(BONES)), np.float32); W[:, BONES.index(b)] = 1; put_weights(o, W)
+
+if __name__ == '__main__':
+    import pickle, time; t0 = time.time(); arg = sys.argv[sys.argv.index('--') + 1:]; sex, what, only = arg[0], arg[1], arg[2:] or None
+    bpy.ops.wm.open_mainfile(filepath=f'{TMP}/{sex}_1.blend'); D = bpy.data.objects; body, man = D[sex + '_lo'], D['man']; J = pickle.load(open(f'{TMP}/{sex}_J.pkl', 'rb')); items = {}; info = {}
+    if what == 'hair':
+        hd = Head(sex, body)
+        for st in only or (['short', 'side', 'mess', 'buzz'] if sex == 'm' else ['long', 'pony', 'bun', 'bob']):
+            o, inf = hair(hd, st); items['hair_' + st] = o; rigid(o, 'head'); c = co(o)
+            if inf: # สีต่อจุด: เส้นผมที่ใกล้ที่สุด (สุ่มประจำช่อ, ตำแหน่งขวางช่อ, ระยะจากโคน)
+                P, K = [], []
+                for pts, j in inf:
+                    n = len(pts); u = np.linspace(0, n - 1, n * 3); q = np.c_[[np.interp(u, np.arange(n), pts[:, k]) for k in range(3)]].T; d = np.gradient(q, axis=0); d /= np.maximum(1e-9, np.linalg.norm(d, axis=1))[:, None]; P.append(q); K += [(j, *d[k], k / len(q)) for k in range(len(q))]
+                P = np.concatenate(P); t = kdtree.KDTree(len(P)); [t.insert(p, i) for i, p in enumerate(P)]; t.balance(); A = np.zeros((len(c), 3), np.float32)
+                for i, p in enumerate(c):
+                    q, j, _ = t.find(p); j_, dx, dy, dz, tt = K[j]; dd = np.array([dx, dy, dz]); s_ = np.cross(dd, [0, 0, 1.]) + 1e-6; s_ /= np.linalg.norm(s_); A[i] = ((j_ * .6180339) % 1, .5 + float((p - P[j]) @ s_) / .03, tt)
+                attr(o, 'Col', A)
+            else: attr(o, 'Col', np.full((len(c), 3), .5, np.float32))
+    elif what == 'hats': hd = Head(sex, body); items = hats(hd); [rigid(o, 'head') for o in items.values()]
+    elif what == 'gear':
+        ot = outer(man, [D[n] for n in ('tee', 'shirtS', 'shirtL')]); items = body_gear(Torso(sex, man, ot, J), only); W = groups_of(man); w = J['chest'][2] - .05
+        for n, o in items.items():
+            if n in ('bagS', 'tie', 'vest', 'reflect'): like(o, man, W, ['chest', 'hips'])
+            elif n == 'armband': like(o, man, W, ['armL'])
+            elif n == 'apron': like(o, man, W, ['chest', 'hips']); c = co(o); skirt_weights(o, J['shinL'][2], c[:, 2] < w - .1)
+            elif n == 'sash': like(o, man, W, ['hips'])
+            elif n == 'bagL': rigid(o, 'chest')
+            else: like(o, man, W, ['chest', 'hips'])
+    else: # ปลายเท้าขยับตามเท้า ข้อเท้าตามหน้าแข้ง
+        items = shoes(sex, body, J)
+        for n, o in items.items():
+            c = co(o); u = sstep(c[:, 2], .075, .125); W = np.zeros((len(c), len(BONES)), np.float32); L = c[:, 0] > 0
+            for s, m in (('L', L), ('R', ~L)): W[m, BONES.index('foot' + s)] = 1 - u[m]; W[m, BONES.index('shin' + s)] = u[m]
+            put_weights(o, W)
+    for n, o in items.items(): o.name = n; o.data.name = n; o.hide_render = False
+    bpy.data.libraries.write(f'{TMP}/{sex}_{what}.blend', set(items.values()), fake_user=True); print('ขั้น 2 เสร็จ', sex, what, {k: len(v.data.polygons) for k, v in items.items()}, round(time.time() - t0), 'วิ')

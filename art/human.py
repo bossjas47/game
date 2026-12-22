@@ -26,6 +26,21 @@ def fattr(o, name, val=None):
         a = np.empty(len(o.data.polygons), np.int32); o.data.attributes[name].data.foreach_get('value', a); return a
     a = o.data.attributes.get(name) or o.data.attributes.new(name, 'INT', 'FACE'); a.data.foreach_set('value', np.asarray(val, np.int32))
 
+def tidy(o, r, it=3):
+    """เก็บหน้าที่ติดหมวดผิดกลางผิวอื่นให้กลืนกับรอบข้าง"""
+    ek = {}; nb = [[] for _ in r]
+    for p in o.data.polygons:
+        for e in p.edge_keys: ek.setdefault(e, []).append(p.index)
+    for f in ek.values():
+        if len(f) == 2: nb[f[0]].append(f[1]); nb[f[1]].append(f[0])
+    for _ in range(it):
+        q = r.copy()
+        for i, n in enumerate(nb):
+            v = [r[j] for j in n]; m = max(set(v), key=v.count) if v else r[i]
+            if v.count(r[i]) < v.count(m) and v.count(m) >= 3: q[i] = m
+        r = q
+    return r
+
 def load(sex):
     n = SEX[sex]
     with bpy.data.libraries.load(BASE) as (a, b): b.objects = [n, n + '.eye.L', n + '.eye.R']
@@ -36,7 +51,7 @@ def load(sex):
     for x in [body]: x.parent = None; x.matrix_basis = Matrix(); link(x)
     hi = dup(body, sex + '_hi'); m = hi.modifiers[0]; m.levels = m.render_levels = 2; apply(hi)
     body.modifiers.clear(); body.name = sex + '_lo'
-    for o in (body, hi): fattr(o, 'reg', region(fattr(o, '.sculpt_face_set'))); o.data.attributes.remove(o.data.attributes['.sculpt_face_set']); shade(o)
+    for o in (body, hi): fattr(o, 'reg', tidy(o, region(fattr(o, '.sculpt_face_set')))); o.data.attributes.remove(o.data.attributes['.sculpt_face_set']); shade(o)
     return body, hi, eyes
 
 def ring(o, a, b):
@@ -130,6 +145,22 @@ def mannequin(body, sex):
     m = dup(body, 'man'); c = co(m); crotch = c[vreg(m, 'pelvis') & (np.abs(c[:, 0]) < .012)][:, 2].min()
     f = vreg(m, 'chest', 'belly') * sstep(-vn(m)[:, 1], -.1, .4) * sstep(np.abs(c[:, 0]), .17, .13); smooth(m, 26 if sex == 'f' else 10, .5, f)
     c = co(m); q = vreg(m, 'pelvis', 'thighL', 'thighR') * sstep(np.abs(c[:, 0]), .1, .06) * sstep(c[:, 2], crotch + .19, crotch + .1) * sstep(-c[:, 1], -.03, .02); return smooth(m, 90, .5, q)
+
+def outer(man, shirts, name='outer', gap=.004, far=.075):
+    """พองหุ่นออกไปถึงผิวนอกของเสื้อทุกแบบ ใช้เป็นผิวอ้างอิงของที่สวมทับเสื้อ"""
+    o = dup(man, name); c = co(o).astype(float); n = vn(o); m = vreg(o, 'chest', 'belly', 'pelvis', 'armL', 'armR'); dg = bpy.context.evaluated_depsgraph_get(); T = [BVHTree.FromObject(s, dg) for s in shirts]; h = np.zeros(len(c))
+    for i in np.nonzero(m)[0]:
+        for t in T:
+            d0 = 0.; p = Vector(c[i]); q = Vector(n[i])
+            while d0 < far:
+                hit = t.ray_cast(p + q * (d0 + 1e-4), q, far - d0)
+                if hit[0] is None: break
+                d0 += hit[3] + 1e-4; h[i] = max(h[i], d0)
+    e = edges(o)
+    for _ in range(2): g = h.copy(); np.maximum.at(g, e[:, 0], h[e[:, 1]]); np.maximum.at(g, e[:, 1], h[e[:, 0]]); h = g
+    deg = np.bincount(e.ravel(), minlength=len(h)).clip(1)
+    for _ in range(6): g = np.zeros(len(h)); np.add.at(g, e[:, 0], h[e[:, 1]]); np.add.at(g, e[:, 1], h[e[:, 0]]); h = .5 * h + .5 * g / deg
+    set_co(o, c + n * (h + gap * m)[:, None]); smooth(o, 6, .5, m.astype(float)); return o
 
 def silhouette(cb, zs, pad):
     """วงรีรอบสะโพกและขาที่แต่ละความสูง [ครึ่งกว้าง, ครึ่งลึก, กลาง y]"""

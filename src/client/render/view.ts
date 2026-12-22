@@ -5,7 +5,8 @@ import type { World } from '../../shared/world';
 import { Terrain } from './terrain';
 import { Fields, type Light } from './fields';
 import { Post } from './post';
-import { Chars } from './chars';
+import { Beasts, Chars } from './chars';
+import { BEASTS, type Art } from './models';
 import { Fx } from './fx';
 import { U } from './mats';
 
@@ -23,12 +24,12 @@ const DAY: K[] = [[0, 0x7f9ad8, .42, 0x3a4c74, 0x1a2030, .62], [5, 0x7f9ad8, .42
 const c1 = new THREE.Color(), c2 = new THREE.Color(), v3 = new THREE.Vector3();
 
 export class View {
-  r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(26, 1, 2, 240); terrain: Terrain; fields: Fields; post: Post; chars: Chars; fx: Fx; sun = new THREE.DirectionalLight(0xffffff, 3); hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
+  r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(26, 1, 2, 240); terrain: Terrain; fields: Fields; post: Post; chars: Chars; beasts: Beasts; fx: Fx; sun = new THREE.DirectionalLight(0xffffff, 3); hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
   /** กล้อง */
   yaw = Math.PI / 4; yawTo = Math.PI / 4; zoom = 27; zoomTo = 27; tx = 0; tz = 0; shake = 0; pitch = .93; time = 0; private night = 0; private cutB = 0; width = 1; height = 1; expo = 1; dark = 0;
-  constructor(public canvas: HTMLCanvasElement, public w: World, public q: Quality) {
+  constructor(public canvas: HTMLCanvasElement, public w: World, public q: Quality, public art: Art) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, alpha: false }); this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = false;
-    this.scene.background = new THREE.Color(0x0a0c0a); this.terrain = new Terrain(this.scene, w); this.terrain.density = q.grass; this.terrain.radius = q.radius; this.fields = new Fields(w); this.chars = new Chars(this.scene); this.fx = new Fx(this.scene);
+    this.scene.background = new THREE.Color(0x0a0c0a); this.terrain = new Terrain(this.scene, w); this.terrain.density = q.grass; this.terrain.radius = q.radius; this.fields = new Fields(w); this.chars = new Chars(this.r, this.scene, art.people); this.beasts = new Beasts(this.r, this.scene, art.beasts); for (const [n, m] of art.models) if (BEASTS[n]) this.beasts.model(m); else this.chars.model(m); this.fx = new Fx(this.scene);
     this.scene.add(this.hemi, this.sun, this.sun.target); this.r.shadowMap.enabled = q.shadow > 0; this.r.shadowMap.type = THREE.PCFShadowMap; this.sun.castShadow = q.shadow > 0; const s = this.sun.shadow; s.mapSize.set(q.shadow || 512, q.shadow || 512); s.camera.near = 1; s.camera.far = 130; s.camera.left = s.camera.bottom = -34; s.camera.right = s.camera.top = 34; s.bias = -.0006; s.normalBias = .035; s.radius = 2.2; s.intensity = .92;
     this.post = new Post(4, 4, q.samples); this.post.bloom = q.bloom; this.resize();
   }

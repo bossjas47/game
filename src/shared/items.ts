@@ -168,6 +168,8 @@ I('q_battery', 'แบตเตอรี่รถบรรทุก', 5, 'quest'
 I('chicken', 'ไก่สด', 1, 'food', ['meat', 0xe8b8a0, 0xf4dccb], { st: 3, spoil: 36, raw: true, eat: { h: 14, sick: 55, time: 3 } });
 I('grillchicken', 'ไก่ย่าง', 0.8, 'food', ['skewer', 0xb8742a], { st: 3, spoil: 60, eat: { h: 58, panic: -16, time: 3.5 } });
 I('dogfood', 'อาหารหมา', 0.5, 'food', ['pack', 0xb5522a, 0xf0d48a], { st: 4, d: 'ป้อนหมาจรจัดให้เชื่อง แล้วมันจะตามไปช่วยเห่าเตือน' });
+I('duckm', 'เป็ดสด', 1.2, 'food', ['meat', 0xd89a88, 0xf0d8c4], { st: 3, spoil: 36, raw: true, eat: { h: 14, sick: 55, time: 3 } });
+I('grillduck', 'เป็ดย่าง', 0.9, 'food', ['skewer', 0x8a4420], { st: 3, spoil: 60, eat: { h: 62, panic: -18, time: 3.5 } });
 
 export const ITEMS: readonly ItemDef[] = L;
 const byId = new Map(L.map((d, i) => [d.id, i]));

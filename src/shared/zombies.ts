@@ -11,7 +11,22 @@ export const ZKINDS: ZKind[] = [
   { id: 'rider', n: 'ไรเดอร์ส่งอาหาร', loot: 'c_rider', hp: 1.1, female: .15 },
   { id: 'patient', n: 'คนไข้', loot: 'corpse', hp: .8, female: .5 },
   { id: 'mechanic', n: 'ช่างซ่อมรถ', loot: 'c_worker', hp: 1.15 },
+  // พิเศษ
+  { id: 'brute', n: 'ตัวใหญ่', loot: 'c_worker', hp: 7 },
+  { id: 'screamer', n: 'ตัวกรีดร้อง', loot: 'c_nurse', hp: .8, female: 1 },
+  { id: 'crawler', n: 'ตัวคลานเร็ว', loot: 'corpse', hp: .75 },
+  // ผีไทย ออกเฉพาะกลางคืน
+  { id: 'krasue', n: 'กระสือ', loot: '', hp: 1.8, female: 1 },
+  { id: 'pret', n: 'เปรต', loot: '', hp: 99 },
 ];
+export const ZS = { brute: 10, screamer: 11, crawler: 12, krasue: 13, pret: 14 } as const;
+/** ท่าของซอมบี้ที่ส่งผ่านเครือข่าย */
+export const ZT = { idle: 0, walk: 1, run: 2, attack: 3, stagger: 4, down: 5, getup: 6, bash: 7, crawl: 8, climb: 9, eat: 10, dead: 11, sit: 12, scream: 13 } as const;
+/** สัตว์ (ตรงกับชื่อโมเดล) */
+export const BEAST = ['dog', 'cat', 'hen', 'rooster', 'duck', 'buffalo'] as const;
+export const BEAST_N = ['หมาจรจัด', 'แมว', 'แม่ไก่', 'ไก่ตัวผู้', 'เป็ด', 'ควาย'];
+export const BA = { idle: 0, walk: 1, run: 2, sit: 3, sleep: 4, eat: 5, call: 6, die: 7, swim: 8, fly: 9 } as const;
+export const BA_N = ['idle', 'walk', 'run', 'sit', 'sleep', 'eat', 'call', 'die', 'swim', 'fly'];
 export const ZK = (id: string): number => ZKINDS.findIndex(k => k.id === id);
 /** สุ่มประเภทตามสถานที่: [ชนิด, น้ำหนัก] */
 export const ZPLACE: Record<string, [string, number][]> = {

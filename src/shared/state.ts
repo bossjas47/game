@@ -92,7 +92,7 @@ export function edgeOps(s: State, me: Actor, e: number): Op[] {
   const k = s.w.getK(e), t = s.w.getS(e), p = planksOf(t), r: Op[] = []; if (!k || k === E.wall || k === E.opening) return r; const n = EDGE_N[k] ?? '';
   if (p) r.push(O('unplank', `งัดไม้กั้นออก (${p} แผ่น)`, fast(me, 'build', 2.5), tool(me, 'pry') || tool(me, 'hammer'), 'ต้องมีชะแลงหรือค้อน', 9));
   else if (DOORY.has(k)) {
-    if (t & ES.open) r.push(O('close', 'ปิด' + n, 0, true, '', k === E.shutter ? 12 : 3));
+    if (t & ES.open) { if (!(t & ES.broken)) r.push(O('close', 'ปิด' + n, 0, true, '', k === E.shutter ? 12 : 3)); }
     else if (t & ES.locked) { r.push(O('pry', `งัด${n}`, k === E.shutter ? 6 : 4, tool(me, 'pry'), 'ล็อกอยู่ ต้องมีชะแลง', 9)); if (k !== E.shutter && k !== E.gate) r.push(O('kick', `ถีบ${n}`, 1, true, '', 17)); }
     else r.push(O('open', 'เปิด' + n, 0, true, '', k === E.shutter ? 12 : 3));
   } else if (k === E.window) {
@@ -101,7 +101,7 @@ export function edgeOps(s: State, me: Actor, e: number): Op[] {
   } else if (k === E.glass) { if (!(t & ES.broken)) r.push(O('smash', 'ทุบกระจก', .6, true, '', 18)); }
   else if (k === E.lowfence || k === E.rail) r.push(O('climb', 'ข้าม' + n, .9));
   else if (k === E.blockwall || k === E.mesh) r.push(O('climb', 'ปีน' + n, 2, true, '', 5));
-  if (canPlank(k) && p < 4 && !(DOORY.has(k) && t & ES.open)) { const ok = tool(me, 'hammer') && BARRICADE.every(b => count(me.inv, b[0]) >= b[1]); r.push(O('plank', `ตอกไม้กั้น (${p}/4)`, fast(me, 'build', 3), ok, tool(me, 'hammer') ? 'ต้องมีไม้กระดาน 1 ตะปู 2' : 'ต้องมีค้อน', 12)); }
+  if (canPlank(k) && p < 4 && !(DOORY.has(k) && t & ES.open && !(t & ES.broken))) { const ok = tool(me, 'hammer') && BARRICADE.every(b => count(me.inv, b[0]) >= b[1]); r.push(O('plank', `ตอกไม้กั้น (${p}/4)`, fast(me, 'build', 3), ok, tool(me, 'hammer') ? 'ต้องมีไม้กระดาน 1 ตะปู 2' : 'ต้องมีค้อน', 12)); }
   if (k === E.pwall || k === E.pdoor || (k === E.lowfence && t & ES.locked)) r.push(O('undo', 'รื้อ' + n, 3, tool(me, 'hammer') || tool(me, 'pry'), 'ต้องมีค้อนหรือชะแลง', 8));
   return r;
 }

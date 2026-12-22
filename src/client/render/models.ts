@@ -1,0 +1,61 @@
+/** โหลดสิ่งมีชีวิตที่ปั้นจาก Blender (public/models) และจัดผิวทุกแผ่นลง texture array เดียว */
+import * as THREE from 'three';
+
+export interface Bone { n: string; p: number; o: [number, number, number] }
+export interface Part { n: string; lod: [number, number][] }
+export interface Clip { n: string; o: number; f: number; fps: number; loop: number; spd: number }
+interface Head { name: string; verts: number; indices: number; min: number[]; max: number[]; bones: Bone[]; parts: Part[]; clips?: Clip[] }
+/** ตำแหน่งจุดเก็บเป็น int16 ครอบ ±4 เมตร (ละเอียด 0.12 มม.) */
+export const RANGE = 4;
+export const asset = (p: string): string => new URL(p, document.baseURI).href;
+
+export class Model {
+  readonly attrs: Record<string, THREE.BufferAttribute> = {}; index!: THREE.BufferAttribute; parts = new Map<string, Part>(); clips = new Map<string, Clip>(); anim?: Int16Array; bones: Bone[]; tall: number;
+  constructor(readonly h: Head, bin: ArrayBuffer, anim?: ArrayBuffer) {
+    const V = h.verts, q = new Uint16Array(bin, 0, V * 4), p = new Int16Array(V * 4); let o = V * 8;
+    for (let i = 0; i < V; i++) for (let k = 0; k < 3; k++) p[i * 4 + k] = Math.round((h.min[k] + q[i * 4 + k] / 65535 * (h.max[k] - h.min[k])) / RANGE * 32767);
+    const A = (n: string, a: THREE.TypedArray, s: number, norm: boolean): void => { this.attrs[n] = new THREE.BufferAttribute(a, s, norm); };
+    A('position', p, 4, true); A('normal', new Int8Array(bin, o, V * 4), 4, true); o += V * 4; A('uv', new Uint16Array(bin, o, V * 2), 2, true); o += V * 4; A('bone', new Uint8Array(bin, o, V * 4), 4, false); o += V * 4;
+    this.index = new THREE.BufferAttribute(new Uint16Array(bin, o, h.indices), 1); for (const t of h.parts) this.parts.set(t.n, t); for (const c of h.clips ?? []) this.clips.set(c.n, c); if (anim) this.anim = new Int16Array(anim); this.bones = h.bones; this.tall = h.max[1];
+  }
+}
+const get = async (u: string): Promise<Response> => { const r = await fetch(asset(u)); if (!r.ok) throw new Error(`โหลด ${u} ไม่ได้ (${r.status})`); return r; };
+export async function loadModel(name: string): Promise<Model> {
+  const [h, b] = await Promise.all([get(`models/${name}.json`).then(r => r.json() as Promise<Head>), get(`models/${name}.bin`).then(r => r.arrayBuffer())]);
+  return new Model(h, b, h.clips?.length ? await get(`models/${name}_a.bin`).then(r => r.arrayBuffer()) : undefined);
+}
+
+/** ผิวทุกแผ่นขนาดเท่ากัน ช่อง A = สัดส่วนที่ย้อมสีได้ */
+export class Atlas {
+  tex: THREE.DataArrayTexture; private cv: HTMLCanvasElement; private cx: CanvasRenderingContext2D;
+  constructor(readonly size: number, readonly layers: number, aniso = 2) {
+    const d = new Uint8Array(size * size * 4 * layers).fill(150); this.tex = new THREE.DataArrayTexture(d, size, size, layers); const t = this.tex; t.format = THREE.RGBAFormat; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.needsUpdate = true;
+    this.cv = document.createElement('canvas'); this.cv.width = size * 2; this.cv.height = size; this.cx = this.cv.getContext('2d', { willReadFrequently: true })!;
+  }
+  /** ภาพคู่: ซ้าย = สี ขวา = สัดส่วนย้อมสี; ภาพเดี่ยว = สีล้วน */
+  async load(layer: number, url: string, pair = true): Promise<void> {
+    const im = new Image(); im.decoding = 'async'; im.crossOrigin = 'anonymous'; im.src = asset(url); await im.decode(); const { size: n, cx } = this; cx.globalCompositeOperation = 'copy'; cx.imageSmoothingQuality = 'high'; cx.drawImage(im, 0, 0, pair ? n * 2 : n, n);
+    const a = cx.getImageData(0, 0, n, n).data, b = pair ? cx.getImageData(n, 0, n, n).data : null, D = this.tex.image.data as Uint8Array, o = layer * n * n * 4;
+    // ภาพจาก Blender แถวล่างสุดคือ v=0 ส่วน canvas แถวบนสุดมาก่อน จึงกลับหัว
+    for (let y = 0; y < n; y++) { const s = (n - 1 - y) * n * 4; let q = o + y * n * 4; for (let x = 0; x < n * 4; x += 4, q += 4) { D[q] = a[s + x]; D[q + 1] = a[s + x + 1]; D[q + 2] = a[s + x + 2]; D[q + 3] = b ? b[s + x] : 0; } }
+    this.tex.addLayerUpdate(layer); this.tex.needsUpdate = true;
+  }
+}
+
+/** รายชื่อผิวของคนและซอมบี้ เรียงตามชั้นที่ Blender ฝังไว้ในโมเดล */
+export const SKINS_L = ['m_skin', 'm_skinz', 'm_cloth', 'm_acc', 'f_skin', 'f_skinz', 'f_cloth', 'f_acc', 'brute', 'screamer', 'crawler', 'krasue', 'pret'];
+
+/** โมเดลสัตว์: จำนวนสีขน */
+export const BEASTS: Record<string, number> = { dog: 4, cat: 4, hen: 3, rooster: 1, duck: 2, buffalo: 1, bird: 2 };
+export interface Art { people: Atlas; beasts: Atlas; models: Map<string, Model>; /** ชั้นแรกของสัตว์แต่ละชนิด */ layer: Map<string, number> }
+/** โหลดของจำเป็นก่อน (คน) แล้วค่อยโหลดที่เหลือตามหลัง */
+export async function loadArt(size: number, aniso: number, step: (done: number, all: number) => void, only?: string[]): Promise<Art> {
+  const people = new Atlas(size, SKINS_L.length, aniso), nb = Object.values(BEASTS).reduce((a, b) => a + b, 0), beasts = new Atlas(Math.max(256, size >> 1), nb, aniso), models = new Map<string, Model>(), layer = new Map<string, number>(); let d = 0, all = 0;
+  const go = <T>(p: Promise<T>): Promise<T> => { all++; return p.then(v => { step(++d, all); return v; }); }, jobs: Promise<unknown>[] = []; let l = 0;
+  const mod = (n: string): void => { jobs.push(go(loadModel(n).then(m => models.set(n, m)))); }; const want = (n: string): boolean => !only || only.includes(n);
+  if (want('man')) { mod('man'); for (let i = 0; i < 4; i++) jobs.push(go(people.load(i, `models/${SKINS_L[i]}.webp`))); }
+  if (want('woman')) { mod('woman'); for (let i = 4; i < 8; i++) jobs.push(go(people.load(i, `models/${SKINS_L[i]}.webp`))); }
+  for (let i = 8; i < SKINS_L.length; i++) if (want(SKINS_L[i])) { mod(SKINS_L[i]); jobs.push(go(people.load(i, `models/${SKINS_L[i]}.webp`))); }
+  for (const n in BEASTS) { layer.set(n, l); if (want(n)) { mod(n); for (let i = 0; i < BEASTS[n]; i++) jobs.push(go(beasts.load(l + i, `models/${n}_c${i}.webp`, false))); } l += BEASTS[n]; }
+  await Promise.all(jobs); return { people, beasts, models, layer };
+}
