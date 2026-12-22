@@ -1,11 +1,12 @@
 /** การต่อสู้ แผล ล้ม และตาย */
 import { headshot, kickOf, spreadOf } from '../shared/aim';
-import { BONES, WK, armBad } from '../shared/body';
+import { BONES, WK, armBad, bleeding } from '../shared/body';
 import { ACT, E, PLAYER_R, angDiff, angTo, clamp } from '../shared/const';
 import { count, take } from '../shared/inv';
 import { T, def, hasTool, type Gun, type Item, type Melee } from '../shared/items';
 import { FIRE_GROW, PF, type C2S } from '../shared/net';
 import { PROFS } from '../shared/recipes';
+import { NPC0 } from '../shared/story';
 import { edgeOpaque, edgeReach } from '../shared/world';
 import { BEAST, ZS, ZT } from '../shared/zombies';
 import { letGo } from './body';
@@ -32,6 +33,7 @@ function injury(src: string, dmg: number): number {
   } return 0;
 }
 export function hurt(g: Game, p: Pl, dmg: number, src: string, why: string, x: number, z: number): void {
+  if (p.id >= NPC0) { g.folk.hurt(p, dmg, why, x, z); return; }
   if (p.dead || p.down > 0 || p.saved || g.time < p.prot || g.s.q.done) return; let part = pick(HIT[src] ?? HIT.zed); const A = armor(p, part), s = p.s, zed = src === 'zed' || src === 'legs' || src === 'brute'; if (p.sleep) g.wake(p); g.stop(p); letGo(g, p); s.hp = Math.max(0, s.hp - dmg * (1 - A.def)); s.pa = Math.min(100, s.pa + 10); p.gunS.t = 0; p.meKey = '';
   let k = injury(src, dmg); if (k && R() < A.bite * (zed || src === 'glass' ? 1 : .5)) { k = 0; g.fx('armor', p.x, p.z, { p: p.id }); }
   if (k === WK.frac) { if (part === 0 || part === 4) part = [2, 3, 5, 6][Math.floor(R() * 4)]; g.tell(p, `${BONES[part]}หัก! ต้องดามด้วยเฝือกไม้`, 'bad'); g.fx('snap', p.x, p.z, { p: p.id }); }
@@ -41,8 +43,10 @@ export function hurt(g: Game, p: Pl, dmg: number, src: string, why: string, x: n
   }
   g.fx('hurt', p.x, p.z, { p: p.id, a: +angTo(x - p.x, z - p.z).toFixed(2), b: Math.round(dmg) }); if (s.hp <= 0) down(g, p, why);
 }
+/** พยุงคนที่ล้มให้ลุกขึ้น */
+export function rise(g: Game, q: Pl, by: Pl, hp: number): void { if (q.down <= 0 || q.dead) return; q.down = 0; q.s.bl = Math.max(q.s.bl, 52); q.s.bt = clamp(q.s.bt, 35.4, 39); q.s.hp = hp; if (bleeding(q.s)) g.tell(q, 'เลือดยังไหลอยู่ รีบพันแผลก่อนจะล้มอีก', 'bad'); q.prot = g.time + 3; q.meKey = ''; g.xp(by, 'aid', 40); g.say(`${by.name} ช่วย ${q.name} ลุกขึ้นได้แล้ว`, 'good'); g.fx('heal', q.x, q.z, { p: q.id }); }
 export function down(g: Game, p: Pl, why: string): void {
-  if (p.dead || p.down > 0) return; p.downBy = why; g.stop(p); g.wake(p); letGo(g, p); if (p.veh) g.exitVeh(p); if (p.up) g.base.off(p); p.light = false; if (!g.live.some(q => q !== p && q.down <= 0)) { die(g, p, why); return; }
+  if (p.dead || p.down > 0) return; p.downBy = why; g.stop(p); g.wake(p); letGo(g, p); if (p.veh) g.exitVeh(p); if (p.up) g.base.off(p); p.light = false; if (!g.live.some(q => q !== p && q.down <= 0) && !g.folk.helper(p)) { die(g, p, why); return; }
   p.s.hp = 1; p.down = 60; p.meKey = ''; p.cont = ''; g.say(`${p.name} ล้มลงแล้ว! รีบไปช่วย`, 'bad'); g.all({ k: 'ping', id: p.id, x: p.x, z: p.z, t: 8 }); g.fx('down', p.x, p.z, { p: p.id });
 }
 export function die(g: Game, p: Pl, why: string): void {

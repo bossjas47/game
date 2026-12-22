@@ -12,6 +12,7 @@ import { BA } from '../shared/zombies';
 import { FLAG, SPOT, TOWER } from './base';
 import { letGo, oldCloth } from './body';
 import { burst } from './cars';
+import { rise } from './fight';
 import type { Game } from './game';
 import type { Pl, Veh } from './types';
 
@@ -44,13 +45,13 @@ export function act(g: Game, p: Pl, m: C2S): void {
     case 'heal': heal(g, p, num(m.to, p.id), num(m.p, -1), u); return;
     case 'craft': craft(g, p, String(m.id)); return;
     case 'build': build(g, p, m); return;
-    case 'revive': { const q = g.pls.get(id); if (!q || q.down <= 0 || p.veh) return; if (Math.hypot(q.x - p.x, q.z - p.z) > 2.3 || !g.w.reach(p.x, p.z, q.x, q.z)) { far(g, p); return; } facing(p, q.x, q.z); const t = (PROFS[p.prof].id === 'rescue' ? 2.5 : 5) / (1 + g.lv(p, 'aid') * .05); q.down = Math.max(q.down, t + 1.5); g.job(p, `ช่วย ${q.name}`, t, ACT.revive, () => { if (q.down <= 0 || q.dead) return; q.down = 0; q.s.bl = Math.max(q.s.bl, 52); q.s.bt = clamp(q.s.bt, 35.4, 39); q.s.hp = 25 + g.lv(p, 'aid') * 3; if (bleeding(q.s)) g.tell(q, 'เลือดยังไหลอยู่ รีบพันแผลก่อนจะล้มอีก', 'bad'); q.prot = g.time + 3; q.meKey = ''; g.xp(p, 'aid', 40); g.say(`${p.name} ช่วย ${q.name} ลุกขึ้นได้แล้ว`, 'good'); g.fx('heal', q.x, q.z, { p: q.id }); }); return; }
+    case 'revive': { const q = g.body(id); if (!q || q.down <= 0 || p.veh) return; if (Math.hypot(q.x - p.x, q.z - p.z) > 2.3 || !g.w.reach(p.x, p.z, q.x, q.z)) { far(g, p); return; } facing(p, q.x, q.z); const t = (PROFS[p.prof].id === 'rescue' ? 2.5 : 5) / (1 + g.lv(p, 'aid') * .05); q.down = Math.max(q.down, t + 1.5); g.job(p, `ช่วย ${q.name}`, t, ACT.revive, () => rise(g, q, p, 25 + g.lv(p, 'aid') * 3)); return; }
     case 'light': { if (p.light) p.light = false; else if (g.lamp(p)) p.light = true; else g.tell(p, 'ไม่มีไฟฉายหรือคบที่ใช้ได้', 'warn'); p.meKey = ''; g.fx('switch', p.x, p.z, { p: p.id, r: 8 }); return; }
     case 'lamp': { const rm = g.w.room[idx(Math.floor(p.x), Math.floor(p.z))]; if (!rm) return; const i = g.w.lamps.findIndex(l => l.kind === 'room' && l.room === rm); if (i < 0) return; if (!powered(g.s, p.x, p.z)) { g.tell(p, 'ไฟดับอยู่', 'warn'); return; } const on = !g.lit.has(i); if (on) g.lit.add(i); else g.lit.delete(i); g.all({ k: 'lit', i, on }); g.fx('switch', p.x, p.z, { r: 10 }); return; }
     case 'leave': if (p.veh) { const v = g.vehs.get(p.veh); if (v && Math.abs(v.v) > 4) { g.tell(p, 'รถยังวิ่งเร็วอยู่', 'warn'); return; } g.exitVeh(p); g.fx('cardoor', p.x, p.z); } return;
     case 'seat': { const v = g.vehs.get(p.veh), n = Math.floor(num(m.n, -1)); if (!v || n < 0 || n >= v.seats.length || v.seats[n]) return; if (p.seat === 0) { v.fl &= ~VF.horn; v.v = 0; } v.seats[p.seat] = 0; v.seats[n] = p.id; p.seat = n; g.vehMsg(v); return; }
     case 'engine': engine(g, p); return;
-    case 'crash': { const v = g.vehs.get(p.veh), s = clamp(num(m.v), 0, 22); if (!v || p.seat !== 0 || s < 3.5 || g.time < v.smoke) return; v.smoke = g.time + .3; g.hurtVeh(v, (s - 2.5) ** 2 * 1.5); g.fx('crash', v.x, v.z, { b: Math.round(s) }); g.noise(v.x, v.z, 14 + s); if (s > 11 && R() < .22) burst(g, v); if (s > 8) { const D = VEHS[v.k]; for (const [n, q] of [...v.seats].entries()) { const o = g.pls.get(q); if (!o) continue; const bare = D.open || (D.id === 'pickup' && n > 1); if (bare && s > 10) { g.exitVeh(o); g.tell(o, 'กระเด็นตกจากรถ!', 'bad'); } g.hurt(o, (s - 8) * (bare ? 3.1 : 2.4), 'veh', 'รถชน', v.x, v.z); } } return; }
+    case 'crash': { const v = g.vehs.get(p.veh), s = clamp(num(m.v), 0, 22); if (!v || p.seat !== 0 || s < 3.5 || g.time < v.smoke) return; v.smoke = g.time + .3; g.hurtVeh(v, (s - 2.5) ** 2 * 1.5); g.fx('crash', v.x, v.z, { b: Math.round(s) }); g.noise(v.x, v.z, 14 + s); if (s > 11 && R() < .22) burst(g, v); if (s > 8) { const D = VEHS[v.k]; for (const [n, q] of [...v.seats].entries()) { const o = g.body(q); if (!o) continue; const bare = D.open || (D.id === 'pickup' && n > 1); if (bare && s > 10) { g.exitVeh(o); g.tell(o, 'กระเด็นตกจากรถ!', 'bad'); } g.hurt(o, (s - 8) * (bare ? 3.1 : 2.4), 'veh', 'รถชน', v.x, v.z); } } return; }
     case 'emote': { const e = Math.floor(num(m.n)); if (e < 30 || e > 37 || p.veh || p.job) return; g.animate(p, e, e === ACT.dance || e === ACT.sit || e === ACT.ram ? 8 : e === ACT.wai ? 1.6 : 2.4); return; }
   }
 }
@@ -155,6 +156,7 @@ function op(g: Game, p: Pl, kind: string, id: number, name: string): void {
     else if (name === 'bury') { for (let t = .4; t < f.t; t += 1.1) g.after(t, () => { if (p.job) { g.fx('dig', c.x, c.z); g.zeds.noise(c.x, c.z, 6); } }); g.job(p, f.n, f.t, ACT.dig, () => { if (!has()) return; const x = Math.floor(c.x), z = Math.floor(c.z), ok = (a: number, b: number): boolean => { const i = idx(a, b); return inMap(a, b) && !g.w.bld[i] && !g.w.at[i] && !g.w.block[i] && g.w.floor[i] !== FL.water; }; bodyGone(g, id); if (ok(x, z) && ok(x, z + 1)) g.addObj(OT('grave'), x, z, 0); else if (ok(x, z) && ok(x, z - 1)) g.addObj(OT('grave'), x, z - 1, 0); p.s.st = Math.max(0, p.s.st - 25); for (const q of g.live) if (Math.hypot(q.x - p.x, q.z - p.z) < 9) { q.s.pa = Math.max(0, q.s.pa - (c.p ? 40 : 12)); q.meKey = ''; } g.xp(p, 'fit', 6); g.tell(p, c.p ? `ฝังร่างของ${c.p.name}แล้ว ขอให้ไปสู่สุคติ` : 'ฝังศพเรียบร้อยแล้ว', 'good'); }); }
     else if (name === 'burn') g.job(p, f.n, f.t, ACT.craft, () => { const l = hasTool(p.inv, 'fire'); if (!has() || !l || !(take(p.inv, 'gascan', 1) || take(p.inv, wood(p) ?? 'stick', 1))) return; l.c = (l.c ?? 1) - 1; p.dInv = true; g.fire(c.x, c.z, .85, 16, true); g.fx('ignite', c.x, c.z); g.noise(c.x, c.z, 8); const pile = [...g.corpses.values()].filter(q => Math.hypot(q.x - c.x, q.z - c.z) < 1.4).map(q => q.id); g.after(9, () => { for (const q of pile) bodyGone(g, q); g.fx('scorch', c.x, c.z); }); }); return;
   }
+  if (kind === 'npc') { g.folk.op(p, id, name); return; }
   if (kind === 'beast') { const b = g.beasts.by.get(id); if (!b || b.dead) return; if (Math.hypot(b.x - p.x, b.z - p.z) > 2.6 || !g.w.reach(p.x, p.z, b.x, b.z)) { far(g, p); return; } const f = beastOps(me, b.k, b.own, p.id, b.stay).find(q => q.op === name); if (!f) return; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return; } facing(p, b.x, b.z);
     if (name === 'feed') { b.wx = b.x; b.wz = b.z; b.cd = 2; g.job(p, f.n, f.t, ACT.search, () => { const i = DOG_FOOD.find(q => count(p.inv, q)); if (!i || b.dead) return; take(p.inv, i, 1); p.dInv = true; g.beasts.feed(b, p, i); }); } else if (name === 'catch') g.job(p, f.n, f.t, ACT.search, () => g.beasts.grab(b, p)); else if (name === 'pet') { b.st = BA.sit; b.t = 0; b.cd = 3; g.job(p, f.n, f.t, ACT.search, () => { p.s.pa = Math.max(0, p.s.pa - 25); p.meKey = ''; g.fx('love', b.x, b.z, { i: b.k }); }); } else { b.stay = name === 'stay'; b.hx = b.x; b.hz = b.z; g.fx('whistle', p.x, p.z, { r: 24 }); g.tell(p, b.stay ? 'หมานั่งเฝ้าตรงนี้แล้ว' : 'หมาจะตามคุณไป', 'good'); } }
 }
@@ -169,7 +171,8 @@ function objDo(g: Game, p: Pl, o: Obj, f: Op): void {
     case 'spot': { const q = st.spot ?? { on: false, a: 0 }; g.setOs(o.id, { ...st, spot: { ...q, on: !q.on } }); g.base.lamps(); g.fx('switch', o.x + .5, o.z + .5, { r: 14 }); return; }
     case 'spotr': go('หมุนไฟ', ACT.search, () => { const q = g.s.os.get(o.id)?.spot ?? { on: false, a: 0 }; g.setOs(o.id, { ...g.s.os.get(o.id), spot: { ...q, a: (q.a + 1) & 7 } }); g.base.lamps(); g.fx('click', o.x + .5, o.z + .5, { r: 10 }); }); return;
     case 'ofix': nailing(g, p, ...g.w.objCenter(o), f.t); go(f.n, ACT.craft, () => { if (!pay(p, MEND.wood)) return; g.objHp(o, -d.hp! * (.34 + g.lv(p, 'build') * .03)); g.xp(p, 'build', 6); }); return;
-    case 'cont': { const key = 'o' + o.id, open = (): void => { p.cont = key; g.showCont(key, p); g.fx('open', o.x + .5, o.z + .5, { r: 16 }); }; if (g.conts.has(key)) open(); else g.job(p, 'ค้น' + d.n, .8, ACT.search, open); return; }
+    case 'read': go('อ่าน' + d.n, ACT.search, () => g.story.read(p, o)); return;
+    case 'cont': { const key = 'o' + o.id, open = (): void => { g.story.opened(o); p.cont = key; g.showCont(key, p); g.fx('open', o.x + .5, o.z + .5, { r: 16 }); }; if (g.conts.has(key)) open(); else g.job(p, 'ค้น' + d.n, .8, ACT.search, open); return; }
     case 'cook': return;
     case 'plant': go(f.n, ACT.dig, () => { const c = CROPS[arg]; if (c && !st.crop && take(p.inv, c.seed, 1)) { p.dInv = true; g.setOs(o.id, { ...st, crop: { k: arg, g: farmer ? .12 : 0, w: .55 } }); g.xp(p, 'farm', 6); } }); return;
     case 'harvest': go(f.n, ACT.search, () => { if (!st.crop) return; const c = CROPS[st.crop.k]; g.give(p, g.item(c.out, int(c.yield[0], c.yield[1]) + (farmer ? 2 : 0) + Math.floor(g.lv(p, 'farm') / 3))); g.give(p, g.item(c.seed, int(1, 3))); g.setOs(o.id, {}); g.xp(p, 'farm', 18); }); return;
@@ -203,7 +206,7 @@ function objDo(g: Game, p: Pl, o: Obj, f: Op): void {
   }
 }
 /** ประตูรั้ว/ประตูม้วนเปิดพร้อมกันทั้งแผง */
-function linked(g: Game, e: number): number[] {
+export function linked(g: Game, e: number): number[] {
   const k = g.w.getK(e), out = [e]; if (k !== E.gate && k !== E.shutter) return out; const step = e & 1 ? MAP * 2 : 2; for (const s of [-step, step]) for (let q = e + s, n = 0; n < 5 && q >= 0 && q < MAP * MAP * 2 && g.w.getK(q) === k; q += s, n++) out.push(q); return out;
 }
 function edgeDo(g: Game, p: Pl, e: number, f: Op): void {

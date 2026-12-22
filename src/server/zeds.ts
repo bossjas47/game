@@ -5,7 +5,7 @@ import { E, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { edgeClimb, edgeSolid, idx, inMap, type Building } from '../shared/world';
 import { VF } from '../shared/net';
 import { ZKINDS, ZPLACE, ZS, ZT, placeOf } from '../shared/zombies';
-import { FAR, Flows, between, edgeCost } from './flow';
+import { FAR, Flows, WAY } from './flow';
 import type { Game } from './game';
 import type { Pl, Zed } from './types';
 
@@ -66,13 +66,13 @@ export class Zeds {
       case ZT.climb: if (z.t > 1.6) { z.x = z.cx; z.z = z.cz; z.nav = 0; if (z.kind !== ZS.crawler && R() < .3) { this.set(z, ZT.down); z.scared = rnd(.7, 1.5); g.fx('thud', z.x, z.z); } else this.set(z, base); } return;
       case ZT.scream: if (z.t > 1.7) { this.set(z, base); } return;
       case ZT.attack: {
-        const p = g.pls.get(z.tgt); if (p) z.a += angDiff(z.a, angTo(p.x - z.x, p.z - z.z)) * Math.min(1, dt * 8);
+        const p = g.body(z.tgt); if (p) z.a += angDiff(z.a, angTo(p.x - z.x, p.z - z.z)) * Math.min(1, dt * 8);
         if (!z.hit && z.t > .38) { z.hit = true; if (p) this.bite(z, p); } if (z.t > (z.kind === ZS.brute ? 1.25 : .95)) this.set(z, base); return;
       }
       case ZT.bash: if (z.t > .95) { this.set(z, base); z.nav = 0; } return;
     }
     z.think -= dt; if (z.think <= 0) { z.think = far ? 1 : .2; this.look(z, ps, night); }
-    const p = z.tgt ? g.pls.get(z.tgt) : undefined;
+    const p = z.tgt ? g.body(z.tgt) : undefined;
     // โจมตี คนบนหอคอยเอื้อมไม่ถึง ต้องทุบหอให้พัง
     if (p?.up) z.ob = p.up; else if (p && z.cd <= 0 && !p.dead && p.down <= 0) {
       const v = p.veh ? g.vehs.get(p.veh) : undefined, reach = z.kind === ZS.brute ? 1.5 : 1.12;
@@ -133,14 +133,8 @@ export class Zeds {
   /** จุดเดินถัดไปตามสนามทิศทาง */
   private nav(z: Zed): void {
     const w = this.g.w, d = Math.hypot(z.gx - z.x, z.gz - z.z); z.ex = -1; if (d < 15 && w.clear(z.x, z.z, z.gx, z.gz)) { z.wx = z.gx; z.wz = z.gz; return; }
-    const f = z.sg && !z.tgt && this.g.base.flag?.id === z.ob ? this.flows.big(z.gx, z.gz, this.g.time) : this.flows.to(z.gx, z.gz, this.g.time, z.tgt ? (d > 10 ? 2 : 0) : 3); let x = Math.floor(z.x), y = Math.floor(z.z), c = f.at(x, y); if (c === FAR) { const a = angTo(z.gx - z.x, z.gz - z.z) + rnd(-.6, .6); z.wx = z.x + Math.sin(a) * 3; z.wz = z.z + Math.cos(a) * 3; if (d < 40) z.mem -= .5; return; }
-    let gx = z.gx, gz = z.gz;
-    for (let k = 0; k < 7; k++) {
-      let bx = -1, bz = -1, bc = c, bt = FAR; for (let n = 0; n < 4; n++) { const nx = x + (n === 0 ? -1 : n === 1 ? 1 : 0), nz = y + (n === 2 ? -1 : n === 3 ? 1 : 0), v = f.peek(nx, nz); if (v >= c) continue; const q = between(x, y, nx, nz), ec = edgeCost(w.getK(q), w.getS(q)); if (ec >= 0 && v + ec < bt) { bt = v + ec; bc = v; bx = nx; bz = nz; } } // ข้ามกำแพงที่ผ่านไม่ได้ ไม่ไปยืนทุบเสียเปล่า
-      if (bx < 0) break; const e = between(x, y, bx, bz), K = w.getK(e); if (K && edgeSolid(K, w.getS(e))) { if (k === 0) { z.ex = e; const [mx, mz] = w.edgeMid(e); gx = mx + (x + .5 - mx) * .7; gz = mz + (y + .5 - mz) * .7; if (e & 1) gz = clamp(z.z, mz - .22, mz + .22); else gx = clamp(z.x, mx - .22, mx + .22); } break; }
-      if (k > 0 && !w.clear(z.x, z.z, bx + .5, bz + .5)) break; x = bx; y = bz; c = bc; gx = x + .5; gz = y + .5; if (c === 0) { gx = z.gx; gz = z.gz; break; }
-    }
-    z.wx = gx; z.wz = gz;
+    const f = z.sg && !z.tgt && this.g.base.flag?.id === z.ob ? this.flows.big(z.gx, z.gz, this.g.time) : this.flows.to(z.gx, z.gz, this.g.time, z.tgt ? (d > 10 ? 2 : 0) : 3); if (!f.step(z.x, z.z, z.gx, z.gz)) { const a = angTo(z.gx - z.x, z.gz - z.z) + rnd(-.6, .6); z.wx = z.x + Math.sin(a) * 3; z.wz = z.z + Math.cos(a) * 3; if (d < 40) z.mem -= .5; return; }
+    z.ex = WAY.e; z.wx = WAY.x; z.wz = WAY.z;
   }
   private bite(z: Zed, p: Pl): void {
     const { g } = this, reach = z.kind === ZS.brute ? 1.9 : 1.45; if (p.dead || p.down > 0 || p.up || Math.hypot(p.x - z.x, p.z - z.z) > reach + (p.veh ? .5 : 0)) return; if (Math.abs(angDiff(z.a, angTo(p.x - z.x, p.z - z.z))) > 1.2) return;

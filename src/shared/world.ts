@@ -1,5 +1,5 @@
-import { MAP, E, ES, FL, FLOOR_Y, metalOf, planksOf } from './const';
-import { OBJS, footprint } from './defs';
+import { MAP, E, ES, FL, FLOOR_Y, PLAYER_R, metalOf, planksOf } from './const';
+import { OBJS, footprint, type ObjDef } from './defs';
 
 export interface Obj {
   id: number; t: number; x: number; z: number; r: number; v: number;
@@ -17,6 +17,7 @@ export interface Lamp { x: number; z: number; r: number; c: number; kind: 'stree
 export const N = MAP * MAP;
 export const idx = (x: number, z: number): number => z * MAP + x;
 export const inMap = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < MAP && z < MAP;
+const postOf = (d: ObjDef): number => (d.solid === 2 ? Math.round(d.m * 100) : d.solid === 1 ? Math.round((0.5 - d.m) * 100) : 0);
 
 /** รหัสขอบ: ช่อง*2 = ขอบทิศเหนือ, ช่อง*2+1 = ขอบทิศตะวันตก */
 export const edgeKey = (x: number, z: number, west: boolean): number => idx(x, z) * 2 + (west ? 1 : 0);
@@ -54,6 +55,8 @@ export class World {
   room = new Uint16Array(N);
   /** จำนวนวัตถุทึบที่ขวางช่องนี้ (ใช้หาเส้นทาง) */
   block = new Uint8Array(N);
+  /** ของกลมกลางช่อง (เสา ต้นไม้ ถังขยะ) เดินเลี่ยงข้าง ๆ ได้: รัศมีเป็นเซนติเมตร */
+  post = new Uint8Array(N);
   objs = new Map<number, Obj>();
   at: (number[] | undefined)[] = new Array(N);
   buildings: Building[] = [];
@@ -88,28 +91,28 @@ export class World {
   addObj(o: Obj): void {
     this.objs.set(o.id, o);
     const d = OBJS[o.t], [w, h] = footprint(d, o.r);
-    const blocks = d.solid === 1 && d.m < 0.26;
+    const blocks = d.solid === 1 && d.m < 0.26, post = blocks ? 0 : postOf(d);
     for (let z = o.z; z < o.z + h; z++) for (let x = o.x; x < o.x + w; x++) {
       if (!inMap(x, z)) continue;
       const i = idx(x, z);
       (this.at[i] ??= []).push(o.id);
-      if (blocks) this.block[i]++;
+      if (blocks) this.block[i]++; else if (post > this.post[i]) this.post[i] = post;
     }
-    this.rev++; if (blocks) this.way++;
+    this.rev++; if (blocks || post) this.way++;
   }
   removeObj(id: number): Obj | undefined {
     const o = this.objs.get(id);
     if (!o) return undefined;
     this.objs.delete(id);
     const d = OBJS[o.t], [w, h] = footprint(d, o.r);
-    const blocks = d.solid === 1 && d.m < 0.26;
+    const blocks = d.solid === 1 && d.m < 0.26, post = blocks ? 0 : postOf(d);
     for (let z = o.z; z < o.z + h; z++) for (let x = o.x; x < o.x + w; x++) {
       if (!inMap(x, z)) continue;
       const i = idx(x, z), a = this.at[i];
       if (a) { const j = a.indexOf(id); if (j >= 0) a.splice(j, 1); if (!a.length) this.at[i] = undefined; }
-      if (blocks && this.block[i]) this.block[i]--;
+      if (blocks && this.block[i]) this.block[i]--; else if (post) { let m = 0; for (const k of this.at[i] ?? []) { const q = OBJS[this.objs.get(k)!.t]; if (q.solid !== 1 || q.m >= 0.26) m = Math.max(m, postOf(q)); } this.post[i] = m; }
     }
-    this.rev++; if (blocks) this.way++;
+    this.rev++; if (blocks || post) this.way++;
     return o;
   }
   objCenter(o: Obj): [number, number] {
@@ -222,9 +225,20 @@ export class World {
       if (!inMap(x, z)) return false;
       const j = idx(x, z);
       if (this.block[j] || this.floor[j] === FL.water) return false;
+      if (this.post[j]) { // ปลายทางหรือต้นทางอยู่ตรงเสาพอดีถือว่าไม่ขวาง
+        const cx = x + 0.5 - x0, cz = z + 0.5 - z0, ux = (x1 - x0) / d, uz = (z1 - z0) / d, t = Math.max(0, Math.min(d, cx * ux + cz * uz)), q = this.post[j] / 100 + PLAYER_R;
+        if (Math.hypot(cx - ux * t, cz - uz * t) < q - 0.02 && Math.hypot(cx, cz) > q - 0.05 && Math.hypot(x + 0.5 - x1, z + 0.5 - z1) > q - 0.05) return false;
+      }
     }
     return true;
   }
+  /** ช่องนี้ข้ามไปทางนั้นได้โดยไม่มีผนังหรือของทึบขวาง */
+  side(x: number, z: number, nx: number, nz: number): boolean {
+    if (!inMap(nx, nz)) return false; const i = idx(nx, nz); if (this.block[i] || this.floor[i] === FL.water) return false;
+    const e = nx < x ? idx(x, z) * 2 + 1 : nx > x ? i * 2 + 1 : nz < z ? idx(x, z) * 2 : i * 2; return !edgeSolid(this.getK(e), this.getS(e));
+  }
+  /** ทางแคบช่องเดียวที่มีเสาหรือต้นไม้ปักกลาง ตัวคนลอดไม่ได้ */
+  pinch(x: number, z: number): boolean { return this.post[idx(x, z)] > 0 && ((!this.side(x, z, x - 1, z) && !this.side(x, z, x + 1, z)) || (!this.side(x, z, x, z - 1) && !this.side(x, z, x, z + 1))); }
   indoor(x: number, z: number): number {
     const tx = Math.floor(x), tz = Math.floor(z);
     return inMap(tx, tz) ? this.bld[idx(tx, tz)] : 0;

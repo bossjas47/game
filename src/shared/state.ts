@@ -14,7 +14,7 @@ export interface ObjState {
   gen?: { f: number; on: boolean }; /** ชั่วโมงไฟที่เหลือ */ fire?: number; /** น้ำในโอ่ง */ jar?: number; hp?: number; /** ชั่วโมงเกมที่เก็บผลได้อีกครั้ง */ pick?: number; /** แก๊สในถังเหลือทำอาหารได้กี่ครั้ง */ gas?: number;
   /** สปอตไลต์: เปิดอยู่ไหม หันไปทิศไหน 0–7 ทีละ 45 องศา */ spot?: { on: boolean; a: number };
 }
-export interface Quest { /** บิตชิ้นส่วนที่ติดตั้งแล้ว */ parts: number; /** ชั่วโมงเกมที่ ฮ. มาถึง (0 = ยังไม่เรียก) */ eta: number; done: boolean; /** ชื่อสถานที่ที่มีชิ้นส่วน รู้หลังตรวจดูวิทยุ */ at?: string[] }
+export interface Quest { /** บิตชิ้นส่วนที่ติดตั้งแล้ว */ parts: number; /** ชั่วโมงเกมที่ ฮ. มาถึง (0 = ยังไม่เรียก) */ eta: number; done: boolean; /** ชื่อสถานที่ที่มีชิ้นส่วน รู้หลังตรวจดูวิทยุ */ at?: string[]; /** เลือกอยู่ต่อแล้ว เรียก ฮ. ได้อีกเมื่อ */ next?: number }
 export interface State { w: World; os: Map<number, ObjState>; /** ชั้นนอกสุดของประตูหน้าต่างผนังที่เสียหาย เหลือกี่ % */ eh: Map<number, number>; hour: number; rain: number; power: boolean; water: boolean; q: Quest }
 export interface Actor { inv: readonly Item[]; prof: Prof; xp: Record<Skill, number> }
 /** สิ่งที่ทำได้หนึ่งอย่าง: t = วินาทีที่ใช้, snd = รัศมีเสียง */
@@ -58,7 +58,8 @@ export function objOps(s: State, me: Actor, o: Obj): Op[] {
     else r.push(O('water', `รดน้ำ${CROPS[c.k].n} (โต ${Math.floor(c.g * 100)}%)`, 1.4, c.w < .9 && has(me, 'water'), c.w >= .9 ? 'ดินยังชุ่มอยู่' : 'ไม่มีน้ำ'));
     r.push(O('dis', 'ถมแปลง', 2)); return r;
   }
-  if (d.cont) r.push(O('cont', d.id === 'pcrate' ? 'เปิดลัง' : 'ค้น' + d.n));
+  if (d.id === 'note') { r.push(O('read', 'อ่านจดหมาย', .6)); return r; }
+  if (d.cont) r.push(O('cont', d.id === 'pcrate' ? 'เปิดลัง' : d.id === 'stash' ? 'เปิด' + d.n : 'ค้น' + d.n));
   if (d.id === 'gen') {
     const g = st?.gen ?? { f: 0, on: false }; r.push(O('gtoggle', g.on ? 'ดับเครื่องปั่นไฟ' : 'สตาร์ทเครื่องปั่นไฟ', 1, g.on || g.f > 0, 'น้ำมันหมด', 12));
     r.push(O('gfuel', `เติมน้ำมัน (${Math.ceil(g.f)}/20 ลิตร)`, 2.5, has(me, 'gascan') && g.f < 19.5, g.f >= 19.5 ? 'ถังเต็มแล้ว' : 'ไม่มีน้ำมัน')); if (!g.on) r.push(O('gpack', 'เก็บเครื่องปั่นไฟ', 3)); return r;
@@ -87,7 +88,7 @@ export function objOps(s: State, me: Actor, o: Obj): Op[] {
   if (d.id === 'radio') {
     for (let i = 0; i < 4; i++) if (!(s.q.parts & (1 << i)) && has(me, QPARTS[i])) r.push(O('part:' + i, 'ติดตั้ง' + def(T(QPARTS[i])).n, fast(me, 'mech', 5)));
     const n = [0, 1, 2, 3].filter(i => s.q.parts & (1 << i)).length, p = powered(s, o.x, o.z);
-    if (!s.q.at) r.push(O('inspect', 'ตรวจดูเครื่องส่งวิทยุ', 2.5)); else if (s.q.eta) r.push(O('radio', 'ฟังวิทยุ')); else r.push(O('call', n < 4 ? `ซ่อมวิทยุ (มีชิ้นส่วน ${n}/4)` : 'เรียกเฮลิคอปเตอร์', 4, n === 4 && p, n < 4 ? 'ชิ้นส่วนยังไม่ครบ' : 'ไม่มีไฟ ต้องใช้เครื่องปั่นไฟ')); return r;
+    if (!s.q.at) r.push(O('inspect', 'ตรวจดูเครื่องส่งวิทยุ', 2.5)); else if (s.q.eta) r.push(O('radio', 'ฟังวิทยุ')); else { const soon = (s.q.next ?? 0) > s.hour; r.push(O('call', n < 4 ? `ซ่อมวิทยุ (มีชิ้นส่วน ${n}/4)` : 'เรียกเฮลิคอปเตอร์', 4, n === 4 && p && !soon, n < 4 ? 'ชิ้นส่วนยังไม่ครบ' : soon ? `นักบินขอพักก่อน เรียกได้อีกใน ${Math.ceil(s.q.next! - s.hour)} ชั่วโมง` : 'ไม่มีไฟ ต้องใช้เครื่องปั่นไฟ')); } return r;
   }
   if (d.id === 'altar' || d.id === 'spirit') { r.push(O('pray', 'ไหว้ขอพร', 2.5)); r.push(O('merit', 'ถวายอาหาร อุทิศส่วนกุศล', 3, !!foodFor(me.inv), 'ไม่มีอาหารจะถวาย')); }
   if (d.id === 'tv') r.push(O('news', 'เปิดดูข่าว', .5, powered(s, o.x, o.z), 'ไม่มีไฟ'));

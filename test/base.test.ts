@@ -13,17 +13,7 @@ import { METAL_HP, edgeOps, layerHp, objOps } from '../src/shared/state';
 import { edgeClimb, edgeKey, edgeOpaque, edgeSolid } from '../src/shared/world';
 import { ZS, ZT } from '../src/shared/zombies';
 import { Bot } from './bots';
-
-function solo(prof = 0, seed = 77): { g: Game; p: Pl; b: Bot } { const g = new Game('BASE', seed), { b, p } = join(g, 'ผู้ทดลอง', prof); g.zeds.list.length = 0; g.zeds.by.clear(); return { g, p, b }; }
-function join(g: Game, name: string, prof = 0): { b: Bot; p: Pl } { let b: Bot; const c: Conn = { send: d => b.recv(d), close: () => { /* จำลอง */ } }; b = new Bot(name, prof, d => g.message(c, d)); g.connect(c); b.join({ opts: { diff: 1, infect: true, dayMin: 30, loot: 1 } }); g.tick(); return { b, p: [...g.pls.values()].find(q => q.name === name)! }; }
-/** ที่โล่งกลางแจ้งกว้าง R ช่อง เก็บต้นไม้และของที่ขวางออกให้ด้วย */
-function open(g: Game, p: Pl, R = 5): [number, number] {
-  const w = g.w; for (let r = 1; r < 110; r++) for (let k = 0; k < 48; k++) { const a = k / 48 * 6.283, x = Math.floor(p.x + Math.sin(a) * r), z = Math.floor(p.z + Math.cos(a) * r); let ok = x > 12 && z > 12 && x < 244 && z < 244; for (let j = -R; j <= R && ok; j++) for (let i = -R; i <= R; i++) { const q = (z + j) * 256 + x + i; if (w.bld[q] || w.kN[q] || w.kW[q] || w.floor[q] === FL.water || w.floor[q] === FL.paddy) { ok = false; break; } } if (!ok) continue; for (const o of [...w.objs.values()]) if (Math.abs(o.x - x) <= R + 2 && Math.abs(o.z - z) <= R + 2) g.delObj(o.id); p.x = x + .5; p.z = z + .5; return [x, z]; } throw new Error('หาที่โล่งไม่เจอ');
-}
-/** เดินเวลา ไม่ให้ซอมบี้อื่นมากวน */
-function secs(g: Game, s: number, keep = false): void { for (let i = 0; i < s * 20; i++) { if (!keep) { g.zeds.list.length = 0; g.zeds.by.clear(); } g.tick(); } }
-const kit = (g: Game, p: Pl, ...L: [string, number][]): void => { p.inv = L.map(([i, n]) => g.item(i, n)); p.dInv = true; };
-const heal = (p: Pl): void => { p.s.hp = p.s.bl = p.s.st = 100; p.s.hu = p.s.th = p.s.re = 90; p.s.w = []; p.s.pa = 0; p.infected = false; };
+import { fort, heal, join, kit, open, secs, solo } from './kit';
 
 test('ผนังพังทีละชั้น ไม้ → เหล็ก → ตัวผนัง และเหล็กทนกว่าไม้มาก', () => {
   const { g, p, b } = solo(); const [x, z] = open(g, p), e = edgeKey(x, z - 1, false); g.setEdge(e, E.pwall, 0); p.z = z - .3; p.a = Math.PI; kit(g, p, ['hammer', 1], ['scrap', 9], ['nails', 60], ['plank', 9]); b.w.setEdge(e, E.pwall, 0);
@@ -64,10 +54,6 @@ test('หอคอย: ขึ้นได้ 2 คน เดินไม่ไ�
   p.x = cx + 9; p.z = cz + 9; p.prot = g.time + 1e9; d.p.x = cx + 9; d.p.prot = g.time + 1e9; heal(c.p); let sec = 0, bite = 0; g.zeds.list.length = 0; g.zeds.by.clear(); for (let i = 0; i < 4; i++) g.zeds.add(ZS.brute, cx + 1.7, cz - 1 + i * .7, { tgt: c.p.id }); while (c.p.up && sec < 120) { for (const k of g.zeds.list) { k.hp = 9999; k.tgt = c.p.id; k.mem = 9; } if (c.p.s.w.some(q => q.k === WK.bite)) bite++; g.tick(); sec += .05; } console.log(`ตัวใหญ่ 4 ตัวทุบหอคอยถล่มใน ${sec.toFixed(0)} วินาที`); assert.equal(bite, 0, 'อยู่บนหอต้องไม่โดนกัด'); assert.equal(c.p.up, 0); assert.ok(!g.w.objs.has(t.id)); assert.ok(c.p.s.hp < 92, `ตกลงมาเลือดเหลือ ${c.p.s.hp}`);
 });
 
-/** ตั้งฐานในบ้านจริงของเมือง: ธงกลางบ้าน คนอยู่ข้างใน */
-function fort(g: Game, ps: Pl[]): { x: number; z: number; bld: number } {
-  const w = g.w, i0 = Math.floor(w.spawn.z) * 256 + Math.floor(w.spawn.x), bld = w.bld[i0] || 1, B = w.buildings[bld - 1]; let at: [number, number] | null = null; for (let z = B.z + 1; z < B.z + B.d - 1 && !at; z++) for (let x = B.x + 1; x < B.x + B.w - 1; x++) { const i = z * 256 + x; if (w.bld[i] === bld && !w.block[i] && !w.at[i]?.length) { at = [x, z]; break; } } assert.ok(at); const f = g.addObj(FLAG, at![0], at![1], 0, 0); g.base.find(); for (const p of ps) { p.x = f.x + .5; p.z = f.z + .5; p.prot = g.time + 1e9; } return { x: f.x + .5, z: f.z + .5, bld };
-}
 test('คืนบุกใหญ่: เตือนก่อน มาครบ 3 ฝูงจากทิศที่บอก เดินถึงฐาน แล้วจบคืนพร้อมรางวัล', () => {
   for (const seed of [77, 5, 901]) {
     const { g, p, b } = solo(0, seed); const mates = ['ก', 'ข', 'ค'].map(n => join(g, n).p), all = [p, ...mates]; g.s.hour = 79.4; g.plan.horde = g.plan.ghost = g.plan.supply = 1e9; const F = fort(g, all); secs(g, 1.2); assert.equal(g.plan.warn, 1, 'ตอนเช้าต้องเตือน'); assert.ok(b.msgs.some(m => m.k === 'siege' && m.s.d >= 0)); const dir = g.plan.sd; g.s.hour = 90.2; secs(g, 1.2); assert.equal(g.plan.warn, 2); b.cmd({ k: 'op', o: 'obj', id: 0, op: 'x' }); assert.ok(g.base.tense);

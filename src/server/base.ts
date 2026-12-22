@@ -46,7 +46,7 @@ export class Base {
     if (o.t === TOWER) { g.say('หอคอยถล่มลงมาแล้ว!', 'bad'); g.noise(x, z, 24); for (const p of up) if (p.conn && !p.dead) g.hurt(p, rnd(14, 24), 'fall', 'ตกจากหอคอย', x, z); } else if (flag && this.on) this.end(false); else if (flag) g.big('ธงฐานถูกทำลาย', 'ปักธงใหม่เพื่อตั้งฐานอีกครั้ง', 'bad');
   }
   climb(p: Pl, o: Obj, t: number): void {
-    const { g } = this, here = (): Pl[] => g.live.filter(q => q.up === o.id && q !== p); if (here().length >= 2) { g.tell(p, 'บนหอคอยเต็มแล้ว ขึ้นได้ 2 คน', 'warn'); return; } if (p.s.w.some(q => q.k === WK.frac && q.p > 1 && !q.q)) { g.tell(p, 'กระดูกหักอยู่ ปีนไม่ไหว', 'warn'); return; }
+    const { g } = this, here = (): Pl[] => [...g.live, ...g.folk.around.map(f => f.p)].filter(q => q.up === o.id && q !== p); if (here().length >= 2) { g.tell(p, 'บนหอคอยเต็มแล้ว ขึ้นได้ 2 คน', 'warn'); return; } if (p.s.w.some(q => q.k === WK.frac && q.p > 1 && !q.q)) { g.tell(p, 'กระดูกหักอยู่ ปีนไม่ไหว', 'warn'); return; }
     letGo(g, p); g.job(p, 'ปีนขึ้นหอคอย', t / (1 + g.lv(p, 'fit') * .05), ACT.climb, () => {
       if (!g.w.objs.has(o.id) || here().length >= 2) return; const [x, z] = g.w.objCenter(o); if (p.cont) { g.to(p, { k: 'cont', c: p.cont, n: '', cap: 0, items: null }); p.cont = ''; } p.up = o.id; p.x = x + (here().some(q => q.x < x) ? .45 : -.45); p.z = z; g.to(p, { k: 'tp', x: p.x, z: p.z, up: o.id }); g.fx('land', x, z, { r: 16 }); g.tell(p, 'หันแล้วยิงข้ามรั้วได้เลย กด “ลงจากหอคอย” เพื่อลง', 'info');
     });

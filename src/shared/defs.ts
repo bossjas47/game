@@ -116,6 +116,9 @@ O('grave', 'หลุมศพ', 1, 2, .3, 0, 0, 'free');
 O('baseflag', 'ธงฐาน', 1, 1, 2.6, 2, .1, 'free', { hp: 2000 });
 O('spot', 'สปอตไลต์', 1, 1, 1.9, 2, .18, 'free', { hp: 200 });
 O('tower', 'หอคอย', 2, 2, 3.2, 1, .12, 'free', { hp: 1600 });
+// เนื้อเรื่อง
+O('note', 'จดหมาย', 1, 1, .05, 0, 0, 'free');
+O('stash', 'กล่องที่ซ่อนไว้', 1, 1, .35, 0, 0, 'free', { cont: 'none', cap: 30 });
 
 export const OBJS: readonly ObjDef[] = L;
 const idx = new Map(L.map((d, i) => [d.id, i]));

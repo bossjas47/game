@@ -2,6 +2,7 @@
 import type { Item } from './items';
 import type { Skill } from './recipes';
 import type { ObjState, Quest } from './state';
+import type { StoryS } from './story';
 
 /** คืนบุกใหญ่: at ชั่วโมงเกมที่ฝูงแรกมาถึง, w มาแล้วกี่ฝูง 0–3 (0 = ยังไม่เริ่ม), d ทิศที่มา 0–7 (-1 ยังไม่รู้), left เหลือกี่ตัว, n รอดมาแล้วกี่คืน */
 export interface SiegeS { at: number; w: number; d: number; left: number; n: number }
@@ -73,7 +74,7 @@ export interface PubP { id: number; name: string; prof: number; look: Look3; hea
 export interface Eq { main: number; head: number; body: number; bag: number }
 export interface MeS { hp: number; hu: number; th: number; re: number; st: number; pa: number; pn: number; si: number; w: Wound[]; /** เลือดในร่าง % */ bl: number; /** ตัวเปียก % */ wt: number; /** อุณหภูมิร่างกาย °C */ bt: number; /** หวัด */ co: number; /** ท้องเสีย */ po: number; /** กำลังลากศพ */ dg?: boolean; buff?: string[]; /** เวลาที่เหลือก่อนตายเมื่อล้มอยู่ */ dn?: number; sl?: boolean; lt?: boolean }
 export interface GItem extends Item { x: number; z: number }
-export interface CorpseS { id: number; x: number; z: number; a: number; kind: number; seed: number; t: number; /** ชั่วโมงเกมที่ตาย ใช้คิดว่าเน่าหรือยัง */ h?: number; /** ผู้เล่นที่ตาย: หน้าตา */ p?: { name: string; prof: number; look: Look3 } }
+export interface CorpseS { id: number; x: number; z: number; a: number; kind: number; seed: number; t: number; /** ชั่วโมงเกมที่ตาย ใช้คิดว่าเน่าหรือยัง */ h?: number; /** ผู้เล่นที่ตาย: หน้าตา */ p?: { name: string; prof: number; look: Look3; /** คนในเรื่องลำดับที่ */ c?: number } }
 export interface VehS { id: number; k: number; c: number; x: number; z: number; a: number; hp: number; fuel: number; /** มีกุญแจหรือต่อสายตรงแล้ว */ key: boolean; seats: number[]; fl: number; /** ไฟแบตเตอรี่ % */ bat: number; /** ยางแบน */ flat?: boolean }
 export interface FireS { id: number; x: number; z: number; r: number; /** หมดตอน (มิลลิวินาทีเกม) */ t: number; /** เริ่มติดตอน ถ้าไฟค่อย ๆ ลุก */ b?: number }
 /** เวลาที่ไฟใช้ลุกเต็มกอง (มิลลิวินาที) */
@@ -81,7 +82,7 @@ export const FIRE_GROW = 3500;
 
 export type S2C =
   | { k: 'room'; code: string; day: number; opt: Options; ps: PubP[]; me?: PubP; max: number; /** โลกเพิ่งเริ่มใหม่ ผู้เล่นคนแรกตั้งค่าเกมได้ */ fresh: boolean; again?: boolean; /** รุ่นของข้อมูลเกมบนเซิร์ฟเวอร์ (SIG) */ v?: number; /** ให้หน้าเลือกตัวละครสร้างเมืองรอไว้ก่อน */ seed: number; hour: number }
-  | { k: 'hi'; id: number; token: string; seed: number; opt: Options; hour: number; edges: [number, number, number][]; add: number[][]; del: number[]; os: [number, ObjState][]; items: GItem[]; corpses: CorpseS[]; vehs: VehS[]; ps: PubP[]; q: Quest; power: boolean; water: boolean; rain: number; lit: number[]; x: number; z: number; /** ยืนอยู่บนหอคอยเลขนี้ */ up: number; time: number; fires: FireS[]; eh: [number, number][]; siege: SiegeS }
+  | { k: 'hi'; id: number; token: string; seed: number; opt: Options; hour: number; edges: [number, number, number][]; add: number[][]; del: number[]; os: [number, ObjState][]; items: GItem[]; corpses: CorpseS[]; vehs: VehS[]; ps: PubP[]; q: Quest; power: boolean; water: boolean; rain: number; lit: number[]; x: number; z: number; /** ยืนอยู่บนหอคอยเลขนี้ */ up: number; time: number; fires: FireS[]; eh: [number, number][]; siege: SiegeS; story: StoryS }
   | { k: 'p'; p: PubP } | { k: 'bye'; id: number }
   | { k: 'inv'; inv: Item[]; eq: Eq; xp: Record<Skill, number> }
   | { k: 'me'; s: MeS } | { k: 'tp'; x: number; z: number; a?: number; /** ขึ้นหอคอยเลขนี้ ไม่มี = อยู่บนพื้น */ up?: number }
@@ -97,7 +98,8 @@ export type S2C =
   | { k: 'msg'; m: string; c?: string } | { k: 'big'; m: string; s: string; c?: string }
   | { k: 'fire+'; f: FireS } | { k: 'fire-'; id: number }
   | { k: 'heli'; x0: number; z0: number; x1: number; z1: number; d: number; land?: boolean; t: number }
-  | { k: 'q'; q: Quest } | { k: 'dead'; why: string; day: number; kills: number } | { k: 'end'; day: number; hours: number; ps: { name: string; prof: number; kills: number; saved: boolean }[] }
+  | { k: 'q'; q: Quest } | { k: 'dead'; why: string; day: number; kills: number } | { k: 'end'; day: number; hours: number; ps: { name: string; prof: number; kills: number; saved: boolean }[]; /** คนในเรื่องที่รอดมาด้วยกัน หลักฐานกี่ชิ้น สูตรเซรั่มกี่หน้า */ ppl: number[]; ev: number; pg: number }
+  | { k: 'st'; s: StoryS } | /** เปิดอ่านเอกสารนี้ */ { k: 'doc'; i: number }
   | { k: 'rtc'; from: number; d: unknown } | { k: 'ice'; s: Ice[] }
   | { k: 'mk'; b: number } | { k: 'pong'; t: number } | { k: 'err'; m: string } | /** ตัวละครนี้ไปเล่นที่อีกหน้าแล้ว หน้านี้ต้องหยุดต่อกลับ */ { k: 'out' };
 /** คำสั่งจากผู้เล่น */
