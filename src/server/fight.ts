@@ -22,7 +22,7 @@ export function wound(p: Pl, part: number, k: number): void { const o = p.s.w.fi
 const armor = (p: Pl, part: number): { def: number; bite: number } => { const u = part === 0 ? p.eq.head : part <= 3 ? p.eq.body : 0, i = u ? p.inv.find(q => q.u === u) : undefined; return (i && def(i.t).armor) || { def: 0, bite: 0 }; };
 
 export function hurt(g: Game, p: Pl, dmg: number, src: string, why: string, x: number, z: number): void {
-  if (p.dead || p.down > 0 || p.saved || g.time < p.prot || g.s.q.done) return; const part = pick(HIT[src] ?? HIT.zed), A = armor(p, part), s = p.s; if (p.sleep) g.wake(p); g.stop(p); s.hp -= dmg * (1 - A.def); s.pa = Math.min(100, s.pa + 10); p.meKey = '';
+  if (p.dead || p.down > 0 || p.saved || g.time < p.prot || g.s.q.done) return; const part = pick(HIT[src] ?? HIT.zed), A = armor(p, part), s = p.s; if (p.sleep) g.wake(p); g.stop(p); s.hp = Math.max(0, s.hp - dmg * (1 - A.def)); s.pa = Math.min(100, s.pa + 10); p.meKey = '';
   if (src === 'zed' || src === 'legs' || src === 'brute') {
     const r = R(); let k = src === 'brute' ? (r < .5 ? 0 : r < .85 ? 2 : 3) : r < .6 ? 1 : r < .84 ? 2 : 3; if (k && R() < A.bite) { k = 0; g.fx('armor', p.x, p.z, { p: p.id }); }
     if (k) { wound(p, part, k); if (g.opt.infect && !p.infected) { let c = [0, .02, .06, [.22, .42, .65][g.opt.diff]][k]; if (count(p.inv, 'takrut')) c *= .5; if (p.buff.luck > g.hour) c *= .6; if (R() < c) p.infected = true; else if (k === 3 && count(p.inv, 'takrut')) g.tell(p, 'ตะกรุดร้อนวาบที่หน้าอก…', 'good'); } if (k === 3) g.tell(p, 'โดนกัด! รีบล้างแผลและพันแผล', 'bad'); }

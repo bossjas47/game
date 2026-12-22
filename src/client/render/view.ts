@@ -25,13 +25,15 @@ export interface Eye { x: number; z: number; a: number; half: number; near: numb
 export interface Env { hour: number; rain: number; power: boolean; flash: number }
 
 type K = [number, number, number, number, number, number]; // ชั่วโมง, สีแสงหลัก, แรง, สีฟ้า, สีดิน, แรงแวดล้อม
-const DAY: K[] = [[0, 0x7f9ad8, .42, 0x3a4c74, 0x1a2030, .62], [5, 0x7f9ad8, .42, 0x3a4c74, 0x1a2030, .62], [5.8, 0xc87a70, .5, 0x6a6e96, 0x2a2628, .9], [6.6, 0xffa060, 1.9, 0x9aa4c0, 0x4a3c34, 1.35], [8.5, 0xffdcae, 3.3, 0xa9c0d8, 0x6a5a44, 1.75], [12, 0xfff0d8, 3.9, 0xb2cade, 0x75674e, 2.0], [16, 0xffdca4, 3.5, 0xaebfd2, 0x6e5c44, 1.8], [17.6, 0xffa866, 2.5, 0xb09ab0, 0x5a4236, 1.45], [18.5, 0xd8705a, .95, 0x76709c, 0x32282c, 1.0], [19.3, 0x7f9ad8, .42, 0x3a4c74, 0x1a2030, .64], [24, 0x7f9ad8, .42, 0x3a4c74, 0x1a2030, .62]];
+const DAY: K[] = [[0, 0x92acea, 1.05, 0x4c6294, 0x262e42, 1.2], [5, 0x92acea, 1.05, 0x4c6294, 0x262e42, 1.2], [5.8, 0xc87a70, 1, 0x6a6e96, 0x2a2628, 1.25], [6.6, 0xffa060, 1.9, 0x9aa4c0, 0x4a3c34, 1.35], [8.5, 0xffdcae, 3.3, 0xa9c0d8, 0x6a5a44, 1.75], [12, 0xfff0d8, 3.9, 0xb2cade, 0x75674e, 2.0], [16, 0xffdca4, 3.5, 0xaebfd2, 0x6e5c44, 1.8], [17.6, 0xffa866, 2.5, 0xb09ab0, 0x5a4236, 1.45], [18.5, 0xd8705a, 1.2, 0x76709c, 0x32282c, 1.25], [19.3, 0x92acea, 1.05, 0x4c6294, 0x262e42, 1.2], [24, 0x92acea, 1.05, 0x4c6294, 0x262e42, 1.2]];
+/** 0 กลางวัน 1 กลางคืนเต็มที่ */
+const nightAt = (h: number): number => h < 5 || h > 19.3 ? 1 : h < 6.6 ? (6.6 - h) / 1.6 : h > 17.5 ? (h - 17.5) / 1.8 : 0;
 const c1 = new THREE.Color(), c2 = new THREE.Color(), v3 = new THREE.Vector3();
 
 export class View {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(26, 1, 2, 240); terrain: Terrain; fields: Fields; post: Post; chars: Chars; beasts: Beasts; fx: Fx; sun = new THREE.DirectionalLight(0xffffff, 3); hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
   /** กล้อง */
-  yaw = Math.PI / 4; yawTo = Math.PI / 4; zoom = 27; zoomTo = 27; tx = 0; tz = 0; shake = 0; pitch = .93; time = 0; private night = 0; private cutB = 0; width = 1; height = 1; expo = 1; dark = 0;
+  yaw = Math.PI / 4; yawTo = Math.PI / 4; zoom = 27; zoomTo = 27; tx = 0; tz = 0; shake = 0; pitch = .93; time = 0; private night = 0; private cutB = 0; width = 1; height = 1; expo = 1; /** ความสว่างที่ผู้เล่นตั้ง */ bright = 1; dark = 0;
   /** ลดความละเอียดเองเมื่อเครื่องวาดไม่ทัน 1 = เต็ม */
   adapt = 1; private shKey = ''; lost = false;
   /** เลื่อนจุดกลางภาพหลบแผงเมนู (สัดส่วนของจอ) */
@@ -63,7 +65,7 @@ export class View {
   /** สภาพแสงตามเวลาและอากาศ */
   private env(e: Env): void {
     const h = ((e.hour % 24) + 24) % 24; let i = 0; while (i < DAY.length - 2 && h > DAY[i + 1][0]) i++; const a = DAY[i], b = DAY[i + 1], t = clamp((h - a[0]) / (b[0] - a[0]), 0, 1), wet = e.rain;
-    const mix = (k: 1 | 3 | 4): THREE.Color => c1.setHex(a[k]).lerp(c2.setHex(b[k]), t); const day = clamp((lerp(a[2], b[2], t) - .42) / 2.4, 0, 1); this.night = 1 - clamp((lerp(a[5], b[5], t) - .62) / .6, 0, 1);
+    const mix = (k: 1 | 3 | 4): THREE.Color => c1.setHex(a[k]).lerp(c2.setHex(b[k]), t); this.night = nightAt(h); const day = 1 - this.night;
     this.sun.color.copy(mix(1)).lerp(c2.set(.7, .78, .9), wet * .6 * day); this.sun.intensity = lerp(a[2], b[2], t) * (1 - wet * .72); this.hemi.color.copy(mix(3)).lerp(c2.set(.55, .6, .66), wet * .6 * day); this.hemi.groundColor.copy(mix(4)); this.hemi.intensity = lerp(a[5], b[5], t) * (1 - wet * .18) + e.flash * 5;
     const isDay = h > 5.4 && h < 18.9, u = isDay ? (h - 5.4) / 13.5 : ((h < 12 ? h + 24 : h) - 18.9) / 10.5, el = isDay ? lerp(.3, 1.08, Math.sin(u * Math.PI)) : .95, az = (u - .5) * -2.3; v3.set(Math.sin(-az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el) * .62 + .16).normalize();
     this.sun.position.copy(v3).multiplyScalar(62); U.uNight.value = this.night > .35 ? 1 : 0; U.uPower.value = e.power ? 1 : 0; U.uWet.value += (Math.min(1, wet * 1.6) - U.uWet.value) * .01; U.uWind.value = 1 + wet * 1.6;
@@ -83,7 +85,7 @@ export class View {
     // เงาแดดตามผู้เล่น: แบบวาดทุกเฟรม หรือแบบเก็บไว้ใช้ซ้ำจนกว่าจะเดินไกลพอ (มือถือ)
     const s = this.q.dyn ? 68 / (this.q.shadow || 512) * 4 : 5, sx = Math.round(this.tx / s) * s, sz = Math.round(this.tz / s) * s, p = this.sun.position; if (!this.q.dyn && this.q.shadow) { const key = `${sx},${sz},${Math.round(p.x / 1.1)},${Math.round(p.z / 1.1)},${this.terrain.rev}`; if (key !== this.shKey) { this.shKey = key; this.r.shadowMap.needsUpdate = true; } }
     this.sun.target.position.set(sx, 0, sz); p.x += sx; p.z += sz; this.sun.target.updateMatrixWorld(); this.fields.render(this.r, this.tx, this.tz, eye, lights); this.fx.update(dt, this.tx, this.tz, env.rain);
-    const f = this.post.fin.uniforms; f.time.value = this.time; f.expo.value = this.expo; this.r.info.reset(); this.r.setRenderTarget(this.post.rt); this.r.render(this.scene, this.cam); this.post.render(this.r); this.r.setRenderTarget(null);
+    const f = this.post.fin.uniforms; f.time.value = this.time; f.expo.value = this.expo * this.bright; this.r.info.reset(); this.r.setRenderTarget(this.post.rt); this.r.render(this.scene, this.cam); this.post.render(this.r); this.r.setRenderTarget(null);
   }
   /** จุดบนพื้นใต้เมาส์ที่ความสูง y */
   pick(mx: number, my: number, y = 0): [number, number] { v3.set((mx / this.width) * 2 - 1, 1 - (my / this.height) * 2, .5).unproject(this.cam).sub(this.cam.position); const t = (y - this.cam.position.y) / (v3.y || -1e-4); return [this.cam.position.x + v3.x * t, this.cam.position.z + v3.z * t]; }

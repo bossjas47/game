@@ -138,3 +138,13 @@ export const VEHS: VehDef[] = [
   { id: 'moto', n: 'มอเตอร์ไซค์', hw: .32, hl: .95, top: 16, acc: 7.5, turn: 2.8, tank: 8, use: .006, hp: 170, cap: 8, noise: 24, mass: .22, open: true,
     seats: [[0, .78, -.05], [0, .84, -.5]] },
 ];
+
+/** ดันวงกลมรัศมี r ออกจากตัวรถ คืนตำแหน่งใหม่และทิศเลียบข้างรถไปหาปลายที่ใกล้กว่า */
+export function carPush(v: { k: number; x: number; z: number; a: number }, x: number, z: number, r: number, flip = 1): [number, number, number, number] | null {
+  const d = VEHS[v.k], dx = x - v.x, dz = z - v.z; if (dx * dx + dz * dz > (d.hl + r + .3) ** 2) return null;
+  const c = Math.cos(v.a), s = Math.sin(v.a), lx = dx * c - dz * s, lz = dx * s + dz * c, hw = d.hw * .94, hl = d.hl * .97, qx = Math.max(-hw, Math.min(hw, lx)), qz = Math.max(-hl, Math.min(hl, lz)), l = Math.hypot(lx - qx, lz - qz); if (l >= r) return null;
+  let ox = lx, oz = lz, tx = 0, tz = 0; const side = l > 1e-4 ? Math.abs(lx - qx) > Math.abs(lz - qz) : hw - Math.abs(lx) < hl - Math.abs(lz);
+  if (l > 1e-4) { ox = qx + (lx - qx) / l * r; oz = qz + (lz - qz) / l * r; } else if (side) ox = (lx < 0 ? -1 : 1) * (hw + r); else oz = (lz < 0 ? -1 : 1) * (hl + r);
+  if (side) tz = Math.abs(lz) < .3 ? flip : Math.sign(lz); else tx = Math.abs(lx) < .2 ? flip : Math.sign(lx);
+  return [v.x + ox * c + oz * s, v.z - ox * s + oz * c, tx * c + tz * s, -tx * s + tz * c];
+}

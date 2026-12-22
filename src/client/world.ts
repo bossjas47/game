@@ -1,6 +1,6 @@
 /** สำเนาของโลกฝั่งผู้เล่น: รับข้อมูลจากเซิร์ฟเวอร์ เดินล่วงหน้า และเกลี่ยการเคลื่อนไหวของคนอื่น */
 import { ACT, E, ES, MAP, PLAYER_R, TAU, angDiff, angTo, clamp, lerp } from '../shared/const';
-import { OBJS, VEHS } from '../shared/defs';
+import { OBJS, VEHS, carPush } from '../shared/defs';
 import { generate } from '../shared/gen';
 import { capOf, moveSpeed, totalW } from '../shared/inv';
 import { def, type Item } from '../shared/items';
@@ -118,7 +118,7 @@ export class Sim implements State {
   walk(dt: number, mx: number, mz: number, o: { run: boolean; sneak: boolean; aim: boolean; face: number | null }): void {
     const ok = this.ghostOk() || (this.down && !this.dead); let m = Math.min(1, Math.hypot(mx, mz)), v = 0; if (!ok || this.car) { this.vx = this.vz = 0; return; }
     const run = o.run && !o.sneak && !o.aim && this.me.st > 1 && this.stam > 1 && m > .5; if (this.act === ACT.climb && this.now - this.actT < this.actD) m = 0;
-    if (m > .08) { v = moveSpeed({ sneak: o.sneak, run, aim: o.aim, down: this.down }, this.me, this.load, this.cap, this.lv('fit')) * (run ? 1 : Math.max(.35, m)); const l = Math.hypot(mx, mz), x0 = this.x, z0 = this.z; let dx = mx / l * v * dt, dz = mz / l * v * dt; [dx, dz] = this.bump(dx, dz); [this.x, this.z] = this.w.move(this.x, this.z, dx, dz, PLAYER_R); const f = 1 - Math.exp(-dt * 14); this.vx += ((this.x - x0) / dt - this.vx) * f; this.vz += ((this.z - z0) / dt - this.vz) * f; }
+    if (m > .08) { v = moveSpeed({ sneak: o.sneak, run, aim: o.aim, down: this.down }, this.me, this.load, this.cap, this.lv('fit')) * (run ? 1 : Math.max(.35, m)); const l = Math.hypot(mx, mz), x0 = this.x, z0 = this.z; let dx = mx / l * v * dt, dz = mz / l * v * dt; [dx, dz] = this.bump(dx, dz); [this.x, this.z] = this.w.move(this.x, this.z, dx, dz, PLAYER_R); for (const q of this.vehs.values()) { const c = carPush({ k: q.d.k, x: q.x, z: q.z, a: q.a }, this.x, this.z, PLAYER_R); if (c) [this.x, this.z] = this.w.move(this.x, this.z, c[0] - this.x, c[1] - this.z, PLAYER_R); } const f = 1 - Math.exp(-dt * 14); this.vx += ((this.x - x0) / dt - this.vx) * f; this.vz += ((this.z - z0) / dt - this.vz) * f; }
     else { const k = Math.exp(-dt * 16); this.vx *= k; this.vz *= k; } const to = o.face ?? (m > .08 ? angTo(mx, mz) : this.a); this.a += angDiff(this.a, to) * (1 - Math.exp(-dt * (o.face !== null ? 24 : 13)));
     const s = Math.hypot(this.vx, this.vz); this.ph += s * dt * TAU / (s > 3.2 ? 2.35 : o.sneak ? 1.05 : 1.5) * (this.back() ? -1 : 1); this.stam = clamp(run && s > 3 ? Math.min(this.stam, this.me.st + 3) - dt * 8 : this.stam + dt * 9, 0, Math.min(100, this.me.st + 10)); this.fl = (o.aim ? PF.aim : 0) | (o.sneak ? PF.sneak : 0) | (run && s > 2.8 ? PF.run : 0); this.push();
   }

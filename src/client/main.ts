@@ -22,8 +22,8 @@ import { Menu, code } from './ui/menu';
 import { Panels } from './ui/panels';
 import { Sim, type RZ } from './world';
 
-export interface Settings { gfx: string; fps: number; vol: number; sens: number; ui: number; swap: boolean; vib: boolean }
-export interface Placing { b: Build; r: number; at: [number, number] | null; x: number; z: number; e: number; why: string }
+export interface Settings { gfx: string; fps: number; vol: number; sens: number; ui: number; /** ความสว่าง */ lum: number; swap: boolean; vib: boolean }
+export interface Placing { b: Build; r: number; at: [number, number] | null; x: number; z: number; e: number; why: string; /** วางไปแล้วอย่างน้อยหนึ่งชิ้น */ done?: boolean }
 type Cont = Extract<S2C, { k: 'cont' }>;
 const FIST = def(T('fist')).melee!, TIERS = ['low', 'phone', 'medium', 'high'];
 const params = new URLSearchParams(location.search), dev = params.has('dev');
@@ -32,7 +32,7 @@ export class App {
   state: 'title' | 'lobby' | 'play' = 'title'; room = ''; demo = !!document.querySelector('meta[name=demo]'); set: Settings; snd = new Sound(); sim: Sim; view?: View; scene?: Scene; input: Input; hud: Hud; panels: Panels; menu: Menu; link?: Link;
   cont: Cont | null = null; placing: Placing | null = null; lastCool = 1; watch = false; private art?: Art; private artP?: Promise<Art>; private artK = 0; private canvas = $<HTMLCanvasElement>('#c'); private aim = { on: false, a: 0, gun: false }; private chase = 0; private snap = true; private grow = 0; private last = 0; private tries = 0; private retry = 0; private pingT = 0; private info?: Extract<S2C, { k: 'room' }>; private icons = false; private serial = 0; private dry = 0; private wake?: { release(): Promise<void> };
   constructor() {
-    const d: Settings = { gfx: 'auto', fps: 0, vol: .8, sens: 1, ui: 1, swap: false, vib: true }; this.set = { ...d, ...store.get<Partial<Settings>>('set', {}) }; if (params.get('q')) this.set.gfx = params.get('q')!;
+    const d: Settings = { gfx: 'auto', fps: 0, vol: .8, sens: 1, ui: 1, lum: 1, swap: false, vib: true }; this.set = { ...d, ...store.get<Partial<Settings>>('set', {}) }; if (params.get('q')) this.set.gfx = params.get('q')!;
     this.sim = new Sim(q => this.link?.send(q), { msg: m => this.msg(m), ready: f => this.ready(f), world: () => { if (this.view) { this.view.setWorld(this.sim.w); this.scene!.reset(); } }, item: () => { if (this.scene) this.scene.itemsDirty = true; }, obj: (x, z) => this.view?.terrain.dirtyObj(x, z), crop: id => this.crop(id), edge: (e, from, to, k) => { const o = this.view?.terrain; if (!o) return; const kind = this.sim.w.getK(e); o.dirtyEdge(e, Sim.open(kind, from), Sim.open(kind, to)); if (k !== kind) { const i = e >> 1; o.dirtyObj(i % 256, i >> 8); } } });
     const h = $('#ui'); this.hud = new Hud(this, h); this.panels = new Panels(this, h); this.menu = new Menu(this, h); this.input = new Input(this.hud.pad, { active: () => this.state === 'play' && !this.menu.page, down: k => this.key(k), up: k => { if (k === 'KeyH') this.input.horn = false; }, fire: a => this.release(a), tap: (x, y) => this.tap(x, y), hold: (x, y) => this.mark(x, y) }, () => this.view); this.input.bindAttack(this.hud.atk); this.apply();
     addEventListener('resize', () => this.size()); visualViewport?.addEventListener('resize', () => this.size()); document.addEventListener('visibilitychange', () => this.visible()); addEventListener('pointerdown', () => this.snd.unlock(), { passive: true }); addEventListener('pageshow', () => this.size());
@@ -52,7 +52,7 @@ export class App {
   private size(): void { const r = document.documentElement.style; r.setProperty('--vh', innerHeight + 'px'); this.view?.resize(); this.shift(); if (this.panels.cur === 'map') this.panels.dirty(); }
   /** เลื่อนกล้องให้ตัวละครอยู่กลางพื้นที่ว่างข้างแผงเมนู */
   shift(): void { const v = this.view, p = this.menu?.page, open = !!this.panels?.cur || p === 'lobby'; if (this.hud) cls(this.hud.root, 'pan', !!this.panels?.cur); if (!v) return; const wide = innerWidth > innerHeight; v.offX = open && wide ? .29 : 0; v.offY = open && !wide ? .3 : 0; if (p === 'lobby') { v.offX = wide ? .28 : 0; v.offY = wide ? -.02 : .3; }  }
-  private apply(): void { const r = document.documentElement; r.style.setProperty('--k', String(this.set.ui)); cls(r, 'swap', this.set.swap); cls(r, 'touch', this.input.touch); this.input.swap = this.set.swap; this.input.sens = this.set.sens; this.snd.vol = this.set.vol; }
+  private apply(): void { const r = document.documentElement; r.style.setProperty('--k', String(this.set.ui)); cls(r, 'swap', this.set.swap); cls(r, 'touch', this.input.touch); this.input.swap = this.set.swap; this.input.sens = this.set.sens; this.snd.vol = this.set.vol; if (this.view) this.view.bright = this.set.lum; }
   private quality(t: string): void { if (t === this.tier) return; this.tier = t; if (this.view) this.view.setQuality(QUALITY[t]); this.ceil = 1; this.settle = 2; }
   setInput(i: HTMLInputElement): void { const S = this.set as unknown as Record<string, unknown>; if (i.dataset.r) S[i.dataset.r] = +i.value; else if (i.dataset.k) S[i.dataset.k] = i.checked; else return; store.set('set', this.set); this.apply(); if (i.dataset.r === 'vol') this.snd.play('tap', .5); }
   /** ปุ่มในหน้าตั้งค่า คืน true ถ้าต้องวาดหน้าใหม่ */
@@ -143,8 +143,9 @@ export class App {
     const p = this.placing, s = this.sim; if (!p) return; if (!s.ghostOk() || s.car || s.job) { this.scene!.ghost(null); if (!s.ghostOk() || s.car) this.placing = null; return; } if (!this.input.touch) p.at = this.view!.pick(this.input.mouse.x, this.input.mouse.y); const [x, z] = p.at && Math.hypot(p.at[0] - s.x, p.at[1] - s.z) < 4 ? p.at : [s.x + Math.sin(s.a) * 1.35, s.z + Math.cos(s.a) * 1.35], tx = Math.floor(x), tz = Math.floor(z);
     if (p.b.on === 'edge') { const fx = x - tx, fz = z - tz, o: [number, number, number, boolean][] = [[fz, tx, tz, false], [1 - fz, tx, tz + 1, false], [fx, tx, tz, true], [1 - fx, tx + 1, tz, true]]; o.sort((a, b) => a[0] - b[0]); const [, ex, ez, west] = o[0]; p.e = edgeKey(ex, ez, west); p.why = buildWhy(s, s.actor, p.b, tx, tz, 0, p.e, s.x, s.z); const [mx, mz] = s.w.edgeMid(p.e); this.scene!.ghost({ id: p.b.id, edge: true, h: p.b.id === 'fence' ? 1 : p.b.id === 'door' ? 2.1 : 2.5, x: mx, z: mz, w: 1, d: 1, r: 0, west, ok: !p.why }); }
     else { const D = OBJS[OT(p.b.out)], [fw, fd] = footprint(D, p.r); p.x = Math.floor(x - (fw - 1) / 2); p.z = Math.floor(z - (fd - 1) / 2); p.why = buildWhy(s, s.actor, p.b, p.x, p.z, p.r, 0, s.x, s.z); this.scene!.ghost({ id: D.id, edge: false, h: 0, x: p.x + fw / 2, z: p.z + fd / 2, w: fw, d: fd, r: p.r, west: false, ok: !p.why }); }
+    if (p.done && p.why.startsWith('วัสดุ')) this.press('unplace'); // ของหมดแล้ว เลิกวางเอง
   }
-  private build(): void { const p = this.placing, s = this.sim; if (!p) return; if (p.why) { this.hud.say(p.why, 'warn'); this.snd.play('no', .4); return; } s.cmd({ k: 'build', id: p.b.id, x: p.x, z: p.z, r: p.r, e: p.e }); this.snd.play('ok', .3); p.at = null; if (['gen', 'mat', 'door', 'jar', 'campfire', 'campfire2'].includes(p.b.id)) { this.placing = null; this.scene!.ghost(null); } }
+  private build(): void { const p = this.placing, s = this.sim; if (!p) return; if (p.why) { this.hud.say(p.why, 'warn'); this.snd.play('no', .4); return; } s.cmd({ k: 'build', id: p.b.id, x: p.x, z: p.z, r: p.r, e: p.e }); this.snd.play('ok', .3); p.at = null; p.done = true; if (['gen', 'mat', 'door', 'jar', 'campfire', 'campfire2'].includes(p.b.id)) { this.placing = null; this.scene!.ghost(null); } }
 
   // ───────── ต่อสู้ ─────────
   private get arm(): { it?: Item; gun?: Gun; thr: boolean; m: Melee } { const it = this.sim.held, d = it && def(it.t); return { it, gun: d?.gun, thr: !!d?.throws, m: d?.melee ?? FIST }; }
@@ -209,3 +210,4 @@ export class App {
   }
 }
 const app = new App(); if (dev) Object.assign(window, { app, clock, el });
+if (!app.demo && location.protocol === 'https:' && 'serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => undefined); });

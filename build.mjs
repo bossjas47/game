@@ -1,9 +1,10 @@
 // สร้างไฟล์เกมทั้งหมดลง dist/ ด้วย esbuild
 import { build, context } from 'esbuild';
-import { cpSync, mkdirSync, readdirSync, existsSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 
-const watch = process.argv.includes('--watch'), testOnly = process.argv.includes('--test');
+const watch = process.argv.includes('--watch'), testOnly = process.argv.includes('--test'), demo = process.argv.includes('--demo');
 const common = { bundle: true, format: 'esm', target: 'es2022', logLevel: 'warning', legalComments: 'none' };
 const node = { ...common, platform: 'node', external: ['ws'] };
 mkdirSync('dist/public', { recursive: true });
@@ -26,5 +27,16 @@ if (testOnly) {
   if (watch) {
     for (const o of list) (await context(o)).watch();
     spawn(process.execPath, ['--watch', 'dist/server.js'], { stdio: 'inherit' });
-  } else await Promise.all(list.map(o => build(o)));
+  } else {
+    await Promise.all(list.map(o => build(o)));
+    // เลขรุ่นของไฟล์ทั้งหมด ให้เครื่องผู้เล่นรู้ว่าต้องโหลดใหม่เมื่อไร
+    const h = createHash('sha256'), P = 'dist/public'; for (const f of readdirSync(P, { recursive: true }).map(String).sort()) if (/\.\w+$/.test(f) && f !== 'sw.js') h.update(f).update(readFileSync(`${P}/${f}`));
+    writeFileSync(`${P}/sw.js`, readFileSync('public/sw.js', 'utf8').replace('__BUILD__', h.digest('hex').slice(0, 10)));
+  }
+  // ตัวลองเล่นคนเดียวแบบไม่ต้องมีเซิร์ฟเวอร์: ไฟล์นิ่งทั้งหมดใน dist/demo
+  if (demo) {
+    cpSync('dist/public', 'dist/demo', { recursive: true, filter: f => !/(sw\.js|\.webmanifest|icon-mask\.png)$/.test(f) });
+    const about = 'เกมเอาชีวิตรอดจากซอมบี้แบบ 3 มิติ มุมมองเฉียงจากด้านบน ฉากเป็นอำเภอร้างในไทย รุ่นนี้เล่นคนเดียวในเบราว์เซอร์ ผู้เล่นค้นบ้าน เก็บของ ประดิษฐ์ ก่อสร้าง ขับรถ และสู้กับซอมบี้ ควบคุมด้วยนิ้วบนมือถือหรือคีย์บอร์ดกับเมาส์ แนวเดียวกับ Project Zomboid';
+    writeFileSync('dist/demo/index.html', readFileSync('public/index.html', 'utf8').replace('</title>', `</title>\n<meta name="claude:search" content="${about}">\n<meta name="demo" content="1">`).replace(/<link rel="manifest"[^>]*>\n/, ''));
+  }
 }
