@@ -28,20 +28,26 @@ export async function loadModel(name: string): Promise<Model> {
   return new Model(h, b, h.clips?.length ? await bin(`models/${name}_a.bin`) : undefined);
 }
 
+/** พักให้เบราว์เซอร์วาดเฟรมก่อนทำต่อ */
+const breathe = (): Promise<void> => new Promise(r => setTimeout(r, 14));
 /** ผิวทุกแผ่นขนาดเท่ากัน ช่อง A = สัดส่วนที่ย้อมสีได้ */
 export class Atlas {
-  tex: THREE.DataArrayTexture; private cv: HTMLCanvasElement; private cx: CanvasRenderingContext2D;
+  tex: THREE.DataArrayTexture; private cv: HTMLCanvasElement; private cx: CanvasRenderingContext2D; private busy: Promise<void> = Promise.resolve(); /** จำนวนแถวที่แปลงต่อครั้ง */ private rows: number;
   constructor(readonly size: number, readonly layers: number, aniso = 2) {
     const d = new Uint8Array(size * size * 4 * layers).fill(150); this.tex = new THREE.DataArrayTexture(d, size, size, layers); const t = this.tex; t.format = THREE.RGBAFormat; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.needsUpdate = true;
-    this.cv = document.createElement('canvas'); this.cv.width = size * 2; this.cv.height = size; this.cx = this.cv.getContext('2d', { willReadFrequently: true })!;
+    this.rows = size >> 3; this.cv = document.createElement('canvas'); this.cv.width = size * 2; this.cv.height = this.rows; this.cx = this.cv.getContext('2d', { willReadFrequently: true })!;
   }
-  /** ภาพคู่: ซ้าย = สี ขวา = สัดส่วนย้อมสี; ภาพเดี่ยว = สีล้วน */
-  async load(layer: number, url: string, pair = true): Promise<void> {
-    const im = new Image(); im.decoding = 'async'; im.crossOrigin = 'anonymous'; im.src = asset(url); await im.decode(); const { size: n, cx } = this; cx.globalCompositeOperation = 'copy'; cx.imageSmoothingQuality = 'high'; cx.drawImage(im, 0, 0, pair ? n * 2 : n, n);
-    const a = cx.getImageData(0, 0, n, n).data, b = pair ? cx.getImageData(n, 0, n, n).data : null, D = this.tex.image.data as Uint8Array, o = layer * n * n * 4;
-    // ภาพจาก Blender แถวล่างสุดคือ v=0 ส่วน canvas แถวบนสุดมาก่อน จึงกลับหัว
-    for (let y = 0; y < n; y++) { const s = (n - 1 - y) * n * 4; let q = o + y * n * 4; for (let x = 0; x < n * 4; x += 4, q += 4) { D[q] = a[s + x]; D[q + 1] = a[s + x + 1]; D[q + 2] = a[s + x + 2]; D[q + 3] = b ? b[s + x] : 0; } }
-    this.tex.addLayerUpdate(layer); this.tex.needsUpdate = true;
+  /** ภาพคู่: ซ้าย = สี ขวา = สัดส่วนย้อมสี; ภาพเดี่ยว = สีล้วน; soft = แบ่งทำทีละแถบ ใช้ตอนกำลังเล่นอยู่ */
+  async load(layer: number, url: string, pair = true, soft = false): Promise<void> {
+    const im = new Image(); im.decoding = 'async'; im.crossOrigin = 'anonymous'; im.src = asset(url); await im.decode(); const job = this.busy.then(async () => {
+      const { size: n, cx, rows: h } = this, D = this.tex.image.data as Uint8Array, o = layer * n * n * 4, sh = im.naturalHeight / n; cx.globalCompositeOperation = 'copy'; cx.imageSmoothingQuality = 'high';
+      for (let y0 = 0; y0 < n; y0 += h) {
+        cx.drawImage(im, 0, y0 * sh, im.naturalWidth, h * sh, 0, 0, pair ? n * 2 : n, h); const a = cx.getImageData(0, 0, n, h).data, b = pair ? cx.getImageData(n, 0, n, h).data : null;
+        // ภาพจาก Blender แถวล่างสุดคือ v=0 ส่วน canvas แถวบนสุดมาก่อน จึงกลับหัว
+        for (let y = 0; y < h; y++) { const s = y * n * 4; let q = o + (n - 1 - y0 - y) * n * 4; for (let x = 0; x < n * 4; x += 4, q += 4) { D[q] = a[s + x]; D[q + 1] = a[s + x + 1]; D[q + 2] = a[s + x + 2]; D[q + 3] = b ? b[s + x] : 0; } } if (soft) await breathe();
+      }
+      this.tex.addLayerUpdate(layer); this.tex.needsUpdate = true; if (soft) await breathe();
+    }); this.busy = job.catch(() => {}); return job;
   }
 }
 
@@ -60,8 +66,8 @@ export async function loadArt(size: number, aniso: number, step: (done: number, 
   const art: Art = { people, beasts, models, layer, rest: async () => {
     // ทีละตัว เพื่อไม่ให้มือถือกระตุกตอนกำลังเล่น ตัวไหนโหลดไม่ได้ก็ข้าม เกมยังเล่นต่อได้
     const one = async (n: string, tex: () => Promise<unknown>[]): Promise<void> => { if (!want(n) || models.has(n)) return; try { const [m] = await Promise.all([loadModel(n), ...tex()]); models.set(n, m as Model); art.onModel?.(n, m as Model); } catch (e) { console.warn('ข้ามโมเดล', n, e); } };
-    for (let i = 8; i < SKINS_L.length; i++) await one(SKINS_L[i], () => [people.load(i, `models/${SKINS_L[i]}.webp`)]);
-    for (const n in BEASTS) await one(n, () => Array.from({ length: BEASTS[n] }, (_, i) => beasts.load(layer.get(n)! + i, `models/${n}_c${i}.webp`, false)));
+    for (let i = 8; i < SKINS_L.length; i++) await one(SKINS_L[i], () => [people.load(i, `models/${SKINS_L[i]}.webp`, true, true)]);
+    for (const n in BEASTS) await one(n, () => Array.from({ length: BEASTS[n] }, (_, i) => beasts.load(layer.get(n)! + i, `models/${n}_c${i}.webp`, false, true)));
   } };
   await Promise.all(jobs); return art;
 }
