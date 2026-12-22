@@ -30,5 +30,4 @@ const need = await Promise.all([...data].filter(([k]) => !have.has(k)).map(async
 if (need.length) await Promise.all(packs.map(p => api(`${kv}/${id}/bulk`, 'PUT', p))); console.log(`ส่งไฟล์ใหม่ ${need.length} จาก ${data.size}`);
 
 delete conf.assets; Object.assign(conf, { main: '../src/server/worker.ts', kv_namespaces: [{ binding: 'FILES', id }], vars: { FILES_VER: ver } }); writeFileSync('dist/wrangler.json', JSON.stringify(conf, null, 2));
-if (process.argv.includes('--files-only')) process.exit(0);
-process.exit(spawnSync('npx', ['wrangler', 'deploy', '--config', 'dist/wrangler.json'], { stdio: 'inherit', env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: all[0].id }, shell: process.platform === 'win32' }).status ?? 1);
+process.exit(spawnSync('npx', ['wrangler', 'deploy', '--config', 'dist/wrangler.json', ...process.argv.slice(2)], { stdio: 'inherit', env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: all[0].id }, shell: process.platform === 'win32' }).status ?? 1);
