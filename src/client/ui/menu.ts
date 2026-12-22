@@ -1,0 +1,76 @@
+/** หน้าแรก หน้าเข้าห้อง หน้าเลือกตัวละคร หน้าตาย และหน้าจบเกม */
+import { def, T } from '../../shared/items';
+import { DEFAULTS, DIFF_N, type Look3, type Options, type S2C } from '../../shared/net';
+import { PROFS, SKILLS, type Skill } from '../../shared/recipes';
+import { item, ui } from '../icons';
+import { store } from '../link';
+import type { App } from '../main';
+import { HAIRS, SKINS, STYLES } from '../render/looks';
+import { $, cls, el, esc, put } from './dom';
+
+export interface Profile { name: string; prof: number; look: Look3 }
+export type RoomMsg = Extract<S2C, { k: 'room' }>;
+type Page = 'title' | 'room' | 'how' | 'set' | 'lobby' | 'load' | 'dead' | 'end' | '';
+const hex = (n: number): string => '#' + n.toString(16).padStart(6, '0');
+const NAMES = ['สมชาย', 'มะลิ', 'ต้น', 'ฟ้า', 'ก้อง', 'แนน', 'บอย', 'ปลา', 'เก่ง', 'พลอย', 'โจ้', 'ส้ม'];
+export const code = (s: string): string => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+const HOW: [string, string, string][] = [['hand', 'เดินและวิ่ง', 'ลากนิ้วโป้งซ้ายเพื่อเดิน ลากออกไปจนสุดวงเพื่อวิ่ง (วิ่งแล้วเสียงดังและเหนื่อย)'], ['target', 'ตีและยิง', 'แตะปุ่มใหญ่ทางขวา เกมเล็งตัวใกล้สุดให้เอง ลากปุ่มเพื่อเล็งเอง ปล่อยเพื่อยิงหรือโยน'], ['bag', 'หาของ', 'เดินเข้าใกล้ตู้ ประตู รถ หรือศพ แล้วแตะปุ่มที่ขึ้นมา แตะของบนพื้นเพื่อหยิบ'], ['food', 'เอาตัวรอด', 'กินข้าว ดื่มน้ำ นอนพัก และพันแผลเมื่อเลือดออก น้ำประปากับไฟฟ้าจะดับในไม่กี่วัน'], ['build', 'สร้างฐาน', 'ตอกไม้กั้นประตูหน้าต่าง ปลูกผัก รองน้ำฝน กลางคืนซอมบี้ดุขึ้นและอาจมีสิ่งอื่นออกมา'], ['heli', 'หนีออกจากเมือง', 'หาเครื่องส่งวิทยุ รวบรวมชิ้นส่วน 4 ชิ้น เรียกเฮลิคอปเตอร์ แล้วรอดไปให้ถึงจุดรับ']];
+const KEYS = 'คอมพิวเตอร์: WASD เดิน · Shift วิ่ง · C ย่อ · เมาส์เล็ง คลิกซ้ายตี คลิกขวาค้างเล็ง · Space ผลัก · E โต้ตอบ · R บรรจุกระสุน · F ไฟฉาย · Tab กระเป๋า · B สร้าง · H ร่างกาย · M แผนที่ · T แชท · Q สลับอาวุธ';
+
+export class Menu {
+  root: HTMLElement; page: Page = ''; me: Profile; opts: Options = { ...DEFAULTS }; info?: RoomMsg; private inner: HTMLElement; private note = ''; private dead?: Extract<S2C, { k: 'dead' }>; private wait = false; private how: Page = 'title';
+  constructor(private app: App, host: HTMLElement) {
+    this.root = el('div', 'menu'); this.inner = el('div', 'in'); this.root.append(this.inner); host.append(this.root); const r = Math.floor(Math.random() * NAMES.length), rnd = (n: number): number => Math.floor(Math.random() * n); this.me = store.get<Profile>('me', { name: NAMES[r], prof: rnd(PROFS.length), look: { skin: rnd(SKINS.length), hair: rnd(3), style: rnd(8) } });
+    this.root.addEventListener('click', e => this.click(e.target as HTMLElement)); this.root.addEventListener('input', e => { const i = e.target as HTMLInputElement; if (i.name === 'nick') { this.me.name = i.value.slice(0, 16); this.keep(); } else if (i.name === 'code') { const c = code(i.value); if (c !== i.value) i.value = c; } else this.app.setInput(i); }); this.root.addEventListener('submit', e => { e.preventDefault(); const c = code($<HTMLInputElement>('input[name=code]', this.root)?.value ?? ''); if (c) void this.app.enter(c); else this.say('ใส่รหัสห้องก่อน เช่น DONG7'); });
+  }
+  private keep(): void { store.set('me', this.me); }
+  say(m: string): void { this.note = m; const n = this.root.querySelector('.note'); if (n) { n.textContent = m; cls(n, 'on', !!m); } }
+  go(p: Page, note = ''): void { this.page = p; this.note = note; this.wait = false; cls(this.root, 'on', !!p); this.root.dataset.p = p; document.documentElement.dataset.page = p || 'play'; this.render(true); this.app.shift(); }
+  private render(force = false): void {
+    const p = this.page; if (force) this.inner.className = 'in ' + p; const h = p === 'title' ? this.title() : p === 'room' ? this.rooms() : p === 'how' ? this.howto() : p === 'set' ? `${this.head('ตั้งค่า')}${this.app.panels.settings(true)}` : p === 'lobby' ? this.lobby() : p === 'load' ? this.loading() : p === 'dead' ? this.died() : p === 'end' ? this.inner.innerHTML : '';
+    const sc = this.inner.querySelector('.scroll')?.scrollTop ?? 0, f = document.activeElement as HTMLInputElement | null, nm = f?.name, a = f?.selectionStart; put(this.inner, h); const s = this.inner.querySelector('.scroll'); if (s) s.scrollTop = sc; if (nm) { const i = this.inner.querySelector<HTMLInputElement>(`input[name=${nm}]`); if (i && i !== document.activeElement) { i.focus(); if (a !== null && a !== undefined) i.setSelectionRange(a, a); } }
+  }
+  private head(t: string, to = 'title'): string { return `<header class="mh"><button data-g="${to}" aria-label="กลับ">${ui('back')}</button><h2>${t}</h2></header>`; }
+
+  // ───────── หน้าแรก: ป้ายบอกทาง ─────────
+  private title(): string {
+    const last = store.get<string[]>('rooms', [])[0], solo = !!store.get('solo', null), arrow = (d: number): string => `<svg viewBox="0 0 24 24" class="arw" style="transform:rotate(${d}deg)" aria-hidden="true"><path d="M12 2 4.500 10.500h4.700V22h5.600V10.500h4.700z" fill="currentColor"/></svg>`, row = (g: string, d: number, t: string, s: string): string => `<button data-g="${g}">${arrow(d)}<b>${t}</b><small>${s}</small></button>`;
+    return `<div class="board"><div class="posts"><i></i><i></i></div><div class="sign"><div class="name"><span class="shield"><i>ทล.</i>7</span><div><h1>อำเภอร้าง</h1><p>DEAD DISTRICT</p></div></div>${this.app.demo ? '' : row('room', 0, 'เล่นกับเพื่อน', 'รวมเรา 7 คน')}${last && !this.app.demo ? row('last', 0, `กลับห้อง ${esc(last)}`, 'ห้องล่าสุด') : ''}${row('solo', this.app.demo ? 0 : 45, solo ? 'เล่นคนเดียวต่อ' : 'เล่นคนเดียว', solo ? 'มีเมืองเดิมอยู่' : 'ไม่ต้องใช้เน็ต')}${solo ? row('new', 90, 'เริ่มเมืองใหม่', 'เล่นคนเดียว') : ''}<div class="two"><button data-g="how">${ui('eye')}วิธีเล่น</button><button data-g="set">${ui('gear')}ตั้งค่า</button></div></div></div><p class="note ${this.note ? 'on' : ''}">${esc(this.note)}</p>`;
+  }
+  private rooms(): string { const L = store.get<string[]>('rooms', []); return `${this.head('เล่นกับเพื่อน')}<div class="rm"><section><h3>เปิดห้องใหม่</h3><p>ได้รหัสห้องและลิงก์ส่งให้เพื่อนอีก 6 คน ใครเข้าก่อนเล่นก่อนได้เลย</p><button class="wide pri" data-new>${ui('plus')} เปิดห้อง</button></section><section><h3>มีรหัสแล้ว</h3><form><input name="code" placeholder="รหัสห้อง" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" enterkeyhint="go"><button class="pri">เข้าห้อง</button></form>${L.length ? `<div class="rec">${L.slice(0, 5).map(c => `<button data-room="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}</section></div><p class="note ${this.note ? 'on' : ''}">${esc(this.note)}</p>`; }
+  private howto(): string { return `${this.head('วิธีเล่น', 'back')}<div class="how scroll">${HOW.map(([i, t, d]) => `<section>${ui(i)}<div><h3>${t}</h3><p>${d}</p></div></section>`).join('')}<p class="tip">${KEYS}</p></div>`; }
+  private loading(): string { return `<div class="load"><h2>${esc(this.note || 'กำลังเตรียมเมือง')}</h2><div class="pbar"><i></i></div><button data-g="title">ยกเลิก</button></div>`; }
+  progress(k: number, t = ''): void { const i = this.root.querySelector<HTMLElement>('.pbar i'); if (i) i.style.transform = `scaleX(${k.toFixed(3)})`; if (t) { const h = this.root.querySelector('.load h2'); if (h) h.textContent = t; } }
+
+  // ───────── เลือกตัวละคร ─────────
+  room(m: RoomMsg): void { this.info = m; if (this.page === 'lobby') this.render(); }
+  private lobby(): string {
+    const r = this.info, a = this.app; if (!r) return this.loading(); const P = PROFS[this.me.prof], L = this.me.look, mine = a.token(), me = mine ? r.ps.find(p => p.id === mine.id && p.name === mine.name) : undefined, off = r.ps.filter(p => !p.on && p !== me), full = r.ps.length >= r.max && !me;
+    const team = r.ps.length ? `<ul class="who">${r.ps.map(p => `<li class="${p.on ? 'on' : ''}"><b>${esc(p.name)}</b><span>${PROFS[p.prof].n}${p.dead ? ' · เสียชีวิต' : ''}</span>${p.on ? '<em>กำลังเล่น</em>' : p === me ? '<em>ตัวคุณ</em>' : `<button data-take="${p.id}">เล่นตัวนี้</button>`}</li>`).join('')}</ul>` : ''; void off;
+    const seg = (k: string, v: unknown, o: [unknown, string][]): string => `<span class="seg">${o.map(([x, n]) => `<button data-o="${k}" data-v='${JSON.stringify(x)}' class="${x === v ? 'act' : ''}">${n}</button>`).join('')}</span>`, O = this.opts;
+    const head = `<header class="mh"><button data-g="title" aria-label="กลับ">${ui('back')}</button><h2>${a.local ? 'เล่นคนเดียว' : `ห้อง ${esc(r.code)}`}</h2><span>วันที่ ${r.day}</span>${a.local ? '' : `<button class="inv" data-inv>${ui('share')}ชวนเพื่อน</button>`}</header>`;
+    if (me) return `${head}<div class="lob scroll"><section class="cont"><h3>ยินดีต้อนรับกลับ ${esc(me.name)}</h3><p>${PROFS[me.prof].n} · จัดการซอมบี้ไปแล้ว ${me.kills}${me.dead ? ' · เสียชีวิต เริ่มตัวใหม่ได้เมื่อเข้าเกม' : ''}</p></section>${team}</div><footer class="goin"><button class="pri" data-join ${this.wait ? 'disabled' : ''}>${this.wait ? 'กำลังเข้าเมือง…' : 'เล่นต่อ'}</button></footer>`;
+    return `${head}<div class="lob scroll">${team}${full ? '<p class="warn">ห้องเต็ม 7 คนแล้ว เลือกเล่นตัวละครที่ออฟไลน์อยู่ได้</p>' : `<label class="nick"><span>ชื่อ</span><input name="nick" maxlength="16" value="${esc(this.me.name)}" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+<div class="profs">${PROFS.map((p, i) => `<button data-pf="${i}" class="${i === this.me.prof ? 'act' : ''}${r.ps.some(q => q.prof === i) ? ' used' : ''}"><i style="background:${hex(p.shirt)};border-color:${hex(p.acc)}"></i><b>${p.n}</b></button>`).join('')}</div>
+<section class="pd"><p>${esc(P.d)}</p><div class="kit">${P.items.map(([id, n]) => `<span title="${esc(def(T(id)).n)}">${item(T(id))}${n > 1 ? `<em>×${n}</em>` : ''}</span>`).join('')}</div><div class="sk">${Object.entries(P.skills).map(([k, v]) => `<span>${SKILLS[k as Skill]} ${v}</span>`).join('')}</div></section>
+<div class="lk"><div class="sty">${STYLES.map((n, i) => `<button data-lk="style" data-v="${i}" class="${L.style === i ? 'act' : ''}">${n}</button>`).join('')}</div><div class="sw2"><span>ผิว</span>${SKINS.map((c, i) => `<button data-lk="skin" data-v="${i}" class="${L.skin === i ? 'act' : ''}" style="background:${hex(c)}" aria-label="สีผิว ${i + 1}"></button>`).join('')}<span>ผม</span>${HAIRS.map((c, i) => `<button data-lk="hair" data-v="${i}" class="${L.hair === i ? 'act' : ''}" style="background:${hex(c)}" aria-label="สีผม ${i + 1}"></button>`).join('')}</div></div>
+${r.fresh ? `<section class="op"><h3>ตั้งค่าเมือง <small>คนแรกของห้องเลือกได้</small></h3><div><span>ความยาก</span>${seg('diff', O.diff, DIFF_N.map((n, i) => [i, n]))}</div><div><span>ความยาวหนึ่งวัน</span>${seg('dayMin', O.dayMin, [[20, '20 นาที'], [30, '30 นาที'], [60, '1 ชั่วโมง']])}</div><div><span>ของในเมือง</span>${seg('loot', O.loot, [[.6, 'หายาก'], [1, 'ปกติ'], [1.6, 'เยอะ']])}</div><div><span>โดนกัดแล้วติดเชื้อ</span>${seg('infect', O.infect, [[true, 'ติดได้'], [false, 'ไม่ติด']])}</div></section>` : ''}`}</div>
+<footer class="goin"><p class="note ${this.note ? 'on' : ''}">${esc(this.note)}</p>${full ? '' : `<button class="pri" data-join ${this.wait ? 'disabled' : ''}>${this.wait ? 'กำลังเข้าเมือง…' : 'เข้าเมือง'}</button>`}</footer>`;
+  }
+  join(take = 0): void { this.me.name = this.me.name.trim() || NAMES[Math.floor(Math.random() * NAMES.length)]; this.keep(); this.wait = true; this.render(); this.app.join(take); }
+  fail(m: string): void { this.wait = false; this.note = m; if (this.page === 'lobby') this.render(); else this.go('title', m); }
+
+  // ───────── ตาย / จบเกม ─────────
+  die(m: Extract<S2C, { k: 'dead' }>): void { this.dead = m; this.go('dead'); }
+  private died(): string { const d = this.dead, P = PROFS[this.me.prof]; return `<div class="dd"><h1>คุณเสียชีวิต</h1><p class="why">${esc(d?.why ?? '')}</p><p>รอดมาได้ถึงวันที่ ${d?.day ?? 1} · จัดการซอมบี้ ${d?.kills ?? 0}</p><p class="tip">ของในตัวยังอยู่ที่ศพ กลับไปเก็บได้ แต่ถ้าโดนกัดมา ศพอาจลุกขึ้นมาเดินเสียก่อน</p><div class="profs">${PROFS.map((p, i) => `<button data-pf="${i}" class="${i === this.me.prof ? 'act' : ''}"><i style="background:${hex(p.shirt)};border-color:${hex(p.acc)}"></i><b>${p.n}</b></button>`).join('')}</div><p class="pdx">${esc(P.d)}</p><div class="row2"><button data-watch>${ui('eye')} ดูเพื่อนเล่น</button><button class="pri" data-re>เกิดใหม่เป็นคนใหม่</button></div></div>`; }
+  end(m: Extract<S2C, { k: 'end' }>): void { this.go('end'); put(this.inner, `<div class="dd win"><h1>${m.ps.some(p => p.saved) ? 'หนีออกมาได้แล้ว' : 'ไม่มีใครรอด'}</h1><p>อยู่ในอำเภอร้าง ${m.day} วัน (${Math.floor(m.hours)} ชั่วโมงในเกม)</p><ul class="res">${m.ps.map(p => `<li class="${p.saved ? 'ok' : ''}"><b>${esc(p.name)}</b><span>${PROFS[p.prof].n}</span><em>ซอมบี้ ${p.kills}</em><strong>${p.saved ? 'รอดชีวิต' : 'ไม่รอด'}</strong></li>`).join('')}</ul><div class="row2"><button data-g="title">หน้าแรก</button><button class="pri" data-again>เริ่มเมืองใหม่ด้วยกัน</button></div></div>`); }
+
+  private click(g: HTMLElement): void {
+    const a = this.app, at = (k: string): string | undefined => g.closest<HTMLElement>(`[data-${k}]`)?.getAttribute('data-' + k) ?? undefined; let v: string | undefined; if (g.closest('button')) { a.snd.unlock(); a.snd.play('tap', .4); }
+    if ((v = at('g'))) { if (v === 'last') void a.enter(store.get<string[]>('rooms', [])[0]); else if (v === 'solo') void a.solo(); else if (v === 'new') { const b = g.closest('button')!; if (b.dataset.sure) void a.solo(true); else { b.dataset.sure = '1'; b.querySelector('small')!.textContent = 'แตะอีกครั้งเพื่อลบเมืองเดิม'; } } else if (v === 'back') { const h = this.how; this.how = 'title'; if (a.state === 'play') this.go(''); else this.go(h); } else if (v === 'title') a.home(); else this.go(v as Page); return; }
+    if (at('new') !== undefined) { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let c = ''; for (let i = 0; i < 5; i++) c += A[Math.floor(Math.random() * A.length)]; void a.enter(c); return; } if ((v = at('room'))) { void a.enter(v); return; } if (at('join') !== undefined) { this.join(); return; } if ((v = at('take'))) { this.join(+v); return; } if (at('inv') !== undefined) { void a.invite(); return; }
+    if ((v = at('pf'))) { this.me.prof = +v; this.keep(); this.render(); return; } if ((v = at('lk'))) { this.me.look = { ...this.me.look, [v]: Number(at('v')) }; this.keep(); this.render(); return; } if ((v = at('o'))) { this.opts = { ...this.opts, [v]: JSON.parse(at('v')!) as never }; this.render(); return; }
+    if (at('re') !== undefined) { a.sim.cmd({ k: 'respawn', name: this.me.name, prof: this.me.prof, look: this.me.look }); return; } if (at('watch') !== undefined) { this.go(''); a.watch = true; return; } if (at('again') !== undefined) { a.sim.cmd({ k: 'again' }); return; } if (a.setClick(g)) this.render();
+  }
+  help(): void { this.how = ''; this.go('how'); }
+}

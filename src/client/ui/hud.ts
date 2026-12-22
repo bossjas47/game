@@ -1,0 +1,100 @@
+/** หน้าจอระหว่างเล่น: สภาพร่างกาย เพื่อนในทีม ปุ่มสัมผัส ปุ่มโต้ตอบ ข้อความ */
+import { VEHS } from '../../shared/defs';
+import { count } from '../../shared/inv';
+import { def, hasTool, type Item } from '../../shared/items';
+import { PF, VF } from '../../shared/net';
+import { PROFS } from '../../shared/recipes';
+import { ZT } from '../../shared/zombies';
+import { item, ui } from '../icons';
+import { perform, primary, targets, type Target } from '../near';
+import type { App } from '../main';
+import { $, clock, cls, el, esc, put, wear } from './dom';
+
+interface Mark { id: number; x: number; z: number; t: number; at: number; e: HTMLElement }
+const PING = ['ไปทางนี้', 'ระวัง', 'มีของ', 'เจอกันตรงนี้'];
+export class Hud {
+  root: HTMLElement; pad: HTMLElement; atk: HTMLElement; near: Target[] = []; private slow = 0; private tick = 0; private marks: Mark[] = []; private names = new Map<number, HTMLElement>(); private spot: HTMLElement; private hold: { k: string; t: number } | null = null; private fast = 0; private bigT = 0; private wIdx = 0; private hitT = 0;
+  constructor(private app: App, host: HTMLElement) {
+    this.root = el('div', 'hud'); this.root.innerHTML = `
+<div class="pad"></div><div class="world"></div>
+<div class="vit"><div class="hpb"><b></b><i></i><span></span></div><div class="stb"><b></b></div><div class="needs"></div><div class="mates"></div></div>
+<div class="clk"><span class="day"></span><span class="tm"></span><span class="wx"></span></div><div class="goal"></div>
+<div class="top"><button data-a="map" aria-label="แผนที่">${ui('map')}</button><button data-a="team" aria-label="ทีมและแชท">${ui('chat')}</button><button data-a="set" aria-label="ตั้งค่า">${ui('gear')}</button></div>
+<div class="log" aria-live="polite"></div><div class="big"><b></b><span></span></div><div class="cross"></div>
+<div class="job" data-a="cancel"><i></i><span></span><em>แตะเพื่อยกเลิก</em></div>
+<div class="acts"></div><div class="quick"></div>
+<div class="bar"><button class="w0" data-a="swap"></button><button data-a="bag" aria-label="กระเป๋า">${ui('bag')}<em>กระเป๋า</em></button><button data-a="craft" aria-label="ประดิษฐ์">${ui('craft')}<em>ประดิษฐ์</em></button><button data-a="body" aria-label="ร่างกาย">${ui('body')}<em>ร่างกาย</em></button></div>
+<div class="btns"><button class="atk" aria-label="โจมตี"><i class="arc"></i><span></span></button><button class="kick" data-d="kick" aria-label="ผลัก">${ui('kick')}</button><button class="snk" data-d="sneak" aria-label="ย่อ">${ui('sneak')}</button><button class="lit" data-d="light" aria-label="ไฟฉาย">${ui('torch')}</button><button class="rld" data-d="reload" aria-label="บรรจุกระสุน">${ui('reload')}</button></div>
+<div class="car"><div class="spd"><b></b><em>กม./ชม.</em></div><div class="fuel"><i></i></div><button data-d="exit">${ui('exit')}<em>ลงรถ</em></button><button data-d="engine">${ui('key')}<em>สตาร์ท</em></button><button data-d="lights">${ui('torch')}<em>ไฟหน้า</em></button><button data-h="horn">${ui('horn')}<em>แตร</em></button><button class="brk" data-h="brake"><em>เบรก</em></button></div>
+<div class="down"><b>คุณล้มลงแล้ว</b><span></span><i><u></u></i></div><div class="net"></div>`;
+    host.append(this.root); this.pad = $('.pad', this.root); this.atk = $('.atk', this.root); this.spot = el('div', 'spot'); $('.world', this.root).append(this.spot);
+    this.root.addEventListener('pointerdown', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-d],[data-h]'); if (!b) return; e.preventDefault(); e.stopPropagation(); this.app.snd.unlock(); if (b.dataset.h) { this.app.held(b.dataset.h, true); const id = e.pointerId, off = (q: PointerEvent): void => { if (q.pointerId === id) { this.app.held(b.dataset.h!, false); removeEventListener('pointerup', off); removeEventListener('pointercancel', off); } }; addEventListener('pointerup', off); addEventListener('pointercancel', off); return; } this.app.press(b.dataset.d!); });
+    this.root.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-a],[data-t],[data-q]'); if (!b) return; const { a, t, q } = b.dataset; if (t) { const k = this.near.find(n => n.kind + n.id === t); if (k) this.app.interact(k, b.dataset.o!); else this.refresh(); return; } if (q) { this.quick(q); return; } if (a) this.app.press(a); });
+  }
+  show(on: boolean): void { cls(this.root, 'on', on); }
+
+  // ───────── ปุ่มโต้ตอบ ─────────
+  refresh(): void { const { app } = this, s = app.sim; this.near = app.state === 'play' && s.ghostOk() && !s.car ? targets(s) : []; }
+  /** ปุ่มที่ควรเด่นที่สุดตอนนี้ */
+  get best(): Target | undefined { return this.near.find(t => t.score < 2); }
+  private acts(): void {
+    const s = this.app.sim, box = $('.acts', this.root); if (s.me.sl) { put(box, `<button class="go" data-a="wake">${ui('sun')}<b>ตื่น</b></button>`); return; } if (!s.ghostOk() || s.car || s.job || this.app.placing) { put(box, this.app.placing ? this.app.placeBar() : ''); return; }
+    const L = this.near.filter(t => t.score < 2.2), top = L.slice(0, 3).map((t, i) => { const o = primary(t); return `<button class="${i ? '' : 'go'}${o.ok ? '' : ' no'}" data-t="${t.kind + t.id}" data-o="${o.op}">${this.icon(t, o.op)}<b>${esc(o.n)}</b></button>`; }).reverse(), rest = L.reduce((n, t) => n + t.ops.length, 0) - top.length; put(box, (rest > 0 && L.length ? `<button class="mo" data-a="more">${ui('more')}</button>` : '') + top.join(''));
+  }
+  icon(t: Target, op: string): string { if (t.kind === 'item') { const i = this.app.sim.items.get(t.id); return i ? item(i.t) : ui('hand'); } const m: Record<string, string> = { cont: 'bag', open: 'exit', close: 'exit', climb: 'up', sleep: 'sleep', drink: 'water', fill: 'water', fillc: 'water', cook: 'food', light: 'pain', revive: 'body', heal: 'body', lamp: 'sun', dis: 'craft', chop: 'craft', cut: 'craft', plank: 'build', unplank: 'build', pry: 'lock', kick: 'kick', smash: 'pain', fruit: 'food', harvest: 'food', feed: 'food', pet: 'hand', catch: 'hand', gas: 'drop', vgas: 'drop', vfix: 'craft', pray: 'wai', merit: 'wai', call: 'radio', inspect: 'radio', radio: 'radio', news: 'radio', home: 'flag', fish: 'water', gtoggle: 'battery', gfuel: 'drop' }; const k = op.split(':')[0]; return ui(k === 'seat' ? 'key' : k === 'plant' ? 'food' : k === 'part' ? 'radio' : m[k] ?? 'hand'); }
+  /** ปุ่มลัดเมื่อจำเป็น: ทำแผล ดื่มน้ำ กินข้าว */
+  private quicks(): void {
+    const { app } = this, s = app.sim, m = s.me, r: string[] = []; if (s.ghostOk() && !s.job && !app.placing) {
+      const open = m.w.some(w => !w.q), it = open ? this.first(i => ['bandage', 'kit'].includes(def(i.t).med?.kind ?? '')) : undefined; if (it) r.push(`<button class="bad" data-q="heal">${item(it.t)}<em>พันแผล</em></button>`); else if (m.pn > 45) { const p = this.first(i => !!def(i.t).med?.pain); if (p) r.push(`<button data-q="u${p.u}">${item(p.t)}<em>แก้ปวด</em></button>`); }
+      if (m.th < 45) { const w = this.first(i => def(i.t).id === 'water' ? (i.c ?? 0) > 0 && i.f !== -1 : (def(i.t).eat?.t ?? 0) > 8); if (w) r.push(`<button data-q="u${w.u}">${item(w.t)}<em>ดื่ม</em></button>`); } if (m.hu < 42) { const f = s.inv.filter(i => (def(i.t).eat?.h ?? 0) > 8 && !def(i.t).raw && !(def(i.t).eat?.sick ?? 0)).sort((a, b) => (def(b.t).eat!.h ?? 0) - (def(a.t).eat!.h ?? 0))[0]; if (f) r.push(`<button data-q="u${f.u}">${item(f.t)}<em>กิน</em></button>`); }
+      const h = s.held; if (h && def(h.t).gun && (h.c ?? 0) === 0 && !count(s.inv, def(h.t).gun!.ammo)) r.push(`<button class="bad" data-q="melee">${ui('swap')}<em>กระสุนหมด</em></button>`); }
+    put($('.quick', this.root), r.join(''));
+  }
+  private first(f: (i: Item) => boolean): Item | undefined { return this.app.sim.inv.find(f); }
+  private quick(q: string): void { const s = this.app.sim; this.app.snd.play('tap', .4); if (q === 'heal') s.cmd({ k: 'heal' }); else if (q === 'melee') this.swap(true); else s.cmd({ k: 'use', u: +q.slice(1) }); }
+  /** สลับอาวุธที่มีในกระเป๋า */
+  swap(melee = false): void { const s = this.app.sim, w = s.inv.filter(i => { const d = def(i.t); return melee ? d.melee : (d.melee && (d.cat === 'weapon' || d.melee.dmg > 30)) || d.gun || d.throws || d.light; }).sort((a, b) => (def(b.t).melee?.dmg ?? 0) - (def(a.t).melee?.dmg ?? 0)); if (!w.length) { this.say('ไม่มีอาวุธในกระเป๋า', 'warn'); return; } const i = w.findIndex(k => k.u === s.eq.main), n = w[melee ? 0 : (i + 1) % w.length]; s.cmd({ k: 'eq', s: 'main', u: n.u }); s.eq.main = n.u; this.app.snd.play('equip', .4); this.tick = 0; void this.wIdx; }
+
+  // ───────── ข้อความ ─────────
+  say(m: string, c = 'info', who = ''): void { const b = $('.log', this.root), last = b.lastElementChild as HTMLElement | null, txt = who ? `<b>${esc(who)}</b> ${esc(m)}` : esc(m); if (last && last.dataset.m === txt && last.dataset.n) { const n = +last.dataset.n + 1; last.dataset.n = String(n); last.innerHTML = `${txt} <u>×${n}</u>`; last.style.animation = 'none'; void last.offsetWidth; last.style.animation = ''; return; } const e = el('p', c, txt); e.dataset.m = txt; e.dataset.n = '1'; b.append(e); while (b.children.length > (innerHeight < 480 ? 4 : 6)) b.firstElementChild!.remove(); setTimeout(() => e.remove(), who ? 11000 : 6500); }
+  big(m: string, s: string, c = ''): void { const b = $('.big', this.root); b.className = 'big on ' + c; b.children[0].textContent = m; b.children[1].textContent = s; clearTimeout(this.bigT); this.bigT = window.setTimeout(() => b.classList.remove('on'), 4200); }
+  hit(b: number): void { const c = $('.cross', this.root); c.className = 'cross k' + b; this.hitT = .18; if (this.app.set.vib) navigator.vibrate?.(b === 2 ? 26 : 12); }
+  net(m: string): void { const n = $('.net', this.root); put(n, m ? `${ui('radio')}<span>${esc(m)}</span>` : ''); cls(n, 'on', !!m); }
+  ping(id: number, x: number, z: number, t: number): void { this.marks = this.marks.filter(m => { if (m.id === id && (m.t < 8) === (t < 8)) { m.e.remove(); return false; } return true; }); const e = el('div', 'ping' + (t === 8 ? ' help' : t === 9 ? ' drop' : ''), `<i>${ui(t === 8 ? 'body' : t === 9 ? 'flag' : 'target')}</i><span></span>`); $('.world', this.root).append(e); this.marks.push({ id, x, z, t, at: this.app.sim.now, e }); }
+  get pings(): Mark[] { return this.marks; }
+  clear(): void { for (const m of this.marks) m.e.remove(); this.marks = []; for (const e of this.names.values()) e.remove(); this.names.clear(); $('.log', this.root).textContent = ''; }
+
+  // ───────── ทุกเฟรม ─────────
+  frame(dt: number): void {
+    const { app } = this, s = app.sim, v = app.view!, W = v.width, H = v.height; if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) $('.cross', this.root).className = 'cross'; }
+    this.fast -= dt; if (this.fast <= 0) { this.fast = .12; this.refresh(); this.acts(); } this.tick -= dt; if (this.tick <= 0) { this.tick = .2; this.vitals(); } this.slow -= dt; if (this.slow <= 0) { this.slow = .5; this.quicks(); this.mates(); this.goal(); }
+    // ชื่อเพื่อน และลูกศรชี้ตำแหน่งเมื่ออยู่นอกจอ
+    const on = new Set<number>(); for (const l of app.scene!.labels) { if (l.id === s.id) continue; on.add(l.id); let e = this.names.get(l.id); if (!e) { e = el('div', 'name', '<b></b><i><u></u></i>'); $('.world', this.root).append(e); this.names.set(l.id, e); } const p = s.pubs.get(l.id), m = 26, out = l.x < m || l.y < m || l.x > W - m || l.y > H - m; let x = l.x, y = l.y; if (out) { const k = this.edge(l.x, l.y, W, H, 34); x = k[0]; y = k[1]; } cls(e, 'out', out); cls(e, 'dn', l.down); cls(e, 'talk', l.talk); const nm = (p?.name ?? '') + (out ? ` ${Math.round(l.d)} ม.` : ''); if (e.children[0].textContent !== nm) e.children[0].textContent = nm; (e.children[1].firstElementChild as HTMLElement).style.width = l.hp + '%'; e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
+    for (const [id, e] of this.names) if (!on.has(id)) { e.remove(); this.names.delete(id); }
+    for (let i = this.marks.length - 1; i >= 0; i--) { const m = this.marks[i]; if (s.now - m.at > (m.t === 9 ? 180 : m.t === 8 ? 60 : 14)) { m.e.remove(); this.marks.splice(i, 1); continue; } const [px, py] = v.project(m.x, .6, m.z), d = Math.hypot(m.x - s.x, m.z - s.z), out = px < 30 || py < 40 || px > W - 30 || py > H - 40, [x, y] = out ? this.edge(px, py, W, H, 44) : [px, py]; m.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; const t = `${m.t === 9 ? 'ลังเสบียง ' : m.t === 8 ? 'ช่วยด้วย ' : m.t ? PING[m.t] + ' ' : ''}${Math.round(d)} ม.`; if (m.e.children[1].textContent !== t) m.e.children[1].textContent = t; }
+    const b = this.best; if (b && s.ghostOk() && !s.car && !s.job && !app.panel) { const [x, y, ok] = v.project(b.x, b.y, b.z); this.spot.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; cls(this.spot, 'on', ok); const t = b.n; if (this.spot.textContent !== t) this.spot.textContent = t; } else cls(this.spot, 'on', false);
+    // แถบงานที่กำลังทำ
+    const j = $('.job', this.root); cls(j, 'on', !!s.job); if (s.job) { const k = Math.min(1, (s.now - s.job.t) / Math.max(.1, s.job.d)); (j.children[0] as HTMLElement).style.transform = `scaleX(${k.toFixed(3)})`; if (j.children[1].textContent !== s.job.n) j.children[1].textContent = s.job.n; }
+    const c = Math.max(0, s.cool - s.now); this.atk.style.setProperty('--c', c > .05 ? Math.min(1, c / Math.max(.2, app.lastCool)).toFixed(2) : '0'); cls(this.atk, 'man', !!app.input.atk?.man);
+  }
+  private edge(x: number, y: number, W: number, H: number, m: number): [number, number] { const cx = W / 2, cy = H / 2, dx = x - cx, dy = y - cy, k = Math.min((cx - m) / Math.max(1, Math.abs(dx)), (cy - m) / Math.max(1, Math.abs(dy))); return [cx + dx * k, cy + dy * k]; }
+  private vitals(): void {
+    const { app, root } = this, s = app.sim, m = s.me, q = $('.hpb', root); q.style.setProperty('--v', String(m.hp / 100)); cls(q, 'low', m.hp < 32); put(q.children[2], String(Math.ceil(m.hp))); const st = $('.stb', root); st.style.setProperty('--v', String(Math.min(m.st, s.stam) / 100)); cls(st, 'low', m.st < 18);
+    const N: string[] = [], n = (ic: string, v: number, bad: boolean, t: string): void => { N.push(`<span class="${bad ? 'bad' : ''}" style="--v:${v.toFixed(2)}" title="${t}">${ui(ic)}</span>`); }; if (m.w.some(w => !w.q)) n('blood', 1, true, 'เลือดออก'); if (m.hu < 60) n('food', m.hu / 100, m.hu < 22, 'หิว'); if (m.th < 60) n('water', m.th / 100, m.th < 22, 'กระหาย'); if (m.re < 45) n('sleep', m.re / 100, m.re < 15, 'ง่วง'); if (m.pa > 35) n('panic', m.pa / 100, m.pa > 70, 'ตกใจ'); if (m.si > 8) n('sick', m.si / 100, m.si > 45, 'ป่วย'); if (m.pn > 25) n('pain', m.pn / 100, m.pn > 60, 'ปวด'); if (s.load > s.cap) n('heavy', Math.min(1, s.load / s.cap - 1), true, 'แบกหนักเกิน'); put($('.needs', root), N.join(''));
+    const h = ((s.hour % 24) + 24) % 24, nt = h < 5.8 || h > 18.6; put($('.day', root), `วัน ${s.day}`); put($('.tm', root), clock(s.hour)); put($('.wx', root), ui(s.rain > .25 ? 'rain' : nt ? 'moon' : 'sun')); cls($('.clk', root), 'nt', nt);
+    const w = s.held, d = w && def(w.t), k = w ? wear(w) : -1, wb = $('.w0', root); put(wb, (w ? item(w.t) : ui('hand')) + `<em>${d ? (d.gun ? `${w.c ?? 0}/${count(s.inv, d.gun.ammo)}` : d.throws ? `×${w.n}` : esc(d.n)) : 'มือเปล่า'}</em>${k >= 0 && !d?.gun ? `<u style="--v:${k.toFixed(2)}"></u>` : ''}`); put(this.atk.children[1], w && (d!.melee || d!.gun || d!.throws) ? item(w.t) : ui('hand')); cls($('.rld', root), 'hide', !d?.gun); cls($('.rld', root), 'hot', !!d?.gun && (w!.c ?? 0) === 0); cls($('.lit', root), 'hide', !s.inv.some(i => def(i.t).light)); cls($('.lit', root), 'act', !!m.lt); cls($('.snk', root), 'act', app.input.sneak);
+    const car = s.car, C = $('.car', root); cls(root, 'driving', !!car); cls(root, 'pass', !!car && s.seat !== 0); if (car) { const D = VEHS[car.d.k], on = (car.s.fl & VF.engine) > 0; put($('.spd b', C), String(Math.round(Math.abs(car.s.v) * 3.6))); ($('.fuel i', C)).style.transform = `scaleX(${(car.d.fuel / D.tank).toFixed(2)})`; cls($('.fuel', C), 'low', car.d.fuel < D.tank * .15); const b = C.querySelector('[data-d=engine]')!; put(b.querySelector('em')!, on ? 'ดับเครื่อง' : 'สตาร์ท'); cls(b, 'hot', !on); cls(b, 'act', on); cls(C.querySelector('[data-d=lights]')!, 'act', (car.s.fl & VF.lights) > 0); }
+    const dn = $('.down', root); cls(dn, 'on', s.down && !s.dead); if (s.down) { const t = m.dn ?? 0; put(dn.children[1], `รอเพื่อนมาช่วยภายใน ${Math.ceil(t)} วินาที`); (dn.children[2].firstElementChild as HTMLElement).style.width = t / 60 * 100 + '%'; }
+    const U = app.view!.post.fin.uniforms; U.hurt.value += (Math.max(0, (55 - m.hp) / 55) - U.hurt.value) * .3; U.panic.value += (m.pa / 100 - U.panic.value) * .2; U.sick.value += (Math.max(0, m.si - 20) / 80 - U.sick.value) * .2; U.dead.value += ((s.dead ? 1 : s.down ? .6 : m.sl ? .75 : 0) - U.dead.value) * .25;
+  }
+  private mates(): void {
+    const s = this.app.sim; put($('.mates', this.root), s.mates().filter(p => p.on || p.dead).map(p => { const r = s.pls.get(p.id), hp = p.dead ? 0 : r?.s.hp ?? -1, dn = r && r.s.fl & PF.down; return `<div class="${p.dead ? 'dead' : dn ? 'dn' : ''}">${p.dead ? ui('skull') : dn ? ui('body') : r && r.s.fl & PF.sleep ? ui('sleep') : ''}<b>${esc(p.name)}</b>${hp >= 0 ? `<i style="--v:${(hp / 100).toFixed(2)}"></i>` : '<i class="far"></i>'}</div>`; }).join(''));
+  }
+  private goal(): void {
+    const s = this.app.sim, q = s.q, n = [0, 1, 2, 3].filter(i => q.parts & (1 << i)).length; let t = ''; if (q.done) t = ''; else if (q.eta) { const h = q.eta - s.hour; t = h > 0 ? `ฮ. จะมาถึงใน ${Math.floor(h)} ชม. ${Math.floor(h % 1 * 60)} น. ไปรอที่จุดจอด` : 'ฮ. มาแล้ว รีบไปขึ้น!'; } else if (n === 4) t = 'เรียกเฮลิคอปเตอร์ที่เครื่องวิทยุ'; else if (q.at) t = `หาชิ้นส่วนวิทยุ ${n}/4 ชิ้น`; else t = 'ตามหาเครื่องส่งวิทยุในเมือง'; put($('.goal', this.root), t ? ui(q.eta ? 'heli' : 'radio') + `<span>${t}</span>` : '');
+  }
+  /** ซอมบี้ที่กำลังไล่อยู่ใกล้ ๆ ใช้ปรับเสียงกลอง */
+  threat(): number { const s = this.app.sim; let n = 0; for (const z of s.zeds.values()) if ((z.st === ZT.run || z.st === ZT.attack || z.st === ZT.walk) && Math.hypot(z.x - s.x, z.z - s.z) < 11 && z.vis) n += z.st === ZT.walk ? .3 : 1; return n; }
+  hasLight(): boolean { return !!hasTool(this.app.sim.inv, 'light') || this.app.sim.inv.some(i => def(i.t).light); }
+}
+export { PROFS };
