@@ -28,7 +28,7 @@ export const needsMet = (inv: readonly Item[], need: readonly [string, number][]
 export function put(inv: Item[], it: Item): void {
   const d = def(it.t);
   if (d.st) for (const i of inv) {
-    if (i.t !== it.t || i.n >= d.st || (d.spoil && Math.abs((i.f ?? 0) - (it.f ?? 0)) > 12)) continue;
+    if (i.t !== it.t || i.n >= d.st || (d.spoil && Math.abs((i.f ?? 0) - (it.f ?? 0)) > 12) || (i.c ?? 0) !== (it.c ?? 0)) continue;
     const m = Math.min(d.st - i.n, it.n); if (d.spoil) i.f = Math.min(i.f ?? 0, it.f ?? 0); i.n += m; it.n -= m; if (it.n <= 0) return;
   }
   inv.push(it);

@@ -40,3 +40,9 @@ export const dist2 = (ax: number, az: number, bx: number, bz: number): number =>
 export const dirX = (a: number): number => Math.sin(a);
 export const dirZ = (a: number): number => Math.cos(a);
 export const angTo = (dx: number, dz: number): number => Math.atan2(dx, dz);
+
+/** ท่าทางของผู้เล่น (หมายเลขที่ส่งผ่านเครือข่าย 0–63) */
+export const ACT = {
+  none: 0, swing: 1, swing2: 2, stab: 3, shove: 4, stomp: 5, throw: 6, shoot: 7, reload: 8, search: 9, craft: 10, eat: 11, drink: 12, heal: 13, climb: 14, hit: 15, punch: 16, dig: 17, fish: 18, revive: 19, saw: 20,
+  wai: 30, wave: 31, point: 32, dance: 33, sit: 34, clap: 35, ram: 36, muay: 37,
+} as const;

@@ -1,5 +1,5 @@
 /** ท่าทางทั้งหมดของผู้เล่นและซอมบี้ คำนวณมุมข้อต่อแล้วแปลงเป็นเมทริกซ์กระดูก */
-import { clamp, lerp } from '../../shared/const';
+import { ACT, clamp, lerp } from '../../shared/const';
 import type { Bone } from './models';
 import { B } from './skin';
 
@@ -31,10 +31,7 @@ const play = (p: Pose, tr: Track, t: number, w = 1, only?: (i: number) => boolea
 const UP = (i: number): boolean => i < 27 || i === 45 || i === 46 || i === 47; // เฉพาะท่อนบน
 
 // ───────── ท่าผู้เล่น ─────────
-export const ACT = {
-  none: 0, swing: 1, swing2: 2, stab: 3, shove: 4, stomp: 5, throw: 6, shoot: 7, reload: 8, search: 9, craft: 10, eat: 11, drink: 12, heal: 13, climb: 14, hit: 15, punch: 16, dig: 17, fish: 18, revive: 19, saw: 20,
-  wai: 30, wave: 31, point: 32, dance: 33, sit: 34, clap: 35, ram: 36, muay: 37,
-} as const;
+export { ACT };
 const T1 = {
   swing: track([0, { ar_x: -.6, ar_z: -.5, fr_x: -1, ch_y: 0, al_x: -.3, fl_x: -.6 }], [.28, { ar_x: -2.5, ar_z: -.55, fr_x: -1.5, ch_y: -.65, ch_x: -.1, al_x: -.7, fl_x: -1.1, hr_x: -.5, tr_x: .25, tl_x: -.3 }], [.48, { ar_x: -1.25, ar_z: .35, fr_x: -.25, ch_y: .55, ch_x: .32, al_x: .35, fl_x: -.6, hr_x: .35, tr_x: .35, tl_x: -.45, sl_x: .3 }], [.64, { ar_x: -.45, ar_z: .5, fr_x: -.35, ch_y: .7, ch_x: .3, al_x: .4 }], [1, { ar_x: -.5, ar_z: -.15, fr_x: -.9, ch_y: 0, ch_x: 0, al_x: -.2, fl_x: -.5, hr_x: 0, tr_x: 0, tl_x: 0, sl_x: 0 }]),
   swing2: track([0, { ar_x: -.8, ar_z: .2, fr_x: -1.1, al_x: -.8, al_z: -.45, fl_x: -.9, ch_y: 0 }], [.32, { ar_x: -1.5, ar_z: -.65, fr_x: -1.7, al_x: -1.55, al_z: -.85, fl_x: -.75, ch_y: -.95, ch_x: -.05, tr_x: .3, tl_x: -.35, sl_x: .25, hr_x: -.5 }], [.52, { ar_x: -1.25, ar_z: .45, fr_x: -.35, al_x: -1.2, al_z: -.15, fl_x: -.5, ch_y: .6, ch_x: .25, tr_x: .4, tl_x: -.5, sl_x: .4, hr_x: .2 }], [.68, { ar_x: -1.05, ar_z: .95, fr_x: -.5, al_x: -.9, al_z: .35, fl_x: -1.1, ch_y: 1.0, ch_x: .25 }], [1, { ar_x: -.7, ar_z: .15, fr_x: -1.1, al_x: -.75, al_z: -.4, fl_x: -.9, ch_y: 0, ch_x: 0, tr_x: 0, tl_x: 0, sl_x: 0, hr_x: 0 }]),

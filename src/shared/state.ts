@@ -1,17 +1,18 @@
 /** สถานะโลกที่เปลี่ยนระหว่างเล่น และรายการสิ่งที่ทำกับของรอบตัวได้ (ใช้ร่วมกันทั้งเซิร์ฟเวอร์และปุ่มบนหน้าจอ) */
 import { E, ES, FL, planksOf } from './const';
-import { OBJS, VEHS } from './defs';
-import { count } from './inv';
+import { OBJS, OT, VEHS, footprint } from './defs';
+import { TOOL_N, count, needsMet } from './inv';
 import { T, def, hasTool, type Item } from './items';
 import type { VehS } from './net';
-import { BARRICADE, CROPS, levelOf, type Prof, type Skill } from './recipes';
-import { idx, inMap, type Obj, type World } from './world';
+import { BARRICADE, BUILDS, CROPS, levelOf, type Build, type Prof, type Skill } from './recipes';
+import { BEAST } from './zombies';
+import { edgeSolid, idx, inMap, type Obj, type World } from './world';
 
 export interface ObjState {
   /** แปลงผัก: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ crop?: { k: string; g: number; w: number };
   gen?: { f: number; on: boolean }; /** ชั่วโมงไฟที่เหลือ */ fire?: number; /** น้ำในโอ่ง */ jar?: number; hp?: number; /** ชั่วโมงเกมที่เก็บผลได้อีกครั้ง */ pick?: number;
 }
-export interface Quest { /** บิตชิ้นส่วนที่ติดตั้งแล้ว */ parts: number; /** ชั่วโมงเกมที่ ฮ. มาถึง (0 = ยังไม่เรียก) */ eta: number; done: boolean }
+export interface Quest { /** บิตชิ้นส่วนที่ติดตั้งแล้ว */ parts: number; /** ชั่วโมงเกมที่ ฮ. มาถึง (0 = ยังไม่เรียก) */ eta: number; done: boolean; /** ชื่อสถานที่ที่มีชิ้นส่วน รู้หลังตรวจดูวิทยุ */ at?: string[] }
 export interface State { w: World; os: Map<number, ObjState>; hour: number; rain: number; power: boolean; water: boolean; q: Quest }
 export interface Actor { inv: readonly Item[]; prof: Prof; xp: Record<Skill, number> }
 /** สิ่งที่ทำได้หนึ่งอย่าง: t = วินาทีที่ใช้, snd = รัศมีเสียง */
@@ -74,7 +75,7 @@ export function objOps(s: State, me: Actor, o: Obj): Op[] {
   if (d.id === 'radio') {
     for (let i = 0; i < 4; i++) if (!(s.q.parts & (1 << i)) && has(me, QPARTS[i])) r.push(O('part:' + i, 'ติดตั้ง' + def(T(QPARTS[i])).n, fast(me, 'mech', 5)));
     const n = [0, 1, 2, 3].filter(i => s.q.parts & (1 << i)).length, p = powered(s, o.x, o.z);
-    if (s.q.eta) r.push(O('radio', 'ฟังวิทยุ')); else r.push(O('call', n < 4 ? `ซ่อมวิทยุ (มีชิ้นส่วน ${n}/4)` : 'เรียกเฮลิคอปเตอร์', 4, n === 4 && p, n < 4 ? 'ชิ้นส่วนยังไม่ครบ' : 'ไม่มีไฟ ต้องใช้เครื่องปั่นไฟ')); return r;
+    if (!s.q.at) r.push(O('inspect', 'ตรวจดูเครื่องส่งวิทยุ', 2.5)); else if (s.q.eta) r.push(O('radio', 'ฟังวิทยุ')); else r.push(O('call', n < 4 ? `ซ่อมวิทยุ (มีชิ้นส่วน ${n}/4)` : 'เรียกเฮลิคอปเตอร์', 4, n === 4 && p, n < 4 ? 'ชิ้นส่วนยังไม่ครบ' : 'ไม่มีไฟ ต้องใช้เครื่องปั่นไฟ')); return r;
   }
   if (d.id === 'altar' || d.id === 'spirit') { r.push(O('pray', 'ไหว้ขอพร', 2.5)); r.push(O('merit', 'ถวายอาหาร อุทิศส่วนกุศล', 3, !!foodFor(me.inv), 'ไม่มีอาหารจะถวาย')); }
   if (d.id === 'tv') r.push(O('news', 'เปิดดูข่าว', .5, powered(s, o.x, o.z), 'ไม่มีไฟ'));
@@ -119,4 +120,34 @@ export function vehOps(me: Actor, v: VehS, seat: number): Op[] {
   r.push(O('vgas', `เติมน้ำมัน (${Math.floor(v.fuel)}/${d.tank} ลิตร)`, 3, has(me, 'gascan') && v.fuel < d.tank - 1, v.fuel >= d.tank - 1 ? 'ถังเต็มแล้ว' : 'ไม่มีน้ำมัน'));
   if (v.hp < d.hp) r.push(O('vfix', `ซ่อมรถ (${Math.floor(v.hp / d.hp * 100)}%)`, fast(me, 'mech', 6), tool(me, 'wrench') && has(me, 'scrap'), 'ต้องมีประแจกับเศษเหล็ก', 8));
   return r;
+}
+
+/** สัตว์: ให้อาหาร จับ สั่งหมา */
+export const DOG_FOOD = ['dogfood', 'grillpork', 'grillchicken', 'grillduck', 'grillfish', 'cannedfish', 'pork', 'chicken', 'duckm', 'fish', 'ricecook'];
+export function beastOps(me: Actor, k: number, own: number, pid: number, stay: boolean): Op[] {
+  const id = BEAST[k], r: Op[] = [], food = DOG_FOOD.some(f => has(me, f));
+  if (id === 'dog') {
+    if (!own) r.push(O('feed', 'ให้อาหารหมา', 1.5, food, 'ต้องมีเนื้อ ปลา หรืออาหารหมา')); else r.push(O('feed', 'ให้อาหาร', 1.5, food, 'ไม่มีอาหารให้'));
+    if (own === pid) r.push(O(stay ? 'follow' : 'stay', stay ? 'เรียกให้ตามมา' : 'สั่งให้เฝ้าตรงนี้')); if (own) r.push(O('pet', 'ลูบหัว', 1.2));
+  } else if (id === 'cat') r.push(O('pet', 'ลูบแมว', 1.2));
+  else if (id !== 'buffalo') r.push(O('catch', 'จับ' + (id === 'duck' ? 'เป็ด' : 'ไก่'), .6));
+  return r;
+}
+
+/** วางสิ่งก่อสร้างตรงนี้ได้ไหม คืนเหตุผลถ้าไม่ได้ (x,z ช่อง; สำหรับขอบส่ง e) */
+export const buildOf = (id: string): Build | undefined => BUILDS.find(b => b.id === id);
+export function buildWhy(s: State, me: Actor, b: Build, x: number, z: number, r: number, e: number, px: number, pz: number): string {
+  for (const t of b.tools ?? []) if (!hasTool(me.inv, t)) return 'ต้องมี' + TOOL_N[t];
+  if (!needsMet(me.inv, b.need)) return 'วัสดุไม่พอ'; const w = s.w;
+  if (b.on === 'edge') {
+    const [mx, mz] = w.edgeMid(e), i = e >> 1; if (!(e >= 0) || i >= w.floor.length || Math.hypot(mx - px, mz - pz) > 2.7) return 'ไกลเกินไป'; const k = w.getK(e);
+    if (k !== E.none && k !== E.opening) return 'มีของกั้นอยู่แล้ว'; const j = e & 1 ? i - 1 : i - 256; if (j < 0 || w.floor[i] === FL.water || w.floor[j] === FL.water) return 'สร้างในน้ำไม่ได้'; return '';
+  }
+  const d = OBJS[OT(b.out)], [fw, fd] = footprint(d, r); if (Math.hypot(x + fw / 2 - px, z + fd / 2 - pz) > 3) return 'ไกลเกินไป';
+  for (let q = z; q < z + fd; q++) for (let c = x; c < x + fw; c++) {
+    if (!inMap(c, q)) return 'นอกแผนที่'; const i = idx(c, q), f = w.floor[i]; if (w.at[i]) return 'มีของวางอยู่แล้ว'; if (f === FL.water || f === FL.paddy) return 'วางในน้ำไม่ได้';
+    if (b.id === 'plot' && ((f !== FL.grass && f !== FL.dirt) || w.bld[i])) return 'ต้องเป็นพื้นดินหรือหญ้า'; if (b.id === 'jar' && w.bld[i]) return 'ต้องวางกลางแจ้งให้รับฝนได้'; if (b.id === 'gen' && w.bld[i]) return 'ต้องวางนอกบ้าน ควันพิษอันตราย';
+    if (d.solid && Math.abs(c + .5 - px) < .75 && Math.abs(q + .5 - pz) < .75) return 'ยืนขวางอยู่';
+  }
+  return w.ray(px, pz, x + fw / 2, z + fd / 2, edgeSolid) >= 0 ? 'มีกำแพงกั้น' : '';
 }

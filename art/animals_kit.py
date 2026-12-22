@@ -12,7 +12,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 F32 = np.float32
-_t0 = time.time()
+_t0 = time.time(); SS = 1 if os.environ.get('ART_FAST') else 2            # ART_FAST=1 = เบคหยาบตอนลองงาน
 def log(*a): print(f'[{time.time() - _t0:5.1f}s]', *a, flush=True)
 
 # ───────────── คณิตเล็ก ๆ ─────────────
@@ -325,6 +325,7 @@ class Model:
             if len(q) == 2: adj[q[0]].append(q[1]); adj[q[1]].append(q[0])
         for _ in range(4):                                  # หน้าที่หลงแผ่น (เพื่อนบ้านส่วนใหญ่เป็นแผ่นอื่น) ให้ตามเพื่อน
             for i in range(M):
+                if ids[i] in (111, 121): continue            # พื้นเท้าเป็นแถบแคบ ห้ามกลืน
                 c = [ids[j] for j in adj[i]]
                 for x in set(c):
                     if x != ids[i] and c.count(x) >= 2: ids[i] = x
@@ -428,6 +429,10 @@ def fur(sk, f, cell, L, amp, seed=0, m=9):
     """ขนสั้น: คืน (ลายเส้น -1..1, นอร์มัลที่มีร่องขน)"""
     b = np.cross(sk.n, f).astype(F32); e = F32(cell * .4); h0, h1 = strands(sk.p - b * e, f, cell, L, seed, m), strands(sk.p + b * e, f, cell, L, seed, m); return (h0 + h1) * .6, unit(sk.n - b * ((h1 - h0) * amp)[:, None])
 
+def bump(sk, h, e, amp):
+    """นอร์มัลจากความสูง h(p) (+ = นูน) วัดความชันที่ระยะ e"""
+    t = unit(np.cross(sk.n, np.where(np.abs(sk.n[:, 2:3]) < .9, np.array([[0, 0, 1.]]), np.array([[1., 0, 0]])))).astype(F32); b = np.cross(sk.n, t).astype(F32); e = F32(e); return unit(sk.n - amp * (t * (h(sk.p + t * e) - h(sk.p - t * e))[:, None] + b * (h(sk.p + b * e) - h(sk.p - b * e))[:, None]))
+
 def paint_eye(sk, k, c, gaze, r_iris, r_pupil, iris, sclera, slit=1., glint=.13, rim=(.05, .035, .03)):
     """ลูกตา: รูม่านตา ม่านตา ขอบเข้ม ตาขาว จุดแสง (มุมเป็นเรเดียนจากแนวมอง) slit > 1 = รูม่านตาแนวตั้งแบบแมว  คืนสีของเท็กเซล k"""
     p = sk.p[k]; sx = np.where(p[:, :1] >= 0, 1., -1.); q = unit(p * np.c_[sx, np.ones_like(sx), np.ones_like(sx)] - np.asarray(c)); g = unit(gaze); u = unit(np.cross([0, 0, 1.], g)); v = np.cross(g, u); th = np.arccos(np.clip(q @ g, -1, 1)); a, b = q @ u, q @ v; rp = np.sqrt((a * slit) ** 2 + (b / math.sqrt(slit)) ** 2)
@@ -474,9 +479,9 @@ def hold(v, W, ix, rows):
     for n, p, z0, z1, y, k in rows:
         for sd in 'LR': a = W[:, ix[n + sd]] * sstep(z0, z1, v[:, 2] - k * (v[:, 1] - y)); W[:, ix[n + sd]] -= a; W[:, ix[p]] += a
 
-def weigh(m, bones, tails, skip=(), fix=None, relax=3):
+def weigh(m, bones, tails, skip=(), fix=None, relax=3, reach=()):
     """น้ำหนักกระดูกของผิวหลัก (ชิ้นแรก) ด้วย bone heat แล้วเกลี่ย ทำให้ซ้ายขวาเท่ากัน เหลือ 2 กระดูกต่อจุด; ชิ้นอื่นติดกระดูก Piece.bone
-    fix(จุด, W, ดัชนีชื่อ) = แก้น้ำหนักเฉพาะที่"""
+    fix(จุด, W, ดัชนีชื่อ) = แก้น้ำหนักเฉพาะที่   reach = [(กระดูกขา, แม่, r0, r1)] ผิวที่ไกลแกนกระดูกเกิน r1 ไม่ตามขา"""
     names = [b[0] for b in bones]; ix = {n: i for i, n in enumerate(names)}; arm = armature(m.name, bones, tails); k = m.p0 == 0; used, inv = np.unique(m.f0[k], return_inverse=True); f = inv.reshape(-1, 3); o = mesh_np('_w', m.v0[used] * 10, f)
     a10 = armature('_a', [(n, p, tuple(np.array(c) * 10)) for n, p, c in bones], {n: tuple(np.array(t) * 10) for n, t in tails.items()})
     for b in a10.data.bones: b.use_deform = b.name not in skip
@@ -490,6 +495,8 @@ def weigh(m, bones, tails, skip=(), fix=None, relax=3):
     sw = np.array([ix[n[:-1] + {'L': 'R', 'R': 'L'}[n[-1]]] if n[-1] in 'LR' and n[:-1] + 'L' in ix else i for i, n in enumerate(names)]); full = np.zeros((len(m.v0), len(names))); full[used] = W; mir = np.empty(len(m.v0), int); mir[np.arange(len(m.m0))] = m.m0; mir[m.m0] = np.arange(len(m.m0)); full = (full + full[mir][:, sw]) / 2
     E = np.unique(np.sort(np.concatenate([m.f0[k][:, [0, 1]], m.f0[k][:, [1, 2]], m.f0[k][:, [2, 0]]]), 1), axis=0); deg = np.bincount(E.ravel(), minlength=len(full)).clip(1)[:, None]
     for _ in range(relax): q = np.zeros_like(full); np.add.at(q, E[:, 0], full[E[:, 1]]); np.add.at(q, E[:, 1], full[E[:, 0]]); full = full * .5 + q / deg * .5
+    for n, p, r0, r1 in reach:
+        for sd in 'LR': j = ix[n + sd]; q = ix[p + sd] if p + sd in ix else ix[p]; a = full[:, j] * sstep(r0, r1, segdist(m.v0.astype(F32), bones[j][2], tails[n + sd])[0]); full[:, j] -= a; full[:, q] += a
     if fix:
         fix(m.v0, full, ix)
         for _ in range(2): q = np.zeros_like(full); np.add.at(q, E[:, 0], full[E[:, 1]]); np.add.at(q, E[:, 1], full[E[:, 0]]); full = full * .6 + q / deg * .4

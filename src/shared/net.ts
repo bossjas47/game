@@ -64,14 +64,14 @@ export const WOUNDS = ['', 'รอยข่วน', 'แผลฉีก', 'ร�
 export interface Look3 { skin: number; hair: number; style: number }
 export interface PubP { id: number; name: string; prof: number; look: Look3; head: number; body: number; bag: number; on: boolean; dead: boolean; kills: number }
 export interface Eq { main: number; head: number; body: number; bag: number }
-export interface MeS { hp: number; hu: number; th: number; re: number; st: number; pa: number; pn: number; si: number; w: Wound[]; buff?: string[] }
+export interface MeS { hp: number; hu: number; th: number; re: number; st: number; pa: number; pn: number; si: number; w: Wound[]; buff?: string[]; /** เวลาที่เหลือก่อนตายเมื่อล้มอยู่ */ dn?: number; sl?: boolean; lt?: boolean }
 export interface GItem extends Item { x: number; z: number }
 export interface CorpseS { id: number; x: number; z: number; a: number; kind: number; seed: number; t: number; /** ผู้เล่นที่ตาย: หน้าตา */ p?: { name: string; prof: number; look: Look3 } }
-export interface VehS { id: number; k: number; c: number; x: number; z: number; a: number; hp: number; fuel: number; key: boolean; seats: number[]; fl: number }
+export interface VehS { id: number; k: number; c: number; x: number; z: number; a: number; hp: number; fuel: number; /** มีกุญแจหรือต่อสายตรงแล้ว */ key: boolean; seats: number[]; fl: number }
 export interface FireS { id: number; x: number; z: number; r: number; t: number }
 
 export type S2C =
-  | { k: 'room'; code: string; day: number; opt: Options; ps: PubP[]; me?: PubP; max: number }
+  | { k: 'room'; code: string; day: number; opt: Options; ps: PubP[]; me?: PubP; max: number; /** โลกเพิ่งเริ่มใหม่ ผู้เล่นคนแรกตั้งค่าเกมได้ */ fresh: boolean; again?: boolean }
   | { k: 'hi'; id: number; token: string; seed: number; opt: Options; hour: number; edges: [number, number, number][]; add: number[][]; del: number[]; os: [number, ObjState][]; items: GItem[]; corpses: CorpseS[]; vehs: VehS[]; ps: PubP[]; q: Quest; power: boolean; water: boolean; rain: number; lit: number[]; x: number; z: number; time: number; fires: FireS[] }
   | { k: 'p'; p: PubP } | { k: 'bye'; id: number }
   | { k: 'inv'; inv: Item[]; eq: Eq; xp: Record<Skill, number> }

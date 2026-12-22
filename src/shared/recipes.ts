@@ -32,6 +32,7 @@ export const RECIPES: Recipe[] = [
   { id: 'rod', out: 'rod', n: 1, time: 5, need: [['bamboo', 1], ['rope', 1], ['nails', 1]], tools: ['knife'], tab: 'craft' },
   { id: 'vest', out: 'vest', n: 1, time: 10, need: [['jacket', 1], ['scrap', 4], ['tape', 2]], tab: 'craft', skill: 'build', xp: 15 },
 
+  { id: 'boil', out: 'water', n: 1, time: 5, need: [], tools: ['boil'], heat: true, water: 1, tab: 'cook', note: 'ทำน้ำคลองทุกขวดให้ดื่มได้' },
   { id: 'ricecook', out: 'ricecook', n: 3, time: 7, need: [['rice', 1]], tools: ['boil'], heat: true, water: 2, tab: 'cook', skill: 'cook', xp: 8 },
   { id: 'friedrice', out: 'friedrice', n: 1, time: 5, need: [['ricecook', 1], ['egg', 1], ['fishsauce', 1]], tools: ['cook'], heat: true, tab: 'cook', skill: 'cook', xp: 14 },
   { id: 'noodlesoup', out: 'noodlesoup', n: 1, time: 4, need: [['noodle', 1], ['egg', 1]], tools: ['boil'], heat: true, water: 1, tab: 'cook', skill: 'cook', xp: 8 },
@@ -62,6 +63,7 @@ export const BUILDS: Build[] = [
   { id: 'mat', n: 'เสื่อนอน', d: 'นอนพักและตั้งจุดเกิดใหม่', time: 4, need: [['rag', 6]], on: 'obj', out: 'mat', xp: 4 },
   { id: 'jar', n: 'โอ่งรองน้ำฝน', d: 'เก็บน้ำฝนไว้ดื่ม', time: 6, need: [['scrap', 3], ['stone', 6]], on: 'obj', out: 'jar', xp: 10 },
   { id: 'plot', n: 'แปลงผัก', d: 'ปลูกผักบนพื้นดินหรือหญ้า', time: 4, need: [], tools: ['dig'], on: 'obj', out: 'plot', xp: 6 },
+  { id: 'gen', n: 'เครื่องปั่นไฟ', d: 'วางนอกบ้าน เติมน้ำมันแล้วทั้งหลังจะมีไฟ', time: 2, need: [['generator', 1]], on: 'obj', out: 'gen' },
   { id: 'torchstand', n: 'เสาคบไฟ', d: 'ให้แสงสว่างรอบฐาน', time: 3, need: [['bamboo', 1], ['rag', 2]], on: 'obj', out: 'torchstand', xp: 5 },
 ];
 /** ของที่ต้องใช้ตอกไม้กั้นประตู/หน้าต่าง ต่อ 1 แผ่น */
