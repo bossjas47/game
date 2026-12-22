@@ -45,7 +45,8 @@ export class Sim implements State {
   x = 0; z = 0; a = 0; vx = 0; vz = 0; ph = 0; fl = 0; dead = false; act = 0; actT = -9; actD = 1; cool = 0; stam = 100; /** ความนิ่งของมือตอนเล็ง */ steady = newSteady(); /** เซจนถึงเวลานี้เพราะเพิ่งโดนตี */ slowT = 0;
   private off = -Infinity; private jit = 40; private sent = { t: 0, x: 0, z: 0, a: 0, fl: 0 }; private carHit = 0; now = 0; job: { n: string; t: number; d: number } | null = null; ping = 0;
   constructor(public send: (d: string | Uint8Array) => void, private h: Handlers) {}
-  cmd(m: C2S): void { this.send(JSON.stringify(m)); }
+  /** ส่งคำสั่ง โดยส่งตำแหน่งล่าสุดนำไปก่อน เซิร์ฟเวอร์จะได้วัดระยะจากจุดที่ยืนอยู่จริง ไม่ใช่จุดเมื่อครู่ */
+  cmd(m: C2S): void { if (m.k !== 'ping0' && this.on && !this.dead && !this.car) { this.sent.t = -1; this.push(); } this.send(JSON.stringify(m)); }
   get pub(): PubP | undefined { return this.pubs.get(this.id); }
   get prof(): number { return this.pub?.prof ?? 0; }
   get actor(): Actor { return { inv: this.inv, prof: PROFS[this.prof] ?? PROFS[0], xp: this.xp }; }

@@ -6,7 +6,7 @@ import { item, ui } from '../icons';
 import { store } from '../link';
 import type { App } from '../main';
 import { HAIRS, SKINS, STYLES } from '../render/looks';
-import { $, cls, el, esc, put } from './dom';
+import { $, cls, el, esc, put, taps } from './dom';
 
 export interface Profile { name: string; prof: number; look: Look3 }
 export type RoomMsg = Extract<S2C, { k: 'room' }>;
@@ -21,7 +21,7 @@ export class Menu {
   root: HTMLElement; page: Page = ''; me: Profile; opts: Options = { ...DEFAULTS }; info?: RoomMsg; private inner: HTMLElement; private note = ''; private dead?: Extract<S2C, { k: 'dead' }>; private wait = false; private how: Page = 'title';
   constructor(private app: App, host: HTMLElement) {
     this.root = el('div', 'menu'); this.inner = el('div', 'in'); this.root.append(this.inner); host.append(this.root); const r = Math.floor(Math.random() * NAMES.length), rnd = (n: number): number => Math.floor(Math.random() * n); this.me = store.get<Profile>('me', { name: NAMES[r], prof: rnd(PROFS.length), look: { skin: rnd(SKINS.length), hair: rnd(3), style: rnd(8) } });
-    this.root.addEventListener('click', e => this.click(e.target as HTMLElement)); this.root.addEventListener('input', e => { const i = e.target as HTMLInputElement; if (i.name === 'nick') { this.me.name = i.value.slice(0, 16); this.keep(); } else if (i.name === 'code') { const c = code(i.value); if (c !== i.value) i.value = c; } else this.app.setInput(i); }); this.root.addEventListener('submit', e => { e.preventDefault(); const c = code($<HTMLInputElement>('input[name=code]', this.root)?.value ?? ''); if (c) void this.app.enter(c); else this.say('ใส่รหัสห้องก่อน เช่น DONG7'); });
+    taps(this.root); this.root.addEventListener('click', e => this.click(e.target as HTMLElement)); this.root.addEventListener('input', e => { const i = e.target as HTMLInputElement; if (i.name === 'nick') { this.me.name = i.value.slice(0, 16); this.keep(); } else if (i.name === 'code') { const c = code(i.value); if (c !== i.value) i.value = c; } else this.app.setInput(i); }); this.root.addEventListener('submit', e => { e.preventDefault(); const c = code($<HTMLInputElement>('input[name=code]', this.root)?.value ?? ''); if (c) void this.app.enter(c); else this.say('ใส่รหัสห้องก่อน เช่น DONG7'); });
   }
   private keep(): void { store.set('me', this.me); }
   say(m: string): void { this.note = m; const n = this.root.querySelector('.note'); if (n) { n.textContent = m; cls(n, 'on', !!m); } }

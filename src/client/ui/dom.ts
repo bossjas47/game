@@ -7,6 +7,23 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html
 /** เปลี่ยน HTML เฉพาะเมื่อข้อความเปลี่ยนจริง */
 const seen = new WeakMap<Element, string>();
 export function put(e: Element, html: string): boolean { if (seen.get(e) === html) return false; seen.set(e, html); e.innerHTML = html; return true; }
+/** แตะด้วยนิ้วให้ติดทุกครั้ง: เบราว์เซอร์ไม่ส่ง click ให้นิ้วที่สอง (เช่นนิ้วซ้ายคาจอยเดินอยู่) และ iPhone ทิ้ง click ของนิ้วที่สั่นนิดเดียว จึงนับการแตะเองแล้วส่ง click ให้ */
+export function taps(root: HTMLElement): void {
+  const on = new Map<number, { e: HTMLElement; x: number; y: number; m: number }>(); let roll = -1e9, n = 0;
+  root.addEventListener('scroll', () => { const t = performance.now(); n = t - roll < 100 ? n + 1 : 1; roll = t; for (const [i, q] of on) if (q.m > 6) on.delete(i); }, { capture: true, passive: true });
+  root.addEventListener('touchstart', ev => {
+    if (n > 2 && performance.now() - roll < 100) return; // แตะเพื่อหยุดรายการที่กำลังไหล ไม่ใช่เลือกของ
+    for (const t of ev.changedTouches) { let h = t.target as Element | null; if (!h?.closest('button,label,canvas') || h.matches('input:not([type=checkbox]),textarea')) continue; while (h && !(h instanceof HTMLElement)) h = h.parentElement; if (h) on.set(t.identifier, { e: h, x: t.clientX, y: t.clientY, m: 0 }); }
+  }, { passive: true });
+  root.addEventListener('touchmove', ev => { for (const t of ev.changedTouches) { const q = on.get(t.identifier); if (q && (q.m = Math.max(q.m, Math.hypot(t.clientX - q.x, t.clientY - q.y))) > 14) on.delete(t.identifier); } }, { passive: true });
+  root.addEventListener('touchcancel', ev => { for (const t of ev.changedTouches) on.delete(t.identifier); });
+  root.addEventListener('touchend', ev => {
+    for (const t of ev.changedTouches) {
+      const q = on.get(t.identifier); if (!q) continue; on.delete(t.identifier); if (ev.cancelable) ev.preventDefault(); if (q.e.closest('button')?.disabled) continue;
+      const f = document.activeElement; if (f instanceof HTMLInputElement && f !== q.e && !f.form?.contains(q.e)) f.blur(); q.e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX: t.clientX, clientY: t.clientY }));
+    }
+  });
+}
 export const cls = (e: Element, c: string, on: boolean): void => { if (e.classList.contains(c) !== on) e.classList.toggle(c, on); };
 export const kg = (w: number): string => (w < 10 ? w.toFixed(1) : Math.round(w).toString());
 export const clock = (h: number): string => { const m = Math.floor(((h % 24) + 24) % 24 * 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };

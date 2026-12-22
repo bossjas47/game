@@ -135,7 +135,8 @@ export class Game {
   lv(p: Pl, k: Skill): number { return levelOf(p.xp[k]); }
   animate(p: Pl, a: number, t: number): void { p.anim = a; p.animEnd = this.time + t; p.animN = (p.animN + 1) & 3; }
   /** งานที่ต้องยืนทำ เดินแล้วยกเลิก */
-  job(p: Pl, n: string, t: number, anim: number, done: () => void): void { if (p.sleep) this.wake(p); if (t <= .05) { p.job = null; done(); return; } p.job = { n, end: this.time + t, x: p.x, z: p.z, done }; this.animate(p, anim, t); this.to(p, { k: 'act', n, d: t }); }
+  /** เริ่มทำงานที่ใช้เวลา ครึ่งวินาทีแรกยังก้าวต่อได้ เพราะเน็ตมือถือทำให้ตัวละครหยุดช้ากว่าที่กด หลังจากนั้นเดินหนีแปลว่าเลิกทำ */
+  job(p: Pl, n: string, t: number, anim: number, done: () => void): void { if (p.sleep) this.wake(p); if (t <= .05) { p.job = null; done(); return; } p.job = { n, t0: this.time, end: this.time + t, x: p.x, z: p.z, done }; this.animate(p, anim, t); this.to(p, { k: 'act', n, d: t }); }
   stop(p: Pl): void { if (!p.job) return; p.job = null; p.anim = 0; this.to(p, { k: 'act0', ok: false }); }
   wake(p: Pl): void { if (!p.sleep) return; p.sleep = false; p.meKey = ''; if (p.back) { [p.x, p.z] = p.back; p.back = null; this.to(p, { k: 'tp', x: p.x, z: p.z }); } }
   hurt(p: Pl, dmg: number, src: string, why: string, x: number, z: number): void { hurt(this, p, dmg, src, why, x, z); }
@@ -230,7 +231,7 @@ export class Game {
   private move(p: Pl, x: number, z: number, a: number, fl: number): void {
     if (p.veh) { p.a = a; return; } if (!Number.isFinite(x + z)) return; const d = Math.hypot(x - p.x, z - p.z); p.a = a; p.fl = fl & (PF.aim | PF.sneak | PF.run); if (p.sleep) { if (d > .25) this.wake(p); else return; } if (d < .004) return;
     if (d > p.budget + .3 || this.w.ray(p.x, p.z, x, z, edgeSolid) >= 0) { p.budget = Math.max(p.budget, 1); this.to(p, { k: 'tp', x: p.x, z: p.z }); return; }
-    p.budget -= d; p.mv += d; p.x = x; p.z = z; if (p.job && Math.hypot(x - p.job.x, z - p.job.z) > .45) this.stop(p); if (p.cont) { const i = this.contInfo(p.cont); if (!i || i.d(x, z) > 2) { this.to(p, { k: 'cont', c: p.cont, n: '', cap: 0, items: null }); p.cont = ''; } }
+    p.budget -= d; p.mv += d; p.x = x; p.z = z; if (p.job) { if (this.time < p.job.t0 + .5) { p.job.x = x; p.job.z = z; } else if (Math.hypot(x - p.job.x, z - p.job.z) > .6) this.stop(p); } if (p.cont) { const i = this.contInfo(p.cont); if (!i || i.d(x, z) > 2.6) { this.to(p, { k: 'cont', c: p.cont, n: '', cap: 0, items: null }); p.cont = ''; } }
   }
 
   // ───────── เดินเวลา ─────────

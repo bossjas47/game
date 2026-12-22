@@ -5,7 +5,7 @@ import type { Skill } from '../shared/recipes';
 
 export interface Conn { send(d: string | Uint8Array): void; close(why?: string): void }
 /** งานที่ใช้เวลา เช่น ค้น งัด สร้าง */
-export interface Job { n: string; /** เวลาที่จบ */ end: number; x: number; z: number; done: () => void }
+export interface Job { n: string; /** เวลาที่เริ่ม */ t0: number; /** เวลาที่จบ */ end: number; x: number; z: number; done: () => void }
 export interface Pl {
   id: number; token: string; name: string; prof: number; look: Look3; conn: Conn | null;
   x: number; z: number; a: number; fl: number;

@@ -6,7 +6,7 @@ import { Game } from './game';
 import type { Conn } from './types';
 
 // ประกาศเฉพาะส่วนของ Cloudflare ที่ใช้ จะได้ไม่ต้องลงแพ็กเกจเพิ่ม
-interface WS { accept(): void; send(d: string | Uint8Array): void; close(code?: number, why?: string): void; addEventListener(t: 'message', f: (e: { data: string | ArrayBuffer }) => void): void; addEventListener(t: 'close' | 'error', f: () => void): void }
+interface WS { binaryType: string; accept(): void; send(d: string | Uint8Array): void; close(code?: number, why?: string): void; addEventListener(t: 'message', f: (e: { data: string | ArrayBuffer }) => void): void; addEventListener(t: 'close' | 'error', f: () => void): void }
 interface Ctx { storage: { get<T>(k: string): Promise<T | undefined>; put(o: Record<string, unknown>): Promise<void> }; blockConcurrencyWhile<T>(f: () => Promise<T>): Promise<T>; waitUntil(p: Promise<unknown>): void }
 interface Stub { fetch(q: Request): Promise<Response> }
 interface KV { get(k: string, o: { type: 'json' | 'stream'; cacheTtl: number }): Promise<unknown> }
@@ -23,7 +23,9 @@ export class Room {
 
   async fetch(q: Request): Promise<Response> {
     if (q.headers.get('upgrade') !== 'websocket') return new Response('ต้องเชื่อมต่อแบบ WebSocket', { status: 426 });
-    const g = this.g ?? await this.ctx.blockConcurrencyWhile(() => this.load(roomCode(new URL(q.url).searchParams.get('room')))), pair = new WebSocketPair(), ws = pair[1]; ws.accept();
+    const g = this.g ?? await this.ctx.blockConcurrencyWhile(() => this.load(roomCode(new URL(q.url).searchParams.get('room')))), pair = new WebSocketPair(), ws = pair[1];
+    // ค่าเริ่มต้นของ Cloudflare ส่งข้อความไบนารีมาเป็น Blob ซึ่งอ่านทันทีไม่ได้ ตำแหน่งที่ผู้เล่นเดินจะหายหมด ต้องขอเป็น ArrayBuffer ก่อน accept
+    ws.binaryType = 'arraybuffer'; ws.accept();
     if (this.open.size >= MAX_CONN) { ws.send(JSON.stringify([{ k: 'err', m: 'ห้องนี้มีคนต่อเข้ามามากเกินไป' }])); ws.close(1013); } else this.join(g, ws);
     return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
   }

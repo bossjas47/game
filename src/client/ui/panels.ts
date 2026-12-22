@@ -10,7 +10,7 @@ import { hot } from '../../shared/state';
 import { MAP } from '../world';
 import { item, ui } from '../icons';
 import type { App } from '../main';
-import { $, CATN, CATO, clock, cls, el, esc, kg, put, stats, wear, wearText } from './dom';
+import { $, CATN, CATO, clock, cls, el, esc, kg, put, stats, taps, wear, wearText } from './dom';
 
 export type Tab = 'bag' | 'craft' | 'cook' | 'build' | 'body' | 'map' | 'team' | 'set' | 'more';
 const TABS: [Tab, string, string][] = [['bag', 'bag', 'กระเป๋า'], ['craft', 'craft', 'ประดิษฐ์'], ['cook', 'food', 'ทำอาหาร'], ['build', 'build', 'ก่อสร้าง'], ['body', 'body', 'ร่างกาย'], ['map', 'map', 'แผนที่'], ['team', 'team', 'ทีม'], ['set', 'gear', 'ตั้งค่า']];
@@ -23,7 +23,7 @@ export class Panels {
   constructor(private app: App, host: HTMLElement) {
     this.root = el('div', 'panel'); this.root.innerHTML = `<nav>${TABS.map(([t, i, n]) => `<button data-tab="${t}">${ui(i)}<em>${n}</em></button>`).join('')}</nav><button class="close" data-x aria-label="ปิด">${ui('x')}</button><div class="body"></div>`; this.body = $('.body', this.root); host.append(this.root);
     this.root.addEventListener('pointerdown', e => { this.pressed = true; e.stopPropagation(); if ((e.target as HTMLElement).tagName === 'CANVAS') { this.ptr.set(e.pointerId, [e.clientX, e.clientY]); this.mv = 0; } }); addEventListener('pointerup', e => { this.pressed = false; this.ptr.delete(e.pointerId); }); addEventListener('pointercancel', e => { this.pressed = false; this.ptr.delete(e.pointerId); }); this.root.addEventListener('pointermove', e => this.mapDrag(e)); this.root.addEventListener('wheel', e => { if (this.cur === 'map') { this.mapAt.k = Math.max(.8, Math.min(5, this.mapAt.k * (e.deltaY < 0 ? 1.15 : .87))); this.drawMap(); } }, { passive: true });
-    this.root.addEventListener('click', e => this.click(e)); this.root.addEventListener('input', e => this.change(e.target as HTMLInputElement)); this.root.addEventListener('submit', e => { e.preventDefault(); const i = $<HTMLInputElement>('input', e.target as HTMLElement); if (i.value.trim()) this.app.sim.cmd({ k: 'chat', m: i.value.trim() }); i.value = ''; i.blur(); });
+    taps(this.root); this.root.addEventListener('click', e => this.click(e)); this.root.addEventListener('input', e => this.change(e.target as HTMLInputElement)); this.root.addEventListener('submit', e => { e.preventDefault(); const i = $<HTMLInputElement>('input', e.target as HTMLElement); if (i.value.trim()) this.app.sim.cmd({ k: 'chat', m: i.value.trim() }); i.value = ''; i.blur(); });
   }
   open(t: Tab): void { if (this.cur === t && t !== 'bag') { this.close(); return; } this.cur = t; if (t !== 'more') this.lastBag = t; this.sel = 0; this.stale = true; this.t = 0; cls(this.root, 'on', true); this.root.dataset.t = t; for (const b of this.root.querySelectorAll<HTMLElement>('[data-tab]')) cls(b, 'act', b.dataset.tab === t || (t === 'more' && false)); if (t === 'map') { this.mapAt = { x: this.app.sim.x, z: this.app.sim.z, k: 1.7 }; this.body.textContent = ''; } this.app.snd.play('page', .25); this.render(); this.app.shift(); }
   close(): void { if (!this.cur) return; this.cur = null; cls(this.root, 'on', false); (document.activeElement as HTMLElement | null)?.blur?.(); if (this.app.cont) { this.app.cont = null; this.app.sim.cmd({ k: 'close' }); } this.app.snd.play('page', .18, 0, 0, .8); this.app.shift(); }
