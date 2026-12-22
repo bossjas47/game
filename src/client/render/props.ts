@@ -2,6 +2,7 @@
 import { Geo, M, GLOW, leafUV, lin, shade, mixHex } from './geo';
 import { Rng } from '../../shared/rng';
 import { vehicleBody } from './vehicles';
+import { DK, DOCS } from '../../shared/story';
 
 type Fn = (g: Geo, r: Rng, v: number) => void;
 const R: Record<string, Fn> = {};
@@ -258,6 +259,24 @@ R.tower = (g, r) => {
 };
 R.rug = (g, r, v) => { g.mat = M.fabric; const c = [0x8a2f2a, 0x2f4a6a, 0x6a5a2f][v % 3]; g.box(0, .001, 0, 1.8, .012, 1.8, c, { lo: 1 }); g.box(0, .013, 0, 1.56, .002, 1.56, 0xd8b878, { lo: 1 }); g.box(0, .015, 0, 1.44, .002, 1.44, shade(c, .85), { lo: 1 }); g.push().move(0, .017, 0).rotY(PI / 4).box(0, 0, 0, .7, .002, .7, 0xd8b878, { lo: 1 }).pop(); };
 R.lotus = (g, r) => { g.mat = M.leaf; for (let i = 0; i < 5; i++) { const a = r.next() * 6.28, d = r.next() * .4; g.cyl(Math.cos(a) * d, .16, Math.sin(a) * d, .17 + r.next() * .1, .01, 0x4a8a3a, 9); } g.mat = M.plain; for (let i = 0; i < 6; i++) { const a = i * 1.05; g.tri([0, .18, 0], [Math.cos(a) * .09, .34, Math.sin(a) * .09], [Math.cos(a + .7) * .07, .24, Math.sin(a + .7) * .07], 0xe88ab0, [.8, 1.1, 1], true); } };
+
+/** จดหมายที่วางทิ้งไว้ ใหญ่กว่าของจริงเล็กน้อยให้เห็นบนจอมือถือ รูปทรงตามชนิดเอกสาร */
+R.note = (g, r, v) => {
+  const k = DOCS[v]?.k ?? DK.letter, ink = 0x3a4a6a, lines = (x: number, y: number, w: number, z0: number, n: number, gap = .038, c = ink): void => { for (let i = 0; i < n; i++) { const q = w * (i === n - 1 ? .55 : .84 + r.next() * .16); g.box(x - (w - q) / 2, y, z0 + i * gap, q, .0015, .009, c, { lo: 1 }); } }; g.push().rotY(-.35 + r.next() * .7); g.mat = M.plain;
+  if (k === DK.diary) {
+    const c = [0x7a3a2a, 0x2f5a6a, 0x3a6a4a, 0x6a4a7a][v & 3]; g.mat = M.fabric; g.box(0, 0, 0, .56, .012, .4, c, { lo: .9 }); g.mat = M.plain; for (const x of [-1, 1]) { g.push().move(x * .13, .012, 0).rotZ(x * .05); g.box(0, 0, 0, .25, .022, .365, 0xf3ecd8, { lo: .8 }); lines(0, .0225, .2, -.14, x < 0 ? 8 : 5); g.pop(); } g.mat = M.wood; g.rod([.02, .05, .13], [.2, .046, .02], .009, 0xd8a02a, 6); g.rod([.2, .046, .02], [.222, .045, .006], .006, 0x2a2420, 5, .001);
+  } else if (k === DK.memo) {
+    g.mat = M.wood; g.box(0, 0, 0, .33, .012, .46, 0x8a6238, { lo: .85 }); g.mat = M.plain; g.push().move(.004, .012, .012).rotY(.03).box(0, 0, 0, .29, .006, .4, 0xf2efe6, { lo: .9 }); lines(0, .0065, .23, -.13, 8, .036); g.box(.06, .0065, .165, .1, .0015, .035, 0xb03a3a, { lo: 1 }); g.pop(); g.mat = M.metal; g.box(0, .012, -.205, .13, .022, .045, 0xaab0b4); g.cyl(0, .034, -.205, .018, .012, 0x8a9094, 8);
+  } else if (k === DK.notice) {
+    g.box(0, .001, 0, .36, .006, .48, 0xf4f1e4, { lo: .9 }); g.box(0, .0075, -.17, .3, .0015, .06, 0xb8362c, { lo: 1 }); lines(0, .0075, .28, -.1, 7, .042, 0x2a2c30); for (const x of [-.15, .15]) g.box(x, .0075, -.225, .05, .002, .03, 0xe0d8a8, { lo: 1 });
+  } else {
+    g.push().move(-.09, .001, .05).rotY(.5).box(0, 0, 0, .3, .006, .2, 0xc9ab7a, { lo: .9 }); g.box(0, .006, -.02, .3, .001, .012, 0xa98a5a, { lo: 1 }); g.pop(); g.push().move(.03, .008, -.01).rotX(-.012); g.box(0, 0, 0, .29, .005, .4, 0xf7f3e6, { lo: .92 }); lines(0, .0055, .23, -.15, 9, .034); g.pop();
+  } g.pop();
+};
+/** กล่องที่มีคนซ่อนของไว้ให้: ลังไม้มัดเชือก มีผ้าคลุมครึ่งหนึ่ง */
+R.stash = (g, r, v) => {
+  const c = WOODS[v % 5]; g.push().rotY(-.2 + r.next() * .4); g.mat = M.plank; g.box(0, 0, 0, .66, .3, .44, c, { lo: .7 }); g.box(0, .3, 0, .7, .045, .48, shade(c, 1.12)); g.mat = M.metal; for (const x of [-.24, .24]) g.box(x, .04, .222, .05, .24, .012, 0x6a6e70); g.box(0, .24, .232, .09, .1, .02, 0xc9a24a); g.mat = M.fabric; g.box(-.13, .345, 0, .4, .014, .56, CLOTH[(v + 2) % 8], { lo: 1 }); g.box(-.13, .16, .262, .4, .19, .012, shade(CLOTH[(v + 2) % 8], .9), { lo: .85 }); g.box(.12, .345, 0, .035, .02, .5, 0xc9b482); g.box(.12, .02, .236, .035, .33, .014, 0xc9b482); g.pop();
+};
 
 export const PROP_IDS = Object.keys(R);
 const cacheG = new Map<string, Geo>();

@@ -9,11 +9,12 @@ import { FIRE_GROW, PF, VF, type GItem, type Look3, type S2C } from '../shared/n
 import { hash01 } from '../shared/rng';
 import { PROFS } from '../shared/recipes';
 import { powered } from '../shared/state';
+import { NPC0, PS } from '../shared/story';
 import { BA_N, BEAST, ZKINDS, ZS, ZT } from '../shared/zombies';
 import type { Light } from './render/fields';
 import { Geo } from './render/geo';
 import { holdStyle, isGun, itemGeo } from './render/items3d';
-import { playerLook, zombieLook } from './render/looks';
+import { npcLook, playerLook, zombieLook } from './render/looks';
 import { BEASTS } from './render/models';
 import { Merge } from './render/pack';
 import { prop, spotHead } from './render/props';
@@ -66,7 +67,7 @@ export class Scene {
     const v = this.s.vehs.get(r.s.veh); if (!v) return null; const d = VEHS[v.d.k], st = d.seats[r.s.seat]; if (!st) return null; const hidden = d.id === 'sedan' || (d.id === 'pickup' && r.s.seat < 2); const c = Math.cos(v.a), s = Math.sin(v.a), k = d.id === 'moto' ? 2 : r.s.seat === 0 ? 3 : 1; return { x: v.x + st[0] * c + st[2] * s, y: hidden ? -99 : st[1] - (k === 2 ? .8 : .47), z: v.z - st[0] * s + st[2] * c, a: v.a + (d.id === 'pickup' && r.s.seat > 1 ? (st[0] < 0 ? 1.57 : -1.57) : 0), k };
   }
   private player(r: RP, dt: number, lod: number): void {
-    const { s, v } = this, c = v.chars, me = r.id === s.id, p = s.pubs.get(r.id), now = s.now; if (!p) return; const id = (t: number): string => (t ? def(t).id : ''), k = `${p.prof},${p.look.skin},${p.look.hair},${p.look.style},${p.head},${p.body},${p.bag}`; if (r.lk !== k || !r.look) { r.lk = k; r.look = playerLook(p.prof, p.look, { head: id(p.head), body: id(p.body), bag: id(p.bag) }); }
+    const { s, v } = this, c = v.chars, me = r.id === s.id, p = s.pubOf(r.id), now = s.now; if (!p) return; const id = (t: number): string => (t ? def(t).id : ''); if (r.id >= NPC0) r.look ??= npcLook(r.id - NPC0); else { const k = `${p.prof},${p.look.skin},${p.look.hair},${p.look.style},${p.head},${p.body},${p.bag}`; if (r.lk !== k || !r.look) { r.lk = k; r.look = playerLook(p.prof, p.look, { head: id(p.head), body: id(p.body), bag: id(p.bag) }); } }
     const fl = me ? s.fl | (r.s.fl & ~(PF.aim | PF.sneak | PF.run)) : r.s.fl, vx = me ? s.vx : r.vx, vz = me ? s.vz : r.vz, a = me ? s.a : r.a; let x = me ? s.x : r.x, z = me ? s.z : r.z, act = r.act, at = clamp((now - r.actT) / r.actD, 0, 1); if (at >= 1 && (LOCAL.has(act) || act === ACT.hit || act === ACT.climb || act === ACT.puke || act === ACT.cough)) act = 0;
     if (me) { if (LOCAL.has(act)) act = 0; if (s.act) { const q = (now - s.actT) / s.actD; if (q < 1) { act = s.act; at = q; } else s.act = 0; } r.aim += ((fl & PF.aim ? 1 : 0) - r.aim) * Math.min(1, dt * 10); r.rec = Math.max(0, r.rec - dt * 5); }
     r.sn += ((fl & PF.sneak ? 1 : 0) - r.sn) * Math.min(1, dt * 9); const held = me ? s.held?.t ?? 0 : r.s.held, sp = Math.hypot(vx, vz), fw = vx * Math.sin(a) + vz * Math.cos(a), sd = vx * Math.cos(a) - vz * Math.sin(a), seat = r.s.veh ? this.seatPose(r) : null; const up = me ? s.up > 0 : r.s.up; let y = v.w.groundY(x, z) + (up ? TOWER_H : 0), ang = a;
@@ -75,13 +76,15 @@ export class Scene {
     // ลากศพ: หันหน้าเข้าหาศพแล้วเดินถอยหลัง
     let drag = 0; if ((r.s.ail & 2 || (me && s.me.dg)) && !seat) { let q = 2.4; for (const o of s.corpses.values()) { const d = Math.hypot(o.c.x - x, o.c.z - z); if (d < q && d > .05) { q = d; ang = angTo(o.c.x - x, o.c.z - z); drag = 1; } } }
     const showItem = held > 0 && !seat && !drag && !EMPTY.has(act) && !(fl & (PF.down | PF.sleep)); Object.assign(pa, { speed: seat ? 0 : sp, ph: me ? s.ph : r.ph, sneak: r.sn, aim: r.aim, hold: showItem ? holdStyle(held) : 0, act: seat ? 0 : act, at, down: fl & PF.down ? 1 : 0, dead: 0, seat: seat?.k ?? 0, sleep: fl & PF.sleep ? 1 : 0, time: now, seed: r.id * 1.7, limp: r.s.ail & 8 ? .8 : 0, back: drag || fw < -.25 ? 1 : 0, drag, chill: r.s.ail & 4 ? 1 : 0, strafe: sp > .3 ? clamp(sd / sp, -1, 1) : 0, recoil: r.rec });
-    posePlayer(c.pose, pa); c.add(r.look, x, y, z, ang, { alpha: 1, flash: r.fl2, zombie: 0, dirt: .12, blood: clamp(.75 - r.s.hp / 130, 0, .6), seed: r.id }, lod, [[B.handR, this.hand]]); r.fl2 = Math.max(0, r.fl2 - dt * 6); if (showItem) this.grip(held);
+    posePlayer(c.pose, pa); c.add(r.look!, x, y, z, ang, { alpha: 1, flash: r.fl2, zombie: 0, dirt: .12, blood: clamp(.75 - r.s.hp / 130, 0, .6), seed: r.id }, lod, [[B.handR, this.hand]]); r.fl2 = Math.max(0, r.fl2 - dt * 6); if (showItem) this.grip(held);
     if (!seat) c.shadows.put(x, y, z, fl & (PF.down | PF.sleep) ? .7 : .44); this.label(r, p.name, x, y + (fl & (PF.down | PF.sleep) ? .9 : seat ? 1.6 : 1.95 - r.sn * .4), z, fl);
     // ไฟฉาย คบไฟ
     if (fl & PF.light) { const L = def(held).light, cone = !L || L.cone, w = this.hand.elements, hx = w[12], hz = w[14]; if (cone) this.lights.push({ x: x + Math.sin(ang) * .3, z: z + Math.cos(ang) * .3, r: 17, c: [1.9, 1.75, 1.45], a: ang, half: .42 }); else { const f = .9 + Math.sin(now * 13 + r.id) * .06 + Math.sin(now * 23) * .04; this.lights.push({ x, z, r: 9, c: [2 * f, 1.05 * f, .42 * f] }); v.fx.fire(hx, y + 1.75, hz, .42, dt); } }
     // เสียงฝีเท้า
     if (!seat && sp > .5) { const q = Math.floor((me ? s.ph : r.ph) / Math.PI); if (this.stepSide.get(r.id) !== q) { this.stepSide.set(r.id, q); this.snd.step(v.w, x, z, sp, (fl & PF.sneak) > 0, me); } }
   }
+  /** คนในเรื่อง: อยู่นอกจอไม่ต้องวาด เหลือแค่ป้ายชื่อ */
+  private person(r: RP, dt: number, close: boolean): void { if (!r.s.veh && !this.onScreen(r.x, r.z)) { this.label(r, '', r.x, 1.9, r.z, r.s.fl); return; } this.player(r, dt, close && (r.x - this.focus.x) ** 2 + (r.z - this.focus.z) ** 2 < 170 ? 0 : 1); }
   private label(r: RP, _n: string, x: number, y: number, z: number, fl: number): void { const [sx, sy, on] = this.v.project(x, y, z); this.labels.push({ id: r.id, x: sx, y: sy, on, hp: r.s.hp, down: (fl & PF.down) > 0, talk: (fl & PF.chat) > 0, d: Math.hypot(x - this.s.x, z - this.s.z) }); }
 
   // ───────── ซอมบี้ ─────────
@@ -91,14 +94,14 @@ export class Scene {
   private sees(e: Eye | null, x: number, z: number, glow: boolean): boolean { if (!e) return true; const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (d > e.far) return false; if (!glow && d > e.near + .8 && Math.abs(angDiff(e.a, angTo(dx, dz))) > e.half + .12) return false; return d < .8 || (e.high ? this.v.w.ray(e.x, e.z, x, z, this.v.w.high) < 0 : this.v.w.los(e.x, e.z, x, z)); }
   private zombie(z: RZ, dt: number, lod: number): void {
     const { s, v } = this, c = v.chars, k = z.s.kind, who = s.who.get(z.id), sp = !who && isSpecial(k) && c.models.has(ZKINDS[k].id), t = s.now - z.stT, y = v.w.groundY(z.x, z.z); if (sp && !z.own) { z.own = true; z.look = undefined; }
-    const look = (z.look ??= who ? playerLook(who.prof, who.look, {}) : sp ? specialLook(k, z.id) : zombieLook(k, z.id)), an = { st: z.st, t, speed: z.v, ph: z.ph, time: s.now + z.id * .7, seed: z.id + .37 }, hb = k === ZS.krasue ? beat(an.time) : 0; if (sp) { poseSpecial(c.pose, k, an); if (hb) look.fat = 1 + hb * .05; } else poseZombie(c.pose, an);
+    const look = (z.look ??= who ? (who.c !== undefined ? npcLook(who.c) : playerLook(who.prof, who.look, {})) : sp ? specialLook(k, z.id) : zombieLook(k, z.id)), an = { st: z.st, t, speed: z.v, ph: z.ph, time: s.now + z.id * .7, seed: z.id + .37 }, hb = k === ZS.krasue ? beat(an.time) : 0; if (sp) { poseSpecial(c.pose, k, an); if (hb) look.fat = 1 + hb * .05; } else poseZombie(c.pose, an);
     c.add(look, z.x, y, z.z, z.a, { alpha: z.alpha, flash: z.flash, zombie: k === ZS.krasue ? 1.6 + hb * .5 : sp && k === ZS.pret ? 2.2 : 1, dirt: sp ? .1 : .35 + (z.id % 7) * .07, blood: clamp((sp ? 0 : .16) + z.s.blood * .12, 0, k >= ZS.krasue ? 0 : 1), seed: z.id }, lod); if (z.alpha > .5) c.shadows.put(z.x, y, z.z, k === ZS.brute || k === ZS.crawler ? .75 : k === ZS.pret ? .6 : z.st === ZT.down ? .7 : .44);
     if (z.s.fire) { v.fx.fire(z.x, y + .35, z.z, 1, dt, z.id, 4); if (this.lights.length < v.q.lights) this.glow(z.x, z.z, 5, 1.8, .85, .3); } if (k === ZS.krasue) this.lights.push({ x: z.x, z: z.z, r: 6.5 + hb * .6, c: [.95 + hb * .4, .14, .09] });
   }
   /** ศพ: คำนวณท่าครั้งเดียวแล้ววาดซ้ำจากที่จำไว้ */
   private corpses(near: number, dt: number): void {
     const { s, v } = this, c = v.chars; let buzz = 0; for (const r of s.corpses.values()) {
-      const q = r.c, d = Math.hypot(q.x - this.focus.x, q.z - this.focus.z); if (d > 34 || !this.onScreen(q.x, q.z, .35)) continue; const look = (r.look ??= q.p ? playerLook(q.p.prof, q.p.look, {}) : isSpecial(q.kind) && c.models.has(ZKINDS[q.kind].id) ? specialLook(q.kind, q.id) : zombieLook(q.kind, q.id)), t = s.now - r.t, lod = d < near * .6 ? 0 : 1, y = v.w.groundY(q.x, q.z), old = rotten(q.h, s.hour); if (old && !r.old) { r.old = true; r.keep.row = undefined; }
+      const q = r.c, d = Math.hypot(q.x - this.focus.x, q.z - this.focus.z); if (d > 34 || !this.onScreen(q.x, q.z, .35)) continue; const look = (r.look ??= q.p ? (q.p.c !== undefined ? npcLook(q.p.c) : playerLook(q.p.prof, q.p.look, {})) : isSpecial(q.kind) && c.models.has(ZKINDS[q.kind].id) ? specialLook(q.kind, q.id) : zombieLook(q.kind, q.id)), t = s.now - r.t, lod = d < near * .6 ? 0 : 1, y = v.w.groundY(q.x, q.z), old = rotten(q.h, s.hour); if (old && !r.old) { r.old = true; r.keep.row = undefined; }
       if (old && d < 15 && buzz < 4) { buzz++; this.snd.loop('flies', 'fly' + q.id, q.x, q.z, .13, 1, 8); if (Math.random() < dt * 7) v.fx.spawn({ x: q.x + (Math.random() - .5) * 1.1, y: y + .2 + Math.random() * .6, z: q.z + (Math.random() - .5) * 1.1, vx: (Math.random() - .5) * 2, vy: (Math.random() - .4) * .9, vz: (Math.random() - .5) * 2, s0: .03, s1: .03, life: .5 + Math.random() * .6, r: .015, gg: .015, b: .015, a: 1, type: 1 }); }
       if (r.keep.row) { c.replay(look, r.keep, 1, lod); c.shadows.put(q.x, y, q.z, .72); continue; }
       if (q.p) { Object.assign(pa, { dead: clamp(t / .6, .02, 1), seed: q.id + .37, time: 0, act: 0, seat: 0, sleep: 0, down: 0 }); posePlayer(c.pose, pa); } else (isSpecial(q.kind) && look.m === ZKINDS[q.kind].id ? (p: typeof c.pose, a: ZAnim): void => poseSpecial(p, q.kind, a) : poseZombie)(c.pose, { st: ZT.dead, t, speed: 0, ph: 0, time: 0, seed: q.id + .37 });
@@ -140,6 +143,11 @@ export class Scene {
   private ground(dt: number): void {
     this.itemT -= dt; const { s, v } = this, mv = Math.hypot(s.x - this.itemAt[0], s.z - this.itemAt[1]) > 11; if (!(this.itemsDirty || mv) || this.itemT > 0) return; this.itemT = .18; this.itemsDirty = false; this.itemAt = [s.x, s.z]; const m = new Merge(); for (const i of s.items.values()) if (Math.abs(i.x - s.x) < 36 && Math.abs(i.z - s.z) < 36) m.add(groundGeo(i.t), i.x, v.w.groundY(i.x, i.z) + .01, i.z, hash01(i.u) * TAU);
     const g = m.build(); if (this.items) { this.items.geometry.dispose(); if (!g) { this.items.removeFromParent(); this.items = undefined; } } if (!g) return; if (!this.items) { this.items = new THREE.Mesh(g, v.terrain.mMain); this.items.matrixAutoUpdate = false; this.items.receiveShadow = true; this.root.add(this.items); } else this.items.geometry = g; this.items.material = v.terrain.mMain; this.items.castShadow = false;
+  }
+
+  /** จดหมายและกล่องที่ซ่อนไว้มีประกายจาง ๆ ให้สังเกตเห็นในห้องมืด */
+  private papers(): void {
+    const { s, v } = this; if (s.dead) return; for (const o of s.papers) { const x = o.x + .5, z = o.z + .5, d = Math.hypot(x - s.x, z - s.z); if (d > 12 || !this.onScreen(x, z, 0) || !v.w.los(s.x, s.z, x, z)) continue; const k = (.5 + .5 * Math.sin(s.now * 2.6 + o.id)) ** 2 * clamp((12 - d) / 4, 0, 1); v.fx.glow(x, v.w.groundY(x, z) + .22, z, .5, [1.25, 1, .55], .1 + k * .26); v.fx.glow(x, v.w.groundY(x, z) + .3, z, .16, [1.4, 1.25, .9], k * .6); }
   }
 
   // ───────── แสง ─────────
@@ -192,7 +200,7 @@ export class Scene {
       case 'love': for (let i = 0; i < 5; i++) F.spawn({ x: x + (Math.random() - .5) * .5, y: y + .6, z: z + (Math.random() - .5) * .4, vy: .7, s0: .14, s1: .03, life: 1.1, r: 1.8, gg: .4, b: .7, add: 1, type: 5 }); break; case 'heal': for (let i = 0; i < 8; i++) F.spawn({ x: x + (Math.random() - .5) * .6, y: y + .5 + Math.random(), z: z + (Math.random() - .5) * .6, vy: .6, s0: .1, s1: .02, life: 1, r: .5, gg: 1.7, b: .9, add: 1, type: 5 }); break; case 'level': F.spawn({ x, y: y + .06, z, s0: .4, s1: 2.6, life: .7, r: 1.8, gg: 1.5, b: .5, add: 1, type: 4, a: .7 }); break;
       case 'carhit': F.blood(x, y + .8, z, dx, dz, 14); F.decal(x, y, z, 1.2, 1); v.shake = Math.max(v.shake, clamp(.5 - d * .05, 0, .5)); break; case 'smoke': this.smokes.push({ x, z, t: 90 }); break; case 'ignite': this.light(x, z, 7, [2, 1, .4], .4); break; case 'armor': F.puff(x, y + 1.2, z, [.6, .6, .62], 3, .3); break; case 'yelp': case 'cluck': case 'quack': case 'hisscat': case 'moo': { for (const b of s.beasts.values()) if (Math.hypot(b.x - x, b.z - z) < .8) b.fl2 = m.t === 'moo' ? 0 : .5; if (m.t === 'cluck' || m.t === 'quack') F.chips(x, y + .3, z, 0xe8e0d0, 4); break; } case 'stampede': F.puff(x, y + .3, z, [.42, .34, .24], 8, 1.4); break;
     }
-    this.snd.fx(m, me, ((s.pubs.get(m.p ?? 0)?.look.style ?? 0) & 7) > 3, v.w.indoor(s.x, s.z) > 0);
+    this.snd.fx(m, me, ((s.pubOf(m.p ?? 0)?.look.style ?? 0) & 7) > 3, v.w.indoor(s.x, s.z) > 0);
   }
   helicopter(m: Extract<S2C, { k: 'heli' }>): void {
     if (this.heli) this.heli.m.removeFromParent(); const g = new THREE.Group(), b = new THREE.Mesh(this.geo('heli', heliBody), this.v.terrain.mMain), r = new THREE.Mesh(this.geo('rotor', heliRotor), this.v.terrain.mMain); r.position.set(0, 2.62, .1); g.add(b, r); b.castShadow = this.v.q.dyn; this.root.add(g); this.heli = { m: g, rotor: r, x0: m.x0, z0: m.z0, x1: m.x1, z1: m.z1, d: m.d, t: m.t, land: !!m.land, idle: m.d < 20 && !m.land };
@@ -208,7 +216,7 @@ export class Scene {
     if (this.slow <= 0) { this.slow = .3; this.scan(); } const eye = this.eye(); this.vehicles(dt); this.ground(dt);
     // ใกล้กล้องใช้โมเดลละเอียด ที่เหลือใช้โมเดลเบา
     const seen: [number, RZ][] = []; for (const z of s.zeds.values()) { if (s.now > z.chk) { z.chk = s.now + .1 + Math.random() * .08; z.vis = this.sees(eye, z.x, z.z, z.s.kind >= ZS.krasue || z.s.fire); } z.alpha = clamp(z.alpha + (z.vis ? dt : -dt) * 6, 0, 1); if (z.alpha <= .01 || !this.onScreen(z.x, z.z)) continue; seen.push([(z.x - this.focus.x) ** 2 + (z.z - this.focus.z) ** 2, z]); }
-    seen.sort((a, b) => a[0] - b[0]); const close = v.zoom < 24; if (my && !s.dead) this.player(my, dt, 0); for (const r of s.pls.values()) if (r !== my) this.player(r, dt, 0); seen.forEach(([, z], i) => this.zombie(z, dt, i < q.near && close ? 0 : 1)); this.corpses(q.near > 12 ? 20 : 8, dt); this.drawn = seen.length;
+    seen.sort((a, b) => a[0] - b[0]); const close = v.zoom < 24; if (my && !s.dead) this.player(my, dt, 0); for (const r of s.pls.values()) if (r.id >= NPC0) this.person(r, dt, close); else if (r !== my) this.player(r, dt, 0); this.papers(); seen.forEach(([, z], i) => this.zombie(z, dt, i < q.near && close ? 0 : 1)); this.corpses(q.near > 12 ? 20 : 8, dt); this.drawn = seen.length;
     for (const b of s.beasts.values()) if (this.onScreen(b.x, b.z, .4)) this.beast(b, dt, Math.hypot(b.x - this.focus.x, b.z - this.focus.z) < (q.near > 12 ? 16 : 8)); this.flock(dt); for (let i = this.nHeld; i < this.held.length; i++) this.held[i].m.visible = false; this.fires(dt); this.flying(dt); for (const l of this.spotL) { this.lights.push(l); if (v.isNight > .15) v.fx.glow(l.x + Math.sin(l.a!) * .2, v.w.groundY(l.x, l.z) + 1.6, l.z + Math.cos(l.a!) * .2, .85, [1.5, 1.42, 1.2], .55); } for (const l of this.lampL) this.lights.push(l); if (this.lights.length > q.lights + 8) this.lights.length = q.lights + 8;
     // ตัวละครบังลำแสงไฟฉาย
     const bl = v.fields.blockers; bl.length = 0; if (this.lights.some(l => l.half !== undefined)) { for (const [d, z] of seen) { if (d > 260 || bl.length > (q.lite ? 24 : 70)) break; if (z.st !== ZT.down) bl.push(z.x, z.z); } if (!q.lite) for (const r of s.pls.values()) if (r !== my) bl.push(r.x, r.z); }

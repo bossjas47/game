@@ -47,6 +47,23 @@ export function playerLook(prof: number, c: Custom, wear: { head?: string; body?
   return make(d, pal, pat, 1, p.id === 'boxer' && !fem ? 1.05 : 1);
 }
 
+/** คนในเรื่อง ลำดับตรงกับ WHO: [ผู้หญิง, เสื้อ, ท่อนล่าง, รองเท้า, ผม, หมวก, ของสวมทับ, กระเป๋า, สี 8 ช่อง, ลายเสื้อ, ส่วนสูง, ความท้วม] */
+type Cast = [boolean, string, string, string, string, string, string[], string, number[], number, number, number];
+const CAST: Cast[] = [
+  /* ครูนิด */ [true, 'shirtS', 'skirt', 'shoes', 'hair_bun', '', [], '', [0xddb999, 0xe9c2ca, 0x2a3450, 0x17120f, 0x2a2226, 0, 0, 0], 0, .97, 1],
+  /* หมออรุณ */ [false, 'shirtL', 'pants', 'shoes', 'hair_side', '', ['tie'], '', [0xb98d6b, 0xf0f1ec, 0x2c3138, 0x6a6562, 0x201c1a, 0, 0x2f5a7a, 0], 0, 1, .97],
+  /* ดาบสมหมาย */ [false, 'shirtS', 'pants', 'boots', 'hair_buzz', 'police', [], '', [0x9c7458, 0x94794f, 0x6f5c3a, 0x17120f, 0x16130f, 0x6f5c3a, 0, 0], 0, 1.02, 1.14],
+  /* ลุงผล */ [false, 'shirtL', 'sarong', 'flip', 'hair_short', 'ngob', ['sash'], '', [0x9c7458, 0x2b3a6b, 0x8a3a3a, 0x6a6562, 0x5a4a3a, 0xd8b878, 0x3a5a9a, 0], 0, .96, .95],
+  /* เจ๊หงส์ */ [true, 'tee', 'pants', 'flip', 'hair_bun', '', ['apron'], '', [0xe6cab0, 0xd0476a, 0x2a2a30, 0x17120f, 0x8a3a4a, 0, 0x2f6a5a, 0], 3, .97, 1.16],
+  /* ช่างเอก */ [false, 'tee', 'pants', 'boots', 'hair_mess', 'cap', ['reflect'], '', [0xddb999, 0x3a3f46, 0x33507a, 0x2a1c14, 0x2e2119, 0xd8602a, 0xe86a22, 0], 0, .99, .96],
+  /* ฟ้า */ [true, 'shirtL', 'pants', 'shoes', 'hair_pony', '', [], 'bagS', [0xb98d6b, 0xb4d2dc, 0x7d7566, 0x2a1c14, 0xe8ecec, 0, 0, 0x5a4a78], 0, .98, .95],
+  /* ป้าแสง */ [true, 'shirtS', 'sarong', 'flip', 'hair_bun', '', ['sash'], '', [0x9c7458, 0xe0d4bc, 0x6a2f5a, 0x7a7470, 0x5a3a2a, 0, 0xc9a24a, 0], 3, .95, 1.12],
+  /* พยาบาลฝน */ [true, 'shirtS', 'pants', 'shoes', 'hair_bob', 'nurse', [], '', [0xddb999, 0xf4f6f4, 0xa6c8c4, 0x17120f, 0xe8ecec, WHITE, 0, 0], 0, .98, 1],
+];
+export function npcLook(i: number): Look {
+  const [fem, top, bottom, shoe, hair, hat, gear, bag, pal, pt, scale, fat] = CAST[i] ?? CAST[0], pat = [0, pt, bottom === 'sarong' && !fem ? 1 : 0, 0, 0, 0, 0, 0]; return make({ fem, top, bottom, shoe, hair, hat, gear, bag }, [...pal], pat, scale, fat);
+}
+
 const SH = [0xb8473a, 0x3f6f9a, 0x4a7f5a, 0xc9a24a, 0x8a5a8f, 0xd8cfc0, 0x3a3f46, 0xc77a4a, 0xe8e4da, 0x2f5a5a, 0xd88aa0, 0x7a8a4a];
 const PT = [0x2a3444, 0x3a3630, 0x4a4640, 0x5a4a3a, 0x20242a, 0x6a6a5a], SK = [0x6a2f5a, 0x2f5a6a, 0x8a4a2a, 0x3a5a3a, 0x7a2f35];
 export function zombieLook(kind: number, seed: number): Look {

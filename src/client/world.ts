@@ -9,7 +9,8 @@ import { def, type Item } from '../shared/items';
 import { DEFAULTS, PF, VF, encodeDrive, encodeMove, type C2S, type CorpseS, type Eq, type FireS, type GItem, type MeS, type Options, type PubP, type S2C, type SiegeS, type Snap, type SnapA, type SnapP, type SnapV, type SnapZ, type VehS } from '../shared/net';
 import { PROFS, SKILL_KEYS, levelOf, type Skill } from '../shared/recipes';
 import type { Actor, ObjState, Quest, State } from '../shared/state';
-import { edgeSolid, idx, inMap, World } from '../shared/world';
+import { NO_STORY, NPC0, WHO, chapters, type Chapter, type FolkS, type StoryS } from '../shared/story';
+import { edgeSolid, idx, inMap, World, type Obj } from '../shared/world';
 import { ZT } from '../shared/zombies';
 import type { Keep, Look } from './render/chars';
 
@@ -30,6 +31,8 @@ export interface RA extends Track { id: number; s: SnapA; c0: number; t0: number
 export interface RV extends Track { id: number; d: VehS; s: SnapV; roll: number }
 export interface RC { c: CorpseS; look?: Look; keep: Keep; t: number; /** กำลังถูกลากไปที่ [x, z, มุม] */ to?: [number, number, number]; /** เน่าแล้ว */ old?: boolean }
 const mk = <T extends Track>(o: object): T => Object.assign(new Track(), o) as T;
+/** คนในเรื่อง เขียนรูปแบบเดียวกับข้อมูลผู้เล่น จะได้ใช้ป้ายชื่อและตัวละครชุดเดียวกัน */
+const FOLK: PubP[] = WHO.map((w, i) => ({ id: NPC0 + i, name: w.n, prof: w.prof, look: w.look, head: 0, body: 0, bag: 0, on: true, dead: false, kills: 0 }));
 
 export interface Handlers { msg(m: S2C): void; ready(first: boolean): void; edge(e: number, from: number, to: number, k: number): void; obj(x: number, z: number): void; item(): void; crop(id: number): void; world(): void }
 /** ระยะเวลาของท่าที่เล่นครั้งเดียวจบ */
@@ -38,7 +41,7 @@ export const actDur = (a: number): number => DUR[a] ?? 1;
 
 export class Sim implements State {
   w = new World(); seed = 0; id = 0; token = ''; opt: Options = DEFAULTS; on = false;
-  os = new Map<number, ObjState>(); eh = new Map<number, number>(); /** คืนบุกใหญ่ */ siege: SiegeS = { at: 0, w: 0, d: -1, left: 0, n: 0 }; /** ยืนอยู่บนหอคอยเลขนี้ */ up = 0; hour = 8; rain = 0; power = true; water = true; q: Quest = { parts: 0, eta: 0, done: false }; rate = 0; lit = new Set<number>();
+  os = new Map<number, ObjState>(); eh = new Map<number, number>(); /** คืนบุกใหญ่ */ siege: SiegeS = { at: 0, w: 0, d: -1, left: 0, n: 0 }; /** ยืนอยู่บนหอคอยเลขนี้ */ up = 0; hour = 8; rain = 0; power = true; water = true; q: Quest = { parts: 0, eta: 0, done: false }; /** จดหมายที่เจอแล้ว ผู้รอดชีวิต และคนที่ขอความช่วยเหลืออยู่ */ story: StoryS = NO_STORY; rate = 0; lit = new Set<number>();
   pubs = new Map<number, PubP>(); pls = new Map<number, RP>(); zeds = new Map<number, RZ>(); beasts = new Map<number, RA>(); vehs = new Map<number, RV>(); corpses = new Map<number, RC>(); items = new Map<number, GItem>(); fires = new Map<number, FireS>(); /** หน้าตาของศพผู้เล่นที่ลุกขึ้นมาเป็นซอมบี้ */ who = new Map<number, NonNullable<CorpseS['p']>>();
   inv: Item[] = []; eq: Eq = { main: 0, head: 0, body: 0, bag: 0 }; xp = Object.fromEntries(SKILL_KEYS.map(k => [k, 0])) as Record<Skill, number>; me: MeS = { hp: 100, hu: 80, th: 80, re: 90, st: 100, pa: 0, pn: 0, si: 0, w: [], ...BODY0 };
   /** ตัวเรา (คำนวณเองทันที ไม่รอเซิร์ฟเวอร์) */
@@ -48,6 +51,12 @@ export class Sim implements State {
   /** ส่งคำสั่ง โดยส่งตำแหน่งล่าสุดนำไปก่อน เซิร์ฟเวอร์จะได้วัดระยะจากจุดที่ยืนอยู่จริง ไม่ใช่จุดเมื่อครู่ */
   cmd(m: C2S): void { if (m.k !== 'ping0' && this.on && !this.dead && !this.car) { this.sent.t = -1; this.push(); } this.send(JSON.stringify(m)); }
   get pub(): PubP | undefined { return this.pubs.get(this.id); }
+  /** ข้อมูลที่ใช้แสดงตัวของผู้เล่นหรือคนในเรื่อง */
+  pubOf(id: number): PubP | undefined { return this.pubs.get(id) ?? FOLK[id - NPC0]; }
+  /** ตอนของเรื่องตามสถานการณ์ตอนนี้ */
+  get tale(): Chapter[] { const q = this.q, n = [0, 1, 2, 3].filter(i => q.parts & (1 << i)).length; return chapters(this.story, { hour: this.hour, flag: !!this.flag, nights: this.siege.n, parts: n, at: !!q.at, eta: q.eta, out: q.done || q.next !== undefined }); }
+  /** สถานะของคนในเรื่อง ไม่ใช่คนในเรื่อง = ไม่มี */
+  folk(id: number): FolkS | undefined { return id < NPC0 ? undefined : this.story.ppl.find(p => p.w === id - NPC0); }
   get prof(): number { return this.pub?.prof ?? 0; }
   get actor(): Actor { return { inv: this.inv, prof: PROFS[this.prof] ?? PROFS[0], xp: this.xp }; }
   lv(s: Skill): number { return levelOf(this.xp[s] ?? 0); }
@@ -69,9 +78,9 @@ export class Sim implements State {
   build(seed: number, fresh = false): void { if (this.seed === seed && !fresh) return; this.seed = seed; this.w = generate(seed); this.h.world(); }
   msg(m: S2C): void {
     switch (m.k) {
-      case 'room': this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.opt = m.opt; if (!this.on || m.again) { this.build(m.seed, !!m.again); if (!this.on) this.hour = m.hour; } if (m.again) this.on = false; break;
+      case 'room': this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.opt = m.opt; if (!this.on || m.again) { this.build(m.seed, !!m.again); if (!this.on) this.hour = m.hour; } if (m.again) { this.on = false; this.story = NO_STORY; } break;
       case 'hi': {
-        const back = this.on && this.seed === m.seed; if (back || this.w.rev > this.w0) this.build(m.seed, true); else this.build(m.seed); const w = this.w; this.id = m.id; this.token = m.token; this.opt = m.opt; this.hour = m.hour; this.q = m.q; this.power = m.power; this.water = m.water; this.rain = m.rain; this.off = -Infinity;
+        const back = this.on && this.seed === m.seed; if (back || this.w.rev > this.w0) this.build(m.seed, true); else this.build(m.seed); const w = this.w; this.id = m.id; this.token = m.token; this.opt = m.opt; this.hour = m.hour; this.q = m.q; this.story = m.story; this.power = m.power; this.water = m.water; this.rain = m.rain; this.off = -Infinity;
         for (const id of m.del) w.removeObj(id); for (const o of m.add) w.addObj({ id: o[0], t: o[1], x: o[2], z: o[3], r: o[4], v: o[5] }); for (const [e, k, s] of m.edges) w.setEdge(e, k, s); this.os = new Map(m.os); this.eh = new Map(m.eh); this.siege = m.siege; this.up = m.up; this.lit = new Set(m.lit); this.items = new Map(m.items.map(i => [i.u, i])); this.fires = new Map(m.fires.map(f => [f.id, f])); this.corpses.clear(); this.who.clear(); for (const c of m.corpses) this.corpse(c, true);
         this.vehs.clear(); for (const v of m.vehs) this.veh(v); this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.pls.clear(); this.zeds.clear(); this.beasts.clear(); this.x = m.x; this.z = m.z; this.dead = this.pub?.dead ?? false; this.job = null; this.act = 0; const first = !this.on; this.on = true; this.h.ready(first); break;
       }
@@ -92,7 +101,7 @@ export class Sim implements State {
       case 'lit': if (m.on) this.lit.add(m.i); else this.lit.delete(m.i); break;
       case 'act': this.job = { n: m.n, t: this.now, d: m.d }; break; case 'act0': this.job = null; break;
       case 'fire+': this.fires.set(m.f.id, m.f); break; case 'fire-': this.fires.delete(m.id); break;
-      case 'q': this.q = m.q; break; case 'dead': this.dead = true; this.job = null; break; case 'pong': this.ping = Math.round(performance.now() - m.t); break;
+      case 'q': this.q = m.q; break; case 'st': this.story = m.s; break; case 'dead': this.dead = true; this.job = null; break; case 'pong': this.ping = Math.round(performance.now() - m.t); break;
       case 'fx': if (m.t === 'hurt' && m.p === this.id) { this.cool = Math.max(this.cool, this.now + .12); this.slowT = this.now + .55; } if (m.t === 'shot') { const r = this.pls.get(m.p ?? 0); if (r) r.rec = 1; } break;
     }
     this.h.msg(m);
@@ -155,8 +164,11 @@ export class Sim implements State {
   /** ประตูที่เปิดอยู่ วาดเอียง */
   static open(k: number, s: number): number { return (k === E.door || k === E.pdoor || k === E.gate || k === E.shutter || k === E.window) && s & ES.open ? 1 : 0; }
   /** ธงฐานของเมืองนี้ */
-  get flag(): { x: number; z: number; id: number } | undefined { if (this.fRev !== this.w.rev) { this.fRev = this.w.rev; this.fObj = undefined; for (const o of this.w.objs.values()) if (OBJS[o.t].id === 'baseflag') this.fObj = o; } return this.fObj; }
-  private fRev = -1; private fObj?: { x: number; z: number; id: number };
+  get flag(): Obj | undefined { this.look(); return this.fObj; }
+  /** จดหมายและกล่องที่ซ่อนไว้ซึ่งยังวางอยู่ในเมือง */
+  get papers(): readonly Obj[] { this.look(); return this.fPap; }
+  private look(): void { if (this.fRev === this.w.rev) return; this.fRev = this.w.rev; this.fObj = undefined; this.fPap = []; for (const o of this.w.objs.values()) { const d = OBJS[o.t].id; if (d === 'baseflag') this.fObj = o; else if (d === 'note' || d === 'stash') this.fPap.push(o); } }
+  private fRev = -1; private fObj?: Obj; private fPap: Obj[] = [];
   mates(): PubP[] { return [...this.pubs.values()].filter(p => p.id !== this.id); }
 }
 export { MAP, OBJS };

@@ -9,6 +9,7 @@ import { VF, type S2C } from '../shared/net';
 import { PROFS, type Build } from '../shared/recipes';
 import { SIG } from '../shared/sig';
 import { buildOf, buildWhy } from '../shared/state';
+import { NPC0 } from '../shared/story';
 import { edgeKey } from '../shared/world';
 import { ZS, ZT } from '../shared/zombies';
 import { makeIcons, ui } from './icons';
@@ -73,7 +74,7 @@ export class App {
   token(): { id: number; name: string; token: string } | null { return store.get('tok.' + this.room, null); }
   async enter(c: string): Promise<void> { this.drop(); this.room = c; this.state = 'lobby'; this.menu.go('load', `กำลังเข้าห้อง ${c}`); this.menu.progress(this.artK); try { history.replaceState(null, '', '?room=' + c); } catch { /* */ } this.connect(); }
   async solo(fresh = false): Promise<void> {
-    this.drop(); if (fresh) { store.del('solo'); store.del('tok.SOLO'); store.del('soloseed'); } this.room = 'SOLO'; this.state = 'lobby'; this.menu.go('load', 'กำลังสร้างเมือง'); this.menu.progress(this.artK); const n = this.serial; await new Promise(r => setTimeout(r, 60)); if (n !== this.serial) return; let seed = store.get('soloseed', 0); if (!seed) { seed = 1 + Math.floor(Math.random() * 1e6); store.set('soloseed', seed); } this.link = offline(this.ev(), seed, 'solo');
+    this.drop(); if (fresh) { store.del('read.SOLO'); store.del('solo'); store.del('tok.SOLO'); store.del('soloseed'); } this.room = 'SOLO'; this.state = 'lobby'; this.menu.go('load', 'กำลังสร้างเมือง'); this.menu.progress(this.artK); const n = this.serial; await new Promise(r => setTimeout(r, 60)); if (n !== this.serial) return; let seed = store.get('soloseed', 0); if (!seed) { seed = 1 + Math.floor(Math.random() * 1e6); store.set('soloseed', seed); } this.link = offline(this.ev(), seed, 'solo');
   }
   private ev(): Ev { const n = this.serial; return { open: () => undefined, msg: m => { if (n === this.serial) this.sim.msg(m); }, snap: s => { if (n === this.serial) this.sim.snap(s); }, close: () => { if (n === this.serial) this.lost(); } }; }
   private connect(): void { this.serial++; clearTimeout(this.retry); this.link?.close(); this.link = online(this.room, this.ev()); }
@@ -104,15 +105,15 @@ export class App {
   // ───────── ข้อความจากเซิร์ฟเวอร์ ─────────
   private msg(m: S2C): void {
     const { hud, snd, panels, menu, sim } = this; switch (m.k) {
-      case 'room': if (this.stale(m.v)) return; this.info = m; if (m.again) { this.voice.leave(); this.state = 'lobby'; hud.show(false); panels.close(); hud.clear(); store.del('tok.' + this.room); } if (this.state === 'play') { const t = this.token(); if (t) this.link?.send(JSON.stringify({ k: 'join', v: SIG, token: t.token, name: menu.me.name, prof: menu.me.prof, look: menu.me.look })); else this.state = 'lobby'; return; } void this.lobby(m); break;
+      case 'room': if (this.stale(m.v)) return; this.info = m; if (m.again) { panels.forget(); this.voice.leave(); this.state = 'lobby'; hud.show(false); panels.close(); hud.clear(); store.del('tok.' + this.room); } if (this.state === 'play') { const t = this.token(); if (t) this.link?.send(JSON.stringify({ k: 'join', v: SIG, token: t.token, name: menu.me.name, prof: menu.me.prof, look: menu.me.look })); else this.state = 'lobby'; return; } void this.lobby(m); break;
       case 'out': this.drop(); this.state = 'title'; menu.go('title', 'ตัวละครนี้กำลังเล่นอยู่อีกหน้าหนึ่งหรืออีกเครื่อง ถ้าจะเล่นที่หน้านี้ แตะห้องเดิมแล้วเข้าเมือง'); break;
       case 'err': if (this.state === 'play') hud.say(m.m, 'bad'); else menu.fail(m.m); break; case 'fx': this.scene?.event(m); if (m.t === 'hurt' && m.p === sim.id && this.set.vib) navigator.vibrate?.(60); break; case 'heli': this.scene?.helicopter(m); break;
-      case 'chat': hud.say(m.m, m.sys ?? 'chat', m.n); panels.chat.push({ n: m.n, m: m.m, id: m.id }); if (panels.chat.length > 60) panels.chat.shift(); snd.play('msg', .35); panels.dirty(); break; case 'ping': hud.ping(m.id, m.x, m.z, m.t); if (m.t < 10) snd.play('ping', .5); if (m.t < 8 && m.id !== sim.id) hud.say('ปักหมุดไว้', 'dim', sim.pubs.get(m.id)?.name ?? ''); break;
+      case 'chat': if (m.id >= NPC0 && !m.sys) { if (!hud.speak(m.id, m.m)) hud.say(m.m, 'chat', m.n); snd.play('msg', .16); break; } hud.say(m.m, m.sys ?? 'chat', m.n); panels.chat.push({ n: m.n, m: m.m, id: m.id }); if (panels.chat.length > 60) panels.chat.shift(); snd.play('msg', .35); panels.dirty(); break; case 'ping': hud.ping(m.id, m.x, m.z, m.t); if (m.t < 10) snd.play('ping', .5); if (m.t < 8 && m.id !== sim.id) hud.say('ปักหมุดไว้', 'dim', sim.pubs.get(m.id)?.name ?? ''); break; case 'doc': panels.read(m.i); snd.play('page', .5); break;
       case 'msg': hud.say(m.m, m.c ?? 'info'); if (m.c === 'bad') snd.play('no', .3); break; case 'big': hud.big(m.m, m.s, m.c ?? ''); snd.play(m.c === 'bad' ? 'stinger' : 'gong', .6); break; case 'mk': hud.hit(m.b); break;
       case 'cont': if (!m.items) { this.cont = null; if (panels.cur === 'bag') panels.close(); break; } { const same = this.cont?.c === m.c; this.cont = m; const k = m.c; if (m.items.length) emptied.delete(k); else emptied.add(k); if (!same) panels.open('bag'); else panels.dirty(); } break;
-      case 'dead': panels.close(); this.placing = null; this.input.clear(); this.watch = false; setTimeout(() => { if (sim.dead) menu.die(m); }, 1600); break; case 'end': panels.close(); setTimeout(() => menu.end(m), 2500); break; case 'tp': this.snap = true; this.watch = false; if (menu.page === 'dead') menu.go(''); break;
+      case 'dead': panels.close(); this.placing = null; this.input.clear(); this.watch = false; setTimeout(() => { if (sim.dead) menu.die(m); }, 1600); break; case 'end': panels.close(); setTimeout(() => { if (sim.q.done && this.state === 'play') menu.end(m); }, 2500); break; case 'tp': this.snap = true; this.watch = false; if (menu.page === 'dead') menu.go(''); break;
       case 'p': this.voice.sync(); if (panels.cur) panels.dirty(); break; case 'rtc': this.voice.signal(m.from, m.d); break; case 'ice': this.voice.servers(m.s); break;
-      case 'act0': if (m.ok) snd.play('ok', .22); break; case 'q': panels.dirty(); break; default: if (panels.cur) panels.dirty();
+      case 'act0': if (m.ok) snd.play('ok', .22); break; case 'q': panels.dirty(); if (!m.q.done && menu.page === 'end') { this.input.clear(); menu.go(''); } break; default: if (panels.cur) panels.dirty();
     }
   }
   private async lobby(m: Extract<S2C, { k: 'room' }>): Promise<void> {
@@ -123,7 +124,7 @@ export class App {
   // ───────── คำสั่งจากปุ่ม ─────────
   press(a: string): void {
     const { sim: s, panels: p, snd } = this; switch (a) {
-      case 'map': case 'team': case 'set': case 'bag': case 'craft': case 'body': case 'build': case 'more': p.toggle(a); return; case 'cancel': s.cmd({ k: 'cancel' }); s.job = null; return; case 'wake': s.cmd({ k: 'wake' }); return; case 'swap': this.hud.swap(); return; case 'respawn': this.menu.go('dead'); return; case 'next': this.next(); return;
+      case 'map': case 'team': case 'set': case 'bag': case 'craft': case 'body': case 'build': case 'quest': case 'more': p.toggle(a); return; case 'cancel': s.cmd({ k: 'cancel' }); s.job = null; return; case 'wake': s.cmd({ k: 'wake' }); return; case 'swap': this.hud.swap(); return; case 'respawn': this.menu.go('dead'); return; case 'next': this.next(); return;
       case 'mic': void this.voice.toggle(); return; case 'air': void this.voice.air(); return;
       case 'kick': this.shove(); return; case 'reload': this.reload(); return; case 'sneak': this.input.sneak = !this.input.sneak; snd.play('switch', .2); return; case 'light': s.cmd({ k: 'light' }); return; case 'exit': s.cmd({ k: 'leave' }); return; case 'engine': s.cmd({ k: 'engine' }); return; case 'lights': { const c = s.car; if (c) c.s.fl ^= VF.lights; snd.play('switch', .4); return; }
       case 'rot': if (this.placing) { this.placing.r = (this.placing.r + 1) & 3; snd.play('tap', .3); } return; case 'unplace': this.placing = null; this.scene?.ghost(null); return; case 'place': this.build(); return;
@@ -133,7 +134,7 @@ export class App {
   private key(k: string): void {
     const { sim: s, panels: p } = this; if (this.state !== 'play') return; if (k === 'Escape') { if (this.placing) this.press('unplace'); else if (p.cur) p.close(); else if (s.job) this.press('cancel'); else if (!this.menu.page) p.open('set'); return; } if (this.menu.page) return;
     const c = s.car, drive = c && s.seat === 0; switch (k) {
-      case 'Tab': case 'KeyI': p.toggle('bag'); return; case 'KeyB': p.toggle('build'); return; case 'KeyK': p.toggle('craft'); return; case 'KeyM': p.toggle('map'); return; case 'KeyT': case 'Enter': p.toggle('team'); if (p.cur) setTimeout(() => $<HTMLInputElement>('.cht input', p.root)?.focus(), 60); return;
+      case 'Tab': case 'KeyI': p.toggle('bag'); return; case 'KeyB': p.toggle('build'); return; case 'KeyK': p.toggle('craft'); return; case 'KeyM': p.toggle('map'); return; case 'KeyL': p.toggle('quest'); return; case 'KeyT': case 'Enter': p.toggle('team'); if (p.cur) setTimeout(() => $<HTMLInputElement>('.cht input', p.root)?.focus(), 60); return;
       case 'KeyH': if (drive) this.input.horn = true; else p.toggle('body'); return; case 'KeyE': if (s.me.sl) this.press('wake'); else if (this.placing) this.build(); else if (c) this.press('exit'); else { this.hud.refresh(); const t = this.hud.best; if (t) this.interact(t, primary(t).op); } return; case 'KeyG': p.toggle('more'); return; case 'KeyN': this.press('mic'); return; case 'KeyJ': this.press('air'); return;
       case 'KeyR': if (this.placing) this.press('rot'); else this.reload(); return; case 'KeyF': if (drive) this.press('lights'); else this.press('light'); return; case 'KeyX': if (drive) this.press('engine'); return; case 'KeyQ': this.hud.swap(); return; case 'KeyC': case 'ControlLeft': this.press('sneak'); return; case 'Space': if (!drive) this.shove(); return; case 'KeyZ': if (this.view) this.view.yawTo += Math.PI / 4; return; case 'KeyV': if (this.view) this.view.yawTo -= Math.PI / 4; return;
     }
@@ -154,7 +155,7 @@ export class App {
   }
   private mark(x: number, y: number): void { if (!this.sim.on) return; const [a, b] = this.view!.pick(x, y); this.sim.cmd({ k: 'ping', x: +a.toFixed(1), z: +b.toFixed(1), t: 0 }); if (this.set.vib) navigator.vibrate?.(18); }
   /** เปลี่ยนคนที่ดูอยู่ตอนตาย */
-  private who = 0; private next(): void { const L = [...this.sim.pls.values()].filter(p => p.id !== this.sim.id); if (!L.length) return; this.who = L[(L.findIndex(p => p.id === this.who) + 1) % L.length].id; this.sim.cmd({ k: 'watch', id: this.who }); this.snap = true; }
+  private who = 0; private next(): void { const L = [...this.sim.pls.values()].filter(p => p.id !== this.sim.id && p.id < NPC0); if (!L.length) return; this.who = L[(L.findIndex(p => p.id === this.who) + 1) % L.length].id; this.sim.cmd({ k: 'watch', id: this.who }); this.snap = true; }
 
   // ───────── ก่อสร้าง ─────────
   place(id: string): void { const b = buildOf(id); if (!b) return; if (this.sim.up) { this.hud.say('ลงจากหอคอยก่อน', 'warn'); return; } this.panels.close(); this.placing = { b, r: 0, at: null, x: 0, z: 0, e: 0, why: '' }; this.snd.play('tap', .4); }
@@ -210,7 +211,7 @@ export class App {
   // ───────── หนึ่งเฟรม ─────────
   private play(dt: number): void {
     const s = this.sim, I = this.input, v = this.view!; I.read(); s.frame(dt); const car = s.car, busy = !!this.menu.page; if (busy) { I.mx = I.mz = 0; I.gas = I.steer = 0; }
-    if (s.dead) { if (this.watch) { const r = s.pls.get(this.who) ?? [...s.pls.values()].find(p => p.id !== s.id); if (r) { if (this.who !== r.id) { this.who = r.id; s.cmd({ k: 'watch', id: r.id }); } s.x = r.x; s.z = r.z; } } }
+    if (s.dead) { if (this.watch) { const r = s.pls.get(this.who) ?? [...s.pls.values()].find(p => p.id !== s.id && p.id < NPC0); if (r) { if (this.who !== r.id) { this.who = r.id; s.cmd({ k: 'watch', id: r.id }); } s.x = r.x; s.z = r.z; } } }
     else if (car && s.seat === 0) {
       let g = I.gas, st = -I.steer; if (I.touch) { const m = Math.hypot(I.mx, I.mz); g = 0; st = 0; if (m > .12) { const q = angDiff(car.a, angTo(I.mx, I.mz)), rev = Math.abs(q) > 2.35 && car.s.v < 2.5; if (rev) { g = -m; st = clamp(-angDiff(car.a, angTo(-I.mx, -I.mz)) * 1.8, -1, 1); } else { g = m * (Math.abs(q) > 1.2 && car.s.v > 5 ? .35 : 1); st = clamp(q * 1.7, -1, 1); } } } this.combat(dt); s.drive(dt, busy ? 0 : g, st, { brake: I.brake || I.keys.has('Space'), horn: I.horn });
     } else {
