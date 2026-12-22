@@ -21,7 +21,7 @@ export const QUALITY: Record<string, Quality> = {
   medium: { id: 'medium', n: 'กลาง', dpr: 1.4, min: .75, shadow: 1536, dyn: true, samples: 2, bloom: true, grass: .6, radius: 1.5, lite: false, tex: 1024, near: 20, lights: 26 },
   high: { id: 'high', n: 'สวยที่สุด', dpr: 2, min: 1, shadow: 2048, dyn: true, samples: 4, bloom: true, grass: 1, radius: 2, lite: false, tex: 1024, near: 48, lights: 40 },
 };
-export interface Eye { x: number; z: number; a: number; half: number; near: number; far: number }
+export interface Eye { x: number; z: number; a: number; half: number; near: number; far: number; /** อยู่บนที่สูง มองข้ามรั้วได้ */ high?: boolean }
 export interface Env { hour: number; rain: number; power: boolean; flash: number }
 
 type K = [number, number, number, number, number, number]; // ชั่วโมง, สีแสงหลัก, แรง, สีฟ้า, สีดิน, แรงแวดล้อม
@@ -33,7 +33,7 @@ const c1 = new THREE.Color(), c2 = new THREE.Color(), v3 = new THREE.Vector3();
 export class View {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(26, 1, 2, 240); terrain: Terrain; fields: Fields; post: Post; chars: Chars; beasts: Beasts; fx: Fx; sun = new THREE.DirectionalLight(0xffffff, 3); hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
   /** กล้อง */
-  yaw = Math.PI / 4; yawTo = Math.PI / 4; zoom = 27; zoomTo = 27; tx = 0; tz = 0; shake = 0; pitch = .93; time = 0; private night = 0; private cutB = 0; width = 1; height = 1; expo = 1; /** ความสว่างที่ผู้เล่นตั้ง */ bright = 1; dark = 0;
+  yaw = Math.PI / 4; yawTo = Math.PI / 4; zoom = 27; zoomTo = 27; tx = 0; tz = 0; /** ความสูงของจุดที่กล้องมอง และระยะถอยเพิ่ม (หอคอย) */ lift = 0; wide = 1; private ly = 0; private wd = 1; shake = 0; pitch = .93; time = 0; private night = 0; private cutB = 0; width = 1; height = 1; expo = 1; /** ความสว่างที่ผู้เล่นตั้ง */ bright = 1; dark = 0;
   /** ลดความละเอียดเองเมื่อเครื่องวาดไม่ทัน 1 = เต็ม */
   adapt = 1; private shKey = ''; lost = false;
   /** เลื่อนจุดกลางภาพหลบแผงเมนู (สัดส่วนของจอ) */
@@ -74,9 +74,9 @@ export class View {
   }
   get isNight(): number { return this.night; }
   render(dt: number, env: Env, focus: { x: number; y: number; z: number }, eye: Eye | null, lights: Light[], bld: number, snap = false): void {
-    this.time += dt; U.uTime.value = this.time; this.env(env); const k = snap ? 1 : 1 - Math.exp(-dt * 9); this.tx += (focus.x - this.tx) * k; this.tz += (focus.z - this.tz) * k; let dy = this.yawTo - this.yaw; this.yaw += dy * (snap ? 1 : 1 - Math.exp(-dt * 8)); this.zoom += (this.zoomTo - this.zoom) * (snap ? 1 : 1 - Math.exp(-dt * 8)); void dy;
-    const d = this.zoom * (this.cam.aspect < 1 ? 1 + (1 - this.cam.aspect) * 1.4 : 1), cp = Math.cos(this.pitch), sh = this.shake * .25; this.shake *= Math.exp(-dt * 7); const jx = (Math.random() - .5) * sh, jz = (Math.random() - .5) * sh;
-    this.cam.position.set(this.tx + Math.sin(this.yaw) * cp * d + jx, Math.sin(this.pitch) * d + .9, this.tz + Math.cos(this.yaw) * cp * d + jz); this.cam.lookAt(this.tx + jx, .9, this.tz + jz); this.cam.updateMatrixWorld();
+    this.time += dt; U.uTime.value = this.time; this.env(env); const k = snap ? 1 : 1 - Math.exp(-dt * 9); this.tx += (focus.x - this.tx) * k; this.tz += (focus.z - this.tz) * k; let dy = this.yawTo - this.yaw; this.yaw += dy * (snap ? 1 : 1 - Math.exp(-dt * 8)); this.zoom += (this.zoomTo - this.zoom) * (snap ? 1 : 1 - Math.exp(-dt * 8)); void dy; const kl = snap ? 1 : 1 - Math.exp(-dt * 4); this.ly += (this.lift - this.ly) * kl; this.wd += (this.wide - this.wd) * kl; const ey = .9 + this.ly;
+    const d = this.zoom * this.wd * (this.cam.aspect < 1 ? 1 + (1 - this.cam.aspect) * 1.4 : 1), cp = Math.cos(this.pitch), sh = this.shake * .25; this.shake *= Math.exp(-dt * 7); const jx = (Math.random() - .5) * sh, jz = (Math.random() - .5) * sh;
+    this.cam.position.set(this.tx + Math.sin(this.yaw) * cp * d + jx, Math.sin(this.pitch) * d + ey, this.tz + Math.cos(this.yaw) * cp * d + jz); this.cam.lookAt(this.tx + jx, ey, this.tz + jz); this.cam.updateMatrixWorld();
     const oe = snap ? 1 : 1 - Math.exp(-dt * 10); this.ox += (this.offX - this.ox) * oe; this.oy += (this.offY - this.oy) * oe; const ok = `${this.width},${this.height},${this.ox.toFixed(3)},${this.oy.toFixed(3)}`; if (ok !== this.okey) { this.okey = ok; if (Math.abs(this.ox) + Math.abs(this.oy) < .002) this.cam.clearViewOffset(); else this.cam.setViewOffset(this.width, this.height, this.ox * this.width, this.oy * this.height, this.width, this.height); }
     // ตัดหลังคาอาคารที่อยู่ข้างใน
     const B = bld ? this.w.buildings[bld - 1] : undefined; if (bld && bld !== this.cutB) { if (this.cutB && U.uCut.value > .05 && !snap) U.uCut.value = Math.max(0, U.uCut.value - dt * 9); else { this.cutB = bld; U.uCut.value = snap ? 1 : 0; } } else U.uCut.value = clamp(U.uCut.value + (bld ? dt * 4.5 : -dt * 4.5), 0, 1); if (!bld && U.uCut.value === 0) this.cutB = 0;

@@ -42,11 +42,11 @@ export function hurt(g: Game, p: Pl, dmg: number, src: string, why: string, x: n
   g.fx('hurt', p.x, p.z, { p: p.id, a: +angTo(x - p.x, z - p.z).toFixed(2), b: Math.round(dmg) }); if (s.hp <= 0) down(g, p, why);
 }
 export function down(g: Game, p: Pl, why: string): void {
-  if (p.dead || p.down > 0) return; p.downBy = why; g.stop(p); g.wake(p); letGo(g, p); if (p.veh) g.exitVeh(p); p.light = false; if (!g.live.some(q => q !== p && q.down <= 0)) { die(g, p, why); return; }
+  if (p.dead || p.down > 0) return; p.downBy = why; g.stop(p); g.wake(p); letGo(g, p); if (p.veh) g.exitVeh(p); if (p.up) g.base.off(p); p.light = false; if (!g.live.some(q => q !== p && q.down <= 0)) { die(g, p, why); return; }
   p.s.hp = 1; p.down = 60; p.meKey = ''; p.cont = ''; g.say(`${p.name} ล้มลงแล้ว! รีบไปช่วย`, 'bad'); g.all({ k: 'ping', id: p.id, x: p.x, z: p.z, t: 8 }); g.fx('down', p.x, p.z, { p: p.id });
 }
 export function die(g: Game, p: Pl, why: string): void {
-  if (p.dead) return; p.dead = true; p.down = 0; p.downBy = why; g.stop(p); g.wake(p); letGo(g, p); if (p.veh) g.exitVeh(p); const id = g.zeds.newId(), rise = p.infected || /กัด|ติดเชื้อ/.test(why) || R() < .5;
+  if (p.dead) return; if (p.up) g.base.off(p); p.dead = true; p.down = 0; p.downBy = why; g.stop(p); g.wake(p); letGo(g, p); if (p.veh) g.exitVeh(p); const id = g.zeds.newId(), rise = p.infected || /กัด|ติดเชื้อ/.test(why) || R() < .5;
   const c = { id, x: +p.x.toFixed(2), z: +p.z.toFixed(2), a: p.a, kind: 0, seed: p.id, t: Math.round(g.time * 1000), h: +g.hour.toFixed(2), p: { name: p.name, prof: p.prof, look: p.look }, ...(rise ? { rise: g.time + 45 } : {}) }; g.corpses.set(id, c); g.conts.set('c' + id, p.inv); p.inv = []; p.eq = { main: 0, head: 0, body: 0, bag: 0 }; p.cont = ''; p.light = false; p.infected = false;
   const { rise: _, ...pub } = c as typeof c & { rise?: number }; void _; g.all({ k: 'co+', c: pub }); g.all({ k: 'p', p: g.pub(p) }); g.say(`${p.name} เสียชีวิต: ${why}`, 'bad'); g.to(p, { k: 'dead', why, day: g.day, kills: p.kills }); g.fx('death', p.x, p.z, { p: p.id }); g.dirty = true;
 }
@@ -55,11 +55,12 @@ export function die(g: Game, p: Pl, why: string): void {
 const REACH = edgeReach;
 const BULLET = (k: number, s: number): boolean => edgeOpaque(k, s) || k === E.blockwall;
 /** ระยะถึงขอบแรกที่ขวาง */
-export function wallAt(g: Game, x0: number, z0: number, x1: number, z1: number, test: (k: number, s: number) => boolean): number { const e = g.w.ray(x0, z0, x1, z1, test), len = Math.hypot(x1 - x0, z1 - z0); if (e < 0) return len; const [mx, mz] = g.w.edgeMid(e), t = e & 1 ? (mx - x0) / (x1 - x0 || 1e-6) : (mz - z0) / (z1 - z0 || 1e-6); return clamp(t, 0, 1) * len; }
+export function wallAt(g: Game, x0: number, z0: number, x1: number, z1: number, test: (k: number, s: number, e: number) => boolean): number { const e = g.w.ray(x0, z0, x1, z1, test), len = Math.hypot(x1 - x0, z1 - z0); if (e < 0) return len; const [mx, mz] = g.w.edgeMid(e), t = e & 1 ? (mx - x0) / (x1 - x0 || 1e-6) : (mz - z0) / (z1 - z0 || 1e-6); return clamp(t, 0, 1) * len; }
 
 export function fight(g: Game, p: Pl, m: C2S): void {
   if (p.dead || p.down > 0 || p.sleep || g.s.q.done) return; const it = p.inv.find(i => i.u === p.eq.main), d = it ? def(it.t) : undefined, a = num(m.a, p.a); let k = m.k; if (k === 'atk' && d?.gun) k = 'shoot'; if (k === 'atk' && d?.throws && d.id !== 'stone') k = 'throw';
   if (k === 'reload') { if (it && d?.gun && g.time >= p.cool) reload(g, p, it, d.gun); return; } if (g.time < p.cool || p.veh && p.seat === 0) return; g.stop(p); letGo(g, p); if (!p.veh) p.a = a; const ab = armBad(p.s);
+  if (p.up && k !== 'throw' && k !== 'shoot') { p.cool = g.time + .8; g.tell(p, 'อยู่บนหอคอย ตีไม่ถึง ใช้ปืนหรือขว้างของแทน', 'warn'); return; }
   if (k === 'throw') { toss(g, p, m); return; } if (k === 'shoot') { if (it && d?.gun) shoot(g, p, it, d.gun, a); return; } if (p.veh) return; const fit = g.lv(p, 'fit'), ml = g.lv(p, 'melee'), boxer = PROFS[p.prof].id === 'boxer';
   if (k === 'shove') {
     p.cool = g.time + .62; const weak = p.s.st < 6; p.s.st = Math.max(0, p.s.st - 6 * (1 - fit * .04)); g.animate(p, boxer ? ACT.muay : ACT.shove, .55); g.after(.2, () => { if (p.dead || p.down > 0) return; let n = 0; for (const z of near(g, p, 1.35, .95)) { if (n++ >= (boxer ? 4 : 3)) break; g.zeds.damage(z, boxer ? 14 : 2, p, { kd: ((weak ? .1 : .3) + fit * .03 + (boxer ? .35 : 0)) * (1 - ab * .7), push: weak || ab > .4 ? 2 : 4.2, ax: z.x - p.x, az: z.z - p.z }); g.fx('thud', z.x, z.z); } if (n) { g.xp(p, 'melee', 1); g.to(p, { k: 'mk', b: 1 }); } g.zeds.noise(p.x, p.z, 5); }); return;
@@ -89,11 +90,12 @@ function clear(g: Game, p: Pl, it: Item): void { const t = 1.15 * (1 - g.lv(p, '
 function shoot(g: Game, p: Pl, it: Item, G: Gun, a: number): void {
   if (it.j) { g.fx('click', p.x, p.z, { p: p.id, r: 10 }); clear(g, p, it); return; } if ((it.c ?? 0) <= 0) { p.cool = g.time + .35; g.fx('click', p.x, p.z, { p: p.id, r: 10 }); reload(g, p, it, G); return; } const lv = g.lv(p, 'guns'), w = g.w; it.c = (it.c ?? 1) - 1; p.dInv = true; p.cool = g.time + G.time * .92; g.animate(p, ACT.shoot, .22); const T0 = T('slingshot') === it.t, aim = (p.fl & PF.aim) > 0, lines: number[] = [], spread = spreadOf(G.spread, p.gunS, aim, lv, p.s, !!p.veh, p.buff.drunk > g.hour), heads = new Set<Zed>();
   if (!T0) { it.d = Math.min(1, +((it.d ?? 0) + (G.pellets ? .012 : .007) * (p.s.wt > 60 ? 1.6 : 1)).toFixed(3)); if (it.c! > 0 && R() < .002 + Math.max(0, it.d - .35) * .11) { it.j = 1; g.after(.12, () => { g.fx('jam', p.x, p.z, { p: p.id, r: 12 }); g.tell(p, 'ปืนขัดลำ! กดยิงหรือบรรจุเพื่อกระชากลำเลื่อน', 'bad'); }); } } let mark = 0; const hit = new Map<Zed, number>();
+  const far = G.range * (p.up ? 1.2 : 1), test = p.up ? g.w.high : BULLET; // ยิงจากหอคอยได้ไกลขึ้นและข้ามรั้วได้
   for (let n = 0; n < (G.pellets ?? 1); n++) {
-    const b = a + gauss() * spread, dx = Math.sin(b), dz = Math.cos(b), x1 = p.x + dx * G.range, z1 = p.z + dz * G.range; let max = wallAt(g, p.x, p.z, x1, z1, BULLET), left = 1 + (G.pierce ?? 0); const c: [number, Zed][] = [];
+    const b = a + gauss() * spread, dx = Math.sin(b), dz = Math.cos(b), x1 = p.x + dx * far, z1 = p.z + dz * far; let max = wallAt(g, p.x, p.z, x1, z1, test), left = 1 + (G.pierce ?? 0); const c: [number, Zed][] = [];
     for (const z of g.zeds.list) { const ex = z.x - p.x, ez = z.z - p.z, f = ex * dx + ez * dz; if (f < .2 || f > max) continue; const s = Math.abs(ex * dz - ez * dx); if (s < (z.kind === ZS.brute ? .52 : z.st === ZT.down || z.kind === ZS.crawler ? .3 : .36)) c.push([f, z]); } c.sort((q, r) => q[0] - r[0]);
     for (const [f, z] of c) { hit.set(z, (hit.get(z) ?? 0) + G.dmg * rnd(.85, 1.15) * (1 + lv * .05) * (f > G.range * .6 ? 1 - (f / G.range - .6) : 1) * (z.st !== ZT.down && R() < headshot(lv, p.gunS, aim, f / G.range) / (G.pellets ? 3 : 1) ? (heads.add(z), 3) : 1)); if (--left <= 0) { max = f; break; } }
-    const e = w.ray(p.x, p.z, p.x + dx * max, p.z + dz * max, (k, s) => (k === E.window || k === E.glass) && !(s & 3)); if (e >= 0) g.breakEdge(e); lines.push(+(p.x + dx * max).toFixed(1), +(p.z + dz * max).toFixed(1));
+    const e = w.ray(p.x, p.z, p.x + dx * max, p.z + dz * max, (k, s) => (k === E.window || k === E.glass) && !(s & 3) && !edgeOpaque(k, s)); if (e >= 0 && !p.up) g.breakEdge(e); lines.push(+(p.x + dx * max).toFixed(1), +(p.z + dz * max).toFixed(1));
   }
   for (const [z, dmg] of hit) { const dead = g.zeds.damage(z, dmg, p, { kd: T0 ? .1 : G.pellets ? .7 : .35, push: G.pellets ? 4.5 : 2, ax: z.x - p.x, az: z.z - p.z, how: 'gun' }); g.fx(z.kind === ZS.pret ? 'ghosthit' : 'hitg', z.x, z.z, { a: +a.toFixed(2) }); g.xp(p, 'guns', dead ? 12 : 4); mark = Math.max(mark, dead ? 2 : heads.has(z) ? 3 : 1); }
   p.gunS.kick = Math.min(1.6, p.gunS.kick + (T0 ? .1 : kickOf(G.two) * (1 + armBad(p.s)))); p.gunS.t *= .55;
@@ -102,7 +104,7 @@ function shoot(g: Game, p: Pl, it: Item, G: Gun, a: number): void {
 /** โยนของ */
 function toss(g: Game, p: Pl, m: C2S): void {
   const it = p.inv.find(i => i.u === (Number(m.u) || p.eq.main)), d = it && def(it.t); if (!it || !d?.throws) return; const flame = d.throws !== 'stone'; if (flame) { const l = hasTool(p.inv, 'fire'); if (!l) { g.tell(p, 'ต้องมีไฟแช็ก', 'warn'); return; } l.c = (l.c ?? 1) - 1; }
-  let tx = num(m.x, p.x), tz = num(m.z, p.z); const dist = Math.hypot(tx - p.x, tz - p.z) || .01, max = Math.min(dist, 15, wallAt(g, p.x, p.z, tx, tz, edgeOpaque) - (dist > .5 ? .3 : 0)); tx = p.x + (tx - p.x) / dist * Math.max(.4, max); tz = p.z + (tz - p.z) / dist * Math.max(.4, max);
+  let tx = num(m.x, p.x), tz = num(m.z, p.z); const dist = Math.hypot(tx - p.x, tz - p.z) || .01, max = Math.min(dist, p.up ? 19 : 15, wallAt(g, p.x, p.z, tx, tz, p.up ? g.w.high : edgeOpaque) - (dist > .5 ? .3 : 0)); tx = p.x + (tx - p.x) / dist * Math.max(.4, max); tz = p.z + (tz - p.z) / dist * Math.max(.4, max);
   if (--it.n <= 0) p.inv.splice(p.inv.indexOf(it), 1); p.dInv = p.dPub = true; p.a = angTo(tx - p.x, tz - p.z); p.cool = g.time + .8; g.animate(p, ACT.throw, .7); const fly = .35 + max * .06, id = d.throws, sx = p.x, sz = p.z; g.after(.3, () => g.fx('throw', sx, sz, { i: it.t, b: +fly.toFixed(2), l: [+tx.toFixed(1), +tz.toFixed(1)] }));
   g.after(.3 + fly, () => {
     if (id === 'fire') { g.fire(tx, tz, 2.4, 13); g.fx('molotov', tx, tz); g.noise(tx, tz, 16); for (const z of [...g.zeds.list]) if (Math.hypot(z.x - tx, z.z - tz) < 2.4 && z.kind < ZS.krasue) { z.fire = 5; g.zeds.damage(z, 20, p); } }
@@ -116,6 +118,6 @@ export function fires(g: Game, dt: number): void {
   if (!g.fires.size) return; const now = g.time * 1000;
   for (const [id, f] of g.fires) {
     if (f.t < now || g.rain > .8 && !g.w.indoor(f.x, f.z) && R() < dt * .4) { g.fires.delete(id); g.all({ k: 'fire-', id }); continue; } if (g.tickN % 6) continue; const rr = f.b ? f.r * Math.min(1, (now - f.b) / FIRE_GROW) : f.r; if (rr < .25) continue;
-    for (const z of g.zeds.list) if (z.kind < ZS.krasue && (z.x - f.x) ** 2 + (z.z - f.z) ** 2 < rr * rr) z.fire = Math.max(z.fire, 4); for (const p of g.live) if ((p.x - f.x) ** 2 + (p.z - f.z) ** 2 < (rr + PLAYER_R * .3) ** 2) hurt(g, p, 3.5, 'burn', 'ไฟคลอก', f.x, f.z); for (const b of g.beasts.list) if (!b.dead && (b.x - f.x) ** 2 + (b.z - f.z) ** 2 < rr * rr) g.beasts.hurt(b, 8, null);
+    for (const z of g.zeds.list) if (z.kind < ZS.krasue && (z.x - f.x) ** 2 + (z.z - f.z) ** 2 < rr * rr) z.fire = Math.max(z.fire, 4); for (const p of g.live) if (!p.up && (p.x - f.x) ** 2 + (p.z - f.z) ** 2 < (rr + PLAYER_R * .3) ** 2) hurt(g, p, 3.5, 'burn', 'ไฟคลอก', f.x, f.z); for (const b of g.beasts.list) if (!b.dead && (b.x - f.x) ** 2 + (b.z - f.z) ** 2 < rr * rr) g.beasts.hurt(b, 8, null);
   }
 }

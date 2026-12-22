@@ -1,4 +1,4 @@
-import { MAP, E, ES, FL, FLOOR_Y, planksOf } from './const';
+import { MAP, E, ES, FL, FLOOR_Y, metalOf, planksOf } from './const';
 import { OBJS, footprint } from './defs';
 
 export interface Obj {
@@ -25,7 +25,7 @@ export function edgeSolid(k: number, s: number): boolean {
   switch (k) {
     case E.none: case E.opening: return false;
     case E.door: case E.gate: case E.shutter: case E.pdoor: return !(s & ES.open) || planksOf(s) > 0;
-    case E.glass: return !(s & ES.broken) || planksOf(s) > 0;
+    case E.glass: return !(s & ES.broken) || planksOf(s) > 0 || metalOf(s) > 0;
     default: return true;
   }
 }
@@ -33,13 +33,13 @@ export function edgeOpaque(k: number, s: number): boolean {
   switch (k) {
     case E.wall: case E.pwall: return true;
     case E.door: case E.shutter: case E.pdoor: return !(s & ES.open) || planksOf(s) > 1;
-    case E.window: case E.glass: return planksOf(s) > 2;
+    case E.window: case E.glass: return planksOf(s) > 2 || metalOf(s) > 1; // เหล็กชั้นเดียวยังเหลือช่องให้มองและยิงลอด
     default: return false;
   }
 }
 /** ปีนข้ามได้: รั้วเตี้ย หรือหน้าต่างที่เปิด/แตกแล้ว */
 export const edgeClimb = (k: number, s: number): boolean =>
-  k === E.lowfence || (k === E.window && (s & (ES.open | ES.broken)) !== 0 && planksOf(s) === 0);
+  k === E.lowfence || (k === E.window && (s & (ES.open | ES.broken)) !== 0 && planksOf(s) === 0 && metalOf(s) === 0);
 
 /** มือเอื้อมผ่านไม่ได้: กำแพง ประตูปิด กระจก รั้วสูง (ข้ามรั้วเตี้ยหรือหน้าต่างที่เปิดอยู่ได้) */
 export const edgeReach = (k: number, s: number): boolean => edgeSolid(k, s) && !edgeClimb(k, s) && k !== E.rail;
@@ -68,12 +68,14 @@ export class World {
   marks: [number, number, number, number, number][] = [];
   /** เพิ่มทุกครั้งที่กำแพง/ประตู/ของเปลี่ยน เพื่อให้ส่วนอื่นรู้ว่าต้องคำนวณใหม่ */
   rev = 0;
+  /** เพิ่มเฉพาะเมื่อทางเดินเปลี่ยน (ประตู กำแพง ของที่ขวางทาง) ซอมบี้จะได้ไม่หาทางใหม่ทุกครั้งที่มีของเล็ก ๆ เพิ่มมา */
+  way = 0;
 
   getK(e: number): number { return e & 1 ? this.kW[e >> 1] : this.kN[e >> 1]; }
   getS(e: number): number { return e & 1 ? this.sW[e >> 1] : this.sN[e >> 1]; }
   setEdge(e: number, k: number, s: number): void {
     if (e & 1) { this.kW[e >> 1] = k; this.sW[e >> 1] = s; } else { this.kN[e >> 1] = k; this.sN[e >> 1] = s; }
-    this.rev++;
+    this.rev++; this.way++;
   }
   /** จุดกึ่งกลางของขอบ */
   edgeMid(e: number): [number, number] {
@@ -93,7 +95,7 @@ export class World {
       (this.at[i] ??= []).push(o.id);
       if (blocks) this.block[i]++;
     }
-    this.rev++;
+    this.rev++; if (blocks) this.way++;
   }
   removeObj(id: number): Obj | undefined {
     const o = this.objs.get(id);
@@ -107,7 +109,7 @@ export class World {
       if (a) { const j = a.indexOf(id); if (j >= 0) a.splice(j, 1); if (!a.length) this.at[i] = undefined; }
       if (blocks && this.block[i]) this.block[i]--;
     }
-    this.rev++;
+    this.rev++; if (blocks) this.way++;
     return o;
   }
   objCenter(o: Obj): [number, number] {
@@ -185,7 +187,7 @@ export class World {
   }
 
   /** เส้นตรงระหว่างสองจุดข้ามขอบที่ test คืน true หรือไม่ — คืนรหัสขอบแรกที่เจอ หรือ -1 */
-  ray(x0: number, z0: number, x1: number, z1: number, test: (k: number, s: number) => boolean): number {
+  ray(x0: number, z0: number, x1: number, z1: number, test: (k: number, s: number, e: number) => boolean): number {
     let tx = Math.floor(x0), tz = Math.floor(z0);
     const ex = Math.floor(x1), ez = Math.floor(z1);
     const dx = x1 - x0, dz = z1 - z0;
@@ -196,17 +198,21 @@ export class World {
     for (let n = 0; n < 200 && (tx !== ex || tz !== ez); n++) {
       if (mx < mz) {
         const cx = sx > 0 ? tx + 1 : tx;
-        if (inMap(cx, tz)) { const i = idx(cx, tz); if (this.kW[i] && test(this.kW[i], this.sW[i])) return i * 2 + 1; }
+        if (inMap(cx, tz)) { const i = idx(cx, tz); if (this.kW[i] && test(this.kW[i], this.sW[i], i * 2 + 1)) return i * 2 + 1; }
         tx += sx; mx += tdx;
       } else {
         const cz = sz > 0 ? tz + 1 : tz;
-        if (inMap(tx, cz)) { const i = idx(tx, cz); if (this.kN[i] && test(this.kN[i], this.sN[i])) return i * 2; }
+        if (inMap(tx, cz)) { const i = idx(tx, cz); if (this.kN[i] && test(this.kN[i], this.sN[i], i * 2)) return i * 2; }
         tz += sz; mz += tdz;
       }
     }
     return -1;
   }
   los(x0: number, z0: number, x1: number, z1: number): boolean { return this.ray(x0, z0, x1, z1, edgeOpaque) < 0; }
+  /** ขอบนี้ติดตัวอาคาร (มีหลังคา) ไม่ใช่รั้วหรือกำแพงกลางแจ้ง */
+  roofed(e: number): boolean { const i = e >> 1, j = e & 1 ? i - 1 : i - MAP; return this.bld[i] > 0 || (j >= 0 && this.bld[j] > 0); }
+  /** สิ่งที่บังคนบนหอคอย: รั้วกับกำแพงกลางแจ้งเตี้ยกว่า เหลือแต่ตัวอาคาร */
+  readonly high = (k: number, s: number, e: number): boolean => edgeOpaque(k, s) && this.roofed(e);
   /** เดินเป็นเส้นตรงถึงกันได้โดยไม่ติดอะไร */
   clear(x0: number, z0: number, x1: number, z1: number): boolean {
     if (this.ray(x0, z0, x1, z1, edgeSolid) >= 0) return false;

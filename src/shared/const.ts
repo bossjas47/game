@@ -23,9 +23,10 @@ export const E = {
   none: 0, wall: 1, window: 2, door: 3, opening: 4, lowfence: 5, blockwall: 6, shutter: 7,
   gate: 8, glass: 9, rail: 10, pwall: 11, mesh: 12, pdoor: 13,
 } as const;
-/** บิตสถานะของขอบ: เปิด/แตก/ล็อก + จำนวนไม้ที่ตอกกั้น (3 บิต) */
-export const ES = { open: 1, broken: 2, locked: 4, plankShift: 3, plankMask: 7 << 3 } as const;
+/** บิตสถานะของขอบ: เปิด/แตก/ล็อก + จำนวนไม้ที่ตอกกั้น (3 บิต) + ชั้นแผ่นเหล็ก (2 บิต) */
+export const ES = { open: 1, broken: 2, locked: 4, plankShift: 3, plankMask: 7 << 3, metalShift: 6, metalMask: 3 << 6 } as const;
 export const planksOf = (s: number): number => (s & ES.plankMask) >> ES.plankShift;
+export const metalOf = (s: number): number => (s & ES.metalMask) >> ES.metalShift;
 
 export const TAU = Math.PI * 2;
 export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
@@ -40,6 +41,14 @@ export const dist2 = (ax: number, az: number, bx: number, bz: number): number =>
 export const dirX = (a: number): number => Math.sin(a);
 export const dirZ = (a: number): number => Math.cos(a);
 export const angTo = (dx: number, dz: number): number => Math.atan2(dx, dz);
+/** ชื่อทิศทีละ 45 องศา เริ่มจากมุม 0 = ใต้ */
+export const DIR_N = ['ใต้', 'ตะวันออกเฉียงใต้', 'ตะวันออก', 'ตะวันออกเฉียงเหนือ', 'เหนือ', 'ตะวันตกเฉียงเหนือ', 'ตะวันตก', 'ตะวันตกเฉียงใต้'];
+/** รัศมีรอบธงที่นับเป็นเขตฐาน */
+export const BASE_R = 16;
+/** ความสูงของพื้นบนหอคอย */
+export const TOWER_H = 3;
+/** สปอตไลต์: ส่องไกลกี่เมตร และครึ่งมุมของลำแสง */
+export const SPOT_R = 20, SPOT_HALF = .4;
 
 /** ท่าทางของผู้เล่น (หมายเลขที่ส่งผ่านเครือข่าย 0–63) */
 export const ACT = {

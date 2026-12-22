@@ -71,7 +71,7 @@ export function survive(g: Game, dt: number): void {
     if (loss < .02 && s.hu > 20 && s.th > 20 && s.si < 55 && s.po < 55 && s.bt > 35.2 && s.bt < 39.6) s.hp += (5 + (s.hu > 70 ? 3 : 0)) * hr * (p.sleep ? 1.8 : 1); s.hp = Math.min(s.hp, hpCap(s));
     if (s.bl <= 42) down(g, p, 'เสียเลือดมาก'); else if (s.hp <= 0) down(g, p, s.bl < 60 || bleeding(s) ? 'เสียเลือดมาก' : s.bt > 40 ? 'ฮีตสโตรก' : s.bt < 35.1 ? 'ตัวเย็นเกินไป' : s.th <= 0 ? 'ขาดน้ำ' : s.hu <= 0 ? 'อดอาหาร' : s.po > 60 ? 'ท้องร่วงจนช็อก' : 'ป่วยหนัก');
     // ── มองเห็นยากง่ายแค่ไหนในสายตาซอมบี้
-    p.hide = false; if (!p.veh) for (let j = -1; j <= 1 && !p.hide; j++) for (let i = -1; i <= 1; i++) if (g.w.at[f0 + j * 256 + i]?.some(q => cover.has(OBJS[g.w.objs.get(q)!.t].id))) { p.hide = true; break; } const rm = g.w.room[f0]; p.lit = rm > 0 && g.night > .3 && [...g.lit].some(i => g.w.lamps[i].room === rm) && powered(g.s, p.x, p.z);
+    p.hide = false; if (!p.veh) for (let j = -1; j <= 1 && !p.hide; j++) for (let i = -1; i <= 1; i++) if (g.w.at[f0 + j * 256 + i]?.some(q => cover.has(OBJS[g.w.objs.get(q)!.t].id))) { p.hide = true; break; } const rm = g.w.room[f0]; p.lit = rm > 0 && g.night > .3 && [...g.lit].some(i => g.w.lamps[i].room === rm) && powered(g.s, p.x, p.z) || g.base.beam(p.x, p.z);
   }
   for (const c of g.corpses.values()) if (c.rise && c.rise < g.time) { for (const p of g.live) if (p.drag === c.id) letGo(g, p); g.corpses.delete(c.id); g.all({ k: 'co-', id: c.id }); g.zeds.add(0, c.x, c.z, { st: ZT.getup, id: c.id, a: c.a, who: c.p, loot: g.conts.get('c' + c.id) ?? [] }); g.conts.delete('c' + c.id); g.fx('groan', c.x, c.z); if (c.p) g.say(`ศพของ${c.p.name}ลุกขึ้นมาแล้ว!`, 'bad'); }
 }

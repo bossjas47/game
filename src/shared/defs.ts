@@ -112,6 +112,10 @@ O('lotus', 'กอบัว', 1, 1, .4, 0, 0, 'free');
 O('tuktuk', 'ซากตุ๊กตุ๊ก', 2, 3, 1.8, 1, .25, 'free', { cont: 'trunk', cap: 20, dis: [['scrap', 3]] });
 O('buoy', 'ป้ายหมู่บ้าน', 1, 1, 3, 2, .1, 'front');
 O('grave', 'หลุมศพ', 1, 2, .3, 0, 0, 'free');
+// ป้อมฐาน
+O('baseflag', 'ธงฐาน', 1, 1, 2.6, 2, .1, 'free', { hp: 2000 });
+O('spot', 'สปอตไลต์', 1, 1, 1.9, 2, .18, 'free', { hp: 200 });
+O('tower', 'หอคอย', 2, 2, 3.2, 1, .12, 'free', { hp: 1600 });
 
 export const OBJS: readonly ObjDef[] = L;
 const idx = new Map(L.map((d, i) => [d.id, i]));

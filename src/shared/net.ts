@@ -3,6 +3,9 @@ import type { Item } from './items';
 import type { Skill } from './recipes';
 import type { ObjState, Quest } from './state';
 
+/** คืนบุกใหญ่: at ชั่วโมงเกมที่ฝูงแรกมาถึง, w มาแล้วกี่ฝูง 0–3 (0 = ยังไม่เริ่ม), d ทิศที่มา 0–7 (-1 ยังไม่รู้), left เหลือกี่ตัว, n รอดมาแล้วกี่คืน */
+export interface SiegeS { at: number; w: number; d: number; left: number; n: number }
+
 export const PF = { aim: 1, sneak: 2, run: 4, light: 8, down: 16, sleep: 32, chat: 64, dead: 128 } as const;
 /** เสียงคุยของผู้เล่น: ฟังเสียงเพื่อนได้ เปิดไมค์อยู่ กำลังส่งผ่านวิทยุ วิทยุเปิดเครื่องอยู่ */
 export const VO = { hear: 1, mic: 2, tx: 4, radio: 8 } as const;
@@ -11,7 +14,7 @@ export interface Ice { urls: string | string[]; username?: string; credential?: 
 /** สถานะรถ */
 export const VF = { engine: 1, lights: 2, horn: 4, brake: 8 } as const;
 
-export interface SnapP { id: number; x: number; z: number; a: number; fl: number; held: number; act: number; hp: number; veh: number; seat: number; /** บิต 1 มีแผลต้องทำ 2 ลากศพอยู่ 4 หนาวสั่นหรือป่วย 8 ขากะเผลก */ ail: number }
+export interface SnapP { id: number; x: number; z: number; a: number; fl: number; held: number; act: number; hp: number; veh: number; seat: number; /** อยู่บนหอคอย */ up: boolean; /** บิต 1 มีแผลต้องทำ 2 ลากศพอยู่ 4 หนาวสั่นหรือป่วย 8 ขากะเผลก */ ail: number }
 export interface SnapV { id: number; x: number; z: number; a: number; v: number; steer: number; fl: number }
 export interface SnapZ { id: number; x: number; z: number; a: number; st: number; kind: number; blood: number; fire: boolean }
 /** สัตว์: k ชนิด, v สีขน, st ท่า, y ความสูงจากพื้น, own เจ้าของ (หมาที่เชื่องแล้ว) */
@@ -27,7 +30,7 @@ export const A8 = Math.PI * 2 / 256;
 export function encodeSnap(time: number, ps: SnapP[], vs: SnapV[], zs: SnapZ[], as: SnapA[]): Uint8Array {
   const b = new Uint8Array(10 + ps.length * 12 + vs.length * 10 + zs.length * 9 + as.length * 9), d = new DataView(b.buffer); let o = 0;
   b[o++] = 1; d.setUint32(o, time >>> 0); o += 4; b[o++] = ps.length; b[o++] = vs.length; d.setUint16(o, zs.length); o += 2; b[o++] = as.length;
-  for (const p of ps) { b[o] = p.id; d.setUint16(o + 1, pos(p.x)); d.setUint16(o + 3, pos(p.z)); b[o + 5] = q8(p.a); b[o + 6] = p.fl; b[o + 7] = p.held; b[o + 8] = p.act; b[o + 9] = Math.ceil(p.hp); b[o + 10] = p.veh; b[o + 11] = p.seat | (p.ail << 4); o += 12; }
+  for (const p of ps) { b[o] = p.id; d.setUint16(o + 1, pos(p.x)); d.setUint16(o + 3, pos(p.z)); b[o + 5] = q8(p.a); b[o + 6] = p.fl; b[o + 7] = p.held; b[o + 8] = p.act; b[o + 9] = Math.ceil(p.hp); b[o + 10] = p.veh; b[o + 11] = (p.seat & 7) | (p.up ? 8 : 0) | (p.ail << 4); o += 12; }
   for (const v of vs) { b[o] = v.id; d.setUint16(o + 1, pos(v.x)); d.setUint16(o + 3, pos(v.z)); d.setUint16(o + 5, q16(v.a)); d.setInt8(o + 7, s8(v.v * 6)); d.setInt8(o + 8, s8(v.steer * 100)); b[o + 9] = v.fl; o += 10; }
   for (const z of zs) { d.setUint16(o, z.id); d.setUint16(o + 2, pos(z.x)); d.setUint16(o + 4, pos(z.z)); b[o + 6] = q8(z.a); b[o + 7] = (z.st & 15) | (z.kind << 4); b[o + 8] = (z.blood & 7) | (z.fire ? 8 : 0); o += 9; }
   for (const a of as) { b[o] = a.id; b[o + 1] = a.k | (a.v << 4); d.setUint16(o + 2, pos(a.x)); d.setUint16(o + 4, pos(a.z)); b[o + 6] = q8(a.a); b[o + 7] = a.st; b[o + 8] = a.own; o += 9; }
@@ -36,7 +39,7 @@ export function encodeSnap(time: number, ps: SnapP[], vs: SnapV[], zs: SnapZ[], 
 export function decodeSnap(b: Uint8Array): Snap {
   const d = new DataView(b.buffer, b.byteOffset, b.byteLength), time = d.getUint32(1), np = b[5], nv = b[6], nz = d.getUint16(7), na = b[9]; let o = 10;
   const ps: SnapP[] = [], vs: SnapV[] = [], zs: SnapZ[] = [], as: SnapA[] = [];
-  for (let i = 0; i < np; i++, o += 12) ps.push({ id: b[o], x: d.getUint16(o + 1) / 256, z: d.getUint16(o + 3) / 256, a: b[o + 5] * A8, fl: b[o + 6], held: b[o + 7], act: b[o + 8], hp: b[o + 9], veh: b[o + 10], seat: b[o + 11] & 15, ail: b[o + 11] >> 4 });
+  for (let i = 0; i < np; i++, o += 12) ps.push({ id: b[o], x: d.getUint16(o + 1) / 256, z: d.getUint16(o + 3) / 256, a: b[o + 5] * A8, fl: b[o + 6], held: b[o + 7], act: b[o + 8], hp: b[o + 9], veh: b[o + 10], seat: b[o + 11] & 7, up: (b[o + 11] & 8) > 0, ail: b[o + 11] >> 4 });
   for (let i = 0; i < nv; i++, o += 10) vs.push({ id: b[o], x: d.getUint16(o + 1) / 256, z: d.getUint16(o + 3) / 256, a: d.getUint16(o + 5) / 65536 * Math.PI * 2, v: d.getInt8(o + 7) / 6, steer: d.getInt8(o + 8) / 100, fl: b[o + 9] });
   for (let i = 0; i < nz; i++, o += 9) zs.push({ id: d.getUint16(o), x: d.getUint16(o + 2) / 256, z: d.getUint16(o + 4) / 256, a: b[o + 6] * A8, st: b[o + 7] & 15, kind: b[o + 7] >> 4, blood: b[o + 8] & 7, fire: (b[o + 8] & 8) > 0 });
   for (let i = 0; i < na; i++, o += 9) as.push({ id: b[o], k: b[o + 1] & 15, v: b[o + 1] >> 4, x: d.getUint16(o + 2) / 256, z: d.getUint16(o + 4) / 256, a: b[o + 6] * A8, st: b[o + 7], own: b[o + 8] });
@@ -78,11 +81,11 @@ export const FIRE_GROW = 3500;
 
 export type S2C =
   | { k: 'room'; code: string; day: number; opt: Options; ps: PubP[]; me?: PubP; max: number; /** โลกเพิ่งเริ่มใหม่ ผู้เล่นคนแรกตั้งค่าเกมได้ */ fresh: boolean; again?: boolean; /** รุ่นของข้อมูลเกมบนเซิร์ฟเวอร์ (SIG) */ v?: number; /** ให้หน้าเลือกตัวละครสร้างเมืองรอไว้ก่อน */ seed: number; hour: number }
-  | { k: 'hi'; id: number; token: string; seed: number; opt: Options; hour: number; edges: [number, number, number][]; add: number[][]; del: number[]; os: [number, ObjState][]; items: GItem[]; corpses: CorpseS[]; vehs: VehS[]; ps: PubP[]; q: Quest; power: boolean; water: boolean; rain: number; lit: number[]; x: number; z: number; time: number; fires: FireS[] }
+  | { k: 'hi'; id: number; token: string; seed: number; opt: Options; hour: number; edges: [number, number, number][]; add: number[][]; del: number[]; os: [number, ObjState][]; items: GItem[]; corpses: CorpseS[]; vehs: VehS[]; ps: PubP[]; q: Quest; power: boolean; water: boolean; rain: number; lit: number[]; x: number; z: number; /** ยืนอยู่บนหอคอยเลขนี้ */ up: number; time: number; fires: FireS[]; eh: [number, number][]; siege: SiegeS }
   | { k: 'p'; p: PubP } | { k: 'bye'; id: number }
   | { k: 'inv'; inv: Item[]; eq: Eq; xp: Record<Skill, number> }
-  | { k: 'me'; s: MeS } | { k: 'tp'; x: number; z: number; a?: number }
-  | { k: 'edge'; e: number; t: number; s: number; pl?: number } | { k: 'obj+'; o: number[] } | { k: 'obj-'; id: number; brk?: boolean } | { k: 'os'; id: number; s: ObjState | null }
+  | { k: 'me'; s: MeS } | { k: 'tp'; x: number; z: number; a?: number; /** ขึ้นหอคอยเลขนี้ ไม่มี = อยู่บนพื้น */ up?: number }
+  | { k: 'edge'; e: number; t: number; s: number; pl?: number } | { k: 'eh'; e: number; p: number } | { k: 'siege'; s: SiegeS } | { k: 'obj+'; o: number[] } | { k: 'obj-'; id: number; brk?: boolean } | { k: 'os'; id: number; s: ObjState | null }
   | { k: 'gi+'; i: GItem } | { k: 'gi-'; u: number } | { k: 'co+'; c: CorpseS } | { k: 'co-'; id: number } | { k: 'cm'; id: number; x: number; z: number; a: number }
   | { k: 'cont'; c: string; n: string; cap: number; items: Item[] | null }
   | { k: 'v'; v: VehS } | { k: 'v-'; id: number }

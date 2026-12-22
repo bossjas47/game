@@ -71,9 +71,18 @@ export const BUILDS: Build[] = [
   { id: 'plot', n: 'แปลงผัก', d: 'ปลูกผักบนพื้นดินหรือหญ้า', time: 4, need: [], tools: ['dig'], on: 'obj', out: 'plot', xp: 6 },
   { id: 'gen', n: 'เครื่องปั่นไฟ', d: 'วางนอกบ้าน เติมน้ำมันแล้วทั้งหลังจะมีไฟ', time: 2, need: [['generator', 1]], on: 'obj', out: 'gen' },
   { id: 'torchstand', n: 'เสาคบไฟ', d: 'ให้แสงสว่างรอบฐาน', time: 3, need: [['bamboo', 1], ['rag', 2]], on: 'obj', out: 'torchstand', xp: 5 },
+  { id: 'baseflag', n: 'ธงฐาน', d: 'ปักให้รู้ว่าฐานอยู่ตรงนี้ ตายแล้วกลับมาเกิดที่ธง คืนบุกใหญ่ต้องรักษาไว้ให้ได้', time: 4, need: [['bamboo', 2], ['rag', 3]], on: 'obj', out: 'baseflag', xp: 8 },
+  { id: 'spot', n: 'สปอตไลต์', d: 'ต้องอยู่ใกล้เครื่องปั่นไฟไม่เกิน 14 ม. ซอมบี้ที่โดนส่องเดินช้าลง กระสือไม่กล้าเข้า', time: 6, need: [['elec', 2], ['wire', 2], ['scrap', 2]], tools: ['screw'], on: 'obj', out: 'spot', xp: 16 },
+  { id: 'tower', n: 'หอคอย', d: 'ปีนขึ้นไปเฝ้าและยิงข้ามรั้วได้ ขึ้นได้ 2 คน ต้องสร้างกลางแจ้ง', time: 12, need: [['plank', 8], ['nails', 16], ['rope', 2], ['bamboo', 4]], tools: ['hammer'], on: 'obj', out: 'tower', xp: 30 },
 ];
 /** ของที่ต้องใช้ตอกไม้กั้นประตู/หน้าต่าง ต่อ 1 แผ่น */
 export const BARRICADE: [string, number][] = [['plank', 1], ['nails', 2]];
+/** แผ่นเหล็กเสริมประตู หน้าต่าง ผนังไม้ ต่อ 1 ชั้น */
+export const PLATE: [string, number][] = [['scrap', 2], ['nails', 4]];
+/** ซ่อมชั้นไม้หรือชั้นเหล็กให้เต็ม */
+export const MEND: Record<'wood' | 'iron', [string, number][]> = { wood: [['plank', 1], ['nails', 2]], iron: [['scrap', 1], ['nails', 2]] };
+/** ตั้งบานประตูใหม่หลังพัง */
+export const REHANG: Record<'wood' | 'iron', [string, number][]> = { wood: [['plank', 2], ['nails', 4]], iron: [['scrap', 2], ['nails', 4]] };
 
 export const CROPS: Record<string, { n: string; hours: number; out: string; yield: [number, number]; seed: string; color: number }> = {
   morning: { n: 'ผักบุ้ง', hours: 30, out: 'morning', yield: [3, 5], seed: 's_morning', color: 0x3f8f3a },

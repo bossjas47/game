@@ -9,7 +9,7 @@ export const REGION = 84;
 
 export class Fields {
   vis: THREE.WebGLRenderTarget; lit: THREE.WebGLRenderTarget; private cam = new THREE.OrthographicCamera(0, 1, 0, 1, -1, 1);
-  private vScene = new THREE.Scene(); private lScene = new THREE.Scene(); private occ: THREE.InstancedBufferGeometry; private occA: THREE.InstancedBufferAttribute; private occRev = -1; private occX = -99; private occZ = -99;
+  private vScene = new THREE.Scene(); private lScene = new THREE.Scene(); private occ: THREE.InstancedBufferGeometry; private occA: THREE.InstancedBufferAttribute; private occRev = -1; private occH = false; private occX = -99; private occZ = -99;
   private vm: THREE.ShaderMaterial; private om: THREE.ShaderMaterial; private lm: THREE.ShaderMaterial; private lg: THREE.BufferGeometry; private lb: THREE.InterleavedBuffer; private li: THREE.BufferAttribute;
   private cache = new Map<number, { rev: number; d: Float32Array; x: number; z: number; r: number }>();
   /** วงกลมของตัวละครที่บังไฟฉาย [x,z,...] */
@@ -51,20 +51,20 @@ export class Fields {
     }
     return R;
   }
-  private occluders(px: number, pz: number): void {
-    if (this.occRev === this.w.rev && Math.hypot(px - this.occX, pz - this.occZ) < 5) return;
-    this.occRev = this.w.rev; this.occX = px; this.occZ = pz; const { w } = this, a = this.occA.array as Float32Array, R = 50; let n = 0;
+  private occluders(px: number, pz: number, high: boolean): void {
+    if (this.occRev === this.w.rev && this.occH === high && Math.hypot(px - this.occX, pz - this.occZ) < 5) return;
+    this.occRev = this.w.rev; this.occH = high; this.occX = px; this.occZ = pz; const { w } = this, a = this.occA.array as Float32Array, R = 50; let n = 0;
     const x0 = Math.max(0, Math.floor(px - R)), x1 = Math.min(MAP - 1, Math.floor(px + R)), z0 = Math.max(0, Math.floor(pz - R)), z1 = Math.min(MAP - 1, Math.floor(pz + R));
     // รวมขอบที่ต่อกันเป็นเส้นยาวเพื่อลดจำนวน
-    for (let z = z0; z <= z1; z++) { let s = -1; for (let x = x0; x <= x1 + 1; x++) { const i = idx(x, z), on = x <= x1 && w.kN[i] !== 0 && edgeOpaque(w.kN[i], w.sN[i]); if (on && s < 0) s = x; else if (!on && s >= 0) { if (n < 6000) { a.set([s, z, x, z], n * 4); n++; } s = -1; } } }
-    for (let x = x0; x <= x1; x++) { let s = -1; for (let z = z0; z <= z1 + 1; z++) { const i = idx(x, z), on = z <= z1 && w.kW[i] !== 0 && edgeOpaque(w.kW[i], w.sW[i]); if (on && s < 0) s = z; else if (!on && s >= 0) { if (n < 6000) { a.set([x, s, x, z], n * 4); n++; } s = -1; } } }
+    for (let z = z0; z <= z1; z++) { let s = -1; for (let x = x0; x <= x1 + 1; x++) { const i = idx(x, z), on = x <= x1 && w.kN[i] !== 0 && (high ? w.high(w.kN[i], w.sN[i], i * 2) : edgeOpaque(w.kN[i], w.sN[i])); if (on && s < 0) s = x; else if (!on && s >= 0) { if (n < 6000) { a.set([s, z, x, z], n * 4); n++; } s = -1; } } }
+    for (let x = x0; x <= x1; x++) { let s = -1; for (let z = z0; z <= z1 + 1; z++) { const i = idx(x, z), on = z <= z1 && w.kW[i] !== 0 && (high ? w.high(w.kW[i], w.sW[i], i * 2 + 1) : edgeOpaque(w.kW[i], w.sW[i])); if (on && s < 0) s = z; else if (!on && s >= 0) { if (n < 6000) { a.set([x, s, x, z], n * 4); n++; } s = -1; } } }
     this.occ.instanceCount = n; this.occA.needsUpdate = true;
   }
-  render(r: THREE.WebGLRenderer, cx: number, cz: number, eye: { x: number; z: number; a: number; half: number; near: number; far: number } | null, lights: Light[]): void {
+  render(r: THREE.WebGLRenderer, cx: number, cz: number, eye: { x: number; z: number; a: number; half: number; near: number; far: number; high?: boolean } | null, lights: Light[]): void {
     const tx = REGION / this.vis.width * 4; U.uReg.value.set(Math.round((cx - REGION / 2) / tx) * tx, Math.round((cz - REGION / 2) / tx) * tx, REGION, 1);
     const old = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; r.setClearColor(0x000000, 1);
     if (eye) {
-      const u = this.vm.uniforms; u.eye.value.set(eye.x, eye.z); u.dir.value.set(Math.sin(eye.a), Math.cos(eye.a)); u.far.value = eye.far; u.half.value = eye.half; u.near.value = eye.near; this.occluders(eye.x, eye.z);
+      const u = this.vm.uniforms; u.eye.value.set(eye.x, eye.z); u.dir.value.set(Math.sin(eye.a), Math.cos(eye.a)); u.far.value = eye.far; u.half.value = eye.half; u.near.value = eye.near; this.occluders(eye.x, eye.z, !!eye.high);
       r.setRenderTarget(this.vis); r.clear(true, false, false); r.render(this.vScene, this.cam);
     }
     this.fill(lights); r.setRenderTarget(this.lit); r.clear(true, false, false); if (this.lg.drawRange.count) r.render(this.lScene, this.cam);

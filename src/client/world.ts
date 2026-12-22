@@ -6,7 +6,7 @@ import { OBJS, VEHS, carPush } from '../shared/defs';
 import { generate } from '../shared/gen';
 import { capOf, moveSpeed, totalW } from '../shared/inv';
 import { def, type Item } from '../shared/items';
-import { DEFAULTS, PF, VF, encodeDrive, encodeMove, type C2S, type CorpseS, type Eq, type FireS, type GItem, type MeS, type Options, type PubP, type S2C, type Snap, type SnapA, type SnapP, type SnapV, type SnapZ, type VehS } from '../shared/net';
+import { DEFAULTS, PF, VF, encodeDrive, encodeMove, type C2S, type CorpseS, type Eq, type FireS, type GItem, type MeS, type Options, type PubP, type S2C, type SiegeS, type Snap, type SnapA, type SnapP, type SnapV, type SnapZ, type VehS } from '../shared/net';
 import { PROFS, SKILL_KEYS, levelOf, type Skill } from '../shared/recipes';
 import type { Actor, ObjState, Quest, State } from '../shared/state';
 import { edgeSolid, idx, inMap, World } from '../shared/world';
@@ -38,7 +38,7 @@ export const actDur = (a: number): number => DUR[a] ?? 1;
 
 export class Sim implements State {
   w = new World(); seed = 0; id = 0; token = ''; opt: Options = DEFAULTS; on = false;
-  os = new Map<number, ObjState>(); hour = 8; rain = 0; power = true; water = true; q: Quest = { parts: 0, eta: 0, done: false }; rate = 0; lit = new Set<number>();
+  os = new Map<number, ObjState>(); eh = new Map<number, number>(); /** คืนบุกใหญ่ */ siege: SiegeS = { at: 0, w: 0, d: -1, left: 0, n: 0 }; /** ยืนอยู่บนหอคอยเลขนี้ */ up = 0; hour = 8; rain = 0; power = true; water = true; q: Quest = { parts: 0, eta: 0, done: false }; rate = 0; lit = new Set<number>();
   pubs = new Map<number, PubP>(); pls = new Map<number, RP>(); zeds = new Map<number, RZ>(); beasts = new Map<number, RA>(); vehs = new Map<number, RV>(); corpses = new Map<number, RC>(); items = new Map<number, GItem>(); fires = new Map<number, FireS>(); /** หน้าตาของศพผู้เล่นที่ลุกขึ้นมาเป็นซอมบี้ */ who = new Map<number, NonNullable<CorpseS['p']>>();
   inv: Item[] = []; eq: Eq = { main: 0, head: 0, body: 0, bag: 0 }; xp = Object.fromEntries(SKILL_KEYS.map(k => [k, 0])) as Record<Skill, number>; me: MeS = { hp: 100, hu: 80, th: 80, re: 90, st: 100, pa: 0, pn: 0, si: 0, w: [], ...BODY0 };
   /** ตัวเรา (คำนวณเองทันที ไม่รอเซิร์ฟเวอร์) */
@@ -57,6 +57,8 @@ export class Sim implements State {
   get down(): boolean { return (this.me.dn ?? 0) > 0; }
   /** ข้อมูลรถที่เรานั่งอยู่ */
   get car(): RV | undefined { const v = this.pls.get(this.id)?.s.veh; return v ? this.vehs.get(v) : undefined; }
+  /** หอคอยที่ยืนอยู่ */
+  get post(): { x: number; z: number } | undefined { return this.up ? this.w.objs.get(this.up) : undefined; }
   get seat(): number { return this.pls.get(this.id)?.s.seat ?? 0; }
   get day(): number { return Math.floor(this.hour / 24) + 1; }
   /** เวลาของเซิร์ฟเวอร์ (มิลลิวินาที) โดยประมาณ */
@@ -70,15 +72,16 @@ export class Sim implements State {
       case 'room': this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.opt = m.opt; if (!this.on || m.again) { this.build(m.seed, !!m.again); if (!this.on) this.hour = m.hour; } if (m.again) this.on = false; break;
       case 'hi': {
         const back = this.on && this.seed === m.seed; if (back || this.w.rev > this.w0) this.build(m.seed, true); else this.build(m.seed); const w = this.w; this.id = m.id; this.token = m.token; this.opt = m.opt; this.hour = m.hour; this.q = m.q; this.power = m.power; this.water = m.water; this.rain = m.rain; this.off = -Infinity;
-        for (const id of m.del) w.removeObj(id); for (const o of m.add) w.addObj({ id: o[0], t: o[1], x: o[2], z: o[3], r: o[4], v: o[5] }); for (const [e, k, s] of m.edges) w.setEdge(e, k, s); this.os = new Map(m.os); this.lit = new Set(m.lit); this.items = new Map(m.items.map(i => [i.u, i])); this.fires = new Map(m.fires.map(f => [f.id, f])); this.corpses.clear(); this.who.clear(); for (const c of m.corpses) this.corpse(c, true);
+        for (const id of m.del) w.removeObj(id); for (const o of m.add) w.addObj({ id: o[0], t: o[1], x: o[2], z: o[3], r: o[4], v: o[5] }); for (const [e, k, s] of m.edges) w.setEdge(e, k, s); this.os = new Map(m.os); this.eh = new Map(m.eh); this.siege = m.siege; this.up = m.up; this.lit = new Set(m.lit); this.items = new Map(m.items.map(i => [i.u, i])); this.fires = new Map(m.fires.map(f => [f.id, f])); this.corpses.clear(); this.who.clear(); for (const c of m.corpses) this.corpse(c, true);
         this.vehs.clear(); for (const v of m.vehs) this.veh(v); this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.pls.clear(); this.zeds.clear(); this.beasts.clear(); this.x = m.x; this.z = m.z; this.dead = this.pub?.dead ?? false; this.job = null; this.act = 0; const first = !this.on; this.on = true; this.h.ready(first); break;
       }
       case 'p': this.pubs.set(m.p.id, m.p); { const r = this.pls.get(m.p.id); if (r) r.lk = ''; } break;
       case 'bye': this.pubs.delete(m.id); this.pls.delete(m.id); break;
       case 'inv': this.inv = m.inv; this.eq = m.eq; this.xp = m.xp; break;
       case 'me': this.me = m.s; if (Math.abs(m.s.st - this.stam) > 12) this.stam = m.s.st; break;
-      case 'tp': this.x = m.x; this.z = m.z; if (m.a !== undefined) this.a = m.a; this.dead = false; this.sent.x = m.x; this.sent.z = m.z; break;
+      case 'tp': this.x = m.x; this.z = m.z; if (m.a !== undefined) this.a = m.a; this.up = m.up ?? 0; this.dead = false; this.sent.x = m.x; this.sent.z = m.z; break;
       case 'edge': { const from = this.w.getS(m.e), k0 = this.w.getK(m.e); this.w.setEdge(m.e, m.t, m.s); this.h.edge(m.e, k0 === m.t ? from : m.s, m.s, k0); break; }
+      case 'eh': if (m.p < 100) this.eh.set(m.e, m.p); else this.eh.delete(m.e); break; case 'siege': this.siege = m.s; break;
       case 'obj+': { const o = m.o; this.w.addObj({ id: o[0], t: o[1], x: o[2], z: o[3], r: o[4], v: o[5] }); this.h.obj(o[2], o[3]); break; }
       case 'obj-': { const o = this.w.removeObj(m.id); this.os.delete(m.id); if (o) { this.h.crop(m.id); this.h.obj(o.x, o.z); } break; }
       case 'os': if (m.s) this.os.set(m.id, m.s); else this.os.delete(m.id); this.h.crop(m.id); break;
@@ -121,6 +124,7 @@ export class Sim implements State {
   /** เดินตามปุ่ม: mx,mz ทิศในโลก ความแรง 0–1 */
   walk(dt: number, mx: number, mz: number, o: { run: boolean; sneak: boolean; aim: boolean; face: number | null }): void {
     const ok = this.ghostOk() || (this.down && !this.dead); let m = Math.min(1, Math.hypot(mx, mz)), v = 0; if (!ok || this.car) { this.vx = this.vz = 0; return; }
+    if (this.up) { this.vx = this.vz = 0; const to = o.face ?? (m > .08 ? angTo(mx, mz) : this.a); this.a += angDiff(this.a, to) * (1 - Math.exp(-dt * (o.face !== null ? 24 : 9))); this.stam = Math.min(100, this.stam + dt * 9); this.fl = (o.aim ? PF.aim : 0) | (o.sneak ? PF.sneak : 0); this.push(); return; }
     const run = o.run && !o.sneak && !o.aim && this.me.st > 1 && this.stam > 1 && m > .5 && !noRun(this.me), my = this.pls.get(this.id), hold = (this.now < this.slowT ? .55 : 1) * (my?.act === ACT.puke && this.now - my.actT < 1.8 ? .15 : 1); if (this.act === ACT.climb && this.now - this.actT < this.actD) m = 0;
     if (m > .08) { v = moveSpeed({ sneak: o.sneak, run, aim: o.aim, down: this.down }, this.me, this.load, this.cap, this.lv('fit')) * (run ? 1 : Math.max(.35, m)) * hold; const l = Math.hypot(mx, mz), x0 = this.x, z0 = this.z; let dx = mx / l * v * dt, dz = mz / l * v * dt; [dx, dz] = this.bump(dx, dz); [this.x, this.z] = this.w.move(this.x, this.z, dx, dz, PLAYER_R); for (const q of this.vehs.values()) { const c = carPush({ k: q.d.k, x: q.x, z: q.z, a: q.a }, this.x, this.z, PLAYER_R); if (c) [this.x, this.z] = this.w.move(this.x, this.z, c[0] - this.x, c[1] - this.z, PLAYER_R); } const f = 1 - Math.exp(-dt * 14); this.vx += ((this.x - x0) / dt - this.vx) * f; this.vz += ((this.z - z0) / dt - this.vz) * f; }
     else { const k = Math.exp(-dt * 16); this.vx *= k; this.vz *= k; } const to = o.face ?? (m > .08 ? angTo(mx, mz) : this.a); this.a += angDiff(this.a, to) * (1 - Math.exp(-dt * (o.face !== null ? 24 : 13)));
@@ -150,6 +154,9 @@ export class Sim implements State {
   }
   /** ประตูที่เปิดอยู่ วาดเอียง */
   static open(k: number, s: number): number { return (k === E.door || k === E.pdoor || k === E.gate || k === E.shutter || k === E.window) && s & ES.open ? 1 : 0; }
+  /** ธงฐานของเมืองนี้ */
+  get flag(): { x: number; z: number; id: number } | undefined { if (this.fRev !== this.w.rev) { this.fRev = this.w.rev; this.fObj = undefined; for (const o of this.w.objs.values()) if (OBJS[o.t].id === 'baseflag') this.fObj = o; } return this.fObj; }
+  private fRev = -1; private fObj?: { x: number; z: number; id: number };
   mates(): PubP[] { return [...this.pubs.values()].filter(p => p.id !== this.id); }
 }
 export { MAP, OBJS };
