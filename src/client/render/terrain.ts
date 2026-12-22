@@ -48,7 +48,7 @@ export class Terrain {
     for (let z = c.z; z < c.z + CHUNK; z++) for (let x = c.x; x < c.x + CHUNK; x++) for (const id of w.at[idx(x, z)] ?? []) {
       if (seen.has(id)) continue; seen.add(id); const o = w.objs.get(id)!; if (o.x !== x || o.z !== z) continue;
       const [cx, cz] = w.objCenter(o), d = OBJS[o.t], f = w.floor[idx(x, z)], y = f === FL.water ? -.55 : f === FL.paddy ? FLOOR_Y[f] : FLOOR_Y[f];
-      m.add(prop(d.id, o.v), cx, y, cz, -o.r * Math.PI / 2);
+      m.add(prop(d.id, o.v), cx, y, cz, -o.r * Math.PI / 2, 1, -1, d.h > .9 ? 254 : 0);
       if (d.id === 'plot') { const s = this.crops.get(id); if (s) m.add(crop(s.k, s.g, id), cx, y, cz); }
     }
     c.props = this.mesh(c, this.geo(m), this.mMain, c.props, true); c.dP = false;
@@ -86,6 +86,8 @@ export class Terrain {
   }
   private drop(c: Chunk): void { for (const k of ['ground', 'stat', 'props', 'sign', 'tuft', 'edge', 'glass'] as const) { const m = c[k]; if (m) { c.g.remove(m); m.geometry.dispose(); c[k] = undefined; } } c.ready = false; c.dP = c.dE = true; c.g.visible = false; }
   dispose(): void { for (const c of this.chunks) { this.drop(c); c.g.removeFromParent(); } for (const m of [this.mGround, this.mMain, this.mGlass, this.mSign, this.depth]) m.dispose(); this.atlas.tex.dispose(); U.uFloor.value?.dispose(); U.uAO.value?.dispose(); U.uNoise.value?.dispose(); }
+  /** แผนที่เดิมแต่มีการแก้ไขสะสม: สร้างชิ้นใหม่โดยไม่ต้องคอมไพล์วัสดุซ้ำ */
+  refresh(): void { this.anim.clear(); this.animV.clear(); this.rebuildAll(); aoArea(this.w, 0, 0, MAP, MAP); }
   rebuildAll(): void { for (const c of this.chunks) if (c.ready) this.drop(c); }
 }
 

@@ -5,7 +5,7 @@ import { Game } from '../server/game';
 import type { Conn } from '../server/types';
 
 export interface Ev { open(): void; msg(m: S2C): void; snap(s: Snap): void; close(): void }
-export interface Link { local: boolean; send(d: string | Uint8Array): void; close(): void; /** เวลาที่ได้รับข้อมูลล่าสุด */ last: number; bytes: number }
+export interface Link { local: boolean; send(d: string | Uint8Array): void; close(): void; /** เวลาที่ได้รับข้อมูลล่าสุด */ last: number; bytes: number; /** โลกจำลองในเครื่อง (เล่นคนเดียว) */ game?: Game }
 
 export const store = {
   get<T>(k: string, d: T): T { try { const v = localStorage.getItem('dr.' + k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } },
@@ -23,7 +23,7 @@ export function online(room: string, ev: Ev): Link {
 }
 /** โลกเล่นคนเดียว จำลองในเบราว์เซอร์ บันทึกไว้ในเครื่อง */
 export function offline(ev: Ev, seed: number, save: string): Link {
-  const old = store.get<string | null>(save, null); let g: Game; try { g = new Game('SOLO', seed, old ?? undefined); } catch { g = new Game('SOLO', seed); } const l: Link = { local: true, last: 0, bytes: 0, send: d => g.message(c, d), close: () => { clearInterval(t); keep(); removeEventListener('pagehide', keep); document.removeEventListener('visibilitychange', hide); g.disconnect(c); } };
+  const old = store.get<string | null>(save, null); let g: Game; try { g = new Game('SOLO', seed, old ?? undefined); } catch { g = new Game('SOLO', seed); } const l: Link = { local: true, last: 0, bytes: 0, game: g, send: d => g.message(c, d), close: () => { clearInterval(t); keep(); removeEventListener('pagehide', keep); document.removeEventListener('visibilitychange', hide); g.disconnect(c); } };
   const c: Conn = { send: d => take(l, ev, d), close: () => ev.close() }, keep = (): void => { if (g.pls.size) store.set(save, g.save()); }, hide = (): void => { if (document.hidden) keep(); }; let last = performance.now(), acc = 0, n = 0;
   const t = setInterval(() => { const now = performance.now(); acc = document.hidden ? 0 : Math.min(200, acc + now - last); last = now; while (acc >= TICK_MS) { acc -= TICK_MS; if (g.busy) g.tick(); if (++n % 600 === 0) keep(); } }, TICK_MS / 2);
   addEventListener('pagehide', keep); document.addEventListener('visibilitychange', hide); setTimeout(() => { ev.open(); g.connect(c); }, 0); return l;

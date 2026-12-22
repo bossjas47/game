@@ -47,6 +47,10 @@ vec3 litAt(vec2 p, vec3 n){
 float cutA(vec3 w, float b){
   if(b<.5) return 1.;
   vec3 d=w-cameraPosition; float dy=max(-d.y,.001), a=1.;
+  if(b>253.5&&b<254.5){ // ตู้ ชั้นวาง และต้นไม้ที่บังตัวเรา
+    if(uSee<.5||w.y<uPl.y+.28||dot(w.xz-uPl.xz,normalize(uPl.xz-cameraPosition.xz))>-.12) return 1.;
+    float hp=uPl.y+.95; vec2 q=w.xz+d.xz*((w.y-hp)/dy); return smoothstep(.5,1.15,length(q-uPl.xz)+max(0.,w.y-2.2)*.1);
+  }
   if(uCut>.001){
     if(abs(b-uBld)<.5&&w.y>2.74) a=1.-uCut;
     if(w.y>.45){

@@ -16,14 +16,14 @@ export function pack(g: Geo): Packed {
   packs.set(g, k);
   return k;
 }
-interface Part { p: Packed; x: number; y: number; z: number; c: number; s: number; k: number; cut: number }
+interface Part { p: Packed; x: number; y: number; z: number; c: number; s: number; k: number; cut: number; zero: number }
 
 export class Merge {
   parts: Part[] = []; n = 0; ni = 0;
-  add(g: Geo, x = 0, y = 0, z = 0, rot = 0, scale = 1, cut = -1): void {
+  add(g: Geo, x = 0, y = 0, z = 0, rot = 0, scale = 1, cut = -1, /** รหัสสำหรับส่วนที่ไม่ได้กำหนดการตัดไว้ */ zero = 0): void {
     if (!g.count) return;
     const p = pack(g);
-    this.parts.push({ p, x, y, z, c: Math.cos(rot), s: Math.sin(rot), k: scale, cut });
+    this.parts.push({ p, x, y, z, c: Math.cos(rot), s: Math.sin(rot), k: scale, cut, zero });
     this.n += p.n; this.ni += p.idx.length;
   }
   build(): THREE.BufferGeometry | null {
@@ -31,7 +31,7 @@ export class Merge {
     const { n, ni } = this, P = new Float32Array(n * 3), N = new Int8Array(n * 4), C = new Uint8Array(n * 4), A = new Uint8Array(n * 4);
     const I = n > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     let v = 0, q = 0;
-    for (const { p, x, y, z, c, s, k, cut } of this.parts) {
+    for (const { p, x, y, z, c, s, k, cut, zero } of this.parts) {
       const { pos, nrm, idx } = p;
       for (let i = 0, a = v * 3, b = v * 4; i < p.n * 3; i += 3, a += 3, b += 4) {
         const px = pos[i], pz = pos[i + 2], nx = nrm[i], nz = nrm[i + 2];
@@ -40,6 +40,7 @@ export class Merge {
       }
       C.set(p.col, v * 4); A.set(p.aux, v * 4);
       if (cut >= 0) for (let b = v * 4 + 3, e = (v + p.n) * 4; b < e; b += 4) if (A[b]) A[b] = cut;
+      if (zero) for (let b = v * 4 + 3, e = (v + p.n) * 4; b < e; b += 4) if (!A[b]) A[b] = zero;
       for (let i = 0; i < idx.length; i++) I[q++] = idx[i] + v;
       v += p.n;
     }

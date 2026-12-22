@@ -1,0 +1,18 @@
+{
+  "name": "อำเภอร้าง",
+  "short_name": "อำเภอร้าง",
+  "description": "เกมเอาชีวิตรอดจากซอมบี้ 3D เล่นกับเพื่อนรวม 7 คน",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#0d1410",
+  "theme_color": "#0d1410",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

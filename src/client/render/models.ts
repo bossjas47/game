@@ -46,7 +46,7 @@ export class Atlas {
 export const SKINS_L = ['m_skin', 'm_skinz', 'm_cloth', 'm_acc', 'f_skin', 'f_skinz', 'f_cloth', 'f_acc', 'brute', 'screamer', 'crawler', 'krasue', 'pret'];
 
 /** โมเดลสัตว์: จำนวนสีขน */
-export const BEASTS: Record<string, number> = { dog: 4, cat: 4, hen: 3, rooster: 1, duck: 2, buffalo: 1, bird: 2 };
+export const BEASTS: Record<string, number> = { dog: 4, cat: 4, hen: 3, rooster: 1, duck: 2, buffalo: 2, bird: 2 };
 export interface Art { people: Atlas; beasts: Atlas; models: Map<string, Model>; /** ชั้นแรกของสัตว์แต่ละชนิด */ layer: Map<string, number>; /** แจ้งเมื่อโมเดลที่โหลดตามหลังพร้อมใช้ */ onModel?: (n: string, m: Model) => void; /** โหลดส่วนที่เหลือ (ซอมบี้พิเศษ ผี สัตว์) */ rest: () => Promise<void> }
 /** โหลดของจำเป็นก่อน (คน) ส่วนที่เหลือเรียก rest() ตอนเริ่มเล่นแล้ว */
 export async function loadArt(size: number, aniso: number, step: (done: number, all: number) => void, only?: string[]): Promise<Art> {

@@ -113,7 +113,7 @@ I('bandage', 'ผ้าพันแผล', 0.05, 'med', ['roll', 0xf5f2ea], { s
 I('betadine', 'เบตาดีน', 0.12, 'med', ['vial', 0x5a2416, 0xf0d23a], { uses: 5, unit: 'ครั้ง', med: { kind: 'clean', q: 1 } });
 I('para', 'พาราเซตามอล', 0.05, 'med', ['pills', 0xf4f4f4, 0x2f8f5a], { uses: 6, unit: 'เม็ด', med: { kind: 'pill', q: 1, pain: 45, cureSick: 6 } });
 I('antibio', 'ยาแก้อักเสบ', 0.05, 'med', ['pills', 0xd8452e, 0xf0c23a], { uses: 4, unit: 'เม็ด', med: { kind: 'pill', q: 1, cureSick: 55 } });
-I('firstaid', 'กระเป๋าพยาบาล', 1, 'med', ['kit', 0xd62f2f, 0xffffff], { uses: 5, unit: 'ครั้ง', med: { kind: 'kit', q: 1.2 } });
+I('firstaid', 'กระเป๋าพยาบาล', 1, 'med', ['kit', 0x1f8f52, 0xffffff], { uses: 5, unit: 'ครั้ง', med: { kind: 'kit', q: 1.2 } });
 I('inhaler', 'ยาดม', 0.03, 'med', ['vial', 0x2f9a6a, 0xf0f0e8], { uses: 12, unit: 'สูด', eat: { panic: -35, rest: 4, time: 0.8 }, d: 'สูดแล้วสดชื่น หายตกใจ' });
 I('serum', 'เซรั่มต้านไวรัส', 0.1, 'med', ['syringe', 0x4ad0c0], { med: { kind: 'serum', q: 1 }, d: 'รักษาการติดเชื้อจากรอยกัด หายากมาก' });
 

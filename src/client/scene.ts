@@ -1,10 +1,11 @@
 /** แปลงสถานะของโลกเป็นภาพในแต่ละเฟรม: คน ซอมบี้ สัตว์ ศพ รถ ของบนพื้น แสงไฟ และเอฟเฟกต์ */
 import * as THREE from 'three';
-import { ACT, TAU, angDiff, angTo, clamp, lerp } from '../shared/const';
+import { ACT, FL, TAU, angDiff, angTo, clamp, lerp } from '../shared/const';
 import { OBJS, OT, VEHS } from '../shared/defs';
-import { def } from '../shared/items';
-import { PF, VF, type GItem, type S2C } from '../shared/net';
+import { T as OTI, def } from '../shared/items';
+import { PF, VF, type GItem, type Look3, type S2C } from '../shared/net';
 import { hash01 } from '../shared/rng';
+import { PROFS } from '../shared/recipes';
 import { powered } from '../shared/state';
 import { BA_N, BEAST, ZS, ZT } from '../shared/zombies';
 import type { Light } from './render/fields';
@@ -13,6 +14,7 @@ import { holdStyle, isGun, itemGeo } from './render/items3d';
 import { playerLook, zombieLook } from './render/looks';
 import { BEASTS } from './render/models';
 import { Merge } from './render/pack';
+import { prop } from './render/props';
 import { posePlayer, poseZombie, type PAnim } from './render/pose';
 import { B } from './render/skin';
 import { CAR_COLORS, HEADLIGHTS, heliBody, heliRotor, vehicleBody } from './render/vehicles';
@@ -119,7 +121,7 @@ export class Scene {
       let q = this.cars.get(id); const d = VEHS[r.d.k], far = Math.hypot(r.x - this.focus.x, r.z - this.focus.z); if (far > 70) { if (q) q.m.visible = false; continue; } const wreck = r.d.hp <= 0, mv = r.v > .08; if (!q) { q = { m: new THREE.Mesh(), mv: false }; q.m.receiveShadow = true; this.root.add(q.m); this.cars.set(id, q); v.terrain.rev++; }
       q.m.visible = true; q.m.geometry = this.geo(`v${d.id}${r.d.c}${wreck ? 'w' : ''}`, () => vehicleBody(d.id, CAR_COLORS[r.d.c % CAR_COLORS.length], wreck)); q.m.material = v.terrain.mMain; if (q.mv !== mv) { q.mv = mv; v.terrain.rev++; } q.m.castShadow = v.q.dyn || !mv; const lean = d.id === 'moto' ? r.roll * 5 : r.roll, park = d.id === 'moto' && !r.d.seats[0] ? .13 : 0; q.m.position.set(r.x, v.w.groundY(r.x, r.z) * .5 + (mv ? Math.sin(s.now * 31 + id) * .004 : 0), r.z); q.m.rotation.set(0, r.a, lean + park, 'YXZ'); if (!v.q.dyn && mv) { const n = d.hl > 1.2 ? 3 : 1; for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * d.hl * .85; v.chars.shadows.put(r.x + Math.sin(r.a) * o, .02, r.z + Math.cos(r.a) * o, d.hw * 1.35); } }
       const on = (r.s.fl & VF.engine) > 0, L = HEADLIGHTS[d.id]; if (r.s.fl & VF.lights && L && !wreck) { const l = L[0], z = l[2]; this.lights.push({ x: r.x + Math.sin(r.a) * z, z: r.z + Math.cos(r.a) * z, r: 26, c: [2.3, 2.15, 1.75], a: r.a, half: .5 }); } if (r.s.fl & VF.brake && night > .2) this.lights.push({ x: r.x - Math.sin(r.a) * d.hl, z: r.z - Math.cos(r.a) * d.hl, r: 3.5, c: [1.1, .08, .06] });
-      if (r.d.hp < d.hp * .3 && r.d.hp > 0 && on && Math.random() < dt * 7) v.fx.spawn({ x: r.x + Math.sin(r.a) * d.hl * .7, y: 1, z: r.z + Math.cos(r.a) * d.hl * .7, vy: .9, s0: .2, s1: .9, life: 1.6, r: .2, gg: .2, b: .2, a: .35 }); if (on && Math.random() < dt * 5) v.fx.spawn({ x: r.x - Math.sin(r.a) * d.hl, y: .3, z: r.z - Math.cos(r.a) * d.hl, vy: .3, s0: .08, s1: .35, life: .9, r: .5, gg: .5, b: .52, a: .14 }); if (mv && r.v > 9 && Math.random() < dt * 10 && v.w.floor[Math.floor(r.z) * 256 + Math.floor(r.x)] < 2) v.fx.puff(r.x - Math.sin(r.a) * d.hl, .15, r.z - Math.cos(r.a) * d.hl, [.42, .34, .24], 1, .7); this.snd.engine(id, on, r.x, r.z, r.v / d.top, d.id);
+      if (r.d.hp < d.hp * .3 && r.d.hp > 0 && on && Math.random() < dt * 7) v.fx.spawn({ x: r.x + Math.sin(r.a) * d.hl * .7, y: 1, z: r.z + Math.cos(r.a) * d.hl * .7, vy: .9, s0: .2, s1: .9, life: 1.6, r: .2, gg: .2, b: .2, a: .35 }); if (on && Math.random() < dt * 5) v.fx.spawn({ x: r.x - Math.sin(r.a) * d.hl, y: .3, z: r.z - Math.cos(r.a) * d.hl, vy: .3, s0: .08, s1: .35, life: .9, r: .5, gg: .5, b: .52, a: .14 }); if (r.s.fl & VF.horn) this.snd.horn(id, r.x, r.z, d.id); if (mv && r.v > 9 && Math.random() < dt * 10 && v.w.floor[Math.floor(r.z) * 256 + Math.floor(r.x)] < 2) v.fx.puff(r.x - Math.sin(r.a) * d.hl, .15, r.z - Math.cos(r.a) * d.hl, [.42, .34, .24], 1, .7); this.snd.engine(id, on, r.x, r.z, r.v / d.top, d.id);
     }
   }
   private ground(dt: number): void {
@@ -188,6 +190,35 @@ export class Scene {
     // ฟ้าแลบ
     if (s.rain > .55 && this.thunder <= 0 && Math.random() < dt * .045) { this.bolt = 1; this.thunder = 1; const d = .4 + Math.random() * 2.5; this.snd.play('thunder', .5 + Math.random() * .5, 0, d); } this.thunder = Math.max(0, this.thunder - dt * .2); this.bolt = Math.max(0, this.bolt - dt * 4.5);
     c.end(); v.beasts.end(); c.shadows.flush(!q.dyn); v.render(dt, { hour: s.hour, rain: s.rain, power: s.power, flash: this.bolt * (.6 + .4 * Math.sin(this.now * 60)) }, this.focus, eye, this.lights, v.w.indoor(s.x, s.z), snap);
+  }
+  // ───────── เส้นเล็งและเงาสิ่งก่อสร้าง ─────────
+  private line?: THREE.Mesh; private ring?: THREE.Mesh; private gho?: { k: string; g: THREE.Group; mesh: THREE.Mesh; pad: THREE.Mesh };
+  private flat(kind: number): THREE.Mesh { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { c: { value: new THREE.Color(1, 1, 1) }, len: { value: 1 }, t: { value: 0 } }, vertexShader: 'varying vec2 q; void main(){ q=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: kind ? 'uniform vec3 c; uniform float t; varying vec2 q; void main(){ vec2 p=q*2.-1.; float d=length(p); float a=smoothstep(1.,.96,d)*(smoothstep(.86,.9,d)*.95+.16); a+=smoothstep(.09,.05,d)*.8; if(a<.01) discard; gl_FragColor=vec4(c,a); }' : 'uniform vec3 c; uniform float len,t; varying vec2 q; void main(){ float y=q.y*len; float a=step(.42,fract(y*1.6-t*2.))*smoothstep(0.,.8,y)*(1.-q.y*.75); a*=smoothstep(.5,.2,abs(q.x-.5)); gl_FragColor=vec4(c,a*.85); }' })); m.renderOrder = 8; m.frustumCulled = false; this.root.add(m); return m; }
+  /** เส้นเล็งปืน (r=0) หรือจุดตกของที่จะโยน (r=รัศมี) */
+  guide(o: { a: number; d: number; r: number; bad?: boolean } | null): void {
+    if (this.line) this.line.visible = false; if (this.ring) this.ring.visible = false; if (!o) return; const { s, v } = this, y = v.w.groundY(s.x, s.z) + .06, l = (this.line ??= this.flat(0)), lu = (l.material as THREE.ShaderMaterial).uniforms, dx = Math.sin(o.a), dz = Math.cos(o.a), len = Math.max(.2, o.d - .5); l.visible = true; l.position.set(s.x + dx * (.5 + len / 2), y, s.z + dz * (.5 + len / 2)); l.rotation.y = o.a + Math.PI; l.scale.set(.13, 1, len); lu.len.value = len; lu.t.value = s.now; (lu.c.value as THREE.Color).setRGB(o.bad ? 1.6 : 1.5, o.bad ? .2 : 1.3, o.bad ? .15 : .7);
+    if (o.r) { const g = (this.ring ??= this.flat(1)), u = (g.material as THREE.ShaderMaterial).uniforms; g.visible = true; g.position.set(s.x + dx * o.d, y, s.z + dz * o.d); g.scale.set(o.r * 2, 1, o.r * 2); (u.c.value as THREE.Color).copy(lu.c.value as THREE.Color); }
+  }
+  /** สิ่งก่อสร้างที่กำลังจะวาง: เขียว = วางได้ แดง = วางไม่ได้ */
+  ghost(o: { id: string; edge: boolean; h: number; x: number; z: number; w: number; d: number; r: number; west: boolean; ok: boolean } | null): void {
+    if (!o) { if (this.gho) this.gho.g.visible = false; return; } const G = (this.gho ??= ((): { k: string; g: THREE.Group; mesh: THREE.Mesh; pad: THREE.Mesh } => { const g = new THREE.Group(), mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color() } }, vertexShader: 'attribute vec4 col; varying vec3 n; varying vec3 k; void main(){ n=mat3(modelMatrix)*normal; k=col.rgb*col.rgb; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 c; varying vec3 n; varying vec3 k; void main(){ float l=.55+.45*max(0.,dot(normalize(n),normalize(vec3(.4,.8,.3)))); gl_FragColor=vec4(mix(k*2.2,c,.6)*l,.82); }' })), pad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: .34, depthWrite: false })); mesh.frustumCulled = false; mesh.renderOrder = 6; pad.renderOrder = 5; g.add(mesh, pad); this.root.add(g); return { k: '', g, mesh, pad }; })());
+    if (G.k !== o.id) { G.k = o.id; G.mesh.geometry.dispose(); if (o.edge) { const b = new Geo(); b.box(0, 0, 0, 1, o.h, .1, 0xc29a62); const m = new Merge(); m.add(b); G.mesh.geometry = m.build()!; } else { const m = new Merge(); m.add(prop(o.id, 0)); G.mesh.geometry = m.build() ?? new THREE.BufferGeometry(); } }
+    G.g.visible = true; const y = this.v.w.groundY(o.x, o.z); G.g.position.set(o.x, y, o.z); G.mesh.rotation.y = o.edge ? (o.west ? Math.PI / 2 : 0) : -o.r * Math.PI / 2; G.pad.position.y = .05; G.pad.scale.set(o.edge ? (o.west ? .24 : 1) : o.w, 1, o.edge ? (o.west ? 1 : .24) : o.d); const c = (G.mesh.material as THREE.ShaderMaterial).uniforms.c.value as THREE.Color; c.setRGB(o.ok ? .25 : 1.5, o.ok ? 1.3 : .16, o.ok ? .4 : .12); (G.pad.material as THREE.MeshBasicMaterial).color.copy(c);
+  }
+
+  // ───────── หน้าเลือกตัวละคร ─────────
+  private stg?: { w: unknown; x: number; z: number; yaw: number };
+  /** หาที่โล่งใกล้จุดเริ่มที่มีบ้านเป็นฉากหลังและไม่มีอะไรบังกล้อง */
+  private stage(): { x: number; z: number; yaw: number } {
+    const w = this.v.w; if (this.stg?.w === w) return this.stg; const free = (x: number, z: number): boolean => { const i = Math.floor(z) * 256 + Math.floor(x); return x > 3 && z > 3 && x < 253 && z < 253 && !w.bld[i] && !(w.at[i]?.length) && w.floor[i] !== FL.water && w.floor[i] !== FL.paddy && !w.kN[i] && !w.kW[i]; }; let best = { w, x: w.spawn.x, z: w.spawn.z, yaw: Math.PI / 4 }, top = -1e9;
+    for (let r = 0; r < 46; r += 3) for (let k = 0; k < Math.max(1, r); k += 2) { const q = k / Math.max(1, r) * TAU, x = Math.floor(w.spawn.x + Math.sin(q) * r) + .5, z = Math.floor(w.spawn.z + Math.cos(q) * r) + .5; let ok = true; for (let j = -2; j <= 2 && ok; j++) for (let i = -2; i <= 2; i++) if (!free(x + i, z + j)) { ok = false; break; } if (!ok) continue;
+      for (let y = 0; y < 8; y++) { const a = y * Math.PI / 4, dx = Math.sin(a), dz = Math.cos(a); let n = 0; for (let d = 1; d < 11 && n >= 0; d++) for (const o of [-1.6, 0, 1.6]) if (!free(x + dx * d + dz * o, z + dz * d - dx * o)) { n = -1; break; } if (n < 0) continue; let sc = 0; for (let d = 5; d < 22; d++) for (const o of [-7, -4, 0, 4, 7]) { const X = Math.floor(x - dx * d + dz * o), Z = Math.floor(z - dz * d - dx * o); if (X < 0 || Z < 0 || X > 255 || Z > 255) { sc -= 3; continue; } if (w.bld[Z * 256 + X]) sc += d < 7 ? .3 : 1; else if (w.at[Z * 256 + X]?.length) sc += .8; } const f = w.floor[Math.floor(z) * 256 + Math.floor(x)]; sc += f === FL.asphalt || f === FL.sidewalk ? 6 : 0; sc -= r * .25 - (y & 1 ? 2 : 0); if (sc > top) { top = sc; best = { w, x, z, yaw: a }; } } }
+    return (this.stg = best);
+  }
+  lobby(dt: number, snap: boolean, me: { prof: number; look: Look3 } | null, ps: { prof: number; look: Look3 }[]): void {
+    const { v } = this, c = v.chars, g = this.stage(), tall = v.cam.aspect < 1; this.now += dt; this.nHeld = 0; this.lights.length = 0; this.labels.length = 0; c.begin(); v.beasts.begin(); v.yaw = v.yawTo = g.yaw + Math.sin(this.now * .11) * .07; v.pitch = .16; v.zoom = v.zoomTo = tall ? 7.2 : 7.4; const cy = Math.cos(g.yaw), sy = Math.sin(g.yaw), all = me ? [me, ...ps.slice(0, 6)] : ps.slice(0, 7);
+    all.forEach((p, i) => { const k = i ? Math.ceil(i / 2) * (i & 1 ? -1 : 1) : 0, ox = k * .95, oz = -Math.abs(k) * .75 - (i ? .25 : 0), x = g.x + cy * ox + sy * oz, z = g.z - sy * ox + cy * oz; Object.assign(pa, { speed: 0, ph: 0, sneak: 0, aim: 0, hold: 0, act: 0, at: 0, down: 0, dead: 0, seat: 0, sleep: 0, time: this.now + i * 2.1, seed: i * 1.7 + 1, limp: 0, back: 0, strafe: 0, recoil: 0 }); const start = PROFS[p.prof].items.map(q => q[0]), wear = { head: start.find(q => def(OTI(q)).armor?.slot === 'head'), body: start.find(q => def(OTI(q)).armor?.slot === 'body'), bag: start.find(q => def(OTI(q)).bag) }; posePlayer(c.pose, pa); c.add(playerLook(p.prof, p.look, wear), x, v.w.groundY(x, z), z, g.yaw + .28 - k * .12, { alpha: 1, flash: 0, zombie: 0, dirt: .06, blood: 0, seed: i }, 0); c.shadows.put(x, v.w.groundY(x, z), z, .44); });
+    this.focus.x = g.x; this.focus.z = g.z; this.focus.y = 0; for (let i = 0; i < this.held.length; i++) this.held[i].m.visible = false; c.end(); v.beasts.end(); c.shadows.flush(true); v.render(dt, { hour: 7.4, rain: 0, power: true, flash: 0 }, this.focus, null, this.lights, 0, snap);
   }
 }
 export type { GItem, RV };

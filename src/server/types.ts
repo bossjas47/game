@@ -11,7 +11,7 @@ export interface Pl {
   /** ท่าทางที่กำลังทำ: ชนิด, เวลาที่จบ, ตัวนับให้อีกฝั่งรู้ว่าเริ่มใหม่ */ anim: number; animEnd: number; animN: number;
   s: MeS; inv: Item[]; eq: Eq; xp: Record<Skill, number>; kills: number; dead: boolean; /** วินาทีที่เหลือก่อนตาย */ down: number; sleep: boolean; /** คุณภาพที่นอน */ bed: number; veh: number; seat: number;
   home: [number, number] | null; cont: string; job: Job | null; budget: number; /** ตีได้อีกครั้งเมื่อ */ cool: number; infected: boolean; born: number; buff: Record<string, number>;
-  out: S2C[]; dInv: boolean; /** ระยะที่เดินในรอบนี้ */ mv: number; run: boolean; prot: number; light: boolean; downBy: string; msgs: number; meKey: string; talk: number; saved: boolean; dPub: boolean; /** นับเวลาเสียงฝีเท้า */ ghostT: number; /** จุดที่ยืนก่อนขึ้นเตียง */ back: [number, number] | null;
+  out: S2C[]; dInv: boolean; /** ระยะที่เดินในรอบนี้ */ mv: number; run: boolean; prot: number; light: boolean; downBy: string; msgs: number; meKey: string; talk: number; watch?: number; saved: boolean; dPub: boolean; /** นับเวลาเสียงฝีเท้า */ ghostT: number; /** จุดที่ยืนก่อนขึ้นเตียง */ back: [number, number] | null;
 }
 export interface Zed {
   id: number; kind: number; x: number; z: number; a: number; hp: number; st: number; t: number; sp: number; tgt: number; gx: number; gz: number; mem: number; cd: number; hit: boolean; blood: number; fire: number;
