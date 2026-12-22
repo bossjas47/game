@@ -229,6 +229,7 @@ input[type=range]{width:min(320px,100%);height:34px;accent-color:#48b56e;touch-a
 .menu.on{display:block}
 .menu .in{position:absolute;inset:0;display:flex;flex-direction:column;padding:var(--t) var(--r) var(--b) var(--l)}
 .menu[data-p=title],.menu[data-p=room],.menu[data-p=load]{background:#10160f url(poster.webp) 50% 40%/cover}
+@media (orientation:portrait){.menu[data-p=title],.menu[data-p=room],.menu[data-p=load]{background-position:71% 40%}}
 .menu[data-p=room],.menu[data-p=load]{box-shadow:inset 0 0 0 200vmax rgba(8,13,10,.72)}
 .menu[data-p=how],.menu[data-p=set]{background:rgba(10,15,12,.95)}
 .menu[data-p=set] .sets{max-width:620px}

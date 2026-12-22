@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { MAP } from '../../shared/const';
 import { U } from './mats';
 
-export const PT = { smoke: 0, dot: 1, flame: 2, leaf: 3, ring: 4, star: 5 } as const;
+export const PT = { smoke: 0, dot: 1, flame: 2, leaf: 3, ring: 4, star: 5, glow: 6 } as const;
 interface P { x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; drag: number; s0: number; s1: number; t: number; life: number; r: number; gg: number; b: number; a: number; add: number; type: number; rot: number; vr: number; floor: number }
 const MAXP = 1400, MAXF = 180;
 
@@ -19,8 +19,8 @@ export class Fx {
     const pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...U, amb: this.amb },
       vertexShader: 'attribute vec4 pa,pb,pc; varying vec2 q; varying vec4 c; varying vec2 k; varying vec3 w; void main(){ q=position.xy*2.; c=pb; k=pc.xy; float s=sin(pc.z),o=cos(pc.z); vec2 p=mat2(o,s,-s,o)*position.xy*pa.w; if(pc.y>3.5&&pc.y<4.5){ w=pa.xyz+vec3(p.x,.0,p.y); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); } else { vec4 m=viewMatrix*vec4(pa.xyz,1.); m.xy+=p; w=pa.xyz; gl_Position=projectionMatrix*m; } }',
       fragmentShader: `varying vec2 q; varying vec4 c; varying vec2 k; varying vec3 w; uniform vec3 amb; uniform sampler2D uNoise,uVis,uLit; uniform vec4 uReg; void main(){ float d=length(q),a; float t=k.y;
-        if(t<.5) a=smoothstep(1.,.15,d)*(.55+.6*texture2D(uNoise,q*.18+w.xz*.05).g); else if(t<1.5) a=smoothstep(1.,.6,d); else if(t<2.5){ a=smoothstep(1.,.1,d+.25*texture2D(uNoise,q*.2+w.xy*.3).g); } else if(t<3.5) a=step(abs(q.x)*.8+abs(q.y)*1.6,1.); else if(t<4.5) a=smoothstep(.16,.0,abs(d-.8)); else { float g=max(0.,1.-abs(q.x*q.y)*9.)*smoothstep(1.,.0,d); a=g; }
-        vec2 u=(w.xz-uReg.xy)/uReg.z; vec3 L=mix(amb+texture2D(uLit,u).rgb*.6,vec3(1.),k.x); float al=a*c.a; if(al<.004) discard; gl_FragColor=vec4(c.rgb*L*al,al*(1.-k.x)); }` });
+        if(t<.5) a=smoothstep(1.,.15,d)*(.55+.6*texture2D(uNoise,q*.18+w.xz*.05).g); else if(t<1.5) a=smoothstep(1.,.6,d); else if(t<2.5){ a=smoothstep(1.,.1,d+.25*texture2D(uNoise,q*.2+w.xy*.3).g); } else if(t<3.5) a=step(abs(q.x)*.8+abs(q.y)*1.6,1.); else if(t<4.5) a=smoothstep(.16,.0,abs(d-.8)); else if(t<5.5) a=max(0.,1.-abs(q.x*q.y)*9.)*smoothstep(1.,.0,d); else { a=max(0.,1.-d); a*=a*a; }
+        vec2 u=(w.xz-uReg.xy)/uReg.z; vec3 L=mix(amb+texture2D(uLit,u).rgb*.6,vec3(1.),k.x); float al=a*c.a; if(al<(t>5.5?.0003:.004)) discard; gl_FragColor=vec4(c.rgb*L*al,al*(1.-k.x)); }` });
     const m = new THREE.Mesh(this.geo, pm); m.frustumCulled = false; m.renderOrder = 20; scene.add(m);
     // เปลวไฟ: แผ่นตั้งหันหาคนดู รูปลิ้นไฟมาจากนอยซ์ที่ไหลขึ้น
     mk(this.fGeo); this.fA = at(this.fGeo, 'fa', MAXF); this.fB = at(this.fGeo, 'fb', MAXF); this.fGeo.instanceCount = 0;
@@ -69,12 +69,16 @@ export class Fx {
   }
   puff(x: number, y: number, z: number, c: [number, number, number], n: number, s = .4): void { for (let i = 0; i < n; i++) this.spawn({ x: x + (Math.random() - .5) * s, y, z: z + (Math.random() - .5) * s, vx: (Math.random() - .5) * 1.4, vy: .3 + Math.random() * .6, vz: (Math.random() - .5) * 1.4, drag: 2.2, s0: .12, s1: .55 * s + .2, life: .6 + Math.random() * .5, r: c[0], gg: c[1], b: c[2], a: .4, type: PT.smoke }); }
   chips(x: number, y: number, z: number, hex: number, n: number): void { const c = new THREE.Color(hex); for (let i = 0; i < n; i++) this.spawn({ x, y: y + Math.random() * .4, z, vx: (Math.random() - .5) * 4, vy: 1 + Math.random() * 2.5, vz: (Math.random() - .5) * 4, g: 9.8, s0: .05 + Math.random() * .07, s1: .04, life: .7 + Math.random() * .4, r: c.r, gg: c.g, b: c.b, a: 1, type: PT.leaf, vr: 9, floor: .03 }); }
+  private gl: number[][] = [];
+  /** แสงฟุ้งที่ดวงไฟ วาดเฉพาะเฟรมนี้ */
+  glow(x: number, y: number, z: number, s: number, c: [number, number, number], a: number): void { this.gl.push([x, y, z, s, c[0], c[1], c[2], a]); }
   update(dt: number, cx: number, cz: number, rain: number): void {
     let n = 0; const { A, B, C } = this, ps = this.ps; let w = 0;
     for (let i = 0; i < ps.length; i++) {
       const p = ps[i]; p.t += dt; if (p.t >= p.life) continue; ps[w++] = p; const d = Math.exp(-p.drag * dt); p.vx *= d; p.vy = p.vy * d - p.g * dt; p.vz *= d; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt; if (p.y < p.floor) { p.y = p.floor; p.vx = p.vz = p.vy = 0; p.vr = 0; }
       const k = p.t / p.life; A.setXYZW(n, p.x, p.y, p.z, p.s0 + (p.s1 - p.s0) * k); B.setXYZW(n, p.r, p.gg, p.b, p.a * (p.type === PT.dot || p.type === PT.leaf ? Math.min(1, (1 - k) * 4) : (1 - k) * Math.min(1, k * 8 + (p.add ? 1 : 0)))); C.setXYZW(n, p.add, p.type, p.rot, 0); n++;
     }
+    for (const q of this.gl) { if (n >= MAXP) break; A.setXYZW(n, q[0], q[1], q[2], q[3]); B.setXYZW(n, q[4], q[5], q[6], q[7]); C.setXYZW(n, 1, PT.glow, 0, 0); n++; } this.gl.length = 0;
     ps.length = w; this.geo.instanceCount = n; if (n) { for (const a of [A, B, C]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } }
     this.fGeo.instanceCount = this.fn; if (this.fn) for (const a of [this.fA, this.fB]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.fn * 4); a.needsUpdate = true; } this.fn = 0;
     this.rainU.amount.value = rain; this.rainU.center.value.set(cx, 0, cz); this.rain.visible = this.splash.visible = rain > .02;

@@ -88,6 +88,13 @@ vec3 worldLight(vec3 lit, vec3 alb, vec3 n, float keep){
 const SURF = /* glsl */`
 vec3 surf(float m, vec3 c, vec3 p, vec3 n){
   if(m>17.5){ vec4 t=texture2D(uLeaf,vLf); if(t.a<.42) discard; return c*(t.rgb/t.a)*1.24; }
+  if(vAux.z>3.5){ // สีรถ: ฝุ่นถนนเกาะช่วงล่าง
+    float d=smoothstep(.95,.18,p.y);
+#ifndef LITE
+    d*=.35+1.1*texture2D(uNoise,vec2(p.z+p.x*.37,p.y*1.3+p.x*.53)*.31).r;
+#endif
+    return mix(c,vec3(.27,.215,.145),d*.27);
+  }
 #ifdef LITE
   if(m>6.5&&m<9.5||m>12.5&&m<13.5) return c*.95;
 #endif
@@ -131,7 +138,10 @@ vec3 surf(float m, vec3 c, vec3 p, vec3 n){
   if(m<9.5) return c*(.86+.2*texture2D(uNoise,vec2(uv.x*1.3,uv.y*.2)).g);
   if(m<10.5) return c*(.66+.6*texture2D(uNoise,vec2(p.x+p.z,p.y*.3)).g);
   if(m<11.5) return c;
-  if(m<12.5){ float r=texture2D(uNoise,uv*.45).r*.6+texture2D(uNoise,uv*1.6).g*.45; return mix(c,vec3(.22,.085,.03)*(.6+.8*texture2D(uNoise,uv*2.).b),smoothstep(.45,.68,r)); }
+  if(m<12.5){ // สนิม: ฉายลายจากสามแกนแล้วผสมตามทิศผิว ลายจึงไม่บิดบนผิวโค้ง
+    vec3 w=n*n; vec4 a=texture2D(uNoise,p.zy*.45)*w.x+texture2D(uNoise,p.xz*.45+.31)*w.y+texture2D(uNoise,p.xy*.45+.63)*w.z, b=texture2D(uNoise,p.zy*1.7)*w.x+texture2D(uNoise,p.xz*1.7+.31)*w.y+texture2D(uNoise,p.xy*1.7+.63)*w.z;
+    float r=a.r*.6+b.g*.45+.16*smoothstep(.7,.2,p.y); c=mix(c,vec3(dot(c,vec3(.33)))*vec3(1.05,1.,.92),.35); return mix(c*(.74+.3*b.r),vec3(.135,.062,.035)*(.45+.9*b.b),smoothstep(.44,.64,r)*.94);
+  }
   if(m<13.5) return c;
   if(m<14.5){ // ไม้กระดานแผ่น
     float k=uv.y/.19, id=floor(k), f=abs(fract(k)-.5), g=texture2D(uNoise,vec2(uv.x*.22+id*.37,uv.y*2.4)).g;
@@ -141,6 +151,21 @@ vec3 surf(float m, vec3 c, vec3 p, vec3 n){
   if(m>16.5){ vec2 q=p.xz+p.y*.6; return c*(.42+.55*texture2D(uNoise,q*.37).r+.5*texture2D(uNoise,q*1.45).g); }
   { vec2 q=vec2(uv.x/.4,uv.y/.2); q.x+=.5*mod(floor(q.y),2.); vec2 id=floor(q); q=abs(fract(q)-.5); float l=max(smoothstep(.46,.49,q.x),smoothstep(.42,.48,q.y)); c*=.84+.26*fract(sin(dot(id,vec2(12.9,78.2)))*43.7); c*=.82+.3*texture2D(uNoise,uv*.15).r; return mix(c,c*.6,l*smoothstep(.14,.03,px)); }
 }
+`;
+
+/** สีรถและกระจก: สะท้อนฟ้าแบบเฟรเนล และแสงแดดวาบบนผิวโค้ง */
+const GLOSS = /* glsl */`
+{ bool gl = vAux.x > 10.5 && vAux.x < 11.5; if (gl || vAux.z > 3.5 && vAux.x < 17.) {
+  vec3 V = normalize(cameraPosition - vW), N = normalize(vWN), H = reflect(-V, N); float f = (gl ? .07 : .035) + (gl ? .8 : .45) * pow(1. - max(dot(N, V), 0.), 4.5);
+  f *= mix(.22, 1.7, smoothstep(-.06, .5, H.y)) * (1. - .75 * ind);
+  #ifndef LITE
+  f *= .45 + 1.1 * texture2D(uNoise, H.xz * .23 + vW.xz * .006).r;
+  #endif
+  outgoingLight += uSky * f;
+  #if NUM_DIR_LIGHTS > 0
+  outgoingLight += directionalLights[0].color * pow(max(dot(normal, normalize(directionalLights[0].direction + normalize(vViewPosition))), 0.), gl ? 300. : 130.) * smoothstep(0., .03, dot(reflectedLight.directDiffuse / max(diffuseColor.rgb, vec3(.02)), vec3(.33))) * (gl ? .5 : .22);
+  #endif
+} }
 `;
 
 const GROUND = /* glsl */`
@@ -222,9 +247,9 @@ diffuseColor.rgb *= vColor;
 #endif
 float ind = texture2D(uAO, (vW.xz + vWN.xz * .25) / ${MAP}.).g; if (vW.y > 2.72) ind = 0.;
 diffuseColor.rgb *= mix(1., .72, uWet * (1. - ind) * step(.3, vWN.y));
-{ float g = vAux.z; float k = g < .5 ? 0. : g < 1.5 ? 1. : g < 2.5 ? uNight * uPower : uPower; totalEmissiveRadiance += diffuseColor.rgb * k * (g > 2.5 ? .9 : 2.4); }`)
+{ float g = vAux.z; float k = g < .5 || g > 3.5 ? 0. : g < 1.5 ? 1. : g < 2.5 ? uNight * uPower : uPower; totalEmissiveRadiance += diffuseColor.rgb * k * (g > 2.5 ? .9 : 2.4); }`)
         .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= mix(1., .82, ind);${o.transparent ? '' : ' if (vAux.x > 4.5 && vAux.x < 5.5 || vAux.x > 17.5) reflectedLight.directDiffuse += diffuseColor.rgb * .035;'}`)
-        .replace('#include <opaque_fragment>', `outgoingLight = worldLight(outgoingLight, diffuseColor.rgb, normalize(vWN), ${(o.keep ?? 0).toFixed(2)});\n#include <opaque_fragment>`);
+        .replace('#include <opaque_fragment>', `${o.map ? '' : GLOSS}outgoingLight = worldLight(outgoingLight, diffuseColor.rgb, normalize(vWN), ${(o.keep ?? 0).toFixed(2)});\n#include <opaque_fragment>`);
     }
     sh.fragmentShader = f;
   };
