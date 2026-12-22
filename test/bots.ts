@@ -5,13 +5,14 @@ import { generate } from '../src/shared/gen';
 import { def, type Item } from '../src/shared/items';
 import { decodeSnap, encodeMove, type C2S, type Eq, type MeS, type S2C, type Snap } from '../src/shared/net';
 import { needOf } from '../src/shared/body';
+import { SIG } from '../src/shared/sig';
 import type { Obj, World } from '../src/shared/world';
 
 export class Bot {
   w!: World; id = 0; x = 0; z = 0; a = 0; tok = ''; inv: Item[] = []; eq: Eq = { main: 0, head: 0, body: 0, bag: 0 }; me: MeS | null = null; snap: Snap | null = null; dead = false; msgs: S2C[] = []; bytes = 0; bin = 0; snaps = 0; cont: { c: string; items: Item[] | null } | null = null; tps = 0; errs: string[] = []; hours = 0; private gx = 0; private gz = 0; private t = 0; seen = new Set<string>();
   constructor(public name: string, public prof: number, public send: (d: string | Uint8Array) => void) {}
   cmd(m: C2S): void { this.send(JSON.stringify(m)); }
-  join(x: Record<string, unknown> = {}): void { this.cmd({ k: 'join', name: this.name, prof: this.prof, look: { skin: 0, hair: 0, style: 1 }, ...x }); }
+  join(x: Record<string, unknown> = {}): void { this.cmd({ k: 'join', v: SIG, name: this.name, prof: this.prof, look: { skin: 0, hair: 0, style: 1 }, ...x }); }
   recv(d: string | Uint8Array): void {
     if (typeof d !== 'string') { this.bin += d.length; this.snaps++; this.snap = decodeSnap(d); return; } this.bytes += d.length; for (const m of JSON.parse(d) as S2C[]) {
       this.seen.add(m.k); if (this.msgs.length < 4000) this.msgs.push(m); switch (m.k) {

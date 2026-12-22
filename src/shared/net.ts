@@ -77,7 +77,7 @@ export interface FireS { id: number; x: number; z: number; r: number; /** หม
 export const FIRE_GROW = 3500;
 
 export type S2C =
-  | { k: 'room'; code: string; day: number; opt: Options; ps: PubP[]; me?: PubP; max: number; /** โลกเพิ่งเริ่มใหม่ ผู้เล่นคนแรกตั้งค่าเกมได้ */ fresh: boolean; again?: boolean; /** ให้หน้าเลือกตัวละครสร้างเมืองรอไว้ก่อน */ seed: number; hour: number }
+  | { k: 'room'; code: string; day: number; opt: Options; ps: PubP[]; me?: PubP; max: number; /** โลกเพิ่งเริ่มใหม่ ผู้เล่นคนแรกตั้งค่าเกมได้ */ fresh: boolean; again?: boolean; /** รุ่นของข้อมูลเกมบนเซิร์ฟเวอร์ (SIG) */ v?: number; /** ให้หน้าเลือกตัวละครสร้างเมืองรอไว้ก่อน */ seed: number; hour: number }
   | { k: 'hi'; id: number; token: string; seed: number; opt: Options; hour: number; edges: [number, number, number][]; add: number[][]; del: number[]; os: [number, ObjState][]; items: GItem[]; corpses: CorpseS[]; vehs: VehS[]; ps: PubP[]; q: Quest; power: boolean; water: boolean; rain: number; lit: number[]; x: number; z: number; time: number; fires: FireS[] }
   | { k: 'p'; p: PubP } | { k: 'bye'; id: number }
   | { k: 'inv'; inv: Item[]; eq: Eq; xp: Record<Skill, number> }

@@ -7,6 +7,7 @@ import { count } from '../shared/inv';
 import { T, def, type Gun, type Item, type Melee } from '../shared/items';
 import { VF, type S2C } from '../shared/net';
 import { PROFS, type Build } from '../shared/recipes';
+import { SIG } from '../shared/sig';
 import { buildOf, buildWhy } from '../shared/state';
 import { edgeKey } from '../shared/world';
 import { ZS, ZT } from '../shared/zombies';
@@ -82,7 +83,7 @@ export class App {
   }
   private drop(): void { this.serial++; clearTimeout(this.retry); this.link?.close(); this.link = undefined; this.tries = 0; this.info = undefined; this.cont = null; this.placing = null; this.watch = false; this.sim.on = false; this.sim.dead = false; this.sim.pls.clear(); this.sim.zeds.clear(); this.sim.job = null; this.panels.close(); this.panels.chat = []; this.hud.clear(); this.hud.net(''); this.hud.show(false); emptied.clear(); this.snd.quiet(); this.scene?.ghost(null); this.scene?.guide(null); this.voice.leave(); }
   home(): void { this.drop(); this.state = 'title'; try { history.replaceState(null, '', location.pathname); } catch { /* */ } this.menu.go('title'); void this.wake?.release().catch(() => undefined); }
-  join(take = 0): void { const t = this.token(), m = this.menu; this.full(); this.link?.send(JSON.stringify({ k: 'join', token: take ? undefined : t?.token, take, name: m.me.name, prof: m.me.prof, look: m.me.look, opts: m.opts })); this.snd.play('ok', .5); }
+  join(take = 0): void { const t = this.token(), m = this.menu; this.full(); this.link?.send(JSON.stringify({ k: 'join', v: SIG, token: take ? undefined : t?.token, take, name: m.me.name, prof: m.me.prof, look: m.me.look, opts: m.opts })); this.snd.play('ok', .5); }
   /** openExternalBrowser ทำให้ลิงก์ที่ส่งในไลน์เปิดในเบราว์เซอร์จริง (เต็มจอได้ และจำตัวละครเดิม) แอปอื่นไม่สนใจค่านี้ */
   async invite(): Promise<void> { const u = new URL(location.href); u.search = `?room=${this.room}&openExternalBrowser=1`; u.hash = ''; const say = (t: string): void => { if (this.state === 'play') this.hud.say(t, 'good'); else this.menu.say(t); }; try { if (navigator.share && this.input.touch) { await navigator.share({ title: 'อำเภอร้าง', text: `มาเอาชีวิตรอดด้วยกัน ห้อง ${this.room}`, url: u.href }); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; } try { await navigator.clipboard.writeText(u.href); say('คัดลอกลิงก์แล้ว ส่งให้เพื่อนได้เลย'); } catch { say('ลิงก์ห้อง: ' + u.href); } }
   private crop(id: number): void { const t = this.view?.terrain, o = this.sim.w.objs.get(id), c = this.sim.os.get(id)?.crop, had = t?.crops.get(id); if (!t) return; if (!c || !o) { if (t.crops.delete(id) && o) t.dirtyObj(o.x, o.z); return; } const g = c.g >= 1 ? 1 : Math.floor(c.g * 5) / 5; if (had && had.k === c.k && had.g === g) return; t.crops.set(id, { k: c.k, g }); t.dirtyObj(o.x, o.z); }
@@ -95,10 +96,15 @@ export class App {
   private awake(): void { const w = (navigator as Navigator & { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock; if (w && !document.hidden) w.request('screen').then(l => { this.wake = l; }, () => undefined); }
   private visible(): void { const h = document.hidden; this.snd.suspend(h); this.input.clear(); this.last = 0; if (h || this.state === 'title') return; this.settle = 2; this.awake(); if (!this.local && (!this.link || performance.now() - this.link.last > 4000)) { this.tries = 0; this.connect(); } }
 
+  /** เซิร์ฟเวอร์เป็นรุ่นใหม่กว่าหน้านี้ (อัปเดตเกมตอนเปิดค้างอยู่): โหลดหน้าใหม่ให้เอง แล้วพากลับเข้าเมืองเดิม */
+  private stale(v?: number): boolean {
+    const k = 'dr.reload', S = sessionStorage; let n = 0; try { const o = JSON.parse(S.getItem(k) ?? '[0,0]') as [number, number]; n = Date.now() - o[1] < 90_000 ? o[0] : 0; } catch { /* เริ่มนับใหม่ */ } if (v === undefined || v === SIG || this.local) return false; const play = this.state === 'play'; this.drop(); this.state = 'title'; if (n >= 8) { this.menu.go('title', 'เกมอัปเดตแล้ว ปิดหน้านี้แล้วเปิดลิงก์ใหม่'); return true; }
+    this.menu.go('load', 'เกมมีรุ่นใหม่ กำลังอัปเดต…'); try { S.setItem(k, JSON.stringify([n + 1, Date.now()])); if (play) S.setItem('dr.auto', this.room); } catch { /* โหมดส่วนตัว */ } setTimeout(() => location.reload(), n ? 5000 : 400); return true;
+  }
   // ───────── ข้อความจากเซิร์ฟเวอร์ ─────────
   private msg(m: S2C): void {
     const { hud, snd, panels, menu, sim } = this; switch (m.k) {
-      case 'room': this.info = m; if (m.again) { this.voice.leave(); this.state = 'lobby'; hud.show(false); panels.close(); hud.clear(); store.del('tok.' + this.room); } if (this.state === 'play') { const t = this.token(); if (t) this.link?.send(JSON.stringify({ k: 'join', token: t.token, name: menu.me.name, prof: menu.me.prof, look: menu.me.look })); else this.state = 'lobby'; return; } void this.lobby(m); break;
+      case 'room': if (this.stale(m.v)) return; this.info = m; if (m.again) { this.voice.leave(); this.state = 'lobby'; hud.show(false); panels.close(); hud.clear(); store.del('tok.' + this.room); } if (this.state === 'play') { const t = this.token(); if (t) this.link?.send(JSON.stringify({ k: 'join', v: SIG, token: t.token, name: menu.me.name, prof: menu.me.prof, look: menu.me.look })); else this.state = 'lobby'; return; } void this.lobby(m); break;
       case 'err': if (this.state === 'play') hud.say(m.m, 'bad'); else menu.fail(m.m); break; case 'fx': this.scene?.event(m); if (m.t === 'hurt' && m.p === sim.id && this.set.vib) navigator.vibrate?.(60); break; case 'heli': this.scene?.helicopter(m); break;
       case 'chat': hud.say(m.m, m.sys ?? 'chat', m.n); panels.chat.push({ n: m.n, m: m.m, id: m.id }); if (panels.chat.length > 60) panels.chat.shift(); snd.play('msg', .35); panels.dirty(); break; case 'ping': hud.ping(m.id, m.x, m.z, m.t); snd.play('ping', .5); if (m.t < 8 && m.id !== sim.id) hud.say('ปักหมุดไว้', 'dim', sim.pubs.get(m.id)?.name ?? ''); break;
       case 'msg': hud.say(m.m, m.c ?? 'info'); if (m.c === 'bad') snd.play('no', .3); break; case 'big': hud.big(m.m, m.s, m.c ?? ''); snd.play(m.c === 'bad' ? 'stinger' : 'gong', .6); break; case 'mk': hud.hit(m.b); break;
@@ -110,7 +116,7 @@ export class App {
   }
   private async lobby(m: Extract<S2C, { k: 'room' }>): Promise<void> {
     const n = this.serial; try { await this.load(); } catch { if (n === this.serial) { this.drop(); this.state = 'title'; this.menu.go('title', 'โหลดโมเดลไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่'); } return; } if (n !== this.serial || this.state !== 'lobby') return; try { this.mount(); } catch (e) { console.error(e); this.drop(); this.state = 'title'; this.menu.go('title', 'เบราว์เซอร์นี้เปิดกราฟิก WebGL2 ไม่ได้ ลองอัปเดตเบราว์เซอร์'); return; }
-    this.hud.net(''); this.tries = 0; this.menu.room(m); if (this.menu.page !== 'lobby') { this.snap = true; this.menu.go('lobby'); }
+    this.hud.net(''); this.tries = 0; this.menu.room(m); if (this.menu.page !== 'lobby') { this.snap = true; this.menu.go('lobby'); } try { if (sessionStorage.getItem('dr.auto') === this.room) { sessionStorage.removeItem('dr.auto'); if (this.token()) this.join(); } } catch { /* โหมดส่วนตัว */ }
   }
 
   // ───────── คำสั่งจากปุ่ม ─────────

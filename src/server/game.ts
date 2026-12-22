@@ -9,6 +9,7 @@ import { BODY0, needOf, stamCap } from '../shared/body';
 import { DEFAULTS, PF, VF, VO, decodeUp, encodeSnap, type C2S, type Ice, type FireS, type GItem, type Options, type PubP, type S2C, type SnapA, type SnapP, type SnapV, type SnapZ, type VehS } from '../shared/net';
 import { CROPS, PROFS, SKILLS, SKILL_KEYS, levelOf, type Skill } from '../shared/recipes';
 import { Rng, hash, hash01 } from '../shared/rng';
+import { SIG } from '../shared/sig';
 import { EDGE_HP, EDGE_N, canPlank, jarOf, powered, type ObjState, type State } from '../shared/state';
 import { edgeSolid, idx, inMap, type Obj, type World } from '../shared/world';
 import { ZKINDS, ZS, ZT } from '../shared/zombies';
@@ -84,13 +85,13 @@ export class Game {
 
   // ───────── ผู้เล่น ─────────
   pub(p: Pl): PubP { const it = (u: number): number => p.inv.find(i => i.u === u)?.t ?? 0; return { id: p.id, name: p.name, prof: p.prof, look: p.look, head: it(p.eq.head), body: it(p.eq.body), bag: it(p.eq.bag), on: !!p.conn, dead: p.dead, kills: p.kills, vo: (p.vo & (VO.hear | VO.mic)) | (p.rd ? VO.radio | (p.vo & VO.tx) : 0), vs: p.vs }; }
-  private room(again = false): S2C { return { k: 'room', code: this.code, day: this.day, opt: this.opt, ps: [...this.pls.values()].map(p => this.pub(p)), max: MAX_PLAYERS, fresh: this.pls.size === 0 && this.time < 1, seed: this.seed, hour: +this.s.hour.toFixed(2), ...(again ? { again } : {}) }; }
+  private room(again = false): S2C { return { k: 'room', code: this.code, day: this.day, opt: this.opt, ps: [...this.pls.values()].map(p => this.pub(p)), max: MAX_PLAYERS, fresh: this.pls.size === 0 && this.time < 1, v: SIG, seed: this.seed, hour: +this.s.hour.toFixed(2), ...(again ? { again } : {}) }; }
   connect(c: Conn): void { this.conns.add(c); c.send(JSON.stringify([this.room()])); }
   disconnect(c: Conn): void {
     this.conns.delete(c); const p = this.who.get(c); this.who.delete(c); if (!p || p.conn !== c) return; this.wake(p); letGo(this, p); p.conn = null; p.job = null; p.cont = ''; p.vo = p.vox = 0; if (p.veh) this.exitVeh(p); this.refresh(); this.all({ k: 'p', p: this.pub(p) }); this.say(`${p.name} ออกจากเกม`, 'dim'); this.dirty = true;
   }
   private join(c: Conn, m: C2S): void {
-    if (this.who.has(c)) return; const err = (t: string): void => c.send(JSON.stringify([{ k: 'err', m: t }])); const tok = text(m.token, 40); let p = tok ? [...this.pls.values()].find(q => q.token === tok) : undefined;
+    if (this.who.has(c)) return; const err = (t: string): void => c.send(JSON.stringify([{ k: 'err', m: t }])); if (m.v !== SIG) { err('เกมอัปเดตแล้ว ปิดหน้านี้แล้วเปิดลิงก์ใหม่'); return; } const tok = text(m.token, 40); let p = tok ? [...this.pls.values()].find(q => q.token === tok) : undefined;
     if (!p && m.take) { p = this.pls.get(num(m.take, 0, 9)); if (p?.conn) { err('ตัวละครนี้มีคนเล่นอยู่'); return; } }
     const name = text(m.name, 16) || 'ผู้รอดชีวิต', prof = Math.floor(num(m.prof, 0, PROFS.length - 1)), L = (m.look ?? {}) as Record<string, unknown>, look = { skin: Math.floor(num(L.skin, 0, 7)), hair: Math.floor(num(L.hair, 0, 9)), style: Math.floor(num(L.style, 0, 7)) };
     if (p) { if (p.conn) { const old = p.conn; this.who.delete(old); this.conns.delete(old); p.conn = null; old.close('เปิดเกมจากเครื่องอื่น'); } if (m.take && p.token !== tok) p.token = this.token(); }
