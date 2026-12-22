@@ -4,6 +4,10 @@ import type { Skill } from './recipes';
 import type { ObjState, Quest } from './state';
 
 export const PF = { aim: 1, sneak: 2, run: 4, light: 8, down: 16, sleep: 32, chat: 64, dead: 128 } as const;
+/** เสียงคุยของผู้เล่น: ฟังเสียงเพื่อนได้ เปิดไมค์อยู่ กำลังส่งผ่านวิทยุ วิทยุเปิดเครื่องอยู่ */
+export const VO = { hear: 1, mic: 2, tx: 4, radio: 8 } as const;
+/** เซิร์ฟเวอร์ช่วยต่อสายเสียง */
+export interface Ice { urls: string | string[]; username?: string; credential?: string }
 /** สถานะรถ */
 export const VF = { engine: 1, lights: 2, horn: 4, brake: 8 } as const;
 
@@ -62,7 +66,7 @@ export const WOUNDS = ['', 'รอยข่วน', 'แผลฉีก', 'ร�
 
 /** style 0-3 ผู้ชาย 4-7 ผู้หญิง */
 export interface Look3 { skin: number; hair: number; style: number }
-export interface PubP { id: number; name: string; prof: number; look: Look3; head: number; body: number; bag: number; on: boolean; dead: boolean; kills: number }
+export interface PubP { id: number; name: string; prof: number; look: Look3; head: number; body: number; bag: number; on: boolean; dead: boolean; kills: number; /** สถานะเสียงคุย (VO) */ vo?: number; /** เลขประจำหน้าเว็บที่เปิดอยู่ เปลี่ยนเมื่อโหลดหน้าใหม่ ต้องต่อสายเสียงใหม่ */ vs?: number }
 export interface Eq { main: number; head: number; body: number; bag: number }
 export interface MeS { hp: number; hu: number; th: number; re: number; st: number; pa: number; pn: number; si: number; w: Wound[]; /** เลือดในร่าง % */ bl: number; /** ตัวเปียก % */ wt: number; /** อุณหภูมิร่างกาย °C */ bt: number; /** หวัด */ co: number; /** ท้องเสีย */ po: number; /** กำลังลากศพ */ dg?: boolean; buff?: string[]; /** เวลาที่เหลือก่อนตายเมื่อล้มอยู่ */ dn?: number; sl?: boolean; lt?: boolean }
 export interface GItem extends Item { x: number; z: number }
@@ -91,6 +95,7 @@ export type S2C =
   | { k: 'fire+'; f: FireS } | { k: 'fire-'; id: number }
   | { k: 'heli'; x0: number; z0: number; x1: number; z1: number; d: number; land?: boolean; t: number }
   | { k: 'q'; q: Quest } | { k: 'dead'; why: string; day: number; kills: number } | { k: 'end'; day: number; hours: number; ps: { name: string; prof: number; kills: number; saved: boolean }[] }
+  | { k: 'rtc'; from: number; d: unknown } | { k: 'ice'; s: Ice[] }
   | { k: 'mk'; b: number } | { k: 'pong'; t: number } | { k: 'err'; m: string };
 /** คำสั่งจากผู้เล่น */
 export interface C2S { k: string; [x: string]: unknown }

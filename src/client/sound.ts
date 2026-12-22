@@ -27,6 +27,8 @@ export class Sound {
   }
   set vol(v: number) { this._vol = v; if (this.out && this.ctx) this.out.gain.setTargetAtTime(this.muted ? 0 : v, this.ctx.currentTime, .05); }
   get vol(): number { return this._vol; }
+  /** ตัวผสมเสียงของเบราว์เซอร์ ใช้ร่วมกับเสียงคุย */
+  get audio(): AudioContext | undefined { return this.ctx; }
   suspend(on: boolean): void { if (!this.ctx) return; if (on) void this.ctx.suspend().catch(() => undefined); else void this.ctx.resume().catch(() => undefined); }
   get ready(): number { return this.bufs.size / Object.keys(SOUNDS).length; }
   /** สร้างเสียงทีละอันตอนเครื่องว่าง */
@@ -34,7 +36,7 @@ export class Sound {
     if (this.busy || !this.ctx) return; this.busy = true; const go = (): void => { const t = performance.now(); while (this.queue.length && performance.now() - t < 7) { const k = this.queue.shift()!; this.make(k); } if (this.queue.length) setTimeout(go, 24); else this.busy = false; }; setTimeout(go, 0);
   }
   private make(k: string): AudioBuffer | undefined { const o = this.bufs.get(k); if (o) return o; const f = SOUNDS[k]; if (!f || !this.ctx) return undefined; const d = f(), b = this.ctx.createBuffer(1, d.length, SR); b.getChannelData(0).set(d); this.bufs.set(k, b); return b; }
-  private pan(x: number, z: number): number { const dx = x - this.x, dz = z - this.z; return clamp((dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw)) / 13, -.85, .85); }
+  pan(x: number, z: number): number { const dx = x - this.x, dz = z - this.z; return clamp((dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw)) / 13, -.85, .85); }
   /** เล่นหนึ่งครั้ง */
   play(name: string, vol = 1, pan = 0, delay = 0, rate = 1, far = false): void {
     const c = this.ctx; if (!c || c.state !== 'running' || this.muted || vol < .012) return; const v = VAR[name], k = v ? v[Math.floor(Math.random() * v.length)] : name, b = this.bufs.get(k); if (!b) return; const now = c.currentTime; this.vs = this.vs.filter(q => q.end > now);

@@ -185,6 +185,7 @@ I('dirtyrag', 'ผ้าเปื้อนเลือด', 0.08, 'mat', ['cloth
 I('gunkit', 'ชุดล้างปืน', 0.4, 'tool', ['kit', 0x3a4a3a, 0xc9a24a], { uses: 6, unit: 'ครั้ง', d: 'ถือปืนไว้แล้วกดใช้ ปืนสะอาดจะไม่ขัดลำ' });
 I('carbatt', 'แบตเตอรี่รถยนต์', 9, 'tool', ['carbat', 0x2a2f36, 0x2f6fb0], { d: 'เปลี่ยนให้รถที่แบตหมด ต้องใช้ประแจ' });
 I('tire', 'ยางรถ', 7, 'tool', ['tire', 0x1c1d1f], { d: 'เปลี่ยนยางที่แบน ต้องใช้ประแจ' });
+I('walkie', 'วิทยุสื่อสาร', 0.35, 'tool', ['walkie', 0x23282b, 0xd8a02a], { uses: 100, unit: '%', d: 'เปิดเครื่องไว้แล้วคุยกับเพื่อนที่มีวิทยุได้ทั้งเมือง ใส่ถ่านไฟฉาย เสียงจากวิทยุเรียกซอมบี้ใกล้ ๆ ได้' });
 
 export const ITEMS: readonly ItemDef[] = L;
 const byId = new Map(L.map((d, i) => [d.id, i]));
@@ -196,7 +197,7 @@ export const T = (id: string): number => {
 };
 export const def = (t: number): ItemDef => L[t];
 
-export interface Item { u: number; t: number; n: number; /** ความทน/จำนวนครั้ง/กระสุนในแม็ก */ c?: number; /** ชั่วโมงเกมที่เกิด (ใช้คิดของเน่า) */ f?: number; /** ปืน: คราบเขม่า 0–1 */ d?: number; /** ปืน: ขัดลำอยู่ */ j?: number }
+export interface Item { u: number; t: number; n: number; /** ความทน/จำนวนครั้ง/กระสุนในแม็ก */ c?: number; /** ชั่วโมงเกมที่เกิด (ใช้คิดของเน่า) */ f?: number; /** ปืน: คราบเขม่า 0–1 */ d?: number; /** ปืน: ขัดลำอยู่ */ j?: number; /** วิทยุ: เปิดเครื่องอยู่ */ on?: number }
 export const maxC = (d: ItemDef): number | undefined => d.melee?.cond || d.uses || undefined;
 export const itemWeight = (it: Item): number => {
   const d = L[it.t];
@@ -229,7 +230,7 @@ export const LOOT: Record<string, Loot> = {
   boxes: { rolls: [1, 3], none: .2, t: [['rag', 6, 1, 4], ['noodle', 6, 2, 5], ['bottle', 5, 1, 3], ['battery', 4, 1, 3], ['elec', 4, 1, 2], ['tape', 4], ['nails', 5, 5, 20], ['chips', 5, 1, 4], ['cracker', 2, 1, 4], ['pot', 2], ['rope', 3]] },
   rice: { rolls: [1, 2], none: .1, t: [['rice', 20, 1, 4], ['s_corn', 3, 2, 6], ['s_pumpkin', 2, 2, 5], ['s_morning', 3, 3, 8]] },
   locker: { rolls: [1, 3], none: .2, t: [['jacket', 5], ['rag', 6, 1, 3], ['helmet', 3], ['flashlight', 5], ['schoolbag', 4], ['water', 4], ['vest', 1.6], ['ammo9', 2.5, 4, 12], ['bat', 2], ['choco', 3], ['hardhat', 2], ['raincoat', 3], ['mask', 2], ['gunkit', 1.2]] },
-  guns: { rolls: [2, 4], none: 0, t: [['gunkit', 6], ['pistol', 7], ['shotgun', 4], ['rifle', 2], ['ammo9', 12, 10, 24], ['shell', 9, 6, 14], ['ammo308', 5, 5, 12], ['vest', 4]] },
+  guns: { rolls: [2, 4], none: 0, t: [['walkie', 7], ['gunkit', 6], ['pistol', 7], ['shotgun', 4], ['rifle', 2], ['ammo9', 12, 10, 24], ['shell', 9, 6, 14], ['ammo308', 5, 5, 12], ['vest', 4]] },
   office: { rolls: [0, 2], none: .35, t: [['tape', 6], ['battery', 5, 1, 2], ['elec', 4, 1, 2], ['coffee', 5], ['inhaler', 4], ['flashlight', 2], ['para', 3]] },
   med: { rolls: [2, 5], none: .05, t: [['suture', 6], ['ors', 7, 1, 4], ['coldmed', 5], ['saline', 4.5, 1, 2], ['mask', 5], ['splint', 4, 1, 2], ['bandage', 14, 1, 4], ['betadine', 9], ['para', 9], ['antibio', 6], ['firstaid', 3.5], ['inhaler', 5], ['serum', .55]] },
   tools: { rolls: [1, 4], none: .1, t: [['carbatt', 2.2], ['tire', 3], ['hammer', 8], ['saw', 6], ['wrench', 7], ['screwdriver', 7], ['nails', 10, 10, 40], ['tape', 7], ['crowbar', 3.5], ['axe', 1.8], ['wire', 6], ['scrap', 7, 1, 4], ['elec', 4, 1, 3], ['gascan', 3], ['hardhat', 2.5], ['battery', 4, 1, 4]] },
@@ -239,11 +240,11 @@ export const LOOT: Record<string, Loot> = {
   cart: { rolls: [1, 3], none: .2, t: [['pork', 5, 1, 2], ['egg', 6, 2, 5], ['fishsauce', 6], ['noodle', 5, 1, 3], ['pan', 4], ['pot', 4], ['cleaver', 3], ['lighter', 4], ['water', 4], ['chili', 4, 2, 5], ['grillpork', 2, 1, 2]] },
   trash: { rolls: [0, 2], none: .4, t: [['bottle', 9, 1, 2], ['rag', 6, 1, 2], ['scrap', 5], ['plasticbag', 6], ['noodle', 1.5], ['banana', 1.5], ['lighter', 1]] },
   clothes: { rolls: [1, 3], none: .15, t: [['pakaoma', 6], ['raincoat', 4], ['rag', 12, 2, 5], ['jacket', 6], ['schoolbag', 5], ['yam', 5], ['hikingbag', 2.2], ['helmet', 2], ['rope', 1.5]] },
-  electronics: { rolls: [1, 3], none: .15, t: [['elec', 12, 1, 3], ['battery', 8, 1, 4], ['wire', 7], ['flashlight', 4], ['screwdriver', 4], ['tape', 3], ['energy', 3, 1, 2], ['chips', 3]] },
-  trunk: { rolls: [0, 3], none: .25, t: [['tire', 4], ['carbatt', .9], ['raincoat', 2], ['gascan', 5], ['wrench', 5], ['tape', 4], ['water', 5], ['rope', 4], ['crowbar', 3], ['scrap', 5, 1, 2], ['flashlight', 3], ['stick', 3], ['rag', 4, 1, 3], ['shotgun', .3], ['shell', .6, 3, 8], ['firstaid', .8]] },
+  electronics: { rolls: [1, 3], none: .15, t: [['walkie', 3.5], ['elec', 12, 1, 3], ['battery', 8, 1, 4], ['wire', 7], ['flashlight', 4], ['screwdriver', 4], ['tape', 3], ['energy', 3, 1, 2], ['chips', 3]] },
+  trunk: { rolls: [0, 3], none: .25, t: [['walkie', .8], ['tire', 4], ['carbatt', .9], ['raincoat', 2], ['gascan', 5], ['wrench', 5], ['tape', 4], ['water', 5], ['rope', 4], ['crowbar', 3], ['scrap', 5, 1, 2], ['flashlight', 3], ['stick', 3], ['rag', 4, 1, 3], ['shotgun', .3], ['shell', .6, 3, 8], ['firstaid', .8]] },
   vending: { rolls: [2, 4], none: 0, t: [['soda', 10, 1, 3], ['water', 10], ['coffee', 7, 1, 2], ['energy', 5, 1, 2]] },
   corpse: { rolls: [0, 1], none: .52, t: [['rag', 12, 1, 2], ['lighter', 4], ['inhaler', 4], ['battery', 3], ['choco', 3], ['chips', 3], ['para', 2], ['cracker', 1], ['nails', 3, 2, 8], ['stone', 2, 1, 4]] },
-  c_police: { rolls: [1, 2], none: .1, t: [['gunkit', 1.5], ['ammo9', 12, 3, 10], ['pistol', 2.2], ['vest', 1.8], ['flashlight', 4], ['shell', 2, 2, 5]] },
+  c_police: { rolls: [1, 2], none: .1, t: [['walkie', 5], ['gunkit', 1.5], ['ammo9', 12, 3, 10], ['pistol', 2.2], ['vest', 1.8], ['flashlight', 4], ['shell', 2, 2, 5]] },
   c_nurse: { rolls: [1, 2], none: .15, t: [['mask', 6], ['suture', 2.2], ['ors', 4, 1, 2], ['saline', 1.2], ['bandage', 10, 1, 2], ['para', 6], ['betadine', 5], ['antibio', 2.5]] },
   c_worker: { rolls: [0, 2], none: .25, t: [['nails', 8, 4, 15], ['hammer', 2.5], ['screwdriver', 3], ['tape', 3], ['hardhat', 4], ['energy', 5], ['wire', 2]] },
   c_farmer: { rolls: [0, 2], none: .25, t: [['pakaoma', 5], ['s_morning', 5, 2, 5], ['s_corn', 4, 2, 5], ['s_chili', 4, 2, 5], ['sickle', 2.5], ['rope', 2], ['banana', 4, 1, 3], ['lighter', 3]] },

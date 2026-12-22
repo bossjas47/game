@@ -1,25 +1,30 @@
 /** โฮสต์บน Cloudflare: หน้าเว็บเป็นไฟล์นิ่ง ส่วนห้องเล่นหนึ่งห้องคือ Durable Object หนึ่งตัว บันทึกลงที่เก็บของตัวเอง */
 import { TICK_MS } from '../shared/const';
-import { roomCode } from '../shared/net';
+import { roomCode, type Ice } from '../shared/net';
 import { hashStr } from '../shared/rng';
 import { Game } from './game';
+import { relay } from './turn';
 import type { Conn } from './types';
 
 // ประกาศเฉพาะส่วนของ Cloudflare ที่ใช้ จะได้ไม่ต้องลงแพ็กเกจเพิ่ม
 interface WS { binaryType: string; accept(): void; send(d: string | Uint8Array): void; close(code?: number, why?: string): void; addEventListener(t: 'message', f: (e: { data: string | ArrayBuffer }) => void): void; addEventListener(t: 'close' | 'error', f: () => void): void }
 interface Ctx { storage: { get<T>(k: string): Promise<T | undefined>; put(o: Record<string, unknown>): Promise<void> }; blockConcurrencyWhile<T>(f: () => Promise<T>): Promise<T>; waitUntil(p: Promise<unknown>): void }
 interface Stub { fetch(q: Request): Promise<Response> }
-interface KV { get(k: string, o: { type: 'json' | 'stream'; cacheTtl: number }): Promise<unknown> }
+interface KV { get(k: string, o: { type: 'json' | 'stream' | 'text'; cacheTtl: number }): Promise<unknown>; put(k: string, v: string, o: { expirationTtl: number }): Promise<void> }
 /** ไฟล์หน้าเว็บมาจาก ASSETS (npm run deploy) หรือ FILES ที่เป็น KV (npm run deploy:kv) */
-interface Env { ROOM: { idFromName(n: string): unknown; get(id: unknown): Stub }; ASSETS?: Stub; FILES?: KV; FILES_VER?: string }
+interface Env { ROOM: { idFromName(n: string): unknown; get(id: unknown): Stub }; ASSETS?: Stub; FILES?: KV; FILES_VER?: string; /** กุญแจเซิร์ฟเวอร์ช่วยต่อสายเสียงคุย (npm run voice) */ TURN_KEY_ID?: string; TURN_KEY_API_TOKEN?: string }
 declare const WebSocketPair: new () => { 0: WS; 1: WS };
 
 /** ตัดเซฟเป็นท่อน เพราะที่เก็บรับค่าละไม่เกิน 2 MB */
 const PART = 400_000, SAVE_MS = 30_000, QUIET_MS = 45_000, MAX_CONN = 14;
+/** กันคนอื่นแอบใช้โควตาส่งต่อเสียง: ทั้งเกมขอรหัสชุดใหม่ได้วันละจำนวนนี้ (หนึ่งห้องใช้ราวสองชั่วโมงต่อชุด) */
+const TURN_DAY = 120;
+const mayTurn = (kv?: KV) => async (): Promise<boolean> => { if (!kv) return true; const k = 'turn-' + new Date().toISOString().slice(0, 10), n = Number(await kv.get(k, { type: 'text', cacheTtl: 60 }) ?? 0); if (n >= TURN_DAY) return false; await kv.put(k, String(n + 1), { expirationTtl: 172800 }).catch(() => undefined); return true; };
 
 export class Room {
   private g: Game | null = null; private t: ReturnType<typeof setInterval> | null = null; private last = 0; private acc = 0; private saved = 0; private open = new Map<WS, { c: Conn; at: number }>();
-  constructor(private ctx: Ctx, _env: Env) { void _env; }
+  private ice: () => Promise<Ice[]>;
+  constructor(private ctx: Ctx, env: Env) { this.ice = relay(env.TURN_KEY_ID, env.TURN_KEY_API_TOKEN, mayTurn(env.FILES)); }
 
   async fetch(q: Request): Promise<Response> {
     if (q.headers.get('upgrade') !== 'websocket') return new Response('ต้องเชื่อมต่อแบบ WebSocket', { status: 426 });
@@ -31,7 +36,7 @@ export class Room {
   }
   private async load(code: string): Promise<Game> {
     if (this.g) return this.g; const n = await this.ctx.storage.get<number>('n') ?? 0; let s = ''; for (let i = 0; i < n; i++) s += await this.ctx.storage.get<string>('s' + i) ?? '';
-    try { this.g = new Game(code, hashStr(code + Date.now()), s || undefined); } catch (e) { console.error('เซฟเสีย เริ่มเมืองใหม่', e); this.g = new Game(code, hashStr(code + Date.now())); } this.saved = Date.now(); return this.g;
+    try { this.g = new Game(code, hashStr(code + Date.now()), s || undefined); } catch (e) { console.error('เซฟเสีย เริ่มเมืองใหม่', e); this.g = new Game(code, hashStr(code + Date.now())); } this.g.ice = this.ice; this.saved = Date.now(); return this.g;
   }
   private join(g: Game, ws: WS): void {
     const me = { at: Date.now(), c: { send: d => { try { ws.send(d); } catch { this.leave(ws); } }, close: why => { try { if (why) ws.send(JSON.stringify([{ k: 'err', m: why }])); ws.close(1000); } catch { /* หลุดไปแล้ว */ } this.leave(ws); } } as Conn }; this.open.set(ws, me); g.connect(me.c);

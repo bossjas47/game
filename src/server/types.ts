@@ -15,6 +15,7 @@ export interface Pl {
   out: S2C[]; dInv: boolean; /** ระยะที่เดินในรอบนี้ */ mv: number; run: boolean; prot: number; light: boolean; downBy: string; msgs: number; meKey: string; talk: number; watch?: number; saved: boolean; dPub: boolean; /** นับเวลาเสียงฝีเท้า */ ghostT: number; /** จุดที่ยืนก่อนขึ้นเตียง */ back: [number, number] | null;
   /** ความเร็วเดินเฉลี่ย */ spd: number; /** อาการที่บอกผู้เล่นไปแล้ว */ note: Record<string, number>; stink: number; pukeT: number; coughT: number;
   /** ซ่อนข้างพุ่มไม้ / อยู่ในห้องที่เปิดไฟ */ hide: boolean; lit: boolean; /** ศพที่กำลังลาก */ drag: number; gunS: Steady;
+  /** เสียงคุย: สถานะ (VO) เลขหน้าเว็บ ความดังล่าสุด 0–3 ถึงเวลา รอบส่งเสียงให้ซอมบี้ได้ยิน วิทยุเปิดอยู่ และขอเซิร์ฟเวอร์ต่อสายได้อีกเมื่อ */ vo: number; vs: number; vox: number; voxT: number; voxN: number; rd: boolean; iceT: number;
 }
 export interface Zed {
   id: number; kind: number; x: number; z: number; a: number; hp: number; st: number; t: number; sp: number; tgt: number; gx: number; gz: number; mem: number; cd: number; hit: boolean; blood: number; fire: number;

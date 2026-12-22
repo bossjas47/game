@@ -6,7 +6,7 @@ import { capOf, fresh, moveSpeed, put, totalW } from '../shared/inv';
 import { LOOT, T, def, type Item } from '../shared/items';
 import { newSteady, stepSteady } from '../shared/aim';
 import { BODY0, needOf, stamCap } from '../shared/body';
-import { DEFAULTS, PF, VF, decodeUp, encodeSnap, type C2S, type FireS, type GItem, type Options, type PubP, type S2C, type SnapA, type SnapP, type SnapV, type SnapZ, type VehS } from '../shared/net';
+import { DEFAULTS, PF, VF, VO, decodeUp, encodeSnap, type C2S, type Ice, type FireS, type GItem, type Options, type PubP, type S2C, type SnapA, type SnapP, type SnapV, type SnapZ, type VehS } from '../shared/net';
 import { CROPS, PROFS, SKILLS, SKILL_KEYS, levelOf, type Skill } from '../shared/recipes';
 import { Rng, hash, hash01 } from '../shared/rng';
 import { EDGE_HP, EDGE_N, canPlank, jarOf, powered, type ObjState, type State } from '../shared/state';
@@ -33,6 +33,7 @@ export class Game {
   time = 0; tickN = 0; rate = 0;
   pls = new Map<number, Pl>(); conns = new Set<Conn>(); who = new Map<Conn, Pl>();
   vehs = new Map<number, Veh>(); corpses = new Map<number, Corpse>(); items = new Map<number, GItem>(); fires = new Map<number, FireS>(); conts = new Map<string, Item[]>();
+  /** ที่อยู่เซิร์ฟเวอร์ช่วยต่อสายเสียงคุย โฮสต์เป็นคนใส่ให้ */ ice?: () => Promise<Ice[]>;
   /** ความเปลี่ยนแปลงจากแผนที่ต้นฉบับ */
   edges = new Map<number, [number, number]>(); added = new Map<number, Obj>(); gone = new Set<number>(); edgeHp = new Map<number, number>(); lit = new Set<number>();
   questAt = new Map<number, string>(); live: Pl[] = []; private tg: Pl[] = []; private later: { t: number; f: () => void }[] = [];
@@ -82,11 +83,11 @@ export class Game {
   noise(x: number, z: number, r: number, hold = 0): void { this.zeds.noise(x, z, r, hold); if (r >= 16) this.beasts.noise(x, z, r); }
 
   // ───────── ผู้เล่น ─────────
-  pub(p: Pl): PubP { const it = (u: number): number => p.inv.find(i => i.u === u)?.t ?? 0; return { id: p.id, name: p.name, prof: p.prof, look: p.look, head: it(p.eq.head), body: it(p.eq.body), bag: it(p.eq.bag), on: !!p.conn, dead: p.dead, kills: p.kills }; }
+  pub(p: Pl): PubP { const it = (u: number): number => p.inv.find(i => i.u === u)?.t ?? 0; return { id: p.id, name: p.name, prof: p.prof, look: p.look, head: it(p.eq.head), body: it(p.eq.body), bag: it(p.eq.bag), on: !!p.conn, dead: p.dead, kills: p.kills, vo: (p.vo & (VO.hear | VO.mic)) | (p.rd ? VO.radio | (p.vo & VO.tx) : 0), vs: p.vs }; }
   private room(again = false): S2C { return { k: 'room', code: this.code, day: this.day, opt: this.opt, ps: [...this.pls.values()].map(p => this.pub(p)), max: MAX_PLAYERS, fresh: this.pls.size === 0 && this.time < 1, seed: this.seed, hour: +this.s.hour.toFixed(2), ...(again ? { again } : {}) }; }
   connect(c: Conn): void { this.conns.add(c); c.send(JSON.stringify([this.room()])); }
   disconnect(c: Conn): void {
-    this.conns.delete(c); const p = this.who.get(c); this.who.delete(c); if (!p || p.conn !== c) return; this.wake(p); letGo(this, p); p.conn = null; p.job = null; p.cont = ''; if (p.veh) this.exitVeh(p); this.refresh(); this.all({ k: 'p', p: this.pub(p) }); this.say(`${p.name} ออกจากเกม`, 'dim'); this.dirty = true;
+    this.conns.delete(c); const p = this.who.get(c); this.who.delete(c); if (!p || p.conn !== c) return; this.wake(p); letGo(this, p); p.conn = null; p.job = null; p.cont = ''; p.vo = p.vox = 0; if (p.veh) this.exitVeh(p); this.refresh(); this.all({ k: 'p', p: this.pub(p) }); this.say(`${p.name} ออกจากเกม`, 'dim'); this.dirty = true;
   }
   private join(c: Conn, m: C2S): void {
     if (this.who.has(c)) return; const err = (t: string): void => c.send(JSON.stringify([{ k: 'err', m: t }])); const tok = text(m.token, 40); let p = tok ? [...this.pls.values()].find(q => q.token === tok) : undefined;
@@ -98,7 +99,7 @@ export class Game {
       if (this.pls.size === 0 && this.time < 1 && m.opts) { const o = m.opts as Record<string, unknown>, opt: Options = { diff: Math.floor(num(o.diff, 0, 2, 1)), infect: o.infect !== false, dayMin: num(o.dayMin, 10, 120, 30), loot: num(o.loot, .4, 2, 1) }; this.reset(this.seed, opt); }
       let id = 1; while (this.pls.has(id)) id++; p = this.make(id, name, prof, look); this.pls.set(id, p); this.place(p, true);
     }
-    p.conn = c; this.who.set(c, p); p.out = []; p.meKey = ''; p.prot = this.time + 5; p.dInv = true; p.budget = 6; this.refresh(); this.hello(p); for (const q of this.pls.values()) if (q !== p && q.conn) q.out.push({ k: 'p', p: this.pub(p) }); for (const q of this.pls.values()) if (q !== p) this.tell(q, `${p.name} (${PROFS[p.prof].n}) เข้ามาในเมือง`, 'good'); this.dirty = true;
+    p.conn = c; this.who.set(c, p); p.out = []; p.vo = p.vox = p.iceT = 0; p.rd = !!this.radio(p); p.meKey = ''; p.prot = this.time + 5; p.dInv = true; p.budget = 6; this.refresh(); this.hello(p); for (const q of this.pls.values()) if (q !== p && q.conn) q.out.push({ k: 'p', p: this.pub(p) }); for (const q of this.pls.values()) if (q !== p) this.tell(q, `${p.name} (${PROFS[p.prof].n}) เข้ามาในเมือง`, 'good'); this.dirty = true;
   }
   private token(): string { let s = ''; for (let i = 0; i < 24; i++) s += 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(R() * 32)]; return s; }
   private make(id: number, name: string, prof: number, look: Pl['look']): Pl {
@@ -128,7 +129,7 @@ export class Game {
   respawn(p: Pl, m: C2S): void {
     if (!p.dead || this.s.q.done) return; const L = (m.look ?? p.look) as unknown as Record<string, unknown>, prof = Math.floor(num(m.prof, 0, PROFS.length - 1, p.prof)), look = { skin: Math.floor(num(L.skin, 0, 7)), hair: Math.floor(num(L.hair, 0, 9)), style: Math.floor(num(L.style, 0, 7)) }, name = text(m.name, 16) || p.name;
     const n = this.make(p.id, name, prof, look), xp = Object.fromEntries(SKILL_KEYS.map(k => [k, Math.max(n.xp[k], Math.floor(p.xp[k] * .5))])) as Record<Skill, number>;
-    Object.assign(p, { ...n, token: p.token, conn: p.conn, out: p.out, home: p.home, kills: p.kills, xp, prot: this.time + 8 }); this.place(p); this.to(p, { k: 'tp', x: p.x, z: p.z, a: 0 }); this.refresh(); this.all({ k: 'p', p: this.pub(p) }); this.say(`${p.name} เข้ามาสมทบ`, 'good');
+    Object.assign(p, { ...n, token: p.token, conn: p.conn, vo: p.vo, vs: p.vs, iceT: p.iceT, out: p.out, home: p.home, kills: p.kills, xp, prot: this.time + 8 }); this.place(p); this.to(p, { k: 'tp', x: p.x, z: p.z, a: 0 }); this.refresh(); this.all({ k: 'p', p: this.pub(p) }); this.say(`${p.name} เข้ามาสมทบ`, 'good');
   }
   private refresh(): void { this.live = [...this.pls.values()].filter(p => p.conn && !p.dead); this.tg = this.live.filter(p => p.down <= 0 && this.time > p.prot && !p.saved); }
   xp(p: Pl, k: Skill, n: number): void { const a = levelOf(p.xp[k]); p.xp[k] += n; const b = levelOf(p.xp[k]); if (b > a) { this.tell(p, `${SKILLS[k]} เลื่อนเป็นระดับ ${b}`, 'good'); this.fx('level', p.x, p.z, { p: p.id }); p.dInv = true; } }
@@ -211,6 +212,9 @@ export class Game {
   lightOf(p: Pl): { r: number; cone: boolean } | null { if (!p.light) return null; const i = this.lamp(p); return i ? def(i.t).light! : null; }
   lamp(p: Pl): Item | undefined { const m = p.inv.find(i => i.u === p.eq.main && def(i.t).light && (i.c ?? 0) > 0); return m ?? p.inv.find(i => def(i.t).id === 'flashlight' && (i.c ?? 0) > 0); }
 
+  /** วิทยุสื่อสารที่เปิดเครื่องอยู่และยังมีถ่าน */
+  radio(p: Pl): Item | undefined { return p.inv.find(i => i.t === WALKIE && !!i.on && (i.c ?? 0) > 0); }
+
   // ───────── รับข้อความ ─────────
   message(c: Conn, data: string | Uint8Array): void {
     const p = this.who.get(c); if (p && ++p.msgs > 90) return;
@@ -221,6 +225,10 @@ export class Game {
     switch (m.k) {
       case 'chat': { if (this.time < p.talk) return; const t = text(m.m, 140); if (!t) return; p.talk = this.time + .5; this.all({ k: 'chat', id: p.id, n: p.name, m: t }); if (!p.dead) this.zeds.noise(p.x, p.z, 4); return; }
       case 'ping': this.all({ k: 'ping', id: p.id, x: num(m.x, 0, MAP), z: num(m.z, 0, MAP), t: Math.floor(num(m.t, 0, 9)) }); return;
+      case 'mic': { const v = Math.floor(num(m.v, 0, 7)), s = Math.floor(num(m.s, 0, 65535)); if (v !== p.vo || s !== p.vs) { p.vo = v; p.vs = s; p.dPub = true; } return; }
+      case 'vox': if (!p.dead && p.vo & VO.mic) { p.vox = Math.floor(num(m.l, 1, 3)); p.voxT = this.time + 1.1; } return;
+      case 'rtc': { const q = this.pls.get(num(m.to, 0, 9)); if (q?.conn && q !== p && m.d && typeof m.d === 'object') this.to(q, { k: 'rtc', from: p.id, d: m.d }); return; }
+      case 'ice': { if (this.time < p.iceT) return; p.iceT = this.time + 5; const put = (s: Ice[]): void => { if (p.conn === c) c.send(JSON.stringify([{ k: 'ice', s }])); }; if (this.ice) this.ice().then(put, () => put(STUN)); else put(STUN); return; }
       case 'respawn': this.respawn(p, m); return; case 'watch': p.watch = Math.floor(num(m.id, 0, 9)); return;
       case 'again': if (this.s.q.done) this.again(); return;
       case 'atk': case 'shoot': case 'shove': case 'reload': case 'throw': fight(this, p, m); return;
@@ -256,6 +264,9 @@ export class Game {
     const load = totalW(p.inv, p.eq) / this.cap(p), fit = this.lv(p, 'fit'); if (p.run && v > .5) { s.st = Math.max(0, s.st - 7 * dt * (load > 1 ? 1.5 : 1) * (1 - fit * .06)); if (R() < dt * .5) this.xp(p, 'fit', 1); if (s.st <= 0) p.run = false; } else s.st = Math.min(Math.max(s.st - 6 * dt, stamCap(s)), s.st + (v > .3 ? 5 : 9) * dt * (1 + fit * .05) * (s.hu < 15 || s.th < 15 ? .5 : 1) * (s.bt >= 38 ? .6 : 1) * (s.co >= 35 ? .75 : 1) * (s.po > 30 ? .7 : 1) * (s.bl < 75 ? .75 : 1) * (p.buff.energy > this.s.hour ? 1.6 : 1)); if (p.drag && v > .4) s.st = Math.max(0, s.st - 6 * dt);
     // เสียงฝีเท้า
     p.ghostT -= dt; if (v > .3 && p.ghostT <= 0) { p.ghostT = .7; const sn = (p.fl & PF.sneak) > 0; this.zeds.noise(p.x, p.z, (sn ? 1 : p.run ? 9 : 3.6) * (STEP[this.w.floor[idx(Math.floor(p.x), Math.floor(p.z))]] ?? 1) * (load > 1 ? 1.2 : 1) * (p.drag ? 1.3 : 1)); if (sn && this.zeds.list.some(z => (z.x - p.x) ** 2 + (z.z - p.z) ** 2 < 120 && z.tgt !== p.id)) this.xp(p, 'sneak', 1); } p.mv = 0;
+    // เสียงพูดของคนจริงผ่านไมค์: ซอมบี้ได้ยินตามความดัง ย่องอยู่ถือว่ากระซิบ ส่วนวิทยุของคนที่ฟังอยู่ก็มีเสียงลอดออกมา
+    if (p.vox && this.time < p.voxT) { p.voxN -= dt; if (p.voxN <= 0) { p.voxN = .8; this.noise(p.x, p.z, VOICE_R[p.vox] * ((p.fl & PF.sneak) > 0 ? .5 : 1)); if (p.rd && p.vo & VO.tx) for (const q of this.live) if (q !== p && q.rd) this.zeds.noise(q.x, q.z, 5); } } else p.vox = 0;
+    if (p.rd && this.tickN % 40 === 0) { const w = this.radio(p); if (w) { w.c = Math.max(0, (w.c ?? 0) - .04 - (p.vox && p.vo & VO.tx ? .14 : 0)); if (!w.c) { this.tell(p, 'ถ่านวิทยุหมดแล้ว', 'warn'); p.dInv = true; } else if (Math.floor(w.c) % 5 === 0) p.dInv = true; } }
     if (p.sleep) { s.re = Math.min(100, s.re + 12.5 * p.bed * this.rate * dt); if (s.re >= 100 && (this.hod > 5.5 && this.hod < 18)) { this.wake(p); this.tell(p, 'ตื่นนอนแล้ว สดชื่นขึ้นมาก', 'good'); } }
     if (p.light) { const l = this.lamp(p); if (!l) { p.light = false; this.tell(p, 'ไฟดับแล้ว', 'warn'); p.meKey = ''; } else if (this.tickN % 40 === 0) { const d = def(l.t); l.c = Math.max(0, (l.c ?? 0) - (d.id === 'torch' ? .55 : .16)); if (Math.floor(l.c) % 5 === 0) p.dInv = true; if (l.c <= 0 && d.id === 'torch') { p.inv.splice(p.inv.indexOf(l), 1); if (p.eq.main === l.u) p.eq.main = 0; p.dInv = p.dPub = true; } } }
   }
@@ -309,7 +320,7 @@ export class Game {
 
   // ───────── ส่งสถานะ ─────────
   private snaps(): void {
-    const ps: SnapP[] = []; for (const p of this.live) { let fl = p.fl; if (p.light) fl |= PF.light; if (p.down > 0) fl |= PF.down; if (p.sleep) fl |= PF.sleep; if (this.time < p.talk + 3 && p.talk > 0) fl |= PF.chat; ps.push({ id: p.id, x: p.x, z: p.z, a: p.a, fl, held: p.inv.find(i => i.u === p.eq.main)?.t ?? 0, act: p.anim | (p.animN << 6), hp: clamp(p.s.hp, 0, 255), veh: p.veh, seat: p.seat, ail: (p.s.w.some(w => ['bandage', 'stitch', 'splint'].includes(needOf(w))) ? 1 : 0) | (p.drag ? 2 : 0) | (p.s.bt < 35.9 || p.s.co >= 35 || p.s.po > 45 || p.s.bl < 65 ? 4 : 0) | (p.s.w.some(w => w.p >= 5 && w.k > 1 && w.h < .7) ? 8 : 0) }); }
+    const ps: SnapP[] = []; for (const p of this.live) { let fl = p.fl; if (p.light) fl |= PF.light; if (p.down > 0) fl |= PF.down; if (p.sleep) fl |= PF.sleep; if ((this.time < p.talk + 3 && p.talk > 0) || (p.vox && this.time < p.voxT)) fl |= PF.chat; ps.push({ id: p.id, x: p.x, z: p.z, a: p.a, fl, held: p.inv.find(i => i.u === p.eq.main)?.t ?? 0, act: p.anim | (p.animN << 6), hp: clamp(p.s.hp, 0, 255), veh: p.veh, seat: p.seat, ail: (p.s.w.some(w => ['bandage', 'stitch', 'splint'].includes(needOf(w))) ? 1 : 0) | (p.drag ? 2 : 0) | (p.s.bt < 35.9 || p.s.co >= 35 || p.s.po > 45 || p.s.bl < 65 ? 4 : 0) | (p.s.w.some(w => w.p >= 5 && w.k > 1 && w.h < .7) ? 8 : 0) }); }
     for (const p of this.pls.values()) {
       if (!p.conn) continue; const eye = p.dead ? this.live.find(q => q.id === p.watch) ?? this.live[0] ?? p : p, X = eye.x, Z = eye.z, R2 = VIEW_R * VIEW_R, vs: SnapV[] = [], as: SnapA[] = []; let zs: SnapZ[] = []; for (const v of this.vehs.values()) if (v.seats[0] || Math.abs(v.v) > .05 || (v.x - X) ** 2 + (v.z - Z) ** 2 < 900) if ((v.x - X) ** 2 + (v.z - Z) ** 2 < 14400) vs.push(v);
       const far: [number, Zed][] = []; for (const z of this.zeds.list) { const d = (z.x - X) ** 2 + (z.z - Z) ** 2; if (d < R2) far.push([d, z]); } if (far.length > 110) { far.sort((a, b) => a[0] - b[0]); far.length = 110; } zs = far.map(([, z]) => ({ id: z.id, x: z.x, z: z.z, a: z.a, st: z.st, kind: z.kind, blood: z.blood, fire: z.fire > 0 }));
@@ -318,7 +329,7 @@ export class Game {
   }
   private flush(): void {
     for (const p of this.pls.values()) {
-      if (p.dPub) { p.dPub = false; this.all({ k: 'p', p: this.pub(p) }); } if (!p.conn) continue; if (p.dInv) { p.dInv = false; this.fixEq(p); p.out.push({ k: 'inv', inv: p.inv, eq: p.eq, xp: p.xp }); }
+      if (p.dPub) { p.dPub = false; this.all({ k: 'p', p: this.pub(p) }); } if (!p.conn) continue; if (p.dInv) { p.dInv = false; this.fixEq(p); const rd = !!this.radio(p); if (rd !== p.rd) { p.rd = rd; this.all({ k: 'p', p: this.pub(p) }); } p.out.push({ k: 'inv', inv: p.inv, eq: p.eq, xp: p.xp }); }
       if (this.tickN % 5 === p.id % 5 || !p.meKey) { const s = p.s, r = Math.round, b = Object.keys(p.buff).filter(k => p.buff[k] > this.s.hour), m = { hp: r(s.hp), hu: r(s.hu), th: r(s.th), re: r(s.re), st: r(s.st), pa: r(s.pa), pn: r(s.pn), si: r(s.si), w: s.w.map(w => ({ ...w, h: +w.h.toFixed(2), i: +w.i.toFixed(1), ...(w.d === undefined ? {} : { d: +w.d.toFixed(1) }) })), bl: r(s.bl), wt: r(s.wt), bt: +s.bt.toFixed(1), co: r(s.co), po: r(s.po), ...(s.dg ? { dg: true } : {}), ...(b.length ? { buff: b } : {}), ...(p.down > 0 ? { dn: r(p.down) } : {}), ...(p.sleep ? { sl: true } : {}), ...(p.light ? { lt: true } : {}) }, k = JSON.stringify(m); if (k !== p.meKey) { p.meKey = k; p.out.push({ k: 'me', s: m }); } }
       if (p.out.length) { p.conn.send(JSON.stringify(p.out)); p.out = []; }
     }
@@ -331,7 +342,7 @@ export class Game {
     const s = this.s; return JSON.stringify({
       ver: 1, seed: this.seed, opt: this.opt, time: this.time, hour: s.hour, rain: s.rain, rainTo: this.rainTo, power: s.power, water: s.water, q: s.q, os: [...s.os], plan: this.plan, nid: this.nid, uid: this.uid, hourN: this.hourN,
       edges: [...this.edges], added: [...this.added.values()], gone: [...this.gone], edgeHp: [...this.edgeHp], lit: [...this.lit], questAt: [...this.questAt], conts: [...this.conts], items: [...this.items.values()], corpses: [...this.corpses.values()], vehs: [...this.vehs.values()].map(v => ({ ...v, seats: v.seats.map(() => 0), fl: v.fl & VF.lights, v: 0 })),
-      zeds: this.zeds.list.map(z => [z.kind, +z.x.toFixed(1), +z.z.toFixed(1), Math.round(z.hp), z.id, z.who ?? 0, z.loot ?? 0]), beasts: this.beasts.list, pls: [...this.pls.values()].map(p => ({ ...p, conn: null, out: [], job: null, cont: '', veh: 0, sleep: false, meKey: '', drag: 0 })),
+      zeds: this.zeds.list.map(z => [z.kind, +z.x.toFixed(1), +z.z.toFixed(1), Math.round(z.hp), z.id, z.who ?? 0, z.loot ?? 0]), beasts: this.beasts.list, pls: [...this.pls.values()].map(p => ({ ...p, conn: null, out: [], job: null, cont: '', veh: 0, sleep: false, meKey: '', drag: 0, vo: 0, vox: 0 })),
     });
   }
   private load(str: string): boolean {
@@ -343,9 +354,11 @@ export class Game {
     } catch (e) { console.error('โหลดเซฟไม่ได้', e); for (const m of [this.pls, this.vehs, this.corpses, this.items, this.conts, this.edges, this.added, this.edgeHp, this.questAt]) m.clear(); this.gone.clear(); this.lit.clear(); return false; }
   }
 }
-const TOWEL = T('pakaoma'), SPIKES = OT('spikes'), CANS = OT('canline');
+/** ระยะที่ซอมบี้ได้ยินเสียงพูด: กระซิบ พูดปกติ ตะโกน */
+const VOICE_R = [0, 2.5, 6, 16], STUN: Ice[] = [{ urls: 'stun:stun.cloudflare.com:3478' }];
+const WALKIE = T('walkie'), TOWEL = T('pakaoma'), SPIKES = OT('spikes'), CANS = OT('canline');
 /** เสียงฝีเท้าตามพื้น: หญ้าเบา กรวดกับน้ำดัง */
 const STEP: Record<number, number> = { [FL.grass]: .8, [FL.dirt]: .85, [FL.wood]: 1.15, [FL.gravel]: 1.4, [FL.paddy]: 1.5, [FL.tile]: 1.05 };
-const body0 = (): Pick<Pl, 'spd' | 'note' | 'stink' | 'pukeT' | 'coughT' | 'hide' | 'lit' | 'drag' | 'gunS'> => ({ spd: 0, note: {}, stink: 0, pukeT: 20, coughT: 15, hide: false, lit: false, drag: 0, gunS: newSteady() });
+const body0 = (): Pick<Pl, 'spd' | 'note' | 'stink' | 'pukeT' | 'coughT' | 'hide' | 'lit' | 'drag' | 'gunS' | 'vo' | 'vs' | 'vox' | 'voxT' | 'voxN' | 'rd' | 'iceT'> => ({ vo: 0, vs: 0, vox: 0, voxT: 0, voxN: 0, rd: false, iceT: 0, spd: 0, note: {}, stink: 0, pukeT: 20, coughT: 15, hide: false, lit: false, drag: 0, gunS: newSteady() });
 export const vehS = (v: Veh): VehS => ({ id: v.id, k: v.k, c: v.c, x: +v.x.toFixed(2), z: +v.z.toFixed(2), a: v.a, hp: Math.round(v.hp), fuel: +v.fuel.toFixed(2), key: v.key, seats: v.seats, fl: v.fl, bat: Math.round(v.bat), ...(v.flat ? { flat: true } : {}) });
 export { angDiff, angTo, hash01, SPEED };

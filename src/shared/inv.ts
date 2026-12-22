@@ -23,7 +23,7 @@ export function take(inv: Item[], id: string, n: number): boolean {
   return true;
 }
 /** ภาชนะที่ใช้หมดแล้วยังอยู่ */
-export const KEEP = new Set(['water', 'gascan', 'lighter', 'flashlight', 'pakaoma']);
+export const KEEP = new Set(['water', 'gascan', 'lighter', 'flashlight', 'pakaoma', 'walkie']);
 export const needsMet = (inv: readonly Item[], need: readonly [string, number][]): boolean => need.every(n => count(inv, n[0]) >= n[1]);
 /** ใส่ของ ซ้อนกับกองเดิมถ้าได้ */
 export function put(inv: Item[], it: Item): void {

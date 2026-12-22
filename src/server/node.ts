@@ -10,6 +10,7 @@ import { TICK_MS } from '../shared/const';
 import { roomCode } from '../shared/net';
 import { hashStr } from '../shared/rng';
 import { Game } from './game';
+import { relay } from './turn';
 import type { Conn } from './types';
 
 const here = dirname(fileURLToPath(import.meta.url)), PUB = join(here, 'public'), SAVES = process.env.SAVES ?? join(here, '..', 'saves'), PORT = Number(process.env.PORT ?? 3000), MAX_ROOMS = 6;
@@ -21,7 +22,7 @@ const rooms = new Map<string, Room>(); const file = (c: string): string => join(
 function save(c: string, r: Room): void { if (!r.g.dirty) return; try { mkdirSync(SAVES, { recursive: true }); writeFileSync(file(c) + '.tmp', r.g.save()); renameSync(file(c) + '.tmp', file(c)); r.g.dirty = false; r.saved = Date.now(); } catch (e) { console.error('บันทึกไม่ได้:', (e as Error).message); } }
 function room(c: string): Room | null {
   let r = rooms.get(c); if (r) return r; if (rooms.size >= MAX_ROOMS) { for (const [k, q] of rooms) if (!q.g.busy) { save(k, q); rooms.delete(k); break; } if (rooms.size >= MAX_ROOMS) return null; }
-  const s = existsSync(file(c)) ? readFileSync(file(c), 'utf8') : undefined; r = { g: new Game(c, Number(process.env.SEED) || (hashStr(c + Date.now()) ^ process.pid), s), idle: 0, saved: Date.now() }; rooms.set(c, r); console.log(`ห้อง ${c} ${s ? 'โหลดจากไฟล์เดิม' : 'เมืองใหม่'}`); return r;
+  const s = existsSync(file(c)) ? readFileSync(file(c), 'utf8') : undefined; r = { g: new Game(c, Number(process.env.SEED) || (hashStr(c + Date.now()) ^ process.pid), s), idle: 0, saved: Date.now() }; r.g.ice = relay(process.env.TURN_KEY_ID, process.env.TURN_KEY_API_TOKEN); rooms.set(c, r); console.log(`ห้อง ${c} ${s ? 'โหลดจากไฟล์เดิม' : 'เมืองใหม่'}`); return r;
 }
 let last = performance.now(), acc = 0;
 setInterval(() => {

@@ -35,6 +35,7 @@ export const RECIPES: Recipe[] = [
   { id: 'washrag', out: 'rag', n: 4, time: 5, need: [['dirtyrag', 4]], tools: ['boil'], heat: true, water: 1, tab: 'craft', note: 'ต้มผ้าเปื้อนเลือดให้สะอาด' },
   { id: 'mask', out: 'mask', n: 1, time: 3, need: [['rag', 2]], tab: 'craft', note: 'เย็บจากเศษผ้า กันกลิ่นศพ' },
   { id: 'raincoat', out: 'raincoat', n: 1, time: 6, need: [['plasticbag', 4], ['tape', 1]], tab: 'craft', note: 'ถุงหูหิ้วแปะเทปก็กันฝนได้' },
+  { id: 'walkie', out: 'walkie', n: 1, time: 9, need: [['elec', 4], ['wire', 1], ['battery', 1], ['tape', 1]], tools: ['screw'], tab: 'craft', skill: 'mech', xp: 14, note: 'ประกอบจากอะไหล่เก่า คุยข้ามเมืองได้' },
   { id: 'vest', out: 'vest', n: 1, time: 10, need: [['jacket', 1], ['scrap', 4], ['tape', 2]], tab: 'craft', skill: 'build', xp: 15 },
 
   { id: 'boil', out: 'water', n: 1, time: 5, need: [], tools: ['boil'], heat: true, water: 1, tab: 'cook', note: 'ทำน้ำคลองทุกขวดให้ดื่มได้' },
@@ -88,9 +89,9 @@ export interface Prof {
 }
 /** 8 อาชีพ ทีม 7 คนเลือกได้ไม่ซ้ำกัน */
 export const PROFS: Prof[] = [
-  { id: 'rescue', n: 'กู้ภัย', d: 'แบกของได้มากกว่าคนอื่น ชุบเพื่อนไวขึ้นเท่าตัว', skills: { fit: 2, aid: 1 }, items: [['crowbar', 1], ['flashlight', 1], ['bandage', 2], ['splint', 1], ['water', 1]], shirt: 0xe8641e, pants: 0x2a3038, acc: 0xd8f03a, hat: 'helmet' },
+  { id: 'rescue', n: 'กู้ภัย', d: 'แบกของได้มากกว่าคนอื่น ชุบเพื่อนไวขึ้นเท่าตัว', skills: { fit: 2, aid: 1 }, items: [['crowbar', 1], ['flashlight', 1], ['walkie', 1], ['bandage', 2], ['splint', 1], ['water', 1]], shirt: 0xe8641e, pants: 0x2a3038, acc: 0xd8f03a, hat: 'helmet' },
   { id: 'nurse', n: 'พยาบาล', d: 'ทำแผลไว รักษาได้ผลดีกว่า และลดโอกาสติดเชื้อให้เพื่อน', skills: { aid: 4 }, items: [['firstaid', 1], ['bandage', 4], ['betadine', 1], ['suture', 1], ['para', 1], ['water', 1]], shirt: 0xf2f4f5, pants: 0xe6eaec, acc: 0x3aa0a8 },
-  { id: 'police', n: 'ตำรวจ', d: 'ยิงแม่น บรรจุกระสุนไว เริ่มพร้อมปืนพก', skills: { guns: 4 }, items: [['pistol', 1], ['ammo9', 24], ['flashlight', 1], ['gunkit', 1], ['water', 1]], shirt: 0x9a7f52, pants: 0x8a7048, acc: 0x2a2320, hat: 'cap' },
+  { id: 'police', n: 'ตำรวจ', d: 'ยิงแม่น บรรจุกระสุนไว เริ่มพร้อมปืนพก', skills: { guns: 4 }, items: [['pistol', 1], ['ammo9', 24], ['flashlight', 1], ['walkie', 1], ['gunkit', 1], ['water', 1]], shirt: 0x9a7f52, pants: 0x8a7048, acc: 0x2a2320, hat: 'cap' },
   { id: 'carpenter', n: 'ช่างไม้', d: 'สร้างและตอกไม้เร็วขึ้น สิ่งก่อสร้างทนกว่าเดิม', skills: { build: 4 }, items: [['hammer', 1], ['saw', 1], ['nails', 40], ['plank', 4], ['water', 1]], shirt: 0x8f5a34, pants: 0x4d5a66, acc: 0xf0c23a, hat: 'helmet' },
   { id: 'mechanic', n: 'ช่างยนต์', d: 'ต่อสายตรงสตาร์ทรถได้ ซ่อมรถและเครื่องปั่นไฟไว', skills: { mech: 4 }, items: [['wrench', 1], ['screwdriver', 1], ['tape', 1], ['gascan', 1], ['water', 1]], shirt: 0x2f5a8f, pants: 0x2a4a74, acc: 0xc8322a, hat: 'cap' },
   { id: 'farmer', n: 'ชาวนา', d: 'ปลูกผักโตไวและได้ผลผลิตเพิ่ม เหนื่อยช้า', skills: { farm: 4, fit: 1 }, items: [['sickle', 1], ['hoe', 1], ['pakaoma', 1], ['s_morning', 8], ['s_chili', 6], ['s_corn', 6], ['water', 1]], shirt: 0x2b3a6b, pants: 0x25305a, acc: 0xb23a3a, hat: 'ngob' },
