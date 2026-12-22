@@ -9,7 +9,9 @@ import type { Conn } from './types';
 interface WS { accept(): void; send(d: string | Uint8Array): void; close(code?: number, why?: string): void; addEventListener(t: 'message', f: (e: { data: string | ArrayBuffer }) => void): void; addEventListener(t: 'close' | 'error', f: () => void): void }
 interface Ctx { storage: { get<T>(k: string): Promise<T | undefined>; put(o: Record<string, unknown>): Promise<void> }; blockConcurrencyWhile<T>(f: () => Promise<T>): Promise<T>; waitUntil(p: Promise<unknown>): void }
 interface Stub { fetch(q: Request): Promise<Response> }
-interface Env { ROOM: { idFromName(n: string): unknown; get(id: unknown): Stub }; ASSETS: Stub }
+interface KV { get(k: string, o: { type: 'json' | 'stream'; cacheTtl: number }): Promise<unknown> }
+/** ไฟล์หน้าเว็บมาจาก ASSETS (npm run deploy) หรือ FILES ที่เป็น KV (npm run deploy:kv) */
+interface Env { ROOM: { idFromName(n: string): unknown; get(id: unknown): Stub }; ASSETS?: Stub; FILES?: KV; FILES_VER?: string }
 declare const WebSocketPair: new () => { 0: WS; 1: WS };
 
 /** ตัดเซฟเป็นท่อน เพราะที่เก็บรับค่าละไม่เกิน 2 MB */
@@ -48,9 +50,22 @@ export class Room {
     const g = this.g; if (!g || !g.pls.size || !(g.dirty || all)) return; const s = g.save(), o: Record<string, unknown> = { n: Math.ceil(s.length / PART) }; for (let i = 0; i * PART < s.length; i++) o['s' + i] = s.slice(i * PART, (i + 1) * PART); g.dirty = false; try { await this.ctx.storage.put(o); } catch (e) { g.dirty = true; console.error('บันทึกไม่ได้:', e); }
   }
 }
+type Files = Record<string, [hash: string, type: string]>;
+let files: Files | undefined, filesVer = '';
+/** KV จำคำตอบว่า "ไม่มี" ไว้นานเท่า cacheTtl ด้วย ถ้าไม่เจอจึงถามซ้ำแบบจำสั้น ไฟล์ที่เพิ่งขึ้นจะไม่หายไปทั้งวัน */
+const read = async (kv: KV, k: string, type: 'json' | 'stream', cacheTtl: number): Promise<unknown> => await kv.get(k, { type, cacheTtl }) ?? await kv.get(k, { type, cacheTtl: 30 });
+/** ไฟล์จาก KV: รายชื่อไฟล์ของรุ่นนี้อยู่ใต้ FILES_VER ส่วนเนื้อไฟล์เก็บตามลายนิ้วมือ เปลี่ยนรุ่นจึงสลับทีเดียวครบทุกไฟล์ ชื่อที่ลงท้าย .br บีบ brotli มาแล้ว (Cloudflare แปลงให้เองถ้าเบราว์เซอร์ไม่รับ) */
+async function file(q: Request, path: string, kv: KV, ver: string): Promise<Response> {
+  if (q.method !== 'GET' && q.method !== 'HEAD') return new Response(null, { status: 405 });
+  if (filesVer !== ver) { const m = await read(kv, ver, 'json', 86400) as Files | null; if (!m) return new Response('เกมกำลังอัปเดต ลองใหม่อีกครั้ง', { status: 503, headers: { 'retry-after': '5' } }); files = m; filesVer = ver; }
+  const p = path === '/' ? '/index.html' : path, f = files && Object.hasOwn(files, p) ? files[p] : undefined; if (!f) return new Response('ไม่พบไฟล์นี้', { status: 404 });
+  const h = { 'content-type': f[1], etag: `"${f[0]}"`, 'cache-control': f[1] === 'font/woff2' ? 'public, max-age=2592000' : 'public, max-age=0, must-revalidate', 'x-content-type-options': 'nosniff' };
+  if (q.headers.get('if-none-match')?.includes(f[0])) return new Response(null, { status: 304, headers: h }); if (q.method === 'HEAD') return new Response(null, { headers: h });
+  const b = await read(kv, f[0], 'stream', 2592000) as ReadableStream | null; return b ? new Response(b, (f[0].endsWith('.br') ? { headers: { ...h, 'content-encoding': 'br' }, encodeBody: 'manual' } : { headers: h }) as ResponseInit) : new Response('โหลดไฟล์ไม่ได้ ลองใหม่อีกครั้ง', { status: 503, headers: { 'retry-after': '5' } });
+}
 export default {
   async fetch(q: Request, env: Env): Promise<Response> {
-    const u = new URL(q.url); if (u.pathname === '/healthz') return new Response('ok'); if (u.pathname !== '/ws') return env.ASSETS.fetch(q);
+    const u = new URL(q.url); if (u.pathname === '/healthz') return new Response('ok'); if (u.pathname !== '/ws') return env.FILES ? file(q, u.pathname, env.FILES, env.FILES_VER ?? '') : env.ASSETS!.fetch(q);
     return env.ROOM.get(env.ROOM.idFromName(roomCode(u.searchParams.get('room')))).fetch(q);
   },
 };

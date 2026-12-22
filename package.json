@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node build.mjs --test && node --test \"dist/test/*.test.mjs\"",
     "deploy": "node build.mjs && npx wrangler deploy",
+    "deploy:kv": "node build.mjs && node deploy.mjs",
     "demo": "node build.mjs --demo"
   },
   "dependencies": {
