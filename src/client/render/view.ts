@@ -60,7 +60,7 @@ export class View {
   }
   resize(): void {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, k = Math.max(this.q.min, Math.min(devicePixelRatio || 1, this.q.dpr) * this.adapt);
-    this.width = w; this.height = h; this.r.setPixelRatio(k); this.r.setSize(w, h, false); const W = Math.max(2, Math.floor(w * k)), H = Math.max(2, Math.floor(h * k)); this.post.setSize(W, H); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    this.width = w; this.height = h; this.r.setPixelRatio(k); this.r.setSize(w, h, false); const W = Math.max(2, Math.floor(w * k)), H = Math.max(2, Math.floor(h * k)); this.post.setSize(W, H); if (this.fx) this.fx.px = 2 * Math.tan(this.cam.fov * Math.PI / 360) / H; this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
   }
   /** สภาพแสงตามเวลาและอากาศ */
   private env(e: Env): void {

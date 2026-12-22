@@ -31,8 +31,8 @@ export class Panels {
   dirty(): void { this.stale = true; }
   frame(dt: number): void { if (!this.cur) return; this.t -= dt; if (this.t > 0 || this.pressed) return; if (!this.stale && this.t > -.45) return; this.t = .12; this.stale = false; this.render(); }
   private render(): void {
-    const t = this.cur; if (!t) return; if (t === 'map') { this.renderMap(); return; } if (t === 'team' && document.activeElement?.tagName === 'INPUT') { const l = this.body.querySelector('.hist'); if (l) put(l, this.hist()); return; } if (t === 'set' && this.body.querySelector('.sets') && !this.stale) return; const sc = [...this.body.querySelectorAll('.scroll')].map(e => e.scrollTop);
-    const h = t === 'bag' ? this.bag() : t === 'craft' || t === 'cook' ? this.recipes(t) : t === 'build' ? this.builds() : t === 'body' ? this.health() : t === 'team' ? this.team() : t === 'more' ? this.more() : this.settings(); if (put(this.body, h)) this.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = sc[i] ?? 0; });
+    const t = this.cur; if (!t) return; if (t === 'map') { this.renderMap(); return; } if (t === 'team' && document.activeElement?.tagName === 'INPUT') { const l = this.body.querySelector('.hist'); if (l) put(l, this.hist()); return; } if (t === 'set' && this.body.querySelector('.sets') && !this.stale) return; const sc = [...this.body.querySelectorAll('.scroll,.cols')].map(e => e.scrollTop);
+    const h = t === 'bag' ? this.bag() : t === 'craft' || t === 'cook' ? this.recipes(t) : t === 'build' ? this.builds() : t === 'body' ? this.health() : t === 'team' ? this.team() : t === 'more' ? this.more() : this.settings(); if (put(this.body, h)) this.body.querySelectorAll('.scroll,.cols').forEach((e, i) => { e.scrollTop = sc[i] ?? 0; });
   }
 
   // ───────── กระเป๋า ─────────
@@ -54,7 +54,7 @@ export class Panels {
   }
 
   // ───────── ประดิษฐ์ ทำอาหาร ก่อสร้าง ─────────
-  get heat(): boolean { const s = this.app.sim; let h = false; s.w.near(s.x, s.z, 3, o => { if (!h && s.w.objDist(o, s.x, s.z) < 1.75 && hot(s, o)) h = true; }); return h; }
+  get heat(): boolean { const s = this.app.sim; let h = false; s.w.near(s.x, s.z, 3, o => { if (!h && s.w.objDist(o, s.x, s.z) < 1.75 && hot(s, o) && s.w.reachObj(o, s.x, s.z)) h = true; }); return h; }
   private need(list: [string, number][], tools: string[] = [], x = ''): string { const inv = this.app.sim.inv; return `<span class="need">${list.map(([id, n]) => { const h = count(inv, id); return `<i class="${h >= n ? '' : 'no'}">${item(T(id))}${Math.min(h, 999)}/${n}</i>`; }).join('')}${tools.map(t => `<i class="tl${hasTool(inv, t) ? '' : ' no'}">${esc(TOOL_N[t])}</i>`).join('')}${x}</span>`; }
   private recipes(tab: 'craft' | 'cook'): string {
     const s = this.app.sim, heat = this.heat, why = (r: Recipe): string => craftWhy(r, { inv: s.inv, heat: heat }), L = RECIPES.filter(r => r.tab === tab).map(r => ({ r, w: why(r) })), near = (r: Recipe): number => r.need.filter(n => count(s.inv, n[0]) >= n[1]).length / Math.max(1, r.need.length); L.sort((a, b) => +!!a.w - +!!b.w || near(b.r) - near(a.r)); const shown = this.filter ? L.filter(q => !q.w) : L;

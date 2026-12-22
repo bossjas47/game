@@ -41,6 +41,9 @@ export function edgeOpaque(k: number, s: number): boolean {
 export const edgeClimb = (k: number, s: number): boolean =>
   k === E.lowfence || (k === E.window && (s & (ES.open | ES.broken)) !== 0 && planksOf(s) === 0);
 
+/** มือเอื้อมผ่านไม่ได้: กำแพง ประตูปิด กระจก รั้วสูง (ข้ามรั้วเตี้ยหรือหน้าต่างที่เปิดอยู่ได้) */
+export const edgeReach = (k: number, s: number): boolean => edgeSolid(k, s) && !edgeClimb(k, s) && k !== E.rail;
+
 const WT = 0.07; // ครึ่งความหนาผนังที่ใช้ชน
 
 export class World {
@@ -228,6 +231,18 @@ export class World {
       const a = this.at[idx(tx, tz)];
       if (a) for (const id of a) if (!seen.has(id)) { seen.add(id); fn(this.objs.get(id)!); }
     }
+  }
+  /** เอื้อมจากจุดหนึ่งถึงอีกจุดโดยไม่มีกำแพงกั้น */
+  reach(x0: number, z0: number, x1: number, z1: number): boolean { return this.ray(x0, z0, x1, z1, edgeReach) < 0; }
+  /** เอื้อมถึงวัตถุ: ดูจากจุดของวัตถุที่ใกล้ตัวที่สุด */
+  reachObj(o: Obj, x: number, z: number): boolean {
+    const [w, h] = footprint(OBJS[o.t], o.r);
+    return this.reach(x, z, Math.max(o.x + 0.08, Math.min(o.x + w - 0.08, x)), Math.max(o.z + 0.08, Math.min(o.z + h - 0.08, z)));
+  }
+  /** เอื้อมถึงขอบ (ประตู หน้าต่าง) จากด้านที่ยืนอยู่ */
+  reachEdge(e: number, x: number, z: number): boolean {
+    const [mx, mz] = this.edgeMid(e), west = (e & 1) > 0;
+    return this.reach(x, z, west ? mx + (x < mx ? -0.06 : 0.06) : mx, west ? mz : mz + (z < mz ? -0.06 : 0.06));
   }
   /** ระยะจากจุดถึงขอบกล่องของวัตถุ */
   objDist(o: Obj, x: number, z: number): number {

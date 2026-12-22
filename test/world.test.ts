@@ -5,9 +5,9 @@ import { MAP, E, FL } from '../src/shared/const';
 import { idx, type World } from '../src/shared/world';
 import { OBJS } from '../src/shared/defs';
 
-/** เดินได้ถึงช่องไหนบ้างจากจุดเกิด ถ้าเปิด/ทุบประตูได้ทุกบาน */
-export function reach(w: World): Uint8Array {
-  const pass = (k: number): boolean => k === E.none || k === E.door || k === E.opening || k === E.gate || k === E.shutter || k === E.glass || k === E.lowfence;
+/** เดินได้ถึงช่องไหนบ้างจากจุดเกิด ถ้าเปิด/ทุบประตูได้ทุกบาน (climb = ยอมปีนรั้วตาข่ายกับกำแพงบล็อก) */
+export function reach(w: World, climb = false): Uint8Array {
+  const pass = (k: number): boolean => (climb && (k === E.mesh || k === E.blockwall)) || k === E.none || k === E.door || k === E.opening || k === E.gate || k === E.shutter || k === E.glass || k === E.lowfence;
   const seen = new Uint8Array(MAP * MAP), q = [idx(Math.floor(w.spawn.x), Math.floor(w.spawn.z))];
   seen[q[0]] = 1;
   while (q.length) {
@@ -31,7 +31,7 @@ test('แผนที่เหมือนเดิมทุกครั้ง�
 test('ทุกห้องเดินเข้าได้ และที่เก็บของทุกชิ้นเอื้อมถึง', () => {
   const need = ['clinic', 'police', 'school', 'market', 'office', 'mart', 'hardware', 'workshop', 'temple', 'gasshop', 'warehouse'];
   for (let seed = 1; seed <= 25; seed++) {
-    const w = generate(seed), seen = reach(w), bad: string[] = [];
+    const w = generate(seed), seen = reach(w), over = reach(w, true), bad: string[] = [];
     for (const r of w.rooms) {
       let ok = false;
       for (let i = 0; i < MAP * MAP && !ok; i++) if (w.room[i] === r.i && seen[i]) ok = true;
@@ -40,10 +40,9 @@ test('ทุกห้องเดินเข้าได้ และที่�
     for (const o of w.objs.values()) {
       const d = OBJS[o.t];
       if (!d.cont && !d.tap && !d.sleep && !d.heat) continue;
-      const [cx, cz] = w.objCenter(o);
       let ok = false;
       for (let z = o.z - 1; z <= o.z + 4 && !ok; z++) for (let x = o.x - 1; x <= o.x + 4; x++) {
-        if (seen[idx(x, z)] && w.objDist(o, x + .5, z + .5) < 1.05 && w.los(x + .5, z + .5, cx, cz)) { ok = true; break; }
+        if ((w.bld[idx(o.x, o.z)] ? seen : over)[idx(x, z)] && w.objDist(o, x + .5, z + .5) < 1.05 && w.reachObj(o, x + .5, z + .5)) { ok = true; break; }
       }
       if (!ok) bad.push(`obj ${d.id} in ${w.bld[idx(o.x, o.z)] ? w.buildings[w.bld[idx(o.x, o.z)] - 1].kind : 'outside'}`);
     }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /** ลวดลายพื้นผิวที่เชดเดอร์วาดให้ (ไม่ใช้ไฟล์ภาพ) */
 export const M = {
   plain: 0, plaster: 1, wood: 2, metalroof: 3, tileroof: 4, leaf: 5, tile: 6, concrete: 7, fabric: 8,
-  metal: 9, bark: 10, glass: 11, rust: 12, skin: 13, plank: 14, mesh: 15, brick: 16,
+  metal: 9, bark: 10, glass: 11, rust: 12, skin: 13, plank: 14, mesh: 15, brick: 16, soil: 17,
 } as const;
 /** การเรืองแสง: always = ตลอด, night = ไฟถนนตอนมีไฟ, power = เครื่องใช้ที่ต้องมีไฟ */
 export const GLOW = { none: 0, always: 1, night: 2, power: 3 } as const;

@@ -5,7 +5,7 @@ import { generate } from '../src/shared/gen';
 import { def, type Item } from '../src/shared/items';
 import { decodeSnap, encodeMove, type C2S, type Eq, type MeS, type S2C, type Snap } from '../src/shared/net';
 import { needOf } from '../src/shared/body';
-import type { World } from '../src/shared/world';
+import type { Obj, World } from '../src/shared/world';
 
 export class Bot {
   w!: World; id = 0; x = 0; z = 0; a = 0; tok = ''; inv: Item[] = []; eq: Eq = { main: 0, head: 0, body: 0, bag: 0 }; me: MeS | null = null; snap: Snap | null = null; dead = false; msgs: S2C[] = []; bytes = 0; bin = 0; snaps = 0; cont: { c: string; items: Item[] | null } | null = null; tps = 0; errs: string[] = []; hours = 0; private gx = 0; private gz = 0; private t = 0; seen = new Set<string>();
@@ -25,7 +25,7 @@ export class Bot {
     if (!this.w) return; if (this.dead) { if (R() < .05) this.cmd({ k: 'respawn', prof: this.prof }); return; } this.t -= dt; const w = this.w, z = this.snap?.zs.filter(q => q.st !== 11).map(q => ({ q, d: Math.hypot(q.x - this.x, q.z - this.z) })).sort((a, b) => a.d - b.d)[0]; let sp = 2.2;
     if (z && z.d < 1.7) { this.a = angTo(z.q.x - this.x, z.q.z - this.z); this.cmd({ k: R() < .25 ? 'shove' : 'atk', a: this.a }); if (z.d < .8) { this.gx = this.x - Math.sin(this.a) * 2; this.gz = this.z - Math.cos(this.a) * 2; sp = 4; } }
     else if (this.t <= 0) {
-      this.t = 1 + R() * 3; const near: { id: number; d: number; c: boolean }[] = []; w.near(this.x, this.z, 9, o => near.push({ id: o.id, d: w.objDist(o, this.x, this.z), c: !!OBJS[o.t].cont })); const c = near.filter(o => o.c && !this.seen.has('o' + o.id)).sort((a, b) => a.d - b.d)[0];
+      this.t = 1 + R() * 3; const near: { id: number; d: number; c: boolean }[] = []; const go = (o: Obj): boolean => { const [a, b] = w.objCenter(o), k = Math.hypot(a - this.x, b - this.z) || 1, q = Math.max(0, k - 1.1) / k; return w.clear(this.x, this.z, this.x + (a - this.x) * q, this.z + (b - this.z) * q); }; w.near(this.x, this.z, 9, o => { if (!!OBJS[o.t].cont && w.reachObj(o, this.x, this.z) && go(o)) near.push({ id: o.id, d: w.objDist(o, this.x, this.z), c: true }); }); const c = near.filter(o => o.c && !this.seen.has('o' + o.id)).sort((a, b) => a.d - b.d)[0];
       if (c && c.d < 1.3) { this.seen.add('o' + c.id); this.cmd({ k: 'op', o: 'obj', id: c.id, op: 'cont' }); this.t = 1.2; } else if (this.cont?.items?.length) { this.cmd({ k: 'takeall' }); this.cont = null; }
       else if (c && R() < .7) { const o = w.objs.get(c.id)!, [x, y] = w.objCenter(o); this.gx = x; this.gz = y; } else { const a = R() * 6.28, d = 4 + R() * 16; this.gx = this.x + Math.sin(a) * d; this.gz = this.z + Math.cos(a) * d; }
       const food = this.inv.find(i => def(i.t).eat && !def(i.t).raw), drink = this.inv.find(i => def(i.t).id === 'water' && (i.c ?? 0) > 0); if (this.me && this.me.hu < 55 && food) this.cmd({ k: 'use', u: food.u }); else if (this.me && this.me.th < 55 && drink) this.cmd({ k: 'use', u: drink.u }); else if (this.me?.w.some(q => needOf(q) && !['stitch', 'splint'].includes(needOf(q)))) this.cmd({ k: 'heal' });

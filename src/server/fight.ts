@@ -6,7 +6,7 @@ import { count, take } from '../shared/inv';
 import { T, def, hasTool, type Gun, type Item, type Melee } from '../shared/items';
 import { PF, type C2S } from '../shared/net';
 import { PROFS } from '../shared/recipes';
-import { edgeClimb, edgeOpaque, edgeSolid } from '../shared/world';
+import { edgeOpaque, edgeReach } from '../shared/world';
 import { BEAST, ZS, ZT } from '../shared/zombies';
 import { letGo } from './body';
 import type { Game } from './game';
@@ -52,7 +52,7 @@ export function die(g: Game, p: Pl, why: string): void {
 }
 
 /** แนวกระสุน/แนวเหวี่ยงที่กำแพงกันได้ */
-const REACH = (k: number, s: number): boolean => edgeSolid(k, s) && !edgeClimb(k, s) && k !== E.rail;
+const REACH = edgeReach;
 const BULLET = (k: number, s: number): boolean => edgeOpaque(k, s) || k === E.blockwall;
 /** ระยะถึงขอบแรกที่ขวาง */
 export function wallAt(g: Game, x0: number, z0: number, x1: number, z1: number, test: (k: number, s: number) => boolean): number { const e = g.w.ray(x0, z0, x1, z1, test), len = Math.hypot(x1 - x0, z1 - z0); if (e < 0) return len; const [mx, mz] = g.w.edgeMid(e), t = e & 1 ? (mx - x0) / (x1 - x0 || 1e-6) : (mz - z0) / (z1 - z0 || 1e-6); return clamp(t, 0, 1) * len; }

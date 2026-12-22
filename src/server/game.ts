@@ -142,7 +142,7 @@ export class Game {
   actor(p: Pl): { inv: Item[]; prof: (typeof PROFS)[number]; xp: Record<Skill, number> } { return { inv: p.inv, prof: PROFS[p.prof], xp: p.xp }; }
   cap(p: Pl): number { return capOf(p.inv, p.eq, PROFS[p.prof], this.lv(p, 'fit')); }
   give(p: Pl, it: Item): void { if (totalW(p.inv, p.eq) + def(it.t).w * it.n > this.cap(p) * 1.5) { this.dropItem(it, p.x, p.z); this.tell(p, 'แบกไม่ไหวแล้ว ของตกอยู่ที่พื้น', 'warn'); } else put(p.inv, it); p.dInv = true; }
-  dropItem(it: Item, x: number, z: number): void { const a = rnd(0, 6.28), d = rnd(.1, .55), g: GItem = { ...it, x: +(x + Math.sin(a) * d).toFixed(2), z: +(z + Math.cos(a) * d).toFixed(2) }; if (this.items.size > 260) { const o = this.items.keys().next().value!; this.items.delete(o); this.all({ k: 'gi-', u: o }); } this.items.set(g.u, g); this.all({ k: 'gi+', i: g }); }
+  dropItem(it: Item, x: number, z: number): void { const a = rnd(0, 6.28), d = rnd(.1, .55), ok = this.w.reach(x, z, x + Math.sin(a) * d, z + Math.cos(a) * d) ? d : 0, g: GItem = { ...it, x: +(x + Math.sin(a) * ok).toFixed(2), z: +(z + Math.cos(a) * ok).toFixed(2) }; if (this.items.size > 260) { const o = this.items.keys().next().value!; this.items.delete(o); this.all({ k: 'gi-', u: o }); } this.items.set(g.u, g); this.all({ k: 'gi+', i: g }); }
 
   // ───────── โลกเปลี่ยน ─────────
   setEdge(e: number, k: number, s: number, pl = 0): void { this.w.setEdge(e, k, s); this.edges.set(e, [k, s]); this.all({ k: 'edge', e, t: k, s, ...(pl ? { pl } : {}) }); }

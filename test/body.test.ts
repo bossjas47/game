@@ -4,8 +4,8 @@ import { survive } from '../src/server/body';
 import { Game } from '../src/server/game';
 import type { Conn, Pl } from '../src/server/types';
 import { WK, airTemp, conditions, needOf, noRun, pace, stamCap } from '../src/shared/body';
-import { FL } from '../src/shared/const';
-import { OT, VEHS } from '../src/shared/defs';
+import { E, FL } from '../src/shared/const';
+import { OBJS, OT, VEHS } from '../src/shared/defs';
 import { T } from '../src/shared/items';
 import { VF, type Wound } from '../src/shared/net';
 import { gasOf } from '../src/shared/state';
@@ -40,6 +40,12 @@ test('ตากฝนตอนกลางคืนตัวเปียกแ�
 });
 test('บ่ายแดดจัด เดินธรรมดาไม่เป็นไร วิ่งนาน ๆ ร้อนจนหน้ามืด', () => {
   const { g, p } = solo(); open(g, p); g.s.hour = 13; p.spd = 1.6; live(g, 1.5, () => { p.spd = 1.6; p.s.th = 80; }); assert.ok(p.s.bt < 38.2, `เดินแล้ว ${p.s.bt}`); live(g, 1.2, () => { p.run = true; p.spd = 3.6; p.s.th = 80; }); console.log(`วิ่งกลางแดด 1.2 ชม.: ${p.s.bt.toFixed(1)}° แรงสูงสุด ${stamCap(p.s).toFixed(0)}`); assert.ok(p.s.bt > 38.2 && p.s.bt < 41); assert.ok(stamCap(p.s) < 100); p.run = false; p.spd = 0; live(g, 2, () => { p.s.th = 80; }); assert.ok(p.s.bt < 38.2); assert.ok(airTemp(14, 0) > airTemp(5, 0) + 7);
+});
+test('ใช้ชีวิตปกติ 3 วันโดยไม่โดนฝน ไม่ป่วยหรือหนาวเอง', () => {
+  const { g, p } = solo(); open(g, p); let lo = 99, hi = 0, co = 0, low = 100; live(g, 72, () => { const h = g.hod, k = g.time % 60; p.sleep = false; p.run = h > 7 && h < 18 && k < 5; p.spd = h > 7 && h < 18 ? (k < 5 ? 3.6 : k < 30 ? 1.6 : 0) : 0; p.s.hu = p.s.th = 70; p.s.re = 70; p.s.hp = Math.max(p.s.hp, 50); lo = Math.min(lo, p.s.bt); hi = Math.max(hi, p.s.bt); co = Math.max(co, p.s.co); low = Math.min(low, p.s.hp); }); console.log(`สามวันปกติ: อุณหภูมิตัว ${lo.toFixed(1)}–${hi.toFixed(1)} หวัดสูงสุด ${co.toFixed(0)} เลือดต่ำสุด ${low.toFixed(0)}`); assert.ok(lo > 36, `หนาวเอง ${lo}`); assert.ok(hi < 38, `ร้อนเอง ${hi}`); assert.ok(co < 12, `เป็นหวัดเอง ${co}`); assert.equal(p.dead, false);
+});
+test('เอื้อมผ่านกำแพงไม่ได้ แต่ข้ามรั้วเตี้ยได้', () => {
+  const { g, p, b } = solo(); const w = g.w; let n = 0; for (const o of w.objs.values()) { if (!OBJS[o.t].cont || !w.bld[o.z * 256 + o.x]) continue; for (const [dx, dz] of [[-1, 0], [0, -1]] as const) { const x = o.x + dx, z = o.z + dz, i = z * 256 + x; if (w.bld[i] || w.block[i] || w.floor[i] === FL.water) continue; const e = dx ? (o.z * 256 + o.x) * 2 + 1 : (o.z * 256 + o.x) * 2; if (w.getK(e) !== E.wall) continue; p.x = x + .5; p.z = z + .5; g.conts.delete('o' + o.id); p.cont = ''; b.cmd({ k: 'op', o: 'obj', id: o.id, op: 'cont' }); secs(g, 1.2); assert.equal(p.cont, '', `ค้น ${OBJS[o.t].n} ทะลุกำแพงได้`); if (++n >= 4) return; } } assert.ok(n > 0, 'หาตู้ติดผนังนอกไม่เจอ');
 });
 test('ศพเน่าทำให้ป่วย หน้ากากช่วยได้ ลากไปเผาแล้วหาย', () => {
   const run = (mask: boolean): number => { const { g, p } = solo(); open(g, p); const id = g.zeds.newId(); g.corpses.set(id, { id, x: p.x + 1, z: p.z, a: 0, kind: 0, seed: 1, t: 0, h: g.hour - 12 }); if (mask) p.inv.push(g.item('mask')); else p.inv = p.inv.filter(i => i.t !== T('mask')); live(g, 2, () => { p.s.hu = p.s.th = 80; }); return p.s.po; }; const a = run(false), b = run(true); assert.ok(a > 5, `ไม่ป่วยเลย ${a}`); assert.ok(b < a * .5, `หน้ากากไม่ช่วย ${b} กับ ${a}`);

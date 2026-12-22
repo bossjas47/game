@@ -135,6 +135,7 @@ vec3 surf(float m, vec3 c, vec3 p, vec3 n){
     c*=(.74+.4*g)*(.88+.2*fract(sin(id*12.9)*43.7)); return c*(1.-.5*smoothstep(.42,.49,f)*smoothstep(.12,.02,px));
   }
   if(m<15.5){ vec2 q=uv*5.; q=vec2(q.x+q.y,q.x-q.y); q=abs(fract(q)-.5); float e=max(q.x,q.y); float f=smoothstep(.02,.09,px*5.); if(mix(e,.5*step(.72,ign(gl_FragCoord.xy)),f)<.42) discard; return c; }
+  if(m>16.5){ vec2 q=p.xz+p.y*.6; return c*(.42+.55*texture2D(uNoise,q*.37).r+.5*texture2D(uNoise,q*1.45).g); }
   { vec2 q=vec2(uv.x/.4,uv.y/.2); q.x+=.5*mod(floor(q.y),2.); vec2 id=floor(q); q=abs(fract(q)-.5); float l=max(smoothstep(.46,.49,q.x),smoothstep(.42,.48,q.y)); c*=.84+.26*fract(sin(dot(id,vec2(12.9,78.2)))*43.7); c*=.82+.3*texture2D(uNoise,uv*.15).r; return mix(c,c*.6,l*smoothstep(.14,.03,px)); }
 }
 `;
