@@ -1,0 +1,116 @@
+/** จัดการชิ้นแผนที่ 32x32: สร้างเมื่อเข้าใกล้ สร้างใหม่เฉพาะส่วนที่เปลี่ยน */
+import * as THREE from 'three';
+import { MAP, CHUNK, FL, FLOOR_Y } from '../../shared/const';
+import { World, idx, N as TILES } from '../../shared/world';
+import { OBJS, OT } from '../../shared/defs';
+import { prop, crop } from './props';
+import { Merge } from './pack';
+import { ground, shell, tufts, walls, wires, type SignQuad } from './structure';
+import { edgeMeshes } from './edges';
+import { SignAtlas } from './signs';
+import { U, noiseTexture, swayDepth, uber } from './mats';
+
+const CN = MAP / CHUNK;
+interface Chunk { x: number; z: number; g: THREE.Group; ground?: THREE.Mesh; stat?: THREE.Mesh; props?: THREE.Mesh; sign?: THREE.Mesh; tuft?: THREE.Mesh; edge?: THREE.Mesh; glass?: THREE.Mesh; dP: boolean; dE: boolean; ready: boolean }
+export interface CropState { k: string; g: number }
+
+export class Terrain {
+  chunks: Chunk[] = [];
+  mGround = uber({ ground: true }); mMain = uber({}); mGlass: THREE.MeshLambertMaterial; mSign: THREE.MeshLambertMaterial; depth = swayDepth();
+  atlas: SignAtlas;
+  /** ประตูที่กำลังขยับ */
+  anim = new Map<number, { v: number; to: number }>(); private animV = new Map<number, number>();
+  crops = new Map<number, CropState>();
+  /** วัตถุที่ไม่ต้องวาดในเมชรวม (เช่นไฟที่มีเอฟเฟกต์เอง) */
+  density = 1; radius = 2;
+  constructor(public scene: THREE.Scene, public w: World) {
+    U.uNoise.value = noiseTexture(); mapTextures(w);
+    this.atlas = new SignAtlas(w); this.mSign = uber({ map: this.atlas.tex }); this.mGlass = uber({ transparent: true }); this.mGlass.opacity = .26; this.mGlass.side = THREE.FrontSide;
+    for (let z = 0; z < CN; z++) for (let x = 0; x < CN; x++) { const g = new THREE.Group(); g.visible = false; g.matrixAutoUpdate = false; scene.add(g); this.chunks.push({ x: x * CHUNK, z: z * CHUNK, g, dP: true, dE: true, ready: false }); }
+  }
+  private mesh(c: Chunk, geo: THREE.BufferGeometry | null, m: THREE.Material, old: THREE.Mesh | undefined, cast: boolean, recv = true): THREE.Mesh | undefined {
+    if (old) { c.g.remove(old); old.geometry.dispose(); }
+    if (!geo) return undefined;
+    const k = new THREE.Mesh(geo, m); k.matrixAutoUpdate = false; k.castShadow = cast; k.receiveShadow = recv; if (cast) k.customDepthMaterial = this.depth; c.g.add(k); return k;
+  }
+  private geo(m: Merge): THREE.BufferGeometry | null { return m.build(); }
+  private build(c: Chunk): void {
+    const { w } = this, a = new Merge(); a.add(ground(w, c.x, c.z)); c.ground = this.mesh(c, this.geo(a), this.mGround, c.ground, false);
+    const s = new Merge(), signs: SignQuad[] = []; s.add(walls(w, c.x, c.z));
+    for (const b of w.buildings) { const cx = b.x + (b.w >> 1), cz = b.z + (b.d >> 1); if (cx >= c.x && cx < c.x + CHUNK && cz >= c.z && cz < c.z + CHUNK) s.add(shell(w, b, signs)); }
+    s.add(wires(w, OT('pole'), c.x, c.z)); c.stat = this.mesh(c, this.geo(s), this.mMain, c.stat, true);
+    c.sign = this.mesh(c, this.atlas.mesh(signs), this.mSign, c.sign, false);
+    if (this.density > 0) { const t = new Merge(); t.add(tufts(w, c.x, c.z, this.density)); c.tuft = this.mesh(c, this.geo(t), this.mMain, c.tuft, false); }
+    c.ready = true;
+  }
+  private props(c: Chunk): void {
+    const { w } = this, m = new Merge(), seen = new Set<number>();
+    for (let z = c.z; z < c.z + CHUNK; z++) for (let x = c.x; x < c.x + CHUNK; x++) for (const id of w.at[idx(x, z)] ?? []) {
+      if (seen.has(id)) continue; seen.add(id); const o = w.objs.get(id)!; if (o.x !== x || o.z !== z) continue;
+      const [cx, cz] = w.objCenter(o), d = OBJS[o.t], f = w.floor[idx(x, z)], y = f === FL.water ? -.55 : f === FL.paddy ? FLOOR_Y[f] : FLOOR_Y[f];
+      m.add(prop(d.id, o.v), cx, y, cz, -o.r * Math.PI / 2);
+      if (d.id === 'plot') { const s = this.crops.get(id); if (s) m.add(crop(s.k, s.g, id), cx, y, cz); }
+    }
+    c.props = this.mesh(c, this.geo(m), this.mMain, c.props, true); c.dP = false;
+  }
+  private edges(c: Chunk): void {
+    const { solid, glass } = edgeMeshes(this.w, c.x, c.z, this.animV), a = new Merge(), b = new Merge(); a.add(solid); b.add(glass);
+    c.edge = this.mesh(c, this.geo(a), this.mMain, c.edge, true); c.glass = this.mesh(c, this.geo(b), this.mGlass, c.glass, false, false); if (c.glass) c.glass.renderOrder = 5; c.dE = false;
+  }
+  at(x: number, z: number): Chunk { return this.chunks[Math.min(CN - 1, Math.max(0, Math.floor(z / CHUNK))) * CN + Math.min(CN - 1, Math.max(0, Math.floor(x / CHUNK)))]; }
+  dirtyObj(x: number, z: number): void { this.at(x, z).dP = true; aoArea(this.w, x - 3, z - 3, x + 4, z + 4); }
+  dirtyEdge(e: number, openFrom?: number, openTo?: number): void {
+    const i = e >> 1; this.at(i % MAP, (i / MAP) | 0).dE = true;
+    if (openFrom !== undefined && openTo !== undefined && openFrom !== openTo) { this.anim.set(e, { v: openFrom, to: openTo }); this.animV.set(e, openFrom); }
+  }
+  /** อัปเดตชิ้นรอบจุดสนใจ คืนจำนวนชิ้นที่ยังรอสร้าง */
+  update(px: number, pz: number, dt: number, budget = 1): number {
+    for (const [e, a] of this.anim) {
+      a.v += Math.sign(a.to - a.v) * Math.min(Math.abs(a.to - a.v), dt * 5.5); this.animV.set(e, a.v); const i = e >> 1; this.at(i % MAP, (i / MAP) | 0).dE = true;
+      if (a.v === a.to) { this.anim.delete(e); this.animV.delete(e); }
+    }
+    const R = this.radius * CHUNK + 4, todo: [number, Chunk][] = [];
+    for (const c of this.chunks) {
+      const dx = Math.max(c.x - px, 0, px - c.x - CHUNK), dz = Math.max(c.z - pz, 0, pz - c.z - CHUNK), d = Math.hypot(dx, dz), vis = d < R * .8;
+      c.g.visible = vis && c.ready;
+      if (d < R && (!c.ready || c.dP || c.dE)) todo.push([d, c]);
+      if (d > R * 2 && c.ready) this.drop(c);
+    }
+    todo.sort((a, b) => a[0] - b[0]); let left = todo.length;
+    for (const [d, c] of todo) {
+      const fast = d < 8; if (budget <= 0 && !fast) break;
+      if (!c.ready) { this.build(c); this.props(c); this.edges(c); budget--; left--; c.g.visible = d < R * .8; continue; }
+      if (c.dP) { this.props(c); budget -= .6; } if (c.dE) this.edges(c); left--;
+    }
+    return left;
+  }
+  private drop(c: Chunk): void { for (const k of ['ground', 'stat', 'props', 'sign', 'tuft', 'edge', 'glass'] as const) { const m = c[k]; if (m) { c.g.remove(m); m.geometry.dispose(); c[k] = undefined; } } c.ready = false; c.dP = c.dE = true; c.g.visible = false; }
+  rebuildAll(): void { for (const c of this.chunks) if (c.ready) this.drop(c); }
+}
+
+// ───── ภาพรวมทั้งแผนที่: เงาซอกมุม + พื้นที่ในร่ม + ชนิดพื้น ─────
+const AO = 1024, S = AO / MAP; let aoD: Uint8Array, aoTex: THREE.DataTexture;
+export function mapTextures(w: World): void {
+  const f = new Uint8Array(TILES); f.set(w.floor);
+  const ft = new THREE.DataTexture(f, MAP, MAP, THREE.RedFormat); ft.magFilter = ft.minFilter = THREE.NearestFilter; ft.needsUpdate = true; ft.unpackAlignment = 1; U.uFloor.value = ft;
+  aoD = new Uint8Array(AO * AO * 4); aoTex = new THREE.DataTexture(aoD, AO, AO, THREE.RGBAFormat); aoTex.magFilter = THREE.LinearFilter; aoTex.minFilter = THREE.LinearFilter; U.uAO.value = aoTex;
+  aoArea(w, 0, 0, MAP, MAP);
+}
+export function aoArea(w: World, x0: number, z0: number, x1: number, z1: number): void {
+  x0 = Math.max(0, Math.floor(x0)); z0 = Math.max(0, Math.floor(z0)); x1 = Math.min(MAP, Math.ceil(x1)); z1 = Math.min(MAP, Math.ceil(z1));
+  const X0 = x0 * S, Z0 = z0 * S, X1 = x1 * S, Z1 = z1 * S;
+  for (let z = Z0; z < Z1; z++) for (let x = X0; x < X1; x++) { const i = (z * AO + x) * 4; aoD[i] = 255; aoD[i + 1] = w.bld[((z / S) | 0) * MAP + ((x / S) | 0)] ? 255 : 0; aoD[i + 3] = 255; }
+  const box = (ax: number, az: number, bx: number, bz: number, r: number, k: number): void => {
+    const xa = Math.max(X0, Math.floor((ax - r) * S)), xb = Math.min(X1, Math.ceil((bx + r) * S)), za = Math.max(Z0, Math.floor((az - r) * S)), zb = Math.min(Z1, Math.ceil((bz + r) * S));
+    for (let z = za; z < zb; z++) { const wz = (z + .5) / S, dz = wz < az ? az - wz : wz > bz ? wz - bz : 0; for (let x = xa; x < xb; x++) { const wx = (x + .5) / S, dx = wx < ax ? ax - wx : wx > bx ? wx - bx : 0, d = Math.sqrt(dx * dx + dz * dz) / r; if (d >= 1) continue; const i = (z * AO + x) * 4, t = 1 - d, v = 1 - k * t * t * (3 - 2 * t); aoD[i] = aoD[i] * v; } }
+  };
+  for (let z = Math.max(0, z0 - 1); z < Math.min(MAP, z1 + 1); z++) for (let x = Math.max(0, x0 - 1); x < Math.min(MAP, x1 + 1); x++) {
+    const i = idx(x, z), kn = w.kN[i], kw = w.kW[i]; if (kn) box(x, z, x + 1, z, kn === 5 || kn === 12 ? .3 : .62, kn === 5 || kn === 12 ? .18 : .42); if (kw) box(x, z, x, z + 1, kw === 5 || kw === 12 ? .3 : .62, kw === 5 || kw === 12 ? .18 : .42);
+    for (const id of w.at[i] ?? []) {
+      const o = w.objs.get(id)!; if (o.x !== x || o.z !== z) continue; const d = OBJS[o.t], [cx, cz] = w.objCenter(o);
+      if (d.id === 'raintree') box(cx - 1, cz - 1, cx + 1, cz + 1, 2.2, .3); else if (d.id === 'mango') box(cx - .4, cz - .4, cx + .4, cz + .4, 1.4, .3); else if (d.id === 'bush' || d.id === 'banana' || d.id === 'bamboo') box(cx - .2, cz - .2, cx + .2, cz + .2, .7, .35);
+      else if (d.solid === 1) { const wx = (o.r & 1 ? d.d : d.w) / 2 - d.m, wz = (o.r & 1 ? d.w : d.d) / 2 - d.m; box(cx - wx, cz - wz, cx + wx, cz + wz, .34, .5); } else if (d.solid === 2) box(cx - d.m * .7, cz - d.m * .7, cx + d.m * .7, cz + d.m * .7, .34, .42);
+    }
+  }
+  aoTex.needsUpdate = true;
+}

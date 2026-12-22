@@ -1,0 +1,31 @@
+{
+  "name": "amphoe-rang",
+  "version": "0.1.0",
+  "private": true,
+  "description": "อำเภอร้าง — เกมเอาชีวิตรอดจากซอมบี้ 3D เล่นกับเพื่อนได้ 8 คนผ่านเบราว์เซอร์",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node dist/server.js",
+    "dev": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node build.mjs --test && node --test \"dist/test/*.test.mjs\"",
+    "deploy": "node build.mjs && npx wrangler deploy"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@fontsource/chakra-petch": "^5.3.1",
+    "@fontsource/ibm-plex-sans-thai": "^5.3.1",
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.187.0",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

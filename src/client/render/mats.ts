@@ -1,0 +1,252 @@
+import * as THREE from 'three';
+import { MAP } from '../../shared/const';
+
+/** ค่าที่ทุกวัสดุใช้ร่วมกัน อัปเดตครั้งเดียวต่อเฟรม */
+export const U = {
+  uVis: { value: null as THREE.Texture | null }, uLit: { value: null as THREE.Texture | null },
+  uAO: { value: null as THREE.Texture | null }, uNoise: { value: null as THREE.Texture | null }, uFloor: { value: null as THREE.Texture | null },
+  uReg: { value: new THREE.Vector4(0, 0, 80, 1) },
+  uPl: { value: new THREE.Vector3() }, uBld: { value: 0 }, uCut: { value: 0 }, uRect: { value: new THREE.Vector4() },
+  uHole: { value: 1 }, uTime: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uPower: { value: 1 }, uSee: { value: 1 },
+  uUnseen: { value: new THREE.Color(.42, .45, .52) }, uSky: { value: new THREE.Color(.5, .6, .7) }, uWind: { value: 1 }, uFlash: { value: 0 },
+};
+
+export const GLSL_COMMON = /* glsl */`
+uniform sampler2D uVis, uLit, uAO, uNoise, uFloor; uniform vec4 uReg; uniform vec3 uPl; uniform float uBld, uCut, uHole, uTime, uWet, uNight, uPower, uSee, uFlash;
+uniform vec4 uRect; uniform vec3 uUnseen, uSky;
+varying vec3 vW; varying vec3 vWN; varying vec3 vL; varying vec3 vLN; varying vec4 vAux; varying vec3 vCol;
+float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+float visAt(vec2 p){
+  vec2 u=(p-uReg.xy)/uReg.z; float e=.17/uReg.z;
+  float v=texture2D(uVis,u).r*2.+texture2D(uVis,u+vec2(e,e*.4)).r+texture2D(uVis,u+vec2(-e*.4,e)).r+texture2D(uVis,u-vec2(e,e*.4)).r+texture2D(uVis,u+vec2(e*.4,-e)).r;
+  return v/6.;
+}
+vec3 litAt(vec2 p, vec3 n){
+  vec2 u=(p-uReg.xy)/uReg.z; float e=.4/uReg.z;
+  vec3 c=texture2D(uLit,u).rgb;
+  if(max(c.r,max(c.g,c.b))<.002) return vec3(0.);
+  float gx=dot(texture2D(uLit,u+vec2(e,0.)).rgb-texture2D(uLit,u-vec2(e,0.)).rgb,vec3(.33)), gz=dot(texture2D(uLit,u+vec2(0.,e)).rgb-texture2D(uLit,u-vec2(0.,e)).rgb,vec3(.33));
+  vec2 g=vec2(gx,gz); float l=length(g);
+  float side=l>1e-4?dot(n.xz,g/l):0.;
+  return c*(.72+.42*side*smoothstep(0.,.06,l)+.22*max(n.y,0.));
+}
+/** โปร่งใสของส่วนที่บังตัวผู้เล่นหรือบังในบ้าน */
+float cutA(vec3 w, float b){
+  if(b<.5) return 1.;
+  vec3 d=w-cameraPosition; float dy=max(-d.y,.001), a=1.;
+  if(uCut>.001){
+    if(abs(b-uBld)<.5&&w.y>2.74) a=1.-uCut;
+    if(w.y>.45){
+      vec2 q=w.xz+d.xz*((w.y-.45)/dy);
+      vec2 lo=step(uRect.xy+.09,q), hi=step(q,uRect.zw-.09);
+      a=min(a,1.-lo.x*lo.y*hi.x*hi.y*uCut);
+    }
+  }
+  float hp=uPl.y+.95;
+  if(uHole>.001&&w.y>hp){
+    vec2 cd=normalize(uPl.xz-cameraPosition.xz);
+    if(dot(w.xz-uPl.xz,cd)<-.12){
+      vec2 q=w.xz+d.xz*((w.y-hp)/dy);
+      float r=length(q-uPl.xz);
+      a=min(a,mix(1.,smoothstep(1.3,2.7,r),uHole));
+    }
+  }
+  return a;
+}
+void cutDiscard(vec3 w,float b){ float a=cutA(w,b); if(a<.999&&a<=ign(gl_FragCoord.xy)+.001) discard; }
+/** รวมแสงไฟ 2 มิติ + ทำให้ส่วนที่มองไม่เห็นมืดลง */
+vec3 worldLight(vec3 lit, vec3 alb, vec3 n, float keep){
+  vec2 sp=vW.xz+n.xz*.24;
+  lit+=alb*litAt(sp,n)*exp(-max(vW.y-2.4,0.)*.85);
+  float v=visAt(sp);
+  v=max(v,smoothstep(2.3,3.1,vW.y)*.8);
+  v=mix(1.,max(v,keep),uSee);
+  vec3 g=vec3(dot(lit,vec3(.3,.59,.11)));
+  return mix(mix(g,lit,.5)*uUnseen,lit,v);
+}
+`;
+
+const SURF = /* glsl */`
+vec3 surf(float m, vec3 c, vec3 p, vec3 n){
+  vec2 uv; float vert=step(abs(n.y),.75);
+  vec2 hn=length(n.xz)>.01?normalize(n.xz):vec2(0.,1.);
+  uv=vert>.5?vec2(dot(p.xz,vec2(-hn.y,hn.x)),p.y):p.xz;
+  float px=max(fwidth(uv.x),fwidth(uv.y));
+  if(m<.5) return c*(.96+.08*texture2D(uNoise,uv*.6).g);
+  if(m<1.5){ // ปูนฉาบ
+    float a=texture2D(uNoise,uv*.13).r, b=texture2D(uNoise,vec2(uv.x*.9,uv.y*.09)).g;
+    c*=.86+.2*a;
+    float st=smoothstep(.52,.8,b)*smoothstep(.2,2.6,p.y);
+    c=mix(c,c*vec3(.62,.6,.56),st*.5);
+    float base=smoothstep(.75,.0,p.y)*vert; c=mix(c,vec3(.23,.19,.14)*(.5+.5*a),base*(.25+.5*texture2D(uNoise,uv*.5).g));
+    return c;
+  }
+  if(m<2.5){ float g=texture2D(uNoise,vec2(uv.x*.25,uv.y*2.2)).g; return c*(.8+.34*g); }
+  if(m<4.5){ // หลังคา
+    vec2 sd=length(n.xz)>.01?normalize(n.xz):vec2(1.,0.);
+    float u=dot(p.xz,vec2(-sd.y,sd.x)), s=dot(p.xz,sd)/max(n.y,.2);
+    float dirt=texture2D(uNoise,p.xz*.11).r, r2=texture2D(uNoise,vec2(u*.7,s*.12)).g;
+    if(m<3.5){
+      float w=.5+.5*sin(u*42.), f=smoothstep(.16,.03,fwidth(u)); c*=mix(.86,.68+.36*w,f);
+      float ru=smoothstep(.5,.72,dirt*.6+r2*.5); c=mix(c,vec3(.24,.1,.045)*(.7+.6*r2),ru*.75);
+      c*=.92+.08*step(.03,abs(fract(s*.4)-.5));
+    } else {
+      float row=fract(s*3.1), f=smoothstep(.2,.05,fwidth(s*3.1)); c*=mix(.82,.62+.42*row,f);
+      float cl=.5+.5*sin(u*24.); c*=mix(1.,.84+.18*cl,f);
+      c*=.8+.34*dirt; c=mix(c,vec3(.05,.07,.035),smoothstep(.6,.85,r2)*.45);
+    }
+    return c;
+  }
+  if(m<5.5){ // ใบไม้: ลายใบและขอบแหว่ง
+    vec2 q=vec2(p.x+p.z*.63,p.y*1.2+p.z*.47-p.x*.3); float a=texture2D(uNoise,q*.62).b, b=texture2D(uNoise,q*.21).g; float fr=abs(dot(normalize(cameraPosition-vW),normalize(vWN)));
+    if(vAux.y>70.&&fr<.62*smoothstep(.3,.72,a*.6+b*.4)) discard;
+    return c*(.38+.75*a+.42*b);
+  }
+  if(m<6.5){ vec2 q=abs(fract(uv/.3)-.5); float l=smoothstep(.47-px*2.,.5,max(q.x,q.y)); return c*(.95+.07*texture2D(uNoise,uv*.2).g)*(1.-l*.35*smoothstep(.12,.02,px)); }
+  if(m<7.5){ float a=texture2D(uNoise,uv*.17).r,b=texture2D(uNoise,uv*.9).b; c*=.8+.26*a+.07*b; return c*(1.-.35*smoothstep(.9,0.,p.y)*vert*texture2D(uNoise,uv*.4).g); }
+  if(m<8.5) return c*(.86+.2*texture2D(uNoise,uv*1.7).b);
+  if(m<9.5) return c*(.86+.2*texture2D(uNoise,vec2(uv.x*1.3,uv.y*.2)).g);
+  if(m<10.5) return c*(.66+.6*texture2D(uNoise,vec2(p.x+p.z,p.y*.3)).g);
+  if(m<11.5) return c;
+  if(m<12.5){ float r=texture2D(uNoise,uv*.45).r*.6+texture2D(uNoise,uv*1.6).g*.45; return mix(c,vec3(.22,.085,.03)*(.6+.8*texture2D(uNoise,uv*2.).b),smoothstep(.45,.68,r)); }
+  if(m<13.5) return c;
+  if(m<14.5){ // ไม้กระดานแผ่น
+    float k=uv.y/.19, id=floor(k), f=abs(fract(k)-.5), g=texture2D(uNoise,vec2(uv.x*.22+id*.37,uv.y*2.4)).g;
+    c*=(.74+.4*g)*(.88+.2*fract(sin(id*12.9)*43.7)); return c*(1.-.5*smoothstep(.42,.49,f)*smoothstep(.12,.02,px));
+  }
+  if(m<15.5){ vec2 q=uv*5.; q=vec2(q.x+q.y,q.x-q.y); q=abs(fract(q)-.5); float e=max(q.x,q.y); float f=smoothstep(.02,.09,px*5.); if(mix(e,.5*step(.72,ign(gl_FragCoord.xy)),f)<.42) discard; return c; }
+  { vec2 q=vec2(uv.x/.4,uv.y/.2); q.x+=.5*mod(floor(q.y),2.); vec2 id=floor(q); q=abs(fract(q)-.5); float l=max(smoothstep(.46,.49,q.x),smoothstep(.42,.48,q.y)); c*=.84+.26*fract(sin(dot(id,vec2(12.9,78.2)))*43.7); c*=.82+.3*texture2D(uNoise,uv*.15).r; return mix(c,c*.6,l*smoothstep(.14,.03,px)); }
+}
+`;
+
+const GROUND = /* glsl */`
+bool nat(float f){ return f<3.5||(f>9.5&&f<10.5); }
+vec3 ground(vec2 p, float ft, out float gloss){
+  gloss=0.;
+  vec4 n1=texture2D(uNoise,p*.035), n2=texture2D(uNoise,p*.17), n3=texture2D(uNoise,p*.8);
+  if(nat(ft)){
+    float amp=ft>1.5&&ft<3.5?.5:1.35;
+    vec2 wv=(texture2D(uNoise,p*.09).rg-.5)*amp+(texture2D(uNoise,p*.41+.3).rg-.5)*.45;
+    float f2=floor(texture2D(uFloor,(p+wv)/${MAP}.).r*255.+.5);
+    if(nat(f2)) ft=f2;
+  }
+  float px=max(fwidth(p.x),fwidth(p.y));
+  if(ft<.5){ // หญ้า
+    vec3 c=mix(vec3(.07,.105,.032),vec3(.135,.165,.055),n1.r); c=mix(c,vec3(.22,.2,.08),smoothstep(.55,.8,n1.g)*.65);
+    c*=.62+.75*n2.g; return c*(.8+.4*n3.b);
+  }
+  if(ft<1.5){ vec3 c=mix(vec3(.2,.125,.065),vec3(.31,.215,.12),n2.r); c*=.75+.45*n3.g; return mix(c,vec3(.34,.3,.24),step(.86,n3.b)*.5); }
+  if(ft<2.5){ // ยางมะตอย
+    vec3 c=vec3(.062,.064,.07)*(.75+.55*n1.r)*(.8+.42*n3.b); c=mix(c,vec3(.035),smoothstep(.62,.8,n2.r)*.5);
+    float cr=smoothstep(.035,.0,abs(texture2D(uNoise,p*.06+.17).a-.5))*smoothstep(.45,.7,n1.g); return mix(c,vec3(.018),cr*.8*smoothstep(.12,.03,px));
+  }
+  if(ft<3.5||ft>10.5){ vec3 c=(ft>10.5?vec3(.3,.29,.265):vec3(.31,.295,.265))*(.72+.4*n1.r+.15*n2.g); vec2 q=abs(fract(p/2.)-.5); float l=smoothstep(.485,.498,max(q.x,q.y)); c*=1.-l*.45*smoothstep(.09,.02,px); return mix(c,c*vec3(.55,.52,.46),smoothstep(.55,.8,n2.r)*.55)*(.92+.14*n3.b); }
+  if(ft<4.5){ // ทางเท้าอิฐตัวหนอน
+    vec2 q=p/.4; vec2 id=floor(q); float ch=mod(id.x+id.y,2.); vec2 f=abs(fract(q)-.5); float l=smoothstep(.43,.49,max(f.x,f.y));
+    vec3 c=mix(vec3(.34,.31,.27),mix(vec3(.36,.2,.13),vec3(.38,.31,.16),step(.5,fract(id.x*.25+.1))),ch*.75); c*=.7+.42*n1.r+.12*fract(sin(dot(id,vec2(12.9,78.2)))*43.7); return mix(c,c*.55,l*smoothstep(.14,.03,px))*(.85+.25*n2.g);
+  }
+  if(ft<5.5){ vec2 q=abs(fract(p/.5)-.5); vec2 id=floor(p/.5); float l=smoothstep(.475,.495,max(q.x,q.y)); vec3 c=mix(vec3(.5,.49,.44),vec3(.43,.44,.41),fract(sin(dot(id,vec2(12.9,78.2)))*43.7)); c*=.8+.28*n2.r; gloss=.3; return mix(c,c*.55,l*smoothstep(.1,.02,px)); }
+  if(ft<6.5){ float k=p.y/.17, id=floor(k); float sh=fract(sin(id*12.9)*43.7); float e=abs(fract(p.x/2.2+sh)-.5); float f=abs(fract(k)-.5); vec3 c=mix(vec3(.23,.115,.055),vec3(.34,.19,.095),fract(sin((id+floor(p.x/2.2+sh)*7.)*78.2)*43.7)); c*=.7+.5*texture2D(uNoise,vec2(p.x*.25,p.y*1.8+id*.13)).g; float l=max(smoothstep(.43,.49,f),smoothstep(.492,.499,e)); gloss=.22; return mix(c,c*.45,l*smoothstep(.1,.02,px)); }
+  if(ft<7.5){ // คลอง
+    vec2 t=vec2(uTime*.02,uTime*.035); float a=texture2D(uNoise,p*.07+t).r+texture2D(uNoise,p*.19-t*1.4).g*.6; float s=pow(clamp(a*.72,0.,1.),5.);
+    gloss=1.; return mix(vec3(.028,.05,.035),vec3(.07,.1,.07),a*.6)+uSky*(.1+.5*s);
+  }
+  if(ft<8.5){ float a=texture2D(uNoise,p*.12+uTime*.004).r; gloss=.8; return mix(vec3(.11,.1,.05),vec3(.07,.1,.06),a)+uSky*(.06+.16*smoothstep(.45,.75,a)); }
+  if(ft<9.5){ vec2 q=abs(fract(p/1.)-.5); float l=smoothstep(.486,.498,max(q.x,q.y)); float v=smoothstep(.06,.0,abs(texture2D(uNoise,p*.13).a-.5)); vec3 c=mix(vec3(.52,.5,.45),vec3(.36,.34,.31),v*.5)*(.88+.2*n1.r); gloss=.45; return mix(c,c*.6,l*smoothstep(.1,.02,px)); }
+  { vec3 c=mix(vec3(.2,.185,.16),vec3(.32,.3,.265),n3.b); return c*(.72+.4*n2.r); }
+}
+`;
+
+export interface UberOpts { ground?: boolean; char?: boolean; map?: THREE.Texture; transparent?: boolean; keep?: number }
+
+/** ใส่ระบบแสง/การมองเห็น/ลวดลายลงในวัสดุ Lambert ของ three.js */
+export function uber(o: UberOpts = {}): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: !!o.transparent, map: o.map ?? null });
+  if (o.transparent) m.depthWrite = false;
+  m.customProgramCacheKey = () => `uber${o.ground ? 'g' : ''}${o.map ? 'm' : ''}${o.transparent ? 't' : ''}${o.keep ?? 0}`;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute vec4 col; attribute vec4 aux; uniform float uTime, uWind; varying vec3 vW; varying vec3 vWN; varying vec3 vL; varying vec3 vLN; varying vec4 vAux; varying vec3 vCol;`)
+      .replace('#include <begin_vertex>', `vec3 transformed = position;
+vL = position; vLN = objectNormal; vAux = aux; vCol = col.rgb * col.rgb;
+{ float sw = aux.y / 255.; if (sw > 0.) { vec3 wp = (modelMatrix * vec4(position, 1.)).xyz; float t = uTime * 1.3 + wp.x * .35 + wp.z * .28;
+  transformed.x += (sin(t) + .4 * sin(t * 2.7 + wp.y)) * sw * .16 * uWind; transformed.z += (cos(t * .83) + .4 * sin(t * 3.1)) * sw * .12 * uWind; } }`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+{ vec4 wq = vec4(transformed, 1.); vec3 wn = objectNormal;
+#ifdef USE_INSTANCING
+wq = instanceMatrix * wq; wn = mat3(instanceMatrix) * wn;
+#endif
+vW = (modelMatrix * wq).xyz; vWN = normalize(mat3(modelMatrix) * wn); }`);
+    let f = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + GLSL_COMMON + (o.ground ? GROUND : SURF))
+      .replace('#include <clipping_planes_fragment>', 'cutDiscard(vW, vAux.w);');
+    if (o.ground) {
+      f = f.replace('#include <color_fragment>', `float gloss; float ft = floor(vAux.x + .5);
+vec3 gc = vAux.z > .5 ? vCol * (.7 + .5 * texture2D(uNoise, vec2(vL.x + vL.z, vL.y) * .4).g) : ground(vL.xz, ft, gloss);
+vec4 aoT = texture2D(uAO, vW.xz / ${MAP}.); float ind = aoT.g;
+gc *= mix(1., .62, uWet * (1. - ind)); diffuseColor.rgb = gc;`)
+        .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= aoT.r * mix(1., .8, ind); reflectedLight.directDiffuse *= mix(1., aoT.r, .5);`)
+        .replace('#include <opaque_fragment>', `{ float wet = max(gloss * .5, uWet * (1. - ind) * .8 * smoothstep(.35, .7, texture2D(uNoise, vL.xz * .08).r)); outgoingLight += uSky * wet * .16 * (1. - ind * .6); }
+outgoingLight = worldLight(outgoingLight, diffuseColor.rgb, vWN, 0.); #include <opaque_fragment>`.replace('; #include', ';\n#include'));
+    } else {
+      f = f.replace('#include <color_fragment>', `${o.map ? '' : 'diffuseColor.rgb = surf(vAux.x, vCol, vL, normalize(vLN));'}
+#ifdef USE_INSTANCING_COLOR
+diffuseColor.rgb *= vColor;
+#endif
+float ind = texture2D(uAO, (vW.xz + vWN.xz * .25) / ${MAP}.).g; if (vW.y > 2.72) ind = 0.;
+diffuseColor.rgb *= mix(1., .72, uWet * (1. - ind) * step(.3, vWN.y));
+{ float g = vAux.z; float k = g < .5 ? 0. : g < 1.5 ? 1. : g < 2.5 ? uNight * uPower : uPower; totalEmissiveRadiance += diffuseColor.rgb * k * (g > 2.5 ? .9 : 2.4); }`)
+        .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= mix(1., .82, ind);${o.transparent ? '' : ' if (vAux.x > 4.5 && vAux.x < 5.5) reflectedLight.directDiffuse += diffuseColor.rgb * .035;'}`)
+        .replace('#include <opaque_fragment>', `outgoingLight = worldLight(outgoingLight, diffuseColor.rgb, normalize(vWN), ${(o.keep ?? 0).toFixed(2)});\n#include <opaque_fragment>`);
+    }
+    sh.fragmentShader = f;
+  };
+  return m;
+}
+
+/** วัสดุเงาที่โยกตามลมเหมือนตัวจริง */
+export function swayDepth(): THREE.MeshDepthMaterial {
+  const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aux; uniform float uTime, uWind;')
+      .replace('#include <begin_vertex>', `vec3 transformed = position;
+{ float sw = aux.y / 255.; if (sw > 0.) { vec3 wp = (modelMatrix * vec4(position, 1.)).xyz; float t = uTime * 1.3 + wp.x * .35 + wp.z * .28;
+  transformed.x += (sin(t) + .4 * sin(t * 2.7 + wp.y)) * sw * .16 * uWind; transformed.z += (cos(t * .83) + .4 * sin(t * 3.1)) * sw * .12 * uWind; } }`);
+  };
+  return m;
+}
+
+/** เท็กซ์เจอร์นอยซ์ต่อขอบได้ 4 ช่อง: หยาบ กลาง ละเอียด และเส้นแตก */
+export function noiseTexture(): THREE.DataTexture {
+  const S = 256, d = new Uint8Array(S * S * 4);
+  let seed = 1234567;
+  const rnd = (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const layer = (cells: number): Float32Array => {
+    const g = new Float32Array(cells * cells), out = new Float32Array(S * S);
+    for (let i = 0; i < g.length; i++) g[i] = rnd();
+    for (let y = 0; y < S; y++) {
+      const fy = (y / S) * cells, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty), ya = (y0 % cells) * cells, yb = ((y0 + 1) % cells) * cells;
+      for (let x = 0; x < S; x++) {
+        const fx = (x / S) * cells, x0 = Math.floor(fx), tx = fx - x0, sx = tx * tx * (3 - 2 * tx), xa = x0 % cells, xb = (x0 + 1) % cells;
+        out[y * S + x] = (g[ya + xa] * (1 - sx) + g[ya + xb] * sx) * (1 - sy) + (g[yb + xa] * (1 - sx) + g[yb + xb] * sx) * sy;
+      }
+    }
+    return out;
+  };
+  const mixl = (cs: [number, number][]): Float32Array => {
+    const o = new Float32Array(S * S); let w = 0;
+    for (const [c, k] of cs) { const l = layer(c); w += k; for (let i = 0; i < o.length; i++) o[i] += l[i] * k; }
+    let lo = 1e9, hi = -1e9;
+    for (let i = 0; i < o.length; i++) { o[i] /= w; lo = Math.min(lo, o[i]); hi = Math.max(hi, o[i]); }
+    for (let i = 0; i < o.length; i++) o[i] = (o[i] - lo) / (hi - lo);
+    return o;
+  };
+  const a = mixl([[6, 1], [13, .55], [29, .3], [64, .15]]), b = mixl([[16, 1], [37, .7], [80, .5], [128, .35]]), c = mixl([[128, 1], [64, .3]]), e = mixl([[9, 1], [21, .5], [45, .25]]);
+  for (let i = 0; i < S * S; i++) { d[i * 4] = a[i] * 255; d[i * 4 + 1] = b[i] * 255; d[i * 4 + 2] = c[i] * 255; d[i * 4 + 3] = e[i] * 255; }
+  const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}

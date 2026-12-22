@@ -1,0 +1,9 @@
+node_modules/
+dist/
+saves/
+.wrangler/
+*.log
+.DS_Store
+art/tmp/
+__pycache__/
+*.blend1

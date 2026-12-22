@@ -1,0 +1,42 @@
+export const MAP = 256;            // ด้านละกี่ช่อง (1 ช่อง = 1 เมตร)
+export const CHUNK = 32;
+export const MAX_PLAYERS = 7;
+export const TICK_MS = 50;
+export const SNAP_EVERY = 2;       // ส่งตำแหน่งทุกกี่ tick (10 ครั้ง/วินาที)
+export const WALL_H = 2.7;
+export const PLAYER_R = 0.27;
+export const ZOMBIE_R = 0.27;
+export const VIEW_R = 46;          // ระยะที่เซิร์ฟเวอร์ส่งซอมบี้ให้ผู้เล่นเห็น
+
+export const SPEED = { sneak: 1.15, walk: 2.35, run: 4.5, aim: 1.5, crawl: 0.55 };
+
+/** ชนิดพื้น */
+export const FL = {
+  grass: 0, dirt: 1, asphalt: 2, concrete: 3, sidewalk: 4, tile: 5, wood: 6, water: 7,
+  paddy: 8, marble: 9, gravel: 10, cement: 11,
+} as const;
+/** ความสูงของพื้นแต่ละชนิด */
+export const FLOOR_Y = [0, 0, 0, 0, 0.1, 0.12, 0.12, -0.55, -0.12, 0.12, 0, 0.12];
+
+/** ชนิดขอบช่อง (กำแพง ประตู หน้าต่าง รั้ว) */
+export const E = {
+  none: 0, wall: 1, window: 2, door: 3, opening: 4, lowfence: 5, blockwall: 6, shutter: 7,
+  gate: 8, glass: 9, rail: 10, pwall: 11, mesh: 12, pdoor: 13,
+} as const;
+/** บิตสถานะของขอบ: เปิด/แตก/ล็อก + จำนวนไม้ที่ตอกกั้น (3 บิต) */
+export const ES = { open: 1, broken: 2, locked: 4, plankShift: 3, plankMask: 7 << 3 } as const;
+export const planksOf = (s: number): number => (s & ES.plankMask) >> ES.plankShift;
+
+export const TAU = Math.PI * 2;
+export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
+export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+export const angDiff = (a: number, b: number): number => {
+  let d = (b - a) % TAU;
+  if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU;
+  return d;
+};
+export const dist2 = (ax: number, az: number, bx: number, bz: number): number => (ax - bx) ** 2 + (az - bz) ** 2;
+/** มุมทิศทาง: 0 = หันไปทาง +z (ใต้), เพิ่มขึ้นทวนเข็มเมื่อมองจากด้านบน ตรงกับ rotation.y ของ three.js */
+export const dirX = (a: number): number => Math.sin(a);
+export const dirZ = (a: number): number => Math.cos(a);
+export const angTo = (dx: number, dz: number): number => Math.atan2(dx, dz);

@@ -1,0 +1,122 @@
+/** สถานะโลกที่เปลี่ยนระหว่างเล่น และรายการสิ่งที่ทำกับของรอบตัวได้ (ใช้ร่วมกันทั้งเซิร์ฟเวอร์และปุ่มบนหน้าจอ) */
+import { E, ES, FL, planksOf } from './const';
+import { OBJS, VEHS } from './defs';
+import { count } from './inv';
+import { T, def, hasTool, type Item } from './items';
+import type { VehS } from './net';
+import { BARRICADE, CROPS, levelOf, type Prof, type Skill } from './recipes';
+import { idx, inMap, type Obj, type World } from './world';
+
+export interface ObjState {
+  /** แปลงผัก: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ crop?: { k: string; g: number; w: number };
+  gen?: { f: number; on: boolean }; /** ชั่วโมงไฟที่เหลือ */ fire?: number; /** น้ำในโอ่ง */ jar?: number; hp?: number; /** ชั่วโมงเกมที่เก็บผลได้อีกครั้ง */ pick?: number;
+}
+export interface Quest { /** บิตชิ้นส่วนที่ติดตั้งแล้ว */ parts: number; /** ชั่วโมงเกมที่ ฮ. มาถึง (0 = ยังไม่เรียก) */ eta: number; done: boolean }
+export interface State { w: World; os: Map<number, ObjState>; hour: number; rain: number; power: boolean; water: boolean; q: Quest }
+export interface Actor { inv: readonly Item[]; prof: Prof; xp: Record<Skill, number> }
+/** สิ่งที่ทำได้หนึ่งอย่าง: t = วินาทีที่ใช้, snd = รัศมีเสียง */
+export interface Op { op: string; n: string; t: number; ok: boolean; why?: string; snd?: number }
+export const QPARTS = ['q_coil', 'q_amp', 'q_mic', 'q_battery'];
+export const HOLD_HELI = 3;      // ชั่วโมงเกมที่ต้องรอ ฮ. หลังเรียก
+const lv = (me: Actor, s: Skill): number => levelOf(me.xp[s] ?? 0);
+const fast = (me: Actor, s: Skill, t: number): number => t / (1 + lv(me, s) * .09);
+const has = (me: Actor, id: string): boolean => count(me.inv, id) > 0;
+const tool = (me: Actor, t: string): boolean => !!hasTool(me.inv, t);
+const O = (op: string, n: string, t = 0, ok = true, why = '', snd = 0): Op => ({ op, n, t, ok, why, snd });
+
+/** มีไฟฟ้าใช้ตรงนี้ไหม (ไฟหลวง หรือเครื่องปั่นไฟใกล้ ๆ) */
+export function powered(s: State, x: number, z: number): boolean {
+  if (s.power) return true;
+  for (const [id, o] of s.os) if (o.gen?.on) { const g = s.w.objs.get(id); if (g && (g.x - x) ** 2 + (g.z - z) ** 2 < 14 * 14) return true; }
+  return false;
+}
+export const ripe = (s: State, id: number): boolean => (s.os.get(id)?.pick ?? 0) <= s.hour;
+export const jarOf = (s: State, o: Obj): number => s.os.get(o.id)?.jar ?? (OBJS[o.t].jar ?? 0) * .55;
+export const maxWater = (me: Actor): boolean => me.inv.some(i => i.t === T('water') && (i.c ?? 0) < 5);
+/** ไฟหุงต้มที่ใช้ได้ */
+export const hot = (s: State, o: Obj): boolean => !!OBJS[o.t].heat && (OBJS[o.t].id !== 'campfire' || (s.os.get(o.id)?.fire ?? 0) > 0);
+const FRUIT: Record<string, [string, number, number, number, string]> = { mango: ['mango', 2, 4, 60, 'สอยมะม่วง'], banana: ['banana', 3, 6, 72, 'ตัดกล้วย'], coconut: ['coconut', 1, 3, 72, 'สอยมะพร้าว'] };
+export const fruitOf = (id: string): [string, number, number, number, string] | undefined => FRUIT[id];
+const FOODY = new Set(['food', 'drink']);
+export const foodFor = (inv: readonly Item[]): Item | undefined => inv.find(i => { const d = def(i.t); return FOODY.has(d.cat) && !!d.eat; });
+const TREES = new Set(['mango', 'raintree', 'coconut', 'banana']);
+const METAL = new Set(['fridge', 'stove', 'sink', 'washer', 'cooler', 'vending', 'locker', 'filecab', 'toolcab', 'wreck', 'tuktuk', 'bike', 'barrier', 'medcab', 'hbed', 'noodlecart', 'cart', 'tv', 'pcdesk', 'fan']);
+
+export function objOps(s: State, me: Actor, o: Obj): Op[] {
+  const d = OBJS[o.t], st = s.os.get(o.id), r: Op[] = [];
+  if (d.id === 'plot') {
+    const c = st?.crop;
+    if (!c) { for (const k in CROPS) if (has(me, CROPS[k].seed)) r.push(O('plant:' + k, 'ปลูก' + CROPS[k].n, fast(me, 'farm', 2))); if (!r.length) r.push(O('plant', 'ปลูกผัก', 0, false, 'ไม่มีเมล็ดพันธุ์')); }
+    else if (c.g >= 1) r.push(O('harvest', 'เก็บ' + CROPS[c.k].n, fast(me, 'farm', 2)));
+    else r.push(O('water', `รดน้ำ${CROPS[c.k].n} (โต ${Math.floor(c.g * 100)}%)`, 1.4, c.w < .9 && has(me, 'water'), c.w >= .9 ? 'ดินยังชุ่มอยู่' : 'ไม่มีน้ำ'));
+    r.push(O('dis', 'ถมแปลง', 2)); return r;
+  }
+  if (d.cont) r.push(O('cont', d.id === 'pcrate' ? 'เปิดลัง' : 'ค้น' + d.n));
+  if (d.id === 'gen') {
+    const g = st?.gen ?? { f: 0, on: false }; r.push(O('gtoggle', g.on ? 'ดับเครื่องปั่นไฟ' : 'สตาร์ทเครื่องปั่นไฟ', 1, g.on || g.f > 0, 'น้ำมันหมด', 12));
+    r.push(O('gfuel', `เติมน้ำมัน (${Math.ceil(g.f)}/20 ลิตร)`, 2.5, has(me, 'gascan') && g.f < 19.5, g.f >= 19.5 ? 'ถังเต็มแล้ว' : 'ไม่มีน้ำมัน')); if (!g.on) r.push(O('gpack', 'เก็บเครื่องปั่นไฟ', 3)); return r;
+  }
+  if (d.id === 'campfire') {
+    const f = st?.fire ?? 0, fuel = has(me, 'plank') || has(me, 'stick') || has(me, 'bamboo');
+    if (f > 0) { r.push(O('cook', 'ทำอาหาร')); r.push(O('fuel', `เติมฟืน (เหลือ ${f.toFixed(1)} ชม.)`, 1, fuel && f < 10, f >= 10 ? 'ฟืนเต็มแล้ว' : 'ไม่มีไม้')); } else r.push(O('light', 'ก่อไฟ', 2, fuel && tool(me, 'fire'), fuel ? 'ต้องมีไฟแช็ก' : 'ต้องมีไม้หรือไม้ไผ่'));
+    r.push(O('dis', 'รื้อกองไฟ', 1.5)); return r;
+  }
+  if (d.id === 'torchstand') { const f = st?.fire ?? 0; r.push(f > 0 ? O('douse', 'ดับคบ', .5) : O('light', 'จุดคบ', 1, tool(me, 'fire') && (has(me, 'rag') || f < 0), 'ต้องมีไฟแช็กกับเศษผ้า')); r.push(O('dis', 'รื้อ', 1.5)); return r; }
+  if (d.heat) r.push(O('cook', 'ทำอาหาร'));
+  if (d.tap) { const w = s.water; r.push(O('fill', 'เติมน้ำใส่ขวด', 1.6, w && maxWater(me), w ? 'ไม่มีขวดว่าง' : 'น้ำไม่ไหลแล้ว')); r.push(O('drink', 'ดื่มน้ำ', 1.4, w, 'น้ำไม่ไหลแล้ว')); }
+  if (d.jar) { const j = jarOf(s, o); r.push(O('fill', `ตักน้ำใส่ขวด (${Math.floor(j)}/${d.jar})`, 1.6, j >= 1 && maxWater(me), j >= 1 ? 'ไม่มีขวดว่าง' : 'น้ำแห้งแล้ว')); r.push(O('drink', 'ดื่มน้ำ', 1.4, j >= 1, 'น้ำแห้งแล้ว')); }
+  if (d.sleep) r.push(O('sleep', 'นอนพัก'));
+  if (d.id === 'mat') r.push(O('home', 'ตั้งเป็นจุดเกิดใหม่', 1));
+  if (d.id === 'pump') { const p = powered(s, o.x, o.z), can = me.inv.some(i => i.t === T('gascan') && (i.c ?? 0) < 20); r.push(O('gas', 'เติมน้ำมันใส่แกลลอน', 3, p && can, !p ? 'ไม่มีไฟ ต้องใช้เครื่องปั่นไฟ' : 'ไม่มีแกลลอนว่าง', 10)); }
+  const f = FRUIT[d.id]; if (f) r.push(O('fruit', f[4], 2.5, ripe(s, o.id), 'ยังไม่มีผลสุก', 4));
+  if (d.id === 'bamboo') r.push(O('cut', 'ตัดไม้ไผ่', 3.5, tool(me, 'knife') || tool(me, 'chop'), 'ต้องมีมีด', 8));
+  if (TREES.has(d.id)) r.push(O('chop', 'โค่น' + d.n, 9, tool(me, 'chop'), 'ต้องมีขวานหรือพร้า', 16));
+  if (d.id === 'radio') {
+    for (let i = 0; i < 4; i++) if (!(s.q.parts & (1 << i)) && has(me, QPARTS[i])) r.push(O('part:' + i, 'ติดตั้ง' + def(T(QPARTS[i])).n, fast(me, 'mech', 5)));
+    const n = [0, 1, 2, 3].filter(i => s.q.parts & (1 << i)).length, p = powered(s, o.x, o.z);
+    if (s.q.eta) r.push(O('radio', 'ฟังวิทยุ')); else r.push(O('call', n < 4 ? `ซ่อมวิทยุ (มีชิ้นส่วน ${n}/4)` : 'เรียกเฮลิคอปเตอร์', 4, n === 4 && p, n < 4 ? 'ชิ้นส่วนยังไม่ครบ' : 'ไม่มีไฟ ต้องใช้เครื่องปั่นไฟ')); return r;
+  }
+  if (d.id === 'altar' || d.id === 'spirit') { r.push(O('pray', 'ไหว้ขอพร', 2.5)); r.push(O('merit', 'ถวายอาหาร อุทิศส่วนกุศล', 3, !!foodFor(me.inv), 'ไม่มีอาหารจะถวาย')); }
+  if (d.id === 'tv') r.push(O('news', 'เปิดดูข่าว', .5, powered(s, o.x, o.z), 'ไม่มีไฟ'));
+  if (d.dis) { const m = METAL.has(d.id), ok = m ? tool(me, 'wrench') || tool(me, 'screw') || tool(me, 'pry') : tool(me, 'hammer') || tool(me, 'pry') || tool(me, 'saw'); r.push(O('dis', 'รื้อ' + d.n, fast(me, 'build', d.hp ? 2.5 : 5), ok, m ? 'ต้องมีประแจหรือไขควง' : 'ต้องมีค้อน เลื่อย หรือชะแลง', 8)); }
+  else if (d.hp && d.id !== 'gen') r.push(O('dis', 'รื้อ' + d.n, 1.5));
+  return r;
+}
+
+const DOORY = new Set<number>([E.door, E.pdoor, E.gate, E.shutter]);
+export const canPlank = (k: number): boolean => k === E.door || k === E.window || k === E.glass || k === E.shutter || k === E.pdoor || k === E.gate;
+export const EDGE_N: Record<number, string> = { [E.window]: 'หน้าต่าง', [E.door]: 'ประตู', [E.lowfence]: 'รั้วเตี้ย', [E.blockwall]: 'รั้วปูน', [E.shutter]: 'ประตูม้วน', [E.gate]: 'ประตูรั้ว', [E.glass]: 'กระจกหน้าร้าน', [E.rail]: 'ราวกั้น', [E.pwall]: 'ผนังไม้', [E.mesh]: 'รั้วตาข่าย', [E.pdoor]: 'ประตูไม้' };
+/** พลังชีวิตของประตู/หน้าต่างแต่ละแบบ (ไม้ที่ตอกเพิ่มแผ่นละ 90) */
+export const EDGE_HP: Record<number, number> = { [E.window]: 30, [E.door]: 160, [E.shutter]: 320, [E.gate]: 220, [E.glass]: 40, [E.pwall]: 320, [E.pdoor]: 200, [E.lowfence]: 90 };
+export function edgeOps(s: State, me: Actor, e: number): Op[] {
+  const k = s.w.getK(e), t = s.w.getS(e), p = planksOf(t), r: Op[] = []; if (!k || k === E.wall || k === E.opening) return r; const n = EDGE_N[k] ?? '';
+  if (p) r.push(O('unplank', `งัดไม้กั้นออก (${p} แผ่น)`, fast(me, 'build', 2.5), tool(me, 'pry') || tool(me, 'hammer'), 'ต้องมีชะแลงหรือค้อน', 9));
+  else if (DOORY.has(k)) {
+    if (t & ES.open) r.push(O('close', 'ปิด' + n, 0, true, '', k === E.shutter ? 12 : 3));
+    else if (t & ES.locked) { r.push(O('pry', `งัด${n}`, k === E.shutter ? 6 : 4, tool(me, 'pry'), 'ล็อกอยู่ ต้องมีชะแลง', 9)); if (k !== E.shutter && k !== E.gate) r.push(O('kick', `ถีบ${n}`, 1, true, '', 17)); }
+    else r.push(O('open', 'เปิด' + n, 0, true, '', k === E.shutter ? 12 : 3));
+  } else if (k === E.window) {
+    if (t & (ES.open | ES.broken)) { r.push(O('climb', 'ปีนหน้าต่าง', 1.1)); if (!(t & ES.broken)) r.push(O('close', 'ปิดหน้าต่าง')); }
+    else { r.push(t & ES.locked ? O('smash', 'ทุบกระจก', .6, true, '', 13) : O('open', 'เปิดหน้าต่าง')); if (!(t & ES.locked)) r.push(O('smash', 'ทุบกระจก', .6, true, '', 13)); }
+  } else if (k === E.glass) { if (!(t & ES.broken)) r.push(O('smash', 'ทุบกระจก', .6, true, '', 18)); }
+  else if (k === E.lowfence || k === E.rail) r.push(O('climb', 'ข้าม' + n, .9));
+  else if (k === E.blockwall || k === E.mesh) r.push(O('climb', 'ปีน' + n, 2, true, '', 5));
+  if (canPlank(k) && p < 4 && !(DOORY.has(k) && t & ES.open)) { const ok = tool(me, 'hammer') && BARRICADE.every(b => count(me.inv, b[0]) >= b[1]); r.push(O('plank', `ตอกไม้กั้น (${p}/4)`, fast(me, 'build', 3), ok, tool(me, 'hammer') ? 'ต้องมีไม้กระดาน 1 ตะปู 2' : 'ต้องมีค้อน', 12)); }
+  if (k === E.pwall || k === E.pdoor || (k === E.lowfence && t & ES.locked)) r.push(O('undo', 'รื้อ' + n, 3, tool(me, 'hammer') || tool(me, 'pry'), 'ต้องมีค้อนหรือชะแลง', 8));
+  return r;
+}
+
+/** ริมคลอง */
+export function waterOps(me: Actor): Op[] {
+  return [O('fish', 'ตกปลา', 14, tool(me, 'fishing'), 'ต้องมีคันเบ็ด'), O('fillc', 'ตักน้ำคลอง (ต้องต้มก่อนดื่ม)', 1.6, me.inv.some(i => i.t === T('water') && (i.c ?? 0) <= 0), 'ต้องมีขวดเปล่า')];
+}
+export const waterNear = (w: World, x: number, z: number): boolean => { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, tx = Math.floor(x + Math.sin(a) * 1.1), tz = Math.floor(z + Math.cos(a) * 1.1); if (inMap(tx, tz) && w.floor[idx(tx, tz)] === FL.water) return true; } return false; };
+
+export function vehOps(me: Actor, v: VehS, seat: number): Op[] {
+  const d = VEHS[v.k], r: Op[] = [];
+  if (seat >= 0) r.push(O('seat:' + seat, seat ? 'นั่ง' + d.n : 'ขับ' + d.n, .5)); else r.push(O('seat', 'ขึ้น' + d.n, 0, false, 'ที่นั่งเต็ม'));
+  r.push(O('cont', d.id === 'moto' ? 'เปิดใต้เบาะ' : 'เปิดท้ายรถ'));
+  r.push(O('vgas', `เติมน้ำมัน (${Math.floor(v.fuel)}/${d.tank} ลิตร)`, 3, has(me, 'gascan') && v.fuel < d.tank - 1, v.fuel >= d.tank - 1 ? 'ถังเต็มแล้ว' : 'ไม่มีน้ำมัน'));
+  if (v.hp < d.hp) r.push(O('vfix', `ซ่อมรถ (${Math.floor(v.hp / d.hp * 100)}%)`, fast(me, 'mech', 6), tool(me, 'wrench') && has(me, 'scrap'), 'ต้องมีประแจกับเศษเหล็ก', 8));
+  return r;
+}

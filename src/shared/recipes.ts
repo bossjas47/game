@@ -1,0 +1,96 @@
+import { T } from './items';
+
+export interface Recipe {
+  id: string; out: string; n: number; time: number; need: [string, number][]; tools?: string[];
+  /** ต้องอยู่ใกล้ไฟ/เตา */
+  heat?: boolean; water?: number; tab: 'craft' | 'cook'; skill?: Skill; xp?: number; note?: string;
+}
+export type Skill = 'melee' | 'guns' | 'build' | 'aid' | 'cook' | 'farm' | 'mech' | 'fit' | 'sneak';
+export const SKILLS: Record<Skill, string> = {
+  melee: 'อาวุธประชิด', guns: 'ยิงปืน', build: 'งานช่างไม้', aid: 'ปฐมพยาบาล', cook: 'ทำอาหาร',
+  farm: 'เกษตร', mech: 'ช่างยนต์', fit: 'ความฟิต', sneak: 'ย่องเบา',
+};
+export const SKILL_KEYS = Object.keys(SKILLS) as Skill[];
+/** XP รวมที่ต้องใช้เพื่อถึงเลเวล */
+export const xpFor = (lv: number): number => 60 * lv * lv + 40 * lv;
+export const levelOf = (xp: number): number => {
+  let l = 0; while (l < 10 && xp >= xpFor(l + 1)) l++; return l;
+};
+
+export const RECIPES: Recipe[] = [
+  { id: 'bandage', out: 'bandage', n: 1, time: 2.5, need: [['rag', 2]], tab: 'craft', skill: 'aid', xp: 4 },
+  { id: 'rope', out: 'rope', n: 1, time: 4, need: [['rag', 4]], tab: 'craft' },
+  { id: 'plank', out: 'plank', n: 2, time: 4, need: [['stick', 1]], tools: ['saw'], tab: 'craft', skill: 'build', xp: 5 },
+  { id: 'spear', out: 'spear', n: 1, time: 4, need: [['bamboo', 1], ['rope', 1]], tools: ['knife'], tab: 'craft', skill: 'build', xp: 8 },
+  { id: 'nailbat', out: 'nailbat', n: 1, time: 4, need: [['stick', 1], ['nails', 8]], tools: ['hammer'], tab: 'craft', skill: 'build', xp: 8 },
+  { id: 'slingshot', out: 'slingshot', n: 1, time: 5, need: [['bamboo', 1], ['rag', 2], ['rope', 1]], tools: ['knife'], tab: 'craft' },
+  { id: 'molotov', out: 'molotov', n: 1, time: 3, need: [['bottle', 1], ['rag', 1], ['liquor', 4]], tab: 'craft', note: 'ใช้เหล้าขาวทั้งขวด' },
+  { id: 'molotov2', out: 'molotov', n: 1, time: 3, need: [['bottle', 1], ['rag', 1], ['gascan', 1]], tab: 'craft', note: 'ใช้น้ำมัน 1 ลิตร' },
+  { id: 'torch', out: 'torch', n: 1, time: 3, need: [['stick', 1], ['rag', 2]], tab: 'craft' },
+  { id: 'torch2', out: 'torch', n: 1, time: 3, need: [['bamboo', 1], ['rag', 2]], tab: 'craft' },
+  { id: 'cracker', out: 'cracker', n: 2, time: 5, need: [['ammo9', 6], ['rag', 1], ['tape', 1]], tab: 'craft' },
+  { id: 'rod', out: 'rod', n: 1, time: 5, need: [['bamboo', 1], ['rope', 1], ['nails', 1]], tools: ['knife'], tab: 'craft' },
+  { id: 'vest', out: 'vest', n: 1, time: 10, need: [['jacket', 1], ['scrap', 4], ['tape', 2]], tab: 'craft', skill: 'build', xp: 15 },
+
+  { id: 'ricecook', out: 'ricecook', n: 3, time: 7, need: [['rice', 1]], tools: ['boil'], heat: true, water: 2, tab: 'cook', skill: 'cook', xp: 8 },
+  { id: 'friedrice', out: 'friedrice', n: 1, time: 5, need: [['ricecook', 1], ['egg', 1], ['fishsauce', 1]], tools: ['cook'], heat: true, tab: 'cook', skill: 'cook', xp: 14 },
+  { id: 'noodlesoup', out: 'noodlesoup', n: 1, time: 4, need: [['noodle', 1], ['egg', 1]], tools: ['boil'], heat: true, water: 1, tab: 'cook', skill: 'cook', xp: 8 },
+  { id: 'tomyum', out: 'tomyum', n: 1, time: 5, need: [['cannedfish', 1], ['chili', 2], ['fishsauce', 1]], tools: ['boil'], heat: true, water: 1, tab: 'cook', skill: 'cook', xp: 12 },
+  { id: 'omelet', out: 'omelet', n: 1, time: 3.5, need: [['egg', 2], ['fishsauce', 1]], tools: ['cook'], heat: true, tab: 'cook', skill: 'cook', xp: 7 },
+  { id: 'grillpork', out: 'grillpork', n: 1, time: 5, need: [['pork', 1]], heat: true, tab: 'cook', skill: 'cook', xp: 7 },
+  { id: 'grillfish', out: 'grillfish', n: 1, time: 5, need: [['fish', 1]], heat: true, tab: 'cook', skill: 'cook', xp: 7 },
+  { id: 'grillchicken', out: 'grillchicken', n: 1, time: 6, need: [['chicken', 1]], heat: true, tab: 'cook', skill: 'cook', xp: 10 },
+  { id: 'grillcorn', out: 'grillcorn', n: 1, time: 4, need: [['corn', 1]], heat: true, tab: 'cook', skill: 'cook', xp: 5 },
+  { id: 'stirveg', out: 'stirveg', n: 1, time: 4, need: [['morning', 2], ['chili', 1], ['fishsauce', 1]], tools: ['cook'], heat: true, tab: 'cook', skill: 'cook', xp: 9 },
+];
+
+export interface Build {
+  id: string; n: string; d: string; time: number; need: [string, number][]; tools?: string[];
+  /** edge = วางบนขอบช่อง, obj = วางบนช่อง */
+  on: 'edge' | 'obj'; out: string; xp?: number;
+}
+export const BUILDS: Build[] = [
+  { id: 'wall', n: 'ผนังไม้', d: 'กั้นทางและบังสายตา', time: 5, need: [['plank', 3], ['nails', 6]], tools: ['hammer'], on: 'edge', out: 'pwall', xp: 14 },
+  { id: 'door', n: 'ประตูไม้', d: 'เปิดปิดได้', time: 6, need: [['plank', 3], ['nails', 6], ['scrap', 1]], tools: ['hammer'], on: 'edge', out: 'pdoor', xp: 16 },
+  { id: 'fence', n: 'รั้วไม้เตี้ย', d: 'ซอมบี้ต้องปีน ชะลอฝูงได้', time: 3, need: [['plank', 1], ['nails', 3]], tools: ['hammer'], on: 'edge', out: 'lowfence', xp: 6 },
+  { id: 'spikes', n: 'ขวากไม้ไผ่', d: 'แทงซอมบี้ที่เดินผ่าน พังได้', time: 5, need: [['bamboo', 3], ['rope', 1]], tools: ['knife'], on: 'obj', out: 'spikes', xp: 12 },
+  { id: 'canline', n: 'ราวกระป๋องเตือนภัย', d: 'ส่งเสียงดังเมื่อซอมบี้เดินผ่าน', time: 3, need: [['rope', 1], ['bottle', 2]], on: 'obj', out: 'canline', xp: 6 },
+  { id: 'campfire', n: 'กองไฟ', d: 'ทำอาหาร ต้มน้ำ ให้แสงสว่าง', time: 3, need: [['stone', 4], ['plank', 1]], on: 'obj', out: 'campfire', xp: 4 },
+  { id: 'campfire2', n: 'กองไฟ (ไม้ไผ่)', d: 'ทำอาหาร ต้มน้ำ ให้แสงสว่าง', time: 3, need: [['stone', 4], ['bamboo', 1]], on: 'obj', out: 'campfire', xp: 4 },
+  { id: 'crate', n: 'ลังเก็บของ', d: 'คลังกลางของทีม', time: 5, need: [['plank', 3], ['nails', 6]], tools: ['hammer'], on: 'obj', out: 'pcrate', xp: 10 },
+  { id: 'mat', n: 'เสื่อนอน', d: 'นอนพักและตั้งจุดเกิดใหม่', time: 4, need: [['rag', 6]], on: 'obj', out: 'mat', xp: 4 },
+  { id: 'jar', n: 'โอ่งรองน้ำฝน', d: 'เก็บน้ำฝนไว้ดื่ม', time: 6, need: [['scrap', 3], ['stone', 6]], on: 'obj', out: 'jar', xp: 10 },
+  { id: 'plot', n: 'แปลงผัก', d: 'ปลูกผักบนพื้นดินหรือหญ้า', time: 4, need: [], tools: ['dig'], on: 'obj', out: 'plot', xp: 6 },
+  { id: 'torchstand', n: 'เสาคบไฟ', d: 'ให้แสงสว่างรอบฐาน', time: 3, need: [['bamboo', 1], ['rag', 2]], on: 'obj', out: 'torchstand', xp: 5 },
+];
+/** ของที่ต้องใช้ตอกไม้กั้นประตู/หน้าต่าง ต่อ 1 แผ่น */
+export const BARRICADE: [string, number][] = [['plank', 1], ['nails', 2]];
+
+export const CROPS: Record<string, { n: string; hours: number; out: string; yield: [number, number]; seed: string; color: number }> = {
+  morning: { n: 'ผักบุ้ง', hours: 30, out: 'morning', yield: [3, 5], seed: 's_morning', color: 0x3f8f3a },
+  chili: { n: 'พริก', hours: 54, out: 'chili', yield: [6, 12], seed: 's_chili', color: 0xd32a1e },
+  corn: { n: 'ข้าวโพด', hours: 66, out: 'corn', yield: [3, 5], seed: 's_corn', color: 0xf2c23a },
+  pumpkin: { n: 'ฟักทอง', hours: 84, out: 'pumpkin', yield: [1, 3], seed: 's_pumpkin', color: 0xd9822b },
+};
+
+export interface Prof {
+  id: string; n: string; d: string; skills: Partial<Record<Skill, number>>; items: [string, number][];
+  /** สีชุด: เสื้อ กางเกง เครื่องประดับ */
+  shirt: number; pants: number; acc: number; hat?: 'cap' | 'ngob' | 'helmet' | 'band' | 'chef';
+}
+/** 8 อาชีพ ทีม 7 คนเลือกได้ไม่ซ้ำกัน */
+export const PROFS: Prof[] = [
+  { id: 'rescue', n: 'กู้ภัย', d: 'แบกของได้มากกว่าคนอื่น ชุบเพื่อนไวขึ้นเท่าตัว', skills: { fit: 2, aid: 1 }, items: [['crowbar', 1], ['flashlight', 1], ['bandage', 2], ['water', 1]], shirt: 0xe8641e, pants: 0x2a3038, acc: 0xd8f03a, hat: 'helmet' },
+  { id: 'nurse', n: 'พยาบาล', d: 'ทำแผลไว รักษาได้ผลดีกว่า และลดโอกาสติดเชื้อให้เพื่อน', skills: { aid: 4 }, items: [['firstaid', 1], ['bandage', 4], ['betadine', 1], ['para', 1], ['water', 1]], shirt: 0xf2f4f5, pants: 0xe6eaec, acc: 0x3aa0a8 },
+  { id: 'police', n: 'ตำรวจ', d: 'ยิงแม่น บรรจุกระสุนไว เริ่มพร้อมปืนพก', skills: { guns: 4 }, items: [['pistol', 1], ['ammo9', 24], ['flashlight', 1], ['water', 1]], shirt: 0x9a7f52, pants: 0x8a7048, acc: 0x2a2320, hat: 'cap' },
+  { id: 'carpenter', n: 'ช่างไม้', d: 'สร้างและตอกไม้เร็วขึ้น สิ่งก่อสร้างทนกว่าเดิม', skills: { build: 4 }, items: [['hammer', 1], ['saw', 1], ['nails', 40], ['plank', 4], ['water', 1]], shirt: 0x8f5a34, pants: 0x4d5a66, acc: 0xf0c23a, hat: 'helmet' },
+  { id: 'mechanic', n: 'ช่างยนต์', d: 'ต่อสายตรงสตาร์ทรถได้ ซ่อมรถและเครื่องปั่นไฟไว', skills: { mech: 4 }, items: [['wrench', 1], ['screwdriver', 1], ['tape', 1], ['gascan', 1], ['water', 1]], shirt: 0x2f5a8f, pants: 0x2a4a74, acc: 0xc8322a, hat: 'cap' },
+  { id: 'farmer', n: 'ชาวนา', d: 'ปลูกผักโตไวและได้ผลผลิตเพิ่ม เหนื่อยช้า', skills: { farm: 4, fit: 1 }, items: [['sickle', 1], ['hoe', 1], ['s_morning', 8], ['s_chili', 6], ['s_corn', 6], ['water', 1]], shirt: 0x2b3a6b, pants: 0x25305a, acc: 0xb23a3a, hat: 'ngob' },
+  { id: 'cook', n: 'แม่ครัว', d: 'อาหารที่ปรุงอิ่มกว่าเดิม 40% และทำได้เร็ว', skills: { cook: 4 }, items: [['cleaver', 1], ['pan', 1], ['pot', 1], ['fishsauce', 1], ['rice', 2], ['egg', 4], ['water', 1]], shirt: 0xf0ece2, pants: 0x3a3a40, acc: 0xd8452e, hat: 'chef' },
+  { id: 'boxer', n: 'นักมวย', d: 'ถีบซอมบี้ล้มง่าย ตีแรง แรงเหลือเฟือ', skills: { melee: 3, fit: 3 }, items: [['bandage', 2], ['inhaler', 1], ['energy', 2], ['stick', 1], ['water', 1]], shirt: 0xc99a72, pants: 0xc42222, acc: 0xf0c23a, hat: 'band' },
+];
+
+for (const r of RECIPES) { T(r.out); r.need.forEach(n => T(n[0])); }
+for (const b of BUILDS) b.need.forEach(n => T(n[0]));
+for (const p of PROFS) p.items.forEach(n => T(n[0]));
+for (const k in CROPS) { T(CROPS[k].out); T(CROPS[k].seed); }
