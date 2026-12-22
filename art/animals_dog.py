@@ -175,7 +175,7 @@ def clips(m):
         if t > .68: b = math.exp(-(t - .68) * 16) * math.sin((t - .68) * 38); p.mul('neck', z=-.10 * abs(b)); p.mul('fuR', y=.12 * abs(b)); p.mul('huR', y=.12 * abs(b))
         return p
     wo = {'hL': 0., 'fL': .24, 'hR': .5, 'fR': .74}; ro = {'hL': 0., 'hR': .10, 'fR': .47, 'fL': .58}
-    make_clips(m, [('idle', 90, 1, 0, idle), ('walk', 18, 1, .9, q.walk(18, .9, .60, wo, mid=(.030, .0), low=.020, tail=.14)), ('run', 12, 1, 4.8, q.gallop(12, 4.8, .22, ro, mid=(.025, .010), low=.052, hop=.022, flex=.20)), ('sit', 90, 1, 0, sit), ('sleep', 90, 1, 0, sleep), ('eat', 48, 1, 0, eat), ('call', 30, 0, 0, call), ('die', 32, 0, 0, die)])
+    make_clips(m, [('idle', 90, 1, 0, idle), ('walk', 18, 1, .9, q.walk(18, .9, .60, wo, mid=(.030, .0), low=.020, tail=.14)), ('run', 12, 1, 4.8, q.gallop(12, 4.8, .22, ro, mid=(.025, .010), low=.052, hop=.022, flex=.20, knee=.10)), ('sit', 90, 1, 0, sit), ('sleep', 90, 1, 0, sleep), ('eat', 48, 1, 0, eat), ('call', 30, 0, 0, call), ('die', 32, 0, 0, die)])
 
 def build(S=512):
     c = sculpt(); lo, hi_ = (0, -.50, -.01), (.13, .36, .72); hi = c.mesh('skin_hi', lo, hi_, .0022); src = c.mesh('src', lo, hi_, .0025, fine=False); log('ปั้น', len(hi.data.vertices))

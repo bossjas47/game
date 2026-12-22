@@ -20,9 +20,12 @@ export class Model {
   }
 }
 const get = async (u: string): Promise<Response> => { const r = await fetch(asset(u)); if (!r.ok) throw new Error(`โหลด ${u} ไม่ได้ (${r.status})`); return r; };
+/** ตัวลองเล่นฝากไว้ในที่ที่ไม่ส่งไฟล์ .bin ให้คนที่เปิดจากลิงก์สาธารณะ จึงห่อเป็นข้อความแทน */
+const packed = typeof document !== 'undefined' && !!document.querySelector('meta[name=demo]');
+const bin = async (u: string): Promise<ArrayBuffer> => { if (!packed) return (await get(u)).arrayBuffer(); const s = atob(((await (await get(u + '.json')).json()) as { b: string }).b), a = new Uint8Array(s.length); for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i); return a.buffer; };
 export async function loadModel(name: string): Promise<Model> {
-  const [h, b] = await Promise.all([get(`models/${name}.json`).then(r => r.json() as Promise<Head>), get(`models/${name}.bin`).then(r => r.arrayBuffer())]);
-  return new Model(h, b, h.clips?.length ? await get(`models/${name}_a.bin`).then(r => r.arrayBuffer()) : undefined);
+  const [h, b] = await Promise.all([get(`models/${name}.json`).then(r => r.json() as Promise<Head>), bin(`models/${name}.bin`)]);
+  return new Model(h, b, h.clips?.length ? await bin(`models/${name}_a.bin`) : undefined);
 }
 
 /** ผิวทุกแผ่นขนาดเท่ากัน ช่อง A = สัดส่วนที่ย้อมสีได้ */

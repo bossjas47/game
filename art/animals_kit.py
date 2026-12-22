@@ -149,7 +149,9 @@ class Clay:
 
 def mesh_np(name, v, f, smooth_=True):
     """สร้างเมชจากอาร์เรย์ (เร็วกว่า make) f: Mx3 หรือ Mx4"""
-    f = np.asarray(f, np.int32); me = bpy.data.meshes.new(name); me.vertices.add(len(v)); me.vertices.foreach_set('co', np.asarray(v, F32).ravel()); me.loops.add(f.size); me.loops.foreach_set('vertex_index', f.ravel()); me.polygons.add(len(f)); me.polygons.foreach_set('loop_start', np.arange(0, f.size, f.shape[1], dtype=np.int32)); me.update(calc_edges=True); assert not me.validate() and len(me.polygons) == len(f), f'{name}: มีหน้าซ้ำ/เสีย'
+    f = np.asarray(f, np.int32); me = bpy.data.meshes.new(name); _, a_, b_ = np.unique(np.sort(f, 1), axis=0, return_inverse=True, return_counts=True); bad = np.nonzero(b_[a_.ravel()] > 1)[0]
+    if len(bad): log(f'! {name}: หน้าซ้ำ', [np.round(np.asarray(v)[t].mean(0), 3).tolist() for t in f[bad[:6]]])
+    me.vertices.add(len(v)); me.vertices.foreach_set('co', np.asarray(v, F32).ravel()); me.loops.add(f.size); me.loops.foreach_set('vertex_index', f.ravel()); me.polygons.add(len(f)); me.polygons.foreach_set('loop_start', np.arange(0, f.size, f.shape[1], dtype=np.int32)); me.update(calc_edges=True); assert not me.validate() and len(me.polygons) == len(f), f'{name}: มีหน้าซ้ำ/เสีย'
     o = link(bpy.data.objects.new(name, me)); return shade(o, smooth_)
 
 
@@ -273,7 +275,7 @@ def qem(V, F, target, w=None, C=None, reg=3e-4, seam=.15, flip=.25):
             for y in nb(x):
                 k = (min(x, y), max(x, y))
                 if k not in done: done.add(k); push(*k)
-    keep = [i for i, f in enumerate(F) if f]; f = np.array([F[i] for i in keep], np.int32); used = np.unique(f); m = np.full(N, -1); m[used] = np.arange(len(used)); return np.array(V)[used], m[f].astype(np.int32), used, (np.array([C[i] for i in keep], np.int32) if C else None)
+    keep = [i for i, f in enumerate(F) if f and not all(mid[x] for x in f)]; f = np.array([F[i] for i in keep], np.int32); used = np.unique(f); m = np.full(N, -1); m[used] = np.arange(len(used)); return np.array(V)[used], m[f].astype(np.int32), used, (np.array([C[i] for i in keep], np.int32) if C else None)
 
 def fnorm(v, f): n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); a = np.linalg.norm(n, axis=1); return n / np.maximum(a, 1e-14)[:, None], a / 2
 def vnorm(v, f):
@@ -292,7 +294,7 @@ def fit(v, f, tree, it=4, k=.6, lim=.01):
                 h, hn, _, r = tree.find_nearest(Vector(p[i]), lim * 2)
                 if h is not None and hn.dot(Vector(n[i])) > .3: d[i] = np.clip((np.array(h) - p[i]) @ n[i], -lim, lim)
             for j in range(3): np.add.at(e, f[:, j], d * a * q[j]); np.add.at(W, f[:, j], a * q[j])
-        v += vnorm(v, f) * (e / W * k)[:, None]; v[mid, 0] = 0
+        v += vnorm(v, f) * (e / W * k)[:, None]; v[:, 0] = np.where(mid, 0, np.maximum(v[:, 0], 3e-4))         # ห้ามข้ามเส้นกลางตัว
     return v
 
 def mirror(v, f):
@@ -382,11 +384,28 @@ class Model:
         return Skin(P, N, A, I, [p.name for p in s.pieces])
 
 
+def plates(sk, names, v, f, uv):
+    """แผ่นบาง (ปีก หาง): รังสีเบคที่เลยขอบแผ่นไปโดนด้านใน ได้นอร์มัลกลับด้าน (เห็นเป็นขีดดำตามขอบ) เปลี่ยนไปใช้นอร์มัลของสามเหลี่ยมตรงนั้นแทน"""
+    S = sk.S; G = np.zeros((S, S, 3), F32); B = np.full((S, S), -9., F32); a = v[f]; fn = unit(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]))
+    for q, n in zip(np.asarray(uv, float).reshape(-1, 3, 2) * S - .5, fn):
+        lo, hi = np.maximum(0, np.floor(q.min(0)).astype(int) - 1), np.minimum(S - 1, np.ceil(q.max(0)).astype(int) + 1); e, g = q[1] - q[0], q[2] - q[0]; d = e[0] * g[1] - e[1] * g[0]
+        if abs(d) < 1e-9: continue
+        y, x = np.mgrid[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1]; x = x - q[0, 0]; y = y - q[0, 1]; b1 = (x * g[1] - y * g[0]) / d; b2 = (e[0] * y - e[1] * x) / d; b = np.minimum(np.minimum(b1, b2), 1 - b1 - b2); r = np.s_[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1]; w = b > B[r]; B[r] = np.where(w, b, B[r]); G[r] = np.where(w[..., None], n, G[r])
+    i = np.nonzero(np.isin(sk.id, [sk.names.index(n) for n in names if n in sk.names]))[0]; g = G[sk.k][i]; t = (sk.n[i] * g).sum(1); w = sstep(-.10, .35, t)[:, None]; sk.n[i] = unit(g * (1 - w) + sk.n[i] * w).astype(F32); log('นอร์มัลขอบแผ่น แก้', int((t < .1).sum()), 'จาก', len(i)); return sk
+
 def soft(o, w, it=12):
     """เกลี่ยผิวเฉพาะที่ w(จุด) 0-1 (ลบรอยต่อของดินใต้ขน)"""
     v = co(o).astype(F32); E = edges(o); k = np.asarray(w(v), F32)[:, None] * .6; n = len(v); d = np.maximum(1, np.bincount(E.ravel(), minlength=n)).astype(F32)[:, None]
     for _ in range(it): q = np.stack([np.bincount(E[:, 0], v[E[:, 1], c], n) + np.bincount(E[:, 1], v[E[:, 0], c], n) for c in range(3)], 1).astype(F32) / d; v = v + (q - v) * k
     o.data.vertices.foreach_set('co', v.ravel()); o.data.update(); return o
+
+def hug(o, body, w, gap=.0015):
+    """ดึงขอบแผ่น (ปีก) ให้แนบลำตัว: จุดที่ลอยเกิน gap ขยับเข้าหาผิว body ตามน้ำหนัก w(จุด) 0-1"""
+    v = co(o).astype(float); t = bvh(co(body), tris(body)); k = np.asarray(w(v), float); d = np.zeros_like(v)
+    for i in np.nonzero(k > .01)[0]:
+        q, n, _, _ = t.find_nearest(Vector(v[i])); s = (Vector(v[i]) - q).dot(n)
+        if s > gap: d[i] = np.array(n) * -min(s - gap, .02) * k[i]
+    set_co(o, v + d); return o
 
 # ───────────── ทาสีทีละเท็กเซล ─────────────
 _L = np.random.RandomState(7).rand(64 ** 3).astype(F32)
@@ -565,7 +584,7 @@ def pulse(t, c, w):
 def ease(x): x = min(1., max(0., x)); return x * x * (3 - 2 * x)
 def keys(t, ks):
     """ค่าตามคีย์ [(เวลา, ค่า)] เชื่อมนุ่ม"""
-    return pchip([k[0] for k in ks], [k[1] for k in ks], [t])[0]
+    r = pchip([k[0] for k in ks], [k[1] for k in ks], [t])[0]; return float(r[0]) if len(r) == 1 else r
 
 class Rig:
     """โครงกระดูกเชิงตัวเลข ใช้คำนวณท่า/IK/จุดสัมผัสพื้น"""
@@ -588,12 +607,15 @@ class Pose:
         i = s.r.ix[n]; G, _ = s.g(s.r.par[i]); s.L[i] = G.T @ rot(x, y, z); return s
     def ik(s, up, lo, ft, target, contact, foot, ref=None, turn=0., fold=0.):
         """ขาสามท่อน: จุดสัมผัส contact (พิกัดท่าพัก) ไปอยู่ที่ target โดยเท้ามีทิศรวม foot (3x3) เข่า/ศอกงอในระนาบเดิมของตัว
-        ref = ทิศอ้างอิงของระนาบ (ค่าเริ่มต้น = ทิศของแม่), turn = กางเข่าออกรอบแนวขา, fold = ห้ามพับสั้นกว่าสัดส่วนนี้ (ยอมให้เท้าต่ำลงได้ไม่เกินพื้น)"""
+        ref = ทิศอ้างอิงของระนาบ (ค่าเริ่มต้น = ทิศของแม่), turn = กางเข่าออกรอบแนวขา, fold = ห้ามพับสั้นกว่าสัดส่วนนี้ (ยอมให้เท้าต่ำลงได้ไม่เกินครึ่งของที่ยก)"""
         r = s.r; iu, il, if_ = r.ix[up], r.ix[lo], r.ix[ft]; Hu, Hl, Hf = r.H[iu], r.H[il], r.H[if_]; Gp, qp = s.g(r.par[iu]); P = qp + Gp @ (Hu - r.H[r.par[iu]]); A = np.asarray(target, float) - foot @ (np.asarray(contact, float) - Hf)
-        a, b = np.linalg.norm(Hl - Hu), np.linalg.norm(Hf - Hl); D = A - P; d = np.linalg.norm(D); Dn = D / d; lim = (a + b) * .9985; dd = min(max(d, abs(a - b) * 1.02 + 1e-4), lim); s.miss = max(s.miss, abs(d - dd)); dd = max(dd, min(fold * (a + b), d + max(0., target[2]) / max(.2, -Dn[2]))); n0 = unit(np.cross(Hl - Hu, Hf - Hl)); n = (Gp if ref is None else ref) @ n0; n = unit(n - Dn * (n @ Dn))
+        a, b = np.linalg.norm(Hl - Hu), np.linalg.norm(Hf - Hl); D = A - P; d = np.linalg.norm(D); Dn = D / d; lim = (a + b) * .9985; dd = min(max(d, abs(a - b) * 1.02 + 1e-4), lim); s.miss = max(s.miss, abs(d - dd)); dd = max(dd, min(fold * (a + b), d + .5 * max(0., target[2]) / max(.2, -Dn[2]))); n0 = unit(np.cross(Hl - Hu, Hf - Hl)); n = (Gp if ref is None else ref) @ n0; n = unit(n - Dn * (n @ Dn))
         if turn: c, k = math.cos(turn), math.sin(turn); n = n * c + np.cross(Dn, n) * k
         D0 = unit(Hf - Hu); sg = np.sign((Hl - Hu) @ np.cross(n0, D0)) or 1.; al = (a * a - b * b + dd * dd) / (2 * dd); h = math.sqrt(max(0, a * a - al * al)); K = P + Dn * al + np.cross(n, Dn) * h * sg; A2 = P + Dn * dd
         fr = lambda u, n: np.stack([u, n, np.cross(u, n)], 1); Gu = fr(unit(K - P), n) @ fr(unit(Hl - Hu), n0).T; Gl = fr(unit(A2 - K), n) @ fr(unit(Hf - Hl), n0).T; s.L[iu] = Gp.T @ Gu; s.L[il] = Gu.T @ Gl; s.L[if_] = Gl.T @ foot; return s
+    def twist(s, n, c, a):
+        """บิดกระดูก n รอบแนวตัวเองโดยลูก c อยู่ที่เดิมทิศเดิม (กระจายการบิดคอหลายข้อ)"""
+        i, j = s.r.ix[n], s.r.ix[c]; G, q = s.g(i); Gc, qc = s.g(j); u = unit(qc - q); K = np.array([[0, -u[2], u[1]], [u[2], 0, -u[0]], [-u[1], u[0], 0]]); R = np.eye(3) + math.sin(a) * K + (1 - math.cos(a)) * K @ K; p = s.r.par[i]; Gp = s.g(p)[0] if p >= 0 else np.eye(3); s.L[i] = Gp.T @ R @ G; s.L[j] = (R @ G).T @ Gc; return s
     def skin(s):
         G = [s.g(i) for i in range(len(s.r.names))]; R = np.array([g[0] for g in G]); q = np.array([g[1] for g in G]); out = 0
         for k in (0, 1): b = s.r.a[:, k]; out = out + (np.einsum('ijk,ik->ij', R[b], s.r.V - s.r.H[b]) + q[b]) * s.r.w[:, k:k + 1]
@@ -652,9 +674,10 @@ def make_clips(m, clips, fps=30):
             p = fn(f / n if loop else f / (n - 1)); miss = max(miss, p.miss); T[f] = R[0].T @ p.t; zs.append(p.skin()[:, 2].min())
             for i in range(len(R)):
                 q = np.array(Matrix(R[i].T @ p.L[i] @ R[i]).to_quaternion()[:]); Q[f, i] = -q if f and q @ Q[f - 1, i] < 0 else q
-        fr = np.arange(1, n + 1, dtype=float); fc = act.fcurves
+        N_ = n + (1 if loop else 0); fr = np.arange(1, N_ + 1, dtype=float); fc = act.fcurves
+        if loop: Q = np.concatenate([Q, Q[:1] * np.where((Q[:1] * Q[-1:]).sum(2, keepdims=True) < 0, -1, 1)]); T = np.concatenate([T, T[:1]])         # คีย์ปิดรอบ (ไม่ส่งออก) ให้เล่นวนใน Blender ได้สนิท
         def curve_(path, k, v, grp):
-            c = fc.new(path, index=k, action_group=grp); c.keyframe_points.add(n); a = np.empty(n * 2, F32); a[::2] = fr; a[1::2] = v; c.keyframe_points.foreach_set('co', a); c.keyframe_points.foreach_set('interpolation', np.ones(n, np.int32)); c.update()
+            c = fc.new(path, index=k, action_group=grp); c.keyframe_points.add(N_); a = np.empty(N_ * 2, F32); a[::2] = fr; a[1::2] = v; c.keyframe_points.foreach_set('co', a); c.keyframe_points.foreach_set('interpolation', np.ones(N_, np.int32)); c.update(); loop and c.modifiers.new('CYCLES')
         for i, b in enumerate(rig.names):
             for k in range(4): curve_(f'pose.bones["{b}"].rotation_quaternion', k, Q[:, i, k], b)
         for k in range(3): curve_(f'pose.bones["{rig.names[0]}"].location', k, T[:, k], rig.names[0])

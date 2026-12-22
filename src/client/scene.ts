@@ -7,7 +7,7 @@ import { PF, VF, type GItem, type Look3, type S2C } from '../shared/net';
 import { hash01 } from '../shared/rng';
 import { PROFS } from '../shared/recipes';
 import { powered } from '../shared/state';
-import { BA_N, BEAST, ZS, ZT } from '../shared/zombies';
+import { BA_N, BEAST, ZKINDS, ZS, ZT } from '../shared/zombies';
 import type { Light } from './render/fields';
 import { Geo } from './render/geo';
 import { holdStyle, isGun, itemGeo } from './render/items3d';
@@ -15,8 +15,9 @@ import { playerLook, zombieLook } from './render/looks';
 import { BEASTS } from './render/models';
 import { Merge } from './render/pack';
 import { prop } from './render/props';
-import { posePlayer, poseZombie, type PAnim } from './render/pose';
+import { posePlayer, poseZombie, type PAnim, type ZAnim } from './render/pose';
 import { B } from './render/skin';
+import { beat, isSpecial, poseSpecial, specialLook } from './render/specials';
 import { CAR_COLORS, HEADLIGHTS, heliBody, heliRotor, vehicleBody } from './render/vehicles';
 import type { Eye, View } from './render/view';
 import type { Sound } from './sound';
@@ -85,15 +86,16 @@ export class Scene {
   half = 1.45;
   private sees(e: Eye | null, x: number, z: number, glow: boolean): boolean { if (!e) return true; const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (d > e.far) return false; if (!glow && d > e.near + .8 && Math.abs(angDiff(e.a, angTo(dx, dz))) > e.half + .12) return false; return d < .8 || this.v.w.los(e.x, e.z, x, z); }
   private zombie(z: RZ, dt: number, lod: number): void {
-    const { s, v } = this, c = v.chars, k = z.s.kind, who = s.who.get(z.id), look = (z.look ??= who ? playerLook(who.prof, who.look, {}) : zombieLook(k, z.id)), t = s.now - z.stT, y = v.w.groundY(z.x, z.z);
-    poseZombie(c.pose, { st: z.st, t, speed: z.v, ph: z.ph, time: s.now + z.id * .7, seed: z.id + .37 }); c.add(look, z.x, y, z.z, z.a, { alpha: z.alpha, flash: z.flash, zombie: k === ZS.krasue ? 2 : 1, dirt: .35 + (z.id % 7) * .07, blood: clamp(.16 + z.s.blood * .12, 0, 1), seed: z.id }, lod); if (z.alpha > .5) c.shadows.put(z.x, y, z.z, k === ZS.brute ? .75 : z.st === ZT.down ? .7 : .44);
-    if (z.s.fire) { v.fx.fire(z.x, y + .7, z.z, .9, dt); if (this.lights.length < v.q.lights) this.lights.push({ x: z.x, z: z.z, r: 5, c: [1.8, .85, .3] }); } if (k === ZS.krasue) this.lights.push({ x: z.x, z: z.z, r: 7, c: [1.5, .22, .16] });
+    const { s, v } = this, c = v.chars, k = z.s.kind, who = s.who.get(z.id), sp = !who && isSpecial(k) && c.models.has(ZKINDS[k].id), t = s.now - z.stT, y = v.w.groundY(z.x, z.z); if (sp && !z.own) { z.own = true; z.look = undefined; }
+    const look = (z.look ??= who ? playerLook(who.prof, who.look, {}) : sp ? specialLook(k, z.id) : zombieLook(k, z.id)), an = { st: z.st, t, speed: z.v, ph: z.ph, time: s.now + z.id * .7, seed: z.id + .37 }, hb = k === ZS.krasue ? beat(an.time) : 0; if (sp) { poseSpecial(c.pose, k, an); if (hb) look.fat = 1 + hb * .05; } else poseZombie(c.pose, an);
+    c.add(look, z.x, y, z.z, z.a, { alpha: z.alpha, flash: z.flash, zombie: k === ZS.krasue ? 1.6 + hb * .5 : sp && k === ZS.pret ? 2.2 : 1, dirt: sp ? .1 : .35 + (z.id % 7) * .07, blood: clamp((sp ? 0 : .16) + z.s.blood * .12, 0, k >= ZS.krasue ? 0 : 1), seed: z.id }, lod); if (z.alpha > .5) c.shadows.put(z.x, y, z.z, k === ZS.brute || k === ZS.crawler ? .75 : k === ZS.pret ? .6 : z.st === ZT.down ? .7 : .44);
+    if (z.s.fire) { v.fx.fire(z.x, y + .7, z.z, .9, dt); if (this.lights.length < v.q.lights) this.lights.push({ x: z.x, z: z.z, r: 5, c: [1.8, .85, .3] }); } if (k === ZS.krasue) this.lights.push({ x: z.x, z: z.z, r: 6.5 + hb * .6, c: [.95 + hb * .4, .14, .09] });
   }
   /** ศพ: คำนวณท่าครั้งเดียวแล้ววาดซ้ำจากที่จำไว้ */
   private corpses(near: number): void {
     const { s, v } = this, c = v.chars; for (const r of s.corpses.values()) {
-      const q = r.c, d = Math.hypot(q.x - this.focus.x, q.z - this.focus.z); if (d > 34 || !this.onScreen(q.x, q.z, .35)) continue; const look = (r.look ??= q.p ? playerLook(q.p.prof, q.p.look, {}) : zombieLook(q.kind, q.id)), t = s.now - r.t, lod = d < near * .6 ? 0 : 1, y = v.w.groundY(q.x, q.z); if (r.keep.row) { c.replay(look, r.keep, 1, lod); c.shadows.put(q.x, y, q.z, .72); continue; }
-      if (q.p) { Object.assign(pa, { dead: clamp(t / .6, .02, 1), seed: q.id + .37, time: 0, act: 0, seat: 0, sleep: 0, down: 0 }); posePlayer(c.pose, pa); } else poseZombie(c.pose, { st: ZT.dead, t, speed: 0, ph: 0, time: 0, seed: q.id + .37 });
+      const q = r.c, d = Math.hypot(q.x - this.focus.x, q.z - this.focus.z); if (d > 34 || !this.onScreen(q.x, q.z, .35)) continue; const look = (r.look ??= q.p ? playerLook(q.p.prof, q.p.look, {}) : isSpecial(q.kind) && c.models.has(ZKINDS[q.kind].id) ? specialLook(q.kind, q.id) : zombieLook(q.kind, q.id)), t = s.now - r.t, lod = d < near * .6 ? 0 : 1, y = v.w.groundY(q.x, q.z); if (r.keep.row) { c.replay(look, r.keep, 1, lod); c.shadows.put(q.x, y, q.z, .72); continue; }
+      if (q.p) { Object.assign(pa, { dead: clamp(t / .6, .02, 1), seed: q.id + .37, time: 0, act: 0, seat: 0, sleep: 0, down: 0 }); posePlayer(c.pose, pa); } else (isSpecial(q.kind) && look.m === ZKINDS[q.kind].id ? (p: typeof c.pose, a: ZAnim): void => poseSpecial(p, q.kind, a) : poseZombie)(c.pose, { st: ZT.dead, t, speed: 0, ph: 0, time: 0, seed: q.id + .37 });
       c.add(look, q.x, y, q.z, q.a, { alpha: 1, flash: 0, zombie: q.p ? 0 : 1, dirt: .5, blood: .8, seed: q.id }, lod); c.shadows.put(q.x, y, q.z, .72); if (t > .75) c.keep(r.keep);
     }
   }

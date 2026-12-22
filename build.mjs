@@ -35,7 +35,9 @@ if (testOnly) {
   }
   // ตัวลองเล่นคนเดียวแบบไม่ต้องมีเซิร์ฟเวอร์: ไฟล์นิ่งทั้งหมดใน dist/demo
   if (demo) {
-    cpSync('dist/public', 'dist/demo', { recursive: true, filter: f => !/(sw\.js|\.webmanifest|icon-mask\.png)$/.test(f) });
+    rmSync('dist/demo', { recursive: true, force: true });
+    cpSync('dist/public', 'dist/demo', { recursive: true, filter: f => !/(sw\.js|\.webmanifest|icon-mask\.png|\.bin)$/.test(f) });
+    for (const f of readdirSync('dist/public/models')) if (f.endsWith('.bin')) writeFileSync(`dist/demo/models/${f}.json`, JSON.stringify({ b: readFileSync(`dist/public/models/${f}`).toString('base64') }));
     const about = 'เกมเอาชีวิตรอดจากซอมบี้แบบ 3 มิติ มุมมองเฉียงจากด้านบน ฉากเป็นอำเภอร้างในไทย รุ่นนี้เล่นคนเดียวในเบราว์เซอร์ ผู้เล่นค้นบ้าน เก็บของ ประดิษฐ์ ก่อสร้าง ขับรถ และสู้กับซอมบี้ ควบคุมด้วยนิ้วบนมือถือหรือคีย์บอร์ดกับเมาส์ แนวเดียวกับ Project Zomboid';
     writeFileSync('dist/demo/index.html', readFileSync('public/index.html', 'utf8').replace('</title>', `</title>\n<meta name="claude:search" content="${about}">\n<meta name="demo" content="1">`).replace(/<link rel="manifest"[^>]*>\n/, ''));
   }

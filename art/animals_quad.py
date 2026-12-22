@@ -26,15 +26,15 @@ class Quad:
             if extra: extra(p, t)
             return p
         return fn
-    def gallop(s, n, v, duty, off, flex=.24, lift=(.09, .055), pitch=((.55, 1.5, -.15), (.75, 1.1, -.10)), mid=(0., 0.), hop=.03, low=.02, pit=.07, neck=.18, head=-.12, tail=(-.5, -.3), fps=30, extra=None, tuck=1.):
-        """ควบ: สันหลังงอตอนเก็บขา เหยียดตอนพุ่ง  off = เฟสเท้าแตะพื้น"""
+    def gallop(s, n, v, duty, off, flex=.24, lift=(.09, .055), pitch=((.55, 1.5, -.15), (.75, 1.1, -.10)), mid=(0., 0.), hop=.03, low=.02, pit=.07, neck=.18, head=-.12, tail=(-.5, -.3), fps=30, extra=None, knee=.25):
+        """ควบ: สันหลังงอตอนเก็บขา เหยียดตอนพุ่ง  off = เฟสเท้าแตะพื้น  knee = หุบเข่าหลังแนบท้องตอนเหวี่ยง (กันต้นขาดันหนังท้อง)"""
         tr = v * duty * n / fps; hm = (off['hL'] + off['hR']) / 2; fm = (off['fL'] + off['fR']) / 2
         def fn(t):
             p = s.rig.pose(); g = math.cos(2 * math.pi * (t - hm + .04)); e = .5 - .5 * g; p.t[:] = (0, 0, -low + hop * math.cos(4 * math.pi * (t - (hm + fm) / 2 - duty * .5)))            # g = +1 ตอนขาหลังกำลังแตะ (ตัวงอ)
             p.set('body', x=-flex * .5 * g + pit * wave(t, -hm + .15)); p.set('chest', x=flex * g - pit * .4 * wave(t, -hm + .15)); p.set('neck', x=neck - flex * .55 * g); p.set('head', x=head + flex * .25 * g - pit * .4 * wave(t, -hm + .15))
             for i, nm in enumerate(('tail1', 'tail2')):
                 if nm in s.rig.ix: p.set(nm, x=tail[i] + .16 * wave(t, -hm - .1 * i))
-            for k in ('hL', 'hR', 'fL', 'fR'): j = 'fh'.index(k[0]); y, z, a = step(t - off[k], duty, tr, lift[j], *pitch[j]); s.foot(p, k, y=y + mid[j], z=z, pitch=a, fold=.66 * (z > 0))
+            for k in ('hL', 'hR', 'fL', 'fR'): j = 'fh'.index(k[0]); y, z, a = step(t - off[k], duty, tr, lift[j], *pitch[j]); s.foot(p, k, y=y + mid[j], z=z, pitch=a, fold=.66 * (z > 0), turn=knee * z / lift[j] * j)
             if extra: extra(p, t)
             return p
         return fn

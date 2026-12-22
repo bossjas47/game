@@ -23,7 +23,7 @@ export class Track {
   }
 }
 export interface RP extends Track { id: number; s: SnapP; act: number; actN: number; actT: number; actD: number; look?: Look; lk: string; aim: number; rec: number; /** ย่อ 0–1 และแฟลชตอนโดนตี */ sn: number; fl2: number }
-export interface RZ extends Track { id: number; s: SnapZ; st: number; stT: number; look?: Look; alpha: number; flash: number; vis: boolean; chk: number }
+export interface RZ extends Track { id: number; s: SnapZ; st: number; stT: number; look?: Look; /** ใช้โมเดลเฉพาะตัวแล้ว */ own?: boolean; alpha: number; flash: number; vis: boolean; chk: number }
 export interface RA extends Track { id: number; s: SnapA; c0: number; t0: number; c1: number; t1: number; w: number; fl2: number }
 export interface RV extends Track { id: number; d: VehS; s: SnapV; roll: number }
 export interface RC { c: CorpseS; look?: Look; keep: Keep; t: number }
