@@ -5,7 +5,7 @@
   ... -- dog part    สร้างแต่ไม่รวมไฟล์ (ใช้ตอนรันหลายตัวพร้อมกัน)      ... -- join    รวมไฟล์อย่างเดียว
 
 ปั้นอยู่ใน animals_<ตัว>.py (ไก่ เป็ด อยู่ใน animals_fowl.py) เครื่องมือร่วมอยู่ใน animals_kit.py"""
-import sys, os, importlib; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, os, importlib, shutil, traceback; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from animals_kit import *
 
 BLEND = os.path.join(ROOT, 'art', 'animals.blend')
@@ -22,7 +22,7 @@ def tangent(m):
     src = bpy.data.images.load(os.path.join(C.OUT, m.name + '_n.webp')); src.colorspace_settings.name = 'Non-Color'; mt = bpy.data.materials.new('_n'); mt.use_nodes = True; t = mt.node_tree; N = t.nodes.new; L = t.links.new; a, s, c, v, n = N('ShaderNodeTexImage'), N('ShaderNodeSeparateColor'), N('ShaderNodeCombineColor'), N('ShaderNodeMath'), N('ShaderNodeNormalMap')
     a.image = src; v.operation = 'SUBTRACT'; v.inputs[0].default_value = 1; n.space = 'OBJECT'; L(a.outputs[0], s.inputs[0]); L(s.outputs[0], c.inputs[0]); L(s.outputs[2], v.inputs[1]); L(v.outputs[0], c.inputs[1]); L(s.outputs[1], c.inputs[2]); L(c.outputs[0], n.inputs['Color']); L(n.outputs[0], t.nodes['Principled BSDF'].inputs['Normal'])
     S = src.size[0]; im = bpy.data.images.new('_t', S, S, alpha=False, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; o = N('ShaderNodeTexImage'); o.image = im; t.nodes.active = o; setmat(m.low0, mt); m.arm.data.pose_position = 'REST'; m.low0.hide_render = False; sc = cycles(1); b = sc.render.bake; b.use_selected_to_active = False; b.margin = 6; active(m.low0)
-    bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT'); p = os.path.join(TMP, m.name + '_t.webp'); save_img(p, pixels(im), 92); m.arm.data.pose_position = 'POSE'; bpy.data.images.remove(im); bpy.data.images.remove(src); bpy.data.materials.remove(mt); return image(p, False)
+    bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT'); p = os.path.join(TMP, m.name + '_t.webp'); save_img(p, pixels(im), 92); m.arm.data.pose_position = 'POSE'; bpy.data.images.remove(im); bpy.data.images.remove(src); bpy.data.materials.remove(mt); im = image(p, False); os.remove(p); return im
 
 def show(m):
     """จัดตัวโชว์: หนึ่งโครงกระดูกต่อหนึ่งสี (ใช้เมช/กระดูกข้อมูลเดียวกัน) อยู่ในคอลเลกชันชื่อเดียวกับสัตว์"""
@@ -48,18 +48,19 @@ def part(kind):
 
 def join_all():
     """รวมทุกตัวเป็น art/animals.blend: ตัวที่เพิ่งสร้างมาจากไฟล์ย่อย ที่เหลือยกมาจากไฟล์เดิม"""
-    reset(); sc = bpy.context.scene; got = []; used = []
+    reset(); sc = bpy.context.scene; got = []; used = []; old = os.path.join(TMP, 'animals_old.blend')
+    if os.path.exists(BLEND): shutil.copy(BLEND, old); used.append(old)             # Blender ไม่ยอมบันทึกทับไฟล์ที่กำลังดึงของอยู่ จึงดึงจากสำเนา
     for kind in KINDS:
-        src = file_of(kind) if os.path.exists(file_of(kind)) else BLEND
+        src = file_of(kind) if os.path.exists(file_of(kind)) else old
         if not os.path.exists(src): continue
-        if src != BLEND: used.append(src)
+        if src != old: used.append(src)
         with bpy.data.libraries.load(src) as (a, b): b.collections = [c for c in a.collections if c == kind]; b.actions = [c for c in a.actions if c.startswith(kind + '.')]; b.materials = [c for c in a.materials if c.startswith(kind + '_c')]
         if not b.collections: continue
         sc.collection.children.link(b.collections[0]); got.append(kind)
         for a in b.actions: a.use_fake_user = True
     stage = bpy.data.collections.new('ฉากโชว์'); sc.collection.children.link(stage); f = make('พื้น', [(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [(0, 1, 2, 3)]); setmat(f, view_mat('พื้น', base=(.24, .22, .19), rough=.95))
     for n, e, sz, d, c in (('แดด', 3.6, .06, (.6, -.8, 1.1), (1, .95, .87)), ('ฟ้า', .8, 1.2, (-1, -.2, .7), (.72, .84, 1))): l = bpy.data.lights.new(n, 'SUN'); l.energy, l.angle, l.color = e, sz, c; o = link(bpy.data.objects.new(n, l)); o.rotation_euler = Vector(d).to_track_quat('Z', 'Y').to_euler()
-    cam = link(bpy.data.objects.new('กล้อง', bpy.data.cameras.new('กล้อง'))); t = Vector((.15, 1.35, .42)); d = Vector((.10, -1, .42)).normalized(); cam.data.angle = .52; cam.location = t + d * 9.2; cam.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); sc.camera = cam
+    cam = link(bpy.data.objects.new('กล้อง', bpy.data.cameras.new('กล้อง'))); t = Vector((.02, 1.72, .40)); d = Vector((.12, -1, .52)).normalized(); cam.data.angle = .50; cam.location = t + d * 12.6; cam.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); sc.camera = cam
     for o in (f, cam, *[o for o in bpy.data.objects if o.type == 'LIGHT']): sc.collection.objects.unlink(o); stage.objects.link(o)
     w = sc.world = bpy.data.worlds.new('ท้องฟ้า'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.55, .64, .74, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .55; sc.render.fps = 30; sc.frame_start, sc.frame_end = 1, 120; cycles(48).cycles.use_denoising = True; sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
     for s in bpy.data.screens:
@@ -70,5 +71,7 @@ def join_all():
 
 if __name__ == '__main__':
     A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; bad = [a for a in A if a not in KINDS and a not in ('part', 'join')]; assert not bad, f'ไม่รู้จัก {bad} (มี {list(KINDS)})'
-    if 'join' not in A: [part(k) for k in ([a for a in A if a in KINDS] or KINDS)]
-    if 'part' not in A: join_all()
+    try:
+        if 'join' not in A: [part(k) for k in ([a for a in A if a in KINDS] or KINDS)]
+        if 'part' not in A: join_all()
+    except Exception: traceback.print_exc(); sys.exit(1)             # ปกติ Blender จบด้วยรหัส 0 แม้สคริปต์พัง

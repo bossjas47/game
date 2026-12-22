@@ -242,7 +242,7 @@ export class Game {
     for (let i = this.later.length - 1; i >= 0; i--) if (this.later[i].t <= this.time) { const f = this.later[i].f; this.later.splice(i, 1); f(); }
     for (const p of this.pls.values()) { p.msgs = Math.max(0, p.msgs - 3); if (!p.conn || p.dead) continue; this.stepPl(p, DT); }
     cars(this, DT); fires(this, DT); this.zeds.update(DT); this.beasts.update(DT); this.zeds.hordes(DT);
-    this.slow += DT; if (this.slow >= .5) { survive(this, this.slow); this.slow = 0; this.events(.5); }
+    this.slow += DT; if (this.slow > .499) { this.slow = 0; survive(this, .5); this.events(.5); }
     while (this.hourN < s.hour) { this.hourN += 1; this.hourly(); }
     this.envT -= DT; if (this.envT <= 0) { this.envT = 6; for (const p of this.pls.values()) this.envMsg(p); }
     if (this.tickN % SNAP_EVERY === 0) this.snaps(); this.flush();

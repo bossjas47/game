@@ -448,9 +448,11 @@ class Skin:
         """นอร์มัลแกนเกม (x, z, -y)"""
         f = unit(s.image(np.c_[n[:, 0], n[:, 2], -n[:, 1]], out)); save_img(os.path.join(C.OUT, name + '_n.webp'), f * .5 + .5, q)
 
-def onstrip(path, q):
-    """พิกัดบนแผ่น strip ของจุด q (แกนท้องถิ่น): (สัดส่วนความยาว 0-1, ระยะด้านหลังแผ่น, ระยะห่างจากแผ่น)"""
-    a = np.array(path, float); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(a, axis=0), axis=1))]; u, n, t, d = _near([tuple(map(float, r)) for r in a], q[:, 1], q[:, 2]); j = np.minimum(u.astype(int), len(a) - 2); return (l[j] + (u - j) * (l[j + 1] - l[j])) / l[-1], n, np.sqrt(d)
+def onstrip(path, q, rows=None):
+    """พิกัดบนแผ่น strip ของจุด q (แกนท้องถิ่น): (สัดส่วนความยาว 0-1, ระยะด้านหลังแผ่น, ระยะห่างจากแผ่น)  rows = แถวเดียวกับที่ให้ strip เมื่อขอบแผ่นห่อลึก"""
+    a = np.array(path, float); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(a, axis=0), axis=1))]; u, n, t, d = _near([tuple(map(float, r)) for r in a], q[:, 1], q[:, 2]); j = np.minimum(u.astype(int), len(a) - 2); f = (l[j] + (u - j) * (l[j + 1] - l[j])) / l[-1]
+    if rows is not None: c = np.interp(f, [r[0] for r in rows], [r[4] for r in rows]); x = q[:, 0]; n = n + c * x * x; d = t * t + n * n / (1 + (2 * c * x) ** 2)
+    return f, n, np.sqrt(d)
 
 def fur(sk, f, cell, L, amp, seed=0, m=9):
     """ขนสั้น: คืน (ลายเส้น -1..1, นอร์มัลที่มีร่องขน)"""

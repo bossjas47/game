@@ -147,15 +147,18 @@ def clips(m):
         return p
     def down():
         p = q.pose(); p.set('body', y=1.50, x=.30); p.t[:] = (.01, 0, -.05); p.set('neck1', x=.45, z=.10); p.set('neck2', x=.30, z=.12); p.set('head', x=.10); p.set('beak', x=.25); p.set('tail', x=-.10)
-        for sd, u in (('L', 0), ('R', 1)): p.set('thigh' + sd, x=.45 - .35 * u); p.set('shank' + sd, x=-.55 + .25 * u); p.set('foot' + sd, x=1.0); p.set('toe' + sd, x=.8); q.wing(p, sd, o=.34 * u)
+        for sd, u in (('L', 0), ('R', 1)): p.set('thigh' + sd, x=.45 - .35 * u); p.set('shank' + sd, x=-.55 + .25 * u); p.set('foot' + sd, x=1.0); p.set('toe' + sd, x=.8); q.wing(p, sd, **(dict(o=1., up=1.22, mid=.10, tip=.10, sweep=.34, bend=.30) if u else {}))
         p.ground(0., trunk)
         for n_, a, u, v in (('neck1', 'y', -.9, .9), ('neck2', 'y', -.6, .6), ('head', 'y', -.5, .5), ('thighL', 'y', -.9, .6), ('thighR', 'y', -.6, .9), ('tail', 'y', -.5, .5)): p.drop(n_, a, u, v, sel=p.sub(n_))
+        p.drop('wing1R', 'y', 0., 1.1, sel=p.sub('wing1R'))             # ปีกบนกางตกพาดพื้นด้านหลังตัว ไม่ชี้ฟ้า
         if p.skin()[:, 2].min() < -.0012: p.ground(0)
         return p
     end = down()
     def die(t):
         e = ease(t / .22); a = P(); a.t[:] = (0, .003 * e, -.010 * e); a.set('body', x=.16 * e); q.head(a, y=.006 * e, z=-.014 * e, pitch=.4 * e, roll=.3 * e); q.plant(a, sole=True); p = a if t < .14 else blend(a, end, min(1., (t - .14) / .42) ** 1.6); fl = math.sin(math.pi * min(1, t / .6)) ** .7 if t < .6 else 0; fp = math.sin(t * 2 * math.pi * 6)
-        if fl: [q.wing(p, sd, o=min(1, .85 * fl + .34 * (sd == 'R') * ease((t - .3) / .3)), up=.35 + .7 * fp, tip=.2 * fp) for sd in 'LR']
+        if fl:             # กระพือดิ้น แล้วค่อยเข้าท่าปีกตอนนอนตาย
+            q.wings(p, o=min(1, .85 * fl), up=.35 + .7 * fp, tip=.2 * fp); g = ease((t - .22) / .36)
+            for n_ in ('wing1L', 'wing2L', 'wing3L', 'wing1R', 'wing2R', 'wing3R'): i = p.r.ix[n_]; p.L[i] = np.array(Matrix(p.L[i]).to_quaternion().slerp(Matrix(end.L[i]).to_quaternion(), g).to_matrix())
         if .14 <= t < 1: p.t[2] += max(0, -p.skin()[:, 2].min())
         if t > .6: b = math.exp(-(t - .6) * 9) * math.sin((t - .6) * 46); p.mul('shankR', x=.35 * b); p.mul('shankL', x=-.3 * b); p.mul('neck2', z=.10 * b)
         return p

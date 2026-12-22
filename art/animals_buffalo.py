@@ -107,7 +107,7 @@ def paint(sk):
         q = EAR.l(p * np.array([s, 1, 1], F32)); u, off, d = onstrip(EARPATH, q); k = body & (x * s > 0) & (y < -.9) & (q[:, 2] > .012) & (d < .07) & (np.abs(q[:, 0]) < .085); nn = (n * np.array([s, 1, 1], F32)) @ EAR.R.astype(F32); earm |= k; eu[k] = u[k]; ex[k] = q[k, 0]; inner[k] = sstep(.1, -.4, nn[k][:, 1])
     leg = z < .52; hoofm = sstep(.092, .080, z - .30 * ((np.where(y < 0, -.62, .52) - y).clip(0) * 0) + .004 * fine); under = sstep(.1, -.8, n[:, 2]) * (~leg); sock = sstep(.10, .14, z) * np.where(y < 0, sstep(.42, .30, z), sstep(.56, .40, z)) * leg * (.75 + .25 * s2); dorsal = sstep(.3, .95, n[:, 2]) * sstep(.9, 1.15, z)
     q0 = (p - np.array([0, -1.05, 1.0], F32)) @ np.array([0, .47, -.88], F32) + .50 * ax + .010 * fine; chev = np.maximum(sstep(.036, .018, np.abs(q0 - .085)), sstep(.040, .020, np.abs(q0 - .270))) * sstep(.0, .09, 1.04 + (-.58 - y) * .21 - z) * (y < -.62) * sstep(-.215, -.235, H[:, 2] - 9. * (H[:, 1] > -.02))
-    splash = sstep(.10, .34, fbm(p, .42, 4, 71) - .30 * dorsal - .10 * (y < -.8)); mud = np.clip(np.maximum(sstep(.66, .30, z + .22 * fbm(p, .28, 4, 70)), splash * .8 * (~tail)) * (.72 + .5 * fbm(p, .05, 3, 72)), 0, 1) * body; mud = mud * (1 - hs * .85) * (1 - .9 * earm); crack = sstep(.10, .0, np.abs(noise(p, .040, 73) - .5)) * mud; ao = sk.ao; horn_ = sk.on('horn')
+    pw = p + .13 * np.stack([fbm(p, .19, 3, 81 + i) for i in range(3)], 1).astype(F32); splash = sstep(.06, .38, fbm(pw, .42, 4, 71) - .30 * dorsal - .10 * (y < -.8)); mud = np.clip(np.maximum(sstep(.66, .30, z + .22 * fbm(p, .28, 4, 70)), splash * .8 * (~tail)) * (.72 + .5 * fbm(p, .05, 3, 72)), 0, 1) * body; mud = mud * (1 - hs * .85) * (1 - .9 * earm); crack = sstep(.10, .0, np.abs(noise(p, .040, 73) - .5)) * mud; ao = sk.ao; horn_ = sk.on('horn')
     Hj = np.zeros(int(horn_.sum()), int); hp = e[horn_]
     for a in range(0, len(hp), 200000): Hj[a:a + 200000] = np.linalg.norm(hp[a:a + 200000, None] - HORN[None].astype(F32), axis=2).argmin(1)
     hu = Hj / 59.; ridge = np.abs(np.sin(hu * 74 + .8 * np.sin(hu * 21))); out = []
@@ -146,7 +146,7 @@ def clips(m):
         p = P(); p.set('body', y=1.38); p.set('chest', x=.05, y=.05); p.set('neck', x=.05, z=.0); p.set('head', x=.05, y=.12); p.set('tail1', x=-.05); p.set('tail2', x=.05)
         for sd, up in (('L', 0), ('R', 1)): p.set('fu' + sd, x=-.22 + .20 * up); p.set('fl' + sd, x=.10 - .25 * up); p.set('fp' + sd, x=.15 + .15 * up); p.set('hu' + sd, x=.20 - .20 * up); p.set('hl' + sd, x=-.10 + .2 * up); p.set('hp' + sd, x=.10)
         p.t[:] = (.25, 0, -.65); p.ground(.0, trunk)
-        for n, a, u, v in (('neck', 'z', -.6, .6), ('fuL', 'y', .6, -.6), ('huL', 'y', .6, -.6), ('fuR', 'y', .1, -.55), ('huR', 'y', .1, -.55), ('tail1', 'z', .9, -.9)): p.drop(n, a, u, v)
+        for n, a, u, v in (('neck', 'z', -.6, .6), ('fuL', 'y', .6, -.6), ('huL', 'y', .6, -.6), ('fuR', 'y', .1, -.55), ('huR', 'y', .1, -.55), ('tail1', 'z', .9, -.9)): p.drop(n, a, u, v, sel=p.sub(n[0] + 'l' + n[2]) if n[1] == 'u' else None)
         return p
     end = down()
     def die(t):

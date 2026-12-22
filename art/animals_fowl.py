@@ -240,17 +240,18 @@ def clips(m, kind):
         p.set('tail', x=-.04 * br + .10 * sh, z=.22 * sh * math.sin(t * 2 * math.pi * 14)); q.head(p, z=-.003 + uz * f, y=fx, yaw=yw, pitch=pt, roll=rl); [q.wing(p, sd, open=.05 * sh, lift=.04 * sh + .008 * br) for sd in 'LR']; return q.plant(p)
     def sit_(p, z=None):
         p.t[2] = -k.knee[2] + .075 * f; p.ground(.0, belly); q.plant(p, y=.004, dx=.004); p.ground(.0); return q.plant(p, y=.004, dx=.004)
+    DEADW = {'L': (.04, 0, .30), 'R': (.07, -.02, .52)}             # ปีกตอนตาย (กาง, ยก, สะบัดไปทางหลัง): ปีกบนทิ้งตัวแผ่คลุมหลัง ไม่ชี้ฟ้า
     def die(t):
         a = P(); e = ease(t / .25); a.t[:] = (0, .01 * e, -.03 * e * f); a.set('body', x=.16 * e); q.head(a, y=.02 * e, z=-.05 * e * f, pitch=.4 * e, roll=.3 * e); fl = math.exp(-t * 2.2) * math.sin(math.pi * min(1, t * 1.6)) ** .6 if t < .62 else 0; q.plant(a, sole=True)
         if t < .15: p = a
         else: w = min(1., (t - .15) / .45) ** 1.6; p = blend(a, end, w)
-        fp = math.sin(t * 2 * math.pi * 5.5); [q.wing(p, sd, open=.95 * fl + (0 if t < .3 else (.42 if sd == 'R' else .10) * ease((t - .3) / .4)), lift=fl * .75 * fp + (0 if t < .3 else (.28 if sd == 'R' else 0) * ease((t - .3) / .4)), tip=.35 * fl) for sd in 'LR']
+        fp = math.sin(t * 2 * math.pi * 5.5); g = ease((t - .3) / .4); [q.wing(p, sd, open=.95 * fl + DEADW[sd][0] * g, lift=fl * .75 * fp + DEADW[sd][1] * g, pitch=DEADW[sd][2] * g, tip=.35 * fl) for sd in 'LR']
         if .15 <= t < 1: p.t[2] += max(0, -p.skin()[:, 2].min())
         if t > .6: b = math.exp(-(t - .6) * 9) * math.sin((t - .6) * 46); p.mul('shankR', x=.35 * b); p.mul('shankL', x=-.3 * b); p.mul('neck2', z=.10 * b)
         return p
     def down():
-        p = P(); p.set('body', y=1.42, x=.06); p.t[:] = (.03, 0, -.10); p.set('neck1', x=.55, z=.10); p.set('neck2', x=.28, z=.15); p.set('head', x=.15, y=.10); p.set('beak', x=.22); p.set('tail', x=-.15)
-        for sd, u in (('L', 0), ('R', 1)): p.set('thigh' + sd, x=.30 - .35 * u); p.set('shank' + sd, x=-.35 + .15 * u); p.set('foot' + sd, x=.85); p.set('toe' + sd, x=.55); q.wing(p, sd, open=.42 * u + .10 * (1 - u), lift=.28 * u)
+        p = P(); p.set('body', y=1.42, x=.06); p.t[:] = (.03, 0, -.10); p.set('neck1', x=.55, z=.10); p.set('neck2', x=.28, z=.15); p.set('head', x=.15, y=.10); p.set('beak', x=.22 if not duck else .07); p.set('tail', x=-.15)
+        for sd, u in (('L', 0), ('R', 1)): p.set('thigh' + sd, x=.30 - .35 * u); p.set('shank' + sd, x=-.35 + .15 * u); p.set('foot' + sd, x=.85); p.set('toe' + sd, x=.55); q.wing(p, sd, *DEADW[sd])
         p.ground(.0, trunk)
         for n, a, u, v in (('neck1', 'y', -.9, .9), ('neck2', 'y', -.6, .6), ('head', 'y', -.5, .5), ('thighL', 'y', -.9, .6), ('thighR', 'y', -.6, .9), ('tail', 'y', -.5, .5)): p.drop(n, a, u, v, sel=p.sub(n))
         if p.skin()[:, 2].min() < -.002: p.ground(0)
