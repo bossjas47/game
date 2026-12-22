@@ -7,13 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { TICK_MS } from '../shared/const';
+import { roomCode } from '../shared/net';
 import { hashStr } from '../shared/rng';
 import { Game } from './game';
 import type { Conn } from './types';
 
 const here = dirname(fileURLToPath(import.meta.url)), PUB = join(here, 'public'), SAVES = process.env.SAVES ?? join(here, '..', 'saves'), PORT = Number(process.env.PORT ?? 3000), MAX_ROOMS = 6;
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.bin': 'application/octet-stream' };
-export const roomCode = (s: string | null): string => (s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'DONG';
 
 // ───────── ห้อง ─────────
 interface Room { g: Game; idle: number; saved: number }

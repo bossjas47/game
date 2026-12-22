@@ -92,3 +92,5 @@ export type S2C =
   | { k: 'mk'; b: number } | { k: 'pong'; t: number } | { k: 'err'; m: string };
 /** คำสั่งจากผู้เล่น */
 export interface C2S { k: string; [x: string]: unknown }
+/** รหัสห้องที่ใช้ได้: A-Z กับตัวเลข ไม่เกิน 8 ตัว */
+export const roomCode = (s: string | null): string => (s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'DONG';

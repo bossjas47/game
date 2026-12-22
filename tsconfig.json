@@ -13,6 +13,5 @@
     "noFallthroughCasesInSwitch": false,
     "allowSyntheticDefaultImports": true
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"],
-  "exclude": ["src/server/worker.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts"]
 }
