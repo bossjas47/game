@@ -50,7 +50,7 @@ export class Hud {
       if (!care && m.pn > 45) { const p = this.first(i => !!def(i.t).med?.pain); if (p) r.push(`<button data-q="u${p.u}">${item(p.t)}<em>แก้ปวด</em></button>`); }
       if (m.th < 45) { const w = this.first(i => def(i.t).id === 'water' ? (i.c ?? 0) > 0 && i.f !== -1 : (def(i.t).eat?.t ?? 0) > 8); if (w) r.push(`<button data-q="u${w.u}">${item(w.t)}<em>ดื่ม</em></button>`); } if (m.hu < 42) { const f = s.inv.filter(i => (def(i.t).eat?.h ?? 0) > 8 && !def(i.t).raw && !(def(i.t).eat?.sick ?? 0)).sort((a, b) => (def(b.t).eat!.h ?? 0) - (def(a.t).eat!.h ?? 0))[0]; if (f) r.push(`<button data-q="u${f.u}">${item(f.t)}<em>กิน</em></button>`); }
       const h = s.held; if (h && def(h.t).gun && (h.c ?? 0) === 0 && !count(s.inv, def(h.t).gun!.ammo)) r.push(`<button class="bad" data-q="melee">${ui('swap')}<em>กระสุนหมด</em></button>`); }
-    put($('.quick', this.root), r.slice(0, 4).join(''));
+    put($('.quick', this.root), r.slice(0, innerWidth < innerHeight ? 3 : 4).join(''));
   }
   /** ปุ่มทำแผลที่เร่งด่วนที่สุดเท่าที่มีของ */
   private care(): string {

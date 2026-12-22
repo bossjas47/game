@@ -8,7 +8,7 @@ import { Merge } from './pack';
 import { ground, shell, tufts, walls, wires, type SignQuad } from './structure';
 import { edgeMeshes } from './edges';
 import { SignAtlas } from './signs';
-import { U, noiseTexture, swayDepth, uber } from './mats';
+import { U, leafTexture, noiseTexture, swayDepth, uber } from './mats';
 
 const CN = MAP / CHUNK;
 interface Chunk { x: number; z: number; g: THREE.Group; ground?: THREE.Mesh; stat?: THREE.Mesh; props?: THREE.Mesh; sign?: THREE.Mesh; tuft?: THREE.Mesh; edge?: THREE.Mesh; glass?: THREE.Mesh; dP: boolean; dE: boolean; ready: boolean }
@@ -24,7 +24,7 @@ export class Terrain {
   /** วัตถุที่ไม่ต้องวาดในเมชรวม (เช่นไฟที่มีเอฟเฟกต์เอง) */
   density = 1; radius = 2; /** เพิ่มทุกครั้งที่รูปทรงเปลี่ยน ใช้รู้ว่าต้องวาดเงาใหม่ */ rev = 0;
   constructor(public scene: THREE.Scene, public w: World) {
-    U.uNoise.value = noiseTexture(); mapTextures(w);
+    U.uNoise.value = noiseTexture(); U.uLeaf.value = leafTexture(); mapTextures(w);
     this.atlas = new SignAtlas(w); this.mSign = uber({ map: this.atlas.tex }); this.mGlass = uber({ transparent: true }); this.mGlass.opacity = .26; this.mGlass.side = THREE.FrontSide;
     for (let z = 0; z < CN; z++) for (let x = 0; x < CN; x++) { const g = new THREE.Group(); g.visible = false; g.matrixAutoUpdate = false; scene.add(g); this.chunks.push({ x: x * CHUNK, z: z * CHUNK, g, dP: true, dE: true, ready: false }); }
   }

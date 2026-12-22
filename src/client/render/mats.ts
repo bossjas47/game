@@ -4,7 +4,7 @@ import { MAP } from '../../shared/const';
 /** ค่าที่ทุกวัสดุใช้ร่วมกัน อัปเดตครั้งเดียวต่อเฟรม */
 export const U = {
   uVis: { value: null as THREE.Texture | null }, uLit: { value: null as THREE.Texture | null },
-  uAO: { value: null as THREE.Texture | null }, uNoise: { value: null as THREE.Texture | null }, uFloor: { value: null as THREE.Texture | null },
+  uLeaf: { value: null as THREE.Texture | null }, uAO: { value: null as THREE.Texture | null }, uNoise: { value: null as THREE.Texture | null }, uFloor: { value: null as THREE.Texture | null },
   uReg: { value: new THREE.Vector4(0, 0, 80, 1) },
   uPl: { value: new THREE.Vector3() }, uBld: { value: 0 }, uCut: { value: 0 }, uRect: { value: new THREE.Vector4() },
   uHole: { value: 1 }, uTime: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uPower: { value: 1 }, uSee: { value: 1 },
@@ -15,8 +15,10 @@ export const U = {
 export const LITE = { on: false };
 export const lite = (m: THREE.Material): void => { const q = m as { defines?: Record<string, string> }; const d = { ...(q.defines ?? {}) }; delete d.LITE; if (LITE.on) d.LITE = ''; q.defines = d; m.needsUpdate = true; };
 
+/** มุมของแผ่นช่อใบ → พิกัดภาพ (0 = ไม่ใช่แผ่นใบ) */
+const LEAF_UV = 'vLf = vec2(0.); if (aux.x > 17.5) { float k = floor(aux.z + .5), v = floor(k / 4.), q = k - v * 4.; vec2 u = vec2(q > .5 && q < 2.5 ? .985 : .015, q > 1.5 ? .015 : .985); vLf = (u + vec2(mod(v, 2.), floor(v / 2.))) * .5; }';
 export const GLSL_COMMON = /* glsl */`
-uniform sampler2D uVis, uLit, uAO, uNoise, uFloor; uniform vec4 uReg; uniform vec3 uPl; uniform float uBld, uCut, uHole, uTime, uWet, uNight, uPower, uSee, uFlash;
+uniform sampler2D uVis, uLit, uAO, uNoise, uFloor, uLeaf; varying vec2 vLf; uniform vec4 uReg; uniform vec3 uPl; uniform float uBld, uCut, uHole, uTime, uWet, uNight, uPower, uSee, uFlash;
 uniform vec4 uRect; uniform vec3 uUnseen, uSky;
 varying vec3 vW; varying vec3 vWN; varying vec3 vL; varying vec3 vLN; varying vec4 vAux; varying vec3 vCol;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
@@ -85,6 +87,7 @@ vec3 worldLight(vec3 lit, vec3 alb, vec3 n, float keep){
 
 const SURF = /* glsl */`
 vec3 surf(float m, vec3 c, vec3 p, vec3 n){
+  if(m>17.5){ vec4 t=texture2D(uLeaf,vLf); if(t.a<.42) discard; return c*(t.rgb/t.a)*1.24; }
 #ifdef LITE
   if(m>6.5&&m<9.5||m>12.5&&m<13.5) return c*.95;
 #endif
@@ -190,9 +193,9 @@ export function uber(o: UberOpts = {}): THREE.MeshLambertMaterial {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-attribute vec4 col; attribute vec4 aux; uniform float uTime, uWind; varying vec3 vW; varying vec3 vWN; varying vec3 vL; varying vec3 vLN; varying vec4 vAux; varying vec3 vCol;`)
+attribute vec4 col; attribute vec4 aux; uniform float uTime, uWind; varying vec3 vW; varying vec3 vWN; varying vec3 vL; varying vec3 vLN; varying vec4 vAux; varying vec3 vCol; varying vec2 vLf;`)
       .replace('#include <begin_vertex>', `vec3 transformed = position;
-vL = position; vLN = objectNormal; vAux = aux; vCol = col.rgb * col.rgb;
+vL = position; vLN = objectNormal; vAux = aux; vCol = col.rgb * col.rgb; ${LEAF_UV} if (aux.x > 17.5) vAux.z = 0.;
 { float sw = aux.y / 255.; if (sw > 0.) { vec3 wp = (modelMatrix * vec4(position, 1.)).xyz; float t = uTime * 1.3 + wp.x * .35 + wp.z * .28;
   transformed.x += (sin(t) + .4 * sin(t * 2.7 + wp.y)) * sw * .16 * uWind; transformed.z += (cos(t * .83) + .4 * sin(t * 3.1)) * sw * .12 * uWind; } }`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
@@ -220,7 +223,7 @@ diffuseColor.rgb *= vColor;
 float ind = texture2D(uAO, (vW.xz + vWN.xz * .25) / ${MAP}.).g; if (vW.y > 2.72) ind = 0.;
 diffuseColor.rgb *= mix(1., .72, uWet * (1. - ind) * step(.3, vWN.y));
 { float g = vAux.z; float k = g < .5 ? 0. : g < 1.5 ? 1. : g < 2.5 ? uNight * uPower : uPower; totalEmissiveRadiance += diffuseColor.rgb * k * (g > 2.5 ? .9 : 2.4); }`)
-        .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= mix(1., .82, ind);${o.transparent ? '' : ' if (vAux.x > 4.5 && vAux.x < 5.5) reflectedLight.directDiffuse += diffuseColor.rgb * .035;'}`)
+        .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= mix(1., .82, ind);${o.transparent ? '' : ' if (vAux.x > 4.5 && vAux.x < 5.5 || vAux.x > 17.5) reflectedLight.directDiffuse += diffuseColor.rgb * .035;'}`)
         .replace('#include <opaque_fragment>', `outgoingLight = worldLight(outgoingLight, diffuseColor.rgb, normalize(vWN), ${(o.keep ?? 0).toFixed(2)});\n#include <opaque_fragment>`);
     }
     sh.fragmentShader = f;
@@ -233,12 +236,28 @@ export function swayDepth(): THREE.MeshDepthMaterial {
   const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aux; uniform float uTime, uWind;')
-      .replace('#include <begin_vertex>', `vec3 transformed = position;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aux; uniform float uTime, uWind; varying vec2 vLf;')
+      .replace('#include <begin_vertex>', `vec3 transformed = position; ${LEAF_UV}
 { float sw = aux.y / 255.; if (sw > 0.) { vec3 wp = (modelMatrix * vec4(position, 1.)).xyz; float t = uTime * 1.3 + wp.x * .35 + wp.z * .28;
   transformed.x += (sin(t) + .4 * sin(t * 2.7 + wp.y)) * sw * .16 * uWind; transformed.z += (cos(t * .83) + .4 * sin(t * 3.1)) * sw * .12 * uWind; } }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLeaf; varying vec2 vLf;').replace('#include <clipping_planes_fragment>', 'if (vLf.x > .001 && texture2D(uLeaf, vLf).a < .42) discard;');
   };
   return m;
+}
+/** ช่อใบ 4 แบบในแผ่นเดียว วาดครั้งเดียวตอนเริ่ม: สีเทาไล่ระดับ ย้อมด้วยสีของต้นไม้ */
+let leafT: THREE.Texture | null = null;
+export function leafTexture(): THREE.Texture {
+  if (leafT) return leafT; const S = 128, c = document.createElement('canvas'); c.width = c.height = S * 2; const g = c.getContext('2d')!; let seed = 77; const R = (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const leaf = (x: number, y: number, a: number, l: number, w: number, k: number): void => {
+    g.save(); g.translate(x, y); g.rotate(a); const q = (v: number): string => { const n = Math.max(0, Math.min(255, Math.round(v * 255))); return `rgb(${Math.round(n * .9)},${n},${Math.round(n * .84)})`; }, gr = g.createLinearGradient(0, 0, l, 0); gr.addColorStop(0, q(k * .62)); gr.addColorStop(.55, q(k)); gr.addColorStop(1, q(k * 1.12)); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(l * .25, -w, l * .7, -w * .9, l, 0); g.bezierCurveTo(l * .7, w * .9, l * .25, w, 0, 0); g.fill();
+    g.fillStyle = q(k * .8); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(l * .25, w, l * .7, w * .9, l, 0); g.closePath(); g.fill(); g.strokeStyle = q(k * 1.25); g.lineWidth = 1.3; g.beginPath(); g.moveTo(l * .06, 0); g.lineTo(l * .92, 0); g.stroke(); g.restore();
+  };
+  for (let v = 0; v < 4; v++) {
+    const ox = (v % 2) * S, oy = (v >> 1) * S; g.save(); g.beginPath(); g.rect(ox + 2, oy + 2, S - 4, S - 4); g.clip(); const n = [15, 21, 13, 26][v], L = [46, 34, 52, 28][v], W = [9.5, 9, 8.5, 8.5][v];
+    for (const pass of [0, 1]) for (let i = 0; i < n; i++) { const t = (i + R() * .6) / n, side = i % 2 ? 1 : -1, x = ox + S / 2 + Math.sin(t * 4 + v) * 7, y = oy + S - 10 - t * (S - 34), a = -Math.PI / 2 + side * (1.25 - t * .85) + (R() - .5) * .6; if (pass ? R() < .75 : R() < .8) leaf(x, y, a, L * (.72 + R() * .5) * (1.05 - t * .3), W * (.8 + R() * .5), pass ? .62 + R() * .22 : .36 + R() * .16); }
+    g.restore();
+  }
+  const t = leafT = new THREE.CanvasTexture(c); t.premultiplyAlpha = true; t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; return t;
 }
 
 /** เท็กซ์เจอร์นอยซ์ต่อขอบได้ 4 ช่อง: หยาบ กลาง ละเอียด และเส้นแตก */
