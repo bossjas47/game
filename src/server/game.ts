@@ -95,7 +95,7 @@ export class Game {
     if (this.who.has(c)) return; const err = (t: string): void => c.send(JSON.stringify([{ k: 'err', m: t }])); if (m.v !== SIG) { err('เกมอัปเดตแล้ว ปิดหน้านี้แล้วเปิดลิงก์ใหม่'); return; } const tok = text(m.token, 40); let p = tok ? [...this.pls.values()].find(q => q.token === tok) : undefined;
     if (!p && m.take) { p = this.pls.get(num(m.take, 0, 9)); if (p?.conn) { err('ตัวละครนี้มีคนเล่นอยู่'); return; } }
     const name = text(m.name, 16) || 'ผู้รอดชีวิต', prof = Math.floor(num(m.prof, 0, PROFS.length - 1)), L = (m.look ?? {}) as Record<string, unknown>, look = { skin: Math.floor(num(L.skin, 0, 7)), hair: Math.floor(num(L.hair, 0, 9)), style: Math.floor(num(L.style, 0, 7)) };
-    if (p) { if (p.conn) { const old = p.conn; this.who.delete(old); this.conns.delete(old); p.conn = null; old.close('เปิดเกมจากเครื่องอื่น'); } if (m.take && p.token !== tok) p.token = this.token(); }
+    if (p) { if (p.conn) { const old = p.conn; this.who.delete(old); this.conns.delete(old); p.conn = null; old.send(JSON.stringify([{ k: 'out' }])); old.close(); } if (m.take && p.token !== tok) p.token = this.token(); }
     else {
       if (this.pls.size >= MAX_PLAYERS) { err(`ห้องเต็มแล้ว (${MAX_PLAYERS} คน) เลือกเล่นต่อจากตัวละครที่ออฟไลน์ได้`); return; }
       if (this.pls.size === 0 && this.time < 1 && m.opts) { const o = m.opts as Record<string, unknown>, opt: Options = { diff: Math.floor(num(o.diff, 0, 2, 1)), infect: o.infect !== false, dayMin: num(o.dayMin, 10, 120, 30), loot: num(o.loot, .4, 2, 1) }; this.reset(this.seed, opt); }

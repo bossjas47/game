@@ -99,7 +99,7 @@ export type S2C =
   | { k: 'heli'; x0: number; z0: number; x1: number; z1: number; d: number; land?: boolean; t: number }
   | { k: 'q'; q: Quest } | { k: 'dead'; why: string; day: number; kills: number } | { k: 'end'; day: number; hours: number; ps: { name: string; prof: number; kills: number; saved: boolean }[] }
   | { k: 'rtc'; from: number; d: unknown } | { k: 'ice'; s: Ice[] }
-  | { k: 'mk'; b: number } | { k: 'pong'; t: number } | { k: 'err'; m: string };
+  | { k: 'mk'; b: number } | { k: 'pong'; t: number } | { k: 'err'; m: string } | /** ตัวละครนี้ไปเล่นที่อีกหน้าแล้ว หน้านี้ต้องหยุดต่อกลับ */ { k: 'out' };
 /** คำสั่งจากผู้เล่น */
 export interface C2S { k: string; [x: string]: unknown }
 /** รหัสห้องที่ใช้ได้: A-Z กับตัวเลข ไม่เกิน 8 ตัว */

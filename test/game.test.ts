@@ -20,6 +20,8 @@ test('ห้องรับได้ 7 คนเท่านั้น คนเ�
   const g = new Game('FULL', 7), { bots, conns } = party(g, 7); g.tick(); let b8: Bot; const c8: Conn = { send: d => b8.recv(d), close: () => { /* */ } }; b8 = new Bot('คนที่แปด', 0, d => g.message(c8, d)); g.connect(c8); b8.join(); g.tick(); assert.equal(g.pls.size, 7); assert.match(b8.errs[0], /เต็ม/);
   const tok = bots[2].tok, id = bots[2].id, inv = JSON.stringify(g.pls.get(id)!.inv); g.disconnect(conns[2]); g.tick(); assert.equal(g.alive().length, 6); let b: Bot; const c: Conn = { send: d => b.recv(d), close: () => { /* */ } }; b = new Bot('กลับมา', 0, d => g.message(c, d)); g.connect(c); b.join({ token: tok }); g.tick(); assert.equal(b.id, id); assert.equal(JSON.stringify(g.pls.get(id)!.inv), inv); assert.equal(g.alive().length, 7);
   g.disconnect(conns[4]); let d: Bot; const e: Conn = { send: q => d.recv(q), close: () => { /* */ } }; d = new Bot('เปลี่ยนเครื่อง', 0, q => g.message(e, q)); g.connect(e); d.join({ take: bots[4].id }); g.tick(); assert.equal(d.id, bots[4].id);
+  // เปิดอีกหน้าทั้งที่หน้าเดิมยังต่ออยู่: หน้าเดิมได้ข้อความ out แล้วถูกปิด จะได้ไม่แย่งกันต่อกลับไปมา
+  let shut = 0, two: Bot; conns[0].close = () => { shut++; }; const h: Conn = { send: q => two.recv(q), close: () => { /* */ } }; two = new Bot('สองหน้า', 0, q => g.message(h, q)); g.connect(h); two.join({ token: bots[0].tok }); g.tick(); assert.equal(two.id, bots[0].id); assert.equal(shut, 1); assert.ok(bots[0].msgs.some(m => m.k === 'out')); assert.equal(g.alive().length, 7);
 });
 test('บันทึกแล้วโหลดได้โลกเดิม', () => {
   const g = new Game('SAVE', 99), { bots } = party(g, 3), r = new Rng(3); for (let i = 0; i < 20 * 90; i++) { g.tick(); if (i % 2 === 0) for (const b of bots) b.step(.1, () => r.next()); }
