@@ -205,7 +205,7 @@ export class Game {
     for (const s of [side, -side, 0]) { const lx = s ? s * (d.hw + .5) : 0, lz = s ? st[2] : -(d.hl + .5), c = Math.cos(v.a), q = Math.sin(v.a), x = v.x + lx * c + lz * q, z = v.z - lx * q + lz * c, i = idx(Math.floor(x), Math.floor(z)); if (inMap(Math.floor(x), Math.floor(z)) && !this.w.block[i] && this.w.floor[i] !== FL.water && this.w.ray(v.x, v.z, x, z, edgeSolid) < 0) { [p.x, p.z] = this.w.move(x, z, 0, 0, .27); break; } }
     p.budget = 4; this.to(p, { k: 'tp', x: p.x, z: p.z }); this.vehMsg(v);
   }
-  fire(x: number, z: number, r: number, t: number): void { const f: FireS = { id: this.fid++ & 0xffff, x: +x.toFixed(2), z: +z.toFixed(2), r, t: Math.round((this.time + t) * 1000) }; this.fires.set(f.id, f); this.all({ k: 'fire+', f }); }
+  fire(x: number, z: number, r: number, t: number, slow = false): void { const f: FireS = { id: this.fid++ & 0xffff, x: +x.toFixed(2), z: +z.toFixed(2), r, t: Math.round((this.time + t) * 1000) }; if (slow) f.b = Math.round(this.time * 1000); this.fires.set(f.id, f); this.all({ k: 'fire+', f }); }
   /** ไฟฉาย/คบที่ผู้เล่นถืออยู่ */
   lightOf(p: Pl): { r: number; cone: boolean } | null { if (!p.light) return null; const i = this.lamp(p); return i ? def(i.t).light! : null; }
   lamp(p: Pl): Item | undefined { const m = p.inv.find(i => i.u === p.eq.main && def(i.t).light && (i.c ?? 0) > 0); return m ?? p.inv.find(i => def(i.t).id === 'flashlight' && (i.c ?? 0) > 0); }

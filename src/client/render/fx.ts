@@ -5,9 +5,10 @@ import { U } from './mats';
 
 export const PT = { smoke: 0, dot: 1, flame: 2, leaf: 3, ring: 4, star: 5 } as const;
 interface P { x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; drag: number; s0: number; s1: number; t: number; life: number; r: number; gg: number; b: number; a: number; add: number; type: number; rot: number; vr: number; floor: number }
-const MAXP = 1400;
+const MAXP = 1400, MAXF = 180;
 
 export class Fx {
+  private fGeo = new THREE.InstancedBufferGeometry(); private fA: THREE.InstancedBufferAttribute; private fB: THREE.InstancedBufferAttribute; private fn = 0;
   private ps: P[] = []; private geo = new THREE.InstancedBufferGeometry(); private A: THREE.InstancedBufferAttribute; private B: THREE.InstancedBufferAttribute; private C: THREE.InstancedBufferAttribute; amb = { value: new THREE.Color(1, 1, 1) };
   private dGeo = new THREE.InstancedBufferGeometry(); private dA: THREE.InstancedBufferAttribute; private dn = 0; private di = 0; rain: THREE.Mesh; private rainM: THREE.ShaderMaterial; private splM: THREE.ShaderMaterial; splash: THREE.Mesh;
   constructor(scene: THREE.Scene) {
@@ -21,6 +22,15 @@ export class Fx {
         if(t<.5) a=smoothstep(1.,.15,d)*(.55+.6*texture2D(uNoise,q*.18+w.xz*.05).g); else if(t<1.5) a=smoothstep(1.,.6,d); else if(t<2.5){ a=smoothstep(1.,.1,d+.25*texture2D(uNoise,q*.2+w.xy*.3).g); } else if(t<3.5) a=step(abs(q.x)*.8+abs(q.y)*1.6,1.); else if(t<4.5) a=smoothstep(.16,.0,abs(d-.8)); else { float g=max(0.,1.-abs(q.x*q.y)*9.)*smoothstep(1.,.0,d); a=g; }
         vec2 u=(w.xz-uReg.xy)/uReg.z; vec3 L=mix(amb+texture2D(uLit,u).rgb*.6,vec3(1.),k.x); float al=a*c.a; if(al<.004) discard; gl_FragColor=vec4(c.rgb*L*al,al*(1.-k.x)); }` });
     const m = new THREE.Mesh(this.geo, pm); m.frustumCulled = false; m.renderOrder = 20; scene.add(m);
+    // เปลวไฟ: แผ่นตั้งหันหาคนดู รูปลิ้นไฟมาจากนอยซ์ที่ไหลขึ้น
+    mk(this.fGeo); this.fA = at(this.fGeo, 'fa', MAXF); this.fB = at(this.fGeo, 'fb', MAXF); this.fGeo.instanceCount = 0;
+    const fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...U },
+      vertexShader: 'attribute vec4 fa,fb; varying vec2 q; varying vec2 k; void main(){ q=vec2(position.x*2.,position.y+.5); k=fb.yz; vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),T=normalize(vec3(0.,1.,0.)+.45*vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])); gl_Position=projectionMatrix*viewMatrix*vec4(fa.xyz+R*position.x*fa.w+T*(q.y-.05)*fb.x,1.); }',
+      fragmentShader: `varying vec2 q; varying vec2 k; uniform sampler2D uNoise; uniform float uTime; void main(){ float y=q.y,t=uTime+k.x*13.;
+        float n1=texture2D(uNoise,vec2(q.x*.15+k.x,y*.2-t*.42)).r,n2=texture2D(uNoise,vec2(q.x*.3+k.x*1.7,y*.36-t*.8)).g; float x=q.x+((n1-.5)*1.5+(n2-.5)*.6)*y;
+        float w=mix(.8,.1,pow(y,.75))*sqrt(clamp(y*5.5,0.,1.))+.001; float a=smoothstep(1.,.25,abs(x)/w)*smoothstep(.02,.34,(1.-y)*1.15+(n1-.62)*1.25+(n2-.5)*.5)*k.y; if(a<.01) discard;
+        float h=a*(1.15-y*.75)*(.72+.56*n2); vec3 c=mix(vec3(1.15,.16,.02),vec3(2.5,.78,.09),smoothstep(.18,.62,h)); c=mix(c,vec3(3.1,1.95,.72),smoothstep(.62,1.02,h)); gl_FragColor=vec4(c*a,a*.55); }` });
+    const fmesh = new THREE.Mesh(this.fGeo, fm); fmesh.frustumCulled = false; fmesh.renderOrder = 19; scene.add(fmesh);
     // รอยเลือด/คราบบนพื้น: คูณสีพื้นเดิม
     this.dA = at(this.dGeo, 'da', 700); const dB = at(this.dGeo, 'db', 700); this.dB = dB; this.dGeo.instanceCount = 0;
     const dm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { ...U },
@@ -45,8 +55,11 @@ export class Fx {
   /** รอยบนพื้น: kind 0 แอ่งเลือด 1 เลือดกระเซ็น 2 เขม่า 3 รอยยาง 4 อาเจียน */
   decal(x: number, y: number, z: number, size: number, kind: number, a = 1, rot = Math.random() * 6.28): void { const i = this.di; this.di = (this.di + 1) % 700; this.dn = Math.min(700, this.dn + 1); this.dA.setXYZW(i, x, y + .02 + (i % 9) * .0008, z, size); this.dB.setXYZW(i, rot, a, Math.random() * 10, kind); this.dGeo.instanceCount = this.dn; this.dA.needsUpdate = this.dB.needsUpdate = true; }
   blood(x: number, y: number, z: number, dx: number, dz: number, n: number): void { for (let i = 0; i < n; i++) { const v = 1 + Math.random() * 3; this.spawn({ x, y, z, vx: dx * v + (Math.random() - .5) * 2, vy: .6 + Math.random() * 2, vz: dz * v + (Math.random() - .5) * 2, g: 9.8, s0: .05 + Math.random() * .06, s1: .03, life: .5 + Math.random() * .4, r: .2, gg: .012, b: .01, a: .95, type: PT.dot, floor: .02 }); } }
-  fire(x: number, y: number, z: number, s: number, dt: number): void {
-    if (Math.random() < dt * 34) this.spawn({ x: x + (Math.random() - .5) * .3 * s, y: y + .05, z: z + (Math.random() - .5) * .3 * s, vx: (Math.random() - .5) * .2, vy: .8 + Math.random() * .8 * s, vz: (Math.random() - .5) * .2, s0: .34 * s, s1: .06, life: .4 + Math.random() * .3, r: 2.6, gg: 1.0 + Math.random() * .5, b: .22, a: .7, add: 1, type: PT.flame, vr: 2 });
+  /** ลิ้นไฟหนึ่งลิ้น อยู่แค่เฟรมนี้ */
+  private flame(x: number, y: number, z: number, w: number, h: number, seed: number, k: number): void { const i = this.fn; if (i >= MAXF) return; this.fn++; this.fA.setXYZW(i, x, y, z, w); this.fB.setXYZW(i, h, seed % 1, k, 0); }
+  /** กองไฟขนาด s เมตร เรียกทุกเฟรม; id ทำให้แต่ละกองไหวไม่เหมือนกัน k คือความแรง 0–1 */
+  fire(x: number, y: number, z: number, s: number, dt: number, id = 0, n = 3, k = 1): void {
+    for (let i = 0; i < n; i++) { const a = id * 1.7 + i * 2.4, r = i ? .2 * s : 0; this.flame(x + Math.sin(a) * r, y, z + Math.cos(a) * r, (.8 - i * .1) * s * (.55 + .45 * k), (1.25 - i * .24) * s * k, id * .371 + i * .293, Math.min(1, k * 1.6)); } dt *= k;
     if (Math.random() < dt * 5) this.spawn({ x, y: y + .7 * s, z, vx: .15, vy: .7, vz: .05, s0: .25 * s, s1: 1.1 * s, life: 2, r: .22, gg: .21, b: .2, a: .24, type: PT.smoke, vr: .4 });
     if (Math.random() < dt * 4) this.spawn({ x: x + (Math.random() - .5) * .3, y: y + .3, z: z + (Math.random() - .5) * .3, vx: (Math.random() - .5) * .8, vy: 1.4 + Math.random(), vz: (Math.random() - .5) * .8, drag: .6, s0: .035, s1: .01, life: 1.1, r: 3, gg: 1.2, b: .3, a: 1, add: 1, type: PT.dot });
   }
@@ -63,6 +76,7 @@ export class Fx {
       const k = p.t / p.life; A.setXYZW(n, p.x, p.y, p.z, p.s0 + (p.s1 - p.s0) * k); B.setXYZW(n, p.r, p.gg, p.b, p.a * (p.type === PT.dot || p.type === PT.leaf ? Math.min(1, (1 - k) * 4) : (1 - k) * Math.min(1, k * 8 + (p.add ? 1 : 0)))); C.setXYZW(n, p.add, p.type, p.rot, 0); n++;
     }
     ps.length = w; this.geo.instanceCount = n; if (n) { for (const a of [A, B, C]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } }
+    this.fGeo.instanceCount = this.fn; if (this.fn) for (const a of [this.fA, this.fB]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.fn * 4); a.needsUpdate = true; } this.fn = 0;
     this.rainU.amount.value = rain; this.rainU.center.value.set(cx, 0, cz); this.rain.visible = this.splash.visible = rain > .02;
   }
 }

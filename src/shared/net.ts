@@ -68,7 +68,9 @@ export interface MeS { hp: number; hu: number; th: number; re: number; st: numbe
 export interface GItem extends Item { x: number; z: number }
 export interface CorpseS { id: number; x: number; z: number; a: number; kind: number; seed: number; t: number; /** ชั่วโมงเกมที่ตาย ใช้คิดว่าเน่าหรือยัง */ h?: number; /** ผู้เล่นที่ตาย: หน้าตา */ p?: { name: string; prof: number; look: Look3 } }
 export interface VehS { id: number; k: number; c: number; x: number; z: number; a: number; hp: number; fuel: number; /** มีกุญแจหรือต่อสายตรงแล้ว */ key: boolean; seats: number[]; fl: number; /** ไฟแบตเตอรี่ % */ bat: number; /** ยางแบน */ flat?: boolean }
-export interface FireS { id: number; x: number; z: number; r: number; t: number }
+export interface FireS { id: number; x: number; z: number; r: number; /** หมดตอน (มิลลิวินาทีเกม) */ t: number; /** เริ่มติดตอน ถ้าไฟค่อย ๆ ลุก */ b?: number }
+/** เวลาที่ไฟใช้ลุกเต็มกอง (มิลลิวินาที) */
+export const FIRE_GROW = 3500;
 
 export type S2C =
   | { k: 'room'; code: string; day: number; opt: Options; ps: PubP[]; me?: PubP; max: number; /** โลกเพิ่งเริ่มใหม่ ผู้เล่นคนแรกตั้งค่าเกมได้ */ fresh: boolean; again?: boolean; /** ให้หน้าเลือกตัวละครสร้างเมืองรอไว้ก่อน */ seed: number; hour: number }

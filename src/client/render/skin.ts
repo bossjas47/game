@@ -66,7 +66,7 @@ outgoingLight+=(diffuseColor.rgb*.7+.03)*rim*.2*uSky;
 #else
 outgoingLight+=(diffuseColor.rgb*.7+.03)*rim*(.16*uSky+litAt(vW.xz-V.xz*.4,vec3(0.,1.,0.))*.55);
 #endif
-outgoingLight=mix(outgoingLight,vec3(1.1,.95,.8),vF.y);
+outgoingLight+=(diffuseColor.rgb*.55*(uSky+.25)+vec3(.11,.022,.014))*vF.y;
 #ifndef BEAST
 if(vF.z>1.5) outgoingLight+=diffuseColor.rgb*(vF.z-1.)*(1.-texture(uAtlas,vec3(vT.xy,floor(vT.z+.5))).a);
 #endif

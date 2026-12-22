@@ -4,7 +4,7 @@ import { BONES, WK, armBad } from '../shared/body';
 import { ACT, E, PLAYER_R, angDiff, angTo, clamp } from '../shared/const';
 import { count, take } from '../shared/inv';
 import { T, def, hasTool, type Gun, type Item, type Melee } from '../shared/items';
-import { PF, type C2S } from '../shared/net';
+import { FIRE_GROW, PF, type C2S } from '../shared/net';
 import { PROFS } from '../shared/recipes';
 import { edgeOpaque, edgeReach } from '../shared/world';
 import { BEAST, ZS, ZT } from '../shared/zombies';
@@ -115,7 +115,7 @@ function toss(g: Game, p: Pl, m: C2S): void {
 export function fires(g: Game, dt: number): void {
   if (!g.fires.size) return; const now = g.time * 1000;
   for (const [id, f] of g.fires) {
-    if (f.t < now || g.rain > .8 && !g.w.indoor(f.x, f.z) && R() < dt * .4) { g.fires.delete(id); g.all({ k: 'fire-', id }); continue; } if (g.tickN % 6) continue;
-    for (const z of g.zeds.list) if (z.kind < ZS.krasue && (z.x - f.x) ** 2 + (z.z - f.z) ** 2 < f.r * f.r) z.fire = Math.max(z.fire, 4); for (const p of g.live) if ((p.x - f.x) ** 2 + (p.z - f.z) ** 2 < (f.r + PLAYER_R * .3) ** 2) hurt(g, p, 3.5, 'burn', 'ไฟคลอก', f.x, f.z); for (const b of g.beasts.list) if (!b.dead && (b.x - f.x) ** 2 + (b.z - f.z) ** 2 < f.r * f.r) g.beasts.hurt(b, 8, null);
+    if (f.t < now || g.rain > .8 && !g.w.indoor(f.x, f.z) && R() < dt * .4) { g.fires.delete(id); g.all({ k: 'fire-', id }); continue; } if (g.tickN % 6) continue; const rr = f.b ? f.r * Math.min(1, (now - f.b) / FIRE_GROW) : f.r; if (rr < .25) continue;
+    for (const z of g.zeds.list) if (z.kind < ZS.krasue && (z.x - f.x) ** 2 + (z.z - f.z) ** 2 < rr * rr) z.fire = Math.max(z.fire, 4); for (const p of g.live) if ((p.x - f.x) ** 2 + (p.z - f.z) ** 2 < (rr + PLAYER_R * .3) ** 2) hurt(g, p, 3.5, 'burn', 'ไฟคลอก', f.x, f.z); for (const b of g.beasts.list) if (!b.dead && (b.x - f.x) ** 2 + (b.z - f.z) ** 2 < rr * rr) g.beasts.hurt(b, 8, null);
   }
 }
