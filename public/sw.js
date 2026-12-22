@@ -1,7 +1,9 @@
 // เก็บไฟล์เกมไว้ในเครื่อง: เปิดครั้งต่อไปเร็วขึ้น และเล่นคนเดียวได้แม้เน็ตหลุด
-const V = 'dr-__BUILD__', CORE = ['./', 'game.js', 'style.css', 'poster.webp', 'icon.png'];
+const V = 'dr-__BUILD__', CORE = ['./', 'game.js', 'style.css', 'poster.webp', 'icon.png'], MORE = ['__FILES__'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('dr-') && n !== V).map(n => caches.delete(n)))).then(() => self.clients.claim())));
+// หน้าเกมสั่งหลังโหลดเสร็จ: เก็บโมเดลและฟอนต์ที่ยังไม่มีให้ครบ เปิดตอนไม่มีเน็ตจึงเล่นได้
+self.addEventListener('message', e => { if (e.data === 'fill') e.waitUntil(caches.open(V).then(async c => { for (const f of MORE) if (!(await c.match(f))) await c.add(f).catch(() => undefined); })); });
 self.addEventListener('fetch', e => {
   const q = e.request, u = new URL(q.url);
   if (q.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('/ws') || u.pathname.endsWith('/healthz')) return;

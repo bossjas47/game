@@ -214,4 +214,4 @@ export class App {
   }
 }
 const app = new App(); if (dev) Object.assign(window, { app, clock, el });
-if (!app.demo && location.protocol === 'https:' && 'serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => undefined); });
+if (!app.demo && location.protocol === 'https:' && 'serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => setTimeout(() => r.active?.postMessage('fill'), 15000)).catch(() => undefined); });

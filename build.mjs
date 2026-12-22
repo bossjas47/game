@@ -13,7 +13,9 @@ if (testOnly) {
   rmSync('dist/test', { recursive: true, force: true });
   await build({ ...node, entryPoints: readdirSync('test').filter(f => f.endsWith('.test.ts')).map(f => 'test/' + f), outdir: 'dist/test', outExtension: { '.js': '.mjs' } });
 } else {
-  cpSync('public', 'dist/public', { recursive: true });
+  // เริ่มจากโฟลเดอร์ว่าง และไม่เอาแผนที่ผิวนูนของสัตว์ไปด้วย (มีไว้ใช้ใน Blender เกมไม่ได้ใช้)
+  if (!watch) rmSync('dist/public', { recursive: true, force: true });
+  cpSync('public', 'dist/public', { recursive: true, filter: f => !f.endsWith('_n.webp') });
   mkdirSync('dist/public/fonts', { recursive: true });
   for (const [pkg, wts] of [['ibm-plex-sans-thai', [400, 500, 600, 700]], ['chakra-petch', [600, 700]]])
     for (const w of wts) for (const s of ['thai', 'latin']) {
@@ -31,7 +33,7 @@ if (testOnly) {
     await Promise.all(list.map(o => build(o)));
     // เลขรุ่นของไฟล์ทั้งหมด ให้เครื่องผู้เล่นรู้ว่าต้องโหลดใหม่เมื่อไร
     const h = createHash('sha256'), P = 'dist/public'; for (const f of readdirSync(P, { recursive: true }).map(String).sort()) if (/\.\w+$/.test(f) && f !== 'sw.js') h.update(f).update(readFileSync(`${P}/${f}`));
-    writeFileSync(`${P}/sw.js`, readFileSync('public/sw.js', 'utf8').replace('__BUILD__', h.digest('hex').slice(0, 10)));
+    const more = ['models', 'fonts'].flatMap(d => readdirSync(`${P}/${d}`).sort().map(f => `${d}/${f}`)); writeFileSync(`${P}/sw.js`, readFileSync('public/sw.js', 'utf8').replace('__BUILD__', h.digest('hex').slice(0, 10)).replace("'__FILES__'", more.map(f => `'${f}'`).join(', ')));
   }
   // ตัวลองเล่นคนเดียวแบบไม่ต้องมีเซิร์ฟเวอร์: ไฟล์นิ่งทั้งหมดใน dist/demo
   if (demo) {
