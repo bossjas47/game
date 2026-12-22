@@ -11,24 +11,37 @@ export const U = {
   uUnseen: { value: new THREE.Color(.42, .45, .52) }, uSky: { value: new THREE.Color(.5, .6, .7) }, uWind: { value: 1 }, uFlash: { value: 0 },
 };
 
+/** มือถือใช้เชดเดอร์ที่อ่านเท็กซ์เจอร์น้อยกว่า ต้องตั้งก่อนสร้างวัสดุ */
+export const LITE = { on: false };
+export const lite = (m: THREE.Material): void => { const q = m as { defines?: Record<string, string> }; const d = { ...(q.defines ?? {}) }; delete d.LITE; if (LITE.on) d.LITE = ''; q.defines = d; m.needsUpdate = true; };
+
 export const GLSL_COMMON = /* glsl */`
 uniform sampler2D uVis, uLit, uAO, uNoise, uFloor; uniform vec4 uReg; uniform vec3 uPl; uniform float uBld, uCut, uHole, uTime, uWet, uNight, uPower, uSee, uFlash;
 uniform vec4 uRect; uniform vec3 uUnseen, uSky;
 varying vec3 vW; varying vec3 vWN; varying vec3 vL; varying vec3 vLN; varying vec4 vAux; varying vec3 vCol;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 float visAt(vec2 p){
-  vec2 u=(p-uReg.xy)/uReg.z; float e=.17/uReg.z;
+  vec2 u=(p-uReg.xy)/uReg.z;
+#ifdef LITE
+  return texture2D(uVis,u).r;
+#else
+  float e=.17/uReg.z;
   float v=texture2D(uVis,u).r*2.+texture2D(uVis,u+vec2(e,e*.4)).r+texture2D(uVis,u+vec2(-e*.4,e)).r+texture2D(uVis,u-vec2(e,e*.4)).r+texture2D(uVis,u+vec2(e*.4,-e)).r;
   return v/6.;
+#endif
 }
 vec3 litAt(vec2 p, vec3 n){
   vec2 u=(p-uReg.xy)/uReg.z; float e=.4/uReg.z;
   vec3 c=texture2D(uLit,u).rgb;
   if(max(c.r,max(c.g,c.b))<.002) return vec3(0.);
+#ifdef LITE
+  return c*(.8+.2*max(n.y,0.));
+#else
   float gx=dot(texture2D(uLit,u+vec2(e,0.)).rgb-texture2D(uLit,u-vec2(e,0.)).rgb,vec3(.33)), gz=dot(texture2D(uLit,u+vec2(0.,e)).rgb-texture2D(uLit,u-vec2(0.,e)).rgb,vec3(.33));
   vec2 g=vec2(gx,gz); float l=length(g);
   float side=l>1e-4?dot(n.xz,g/l):0.;
   return c*(.72+.42*side*smoothstep(0.,.06,l)+.22*max(n.y,0.));
+#endif
 }
 /** โปร่งใสของส่วนที่บังตัวผู้เล่นหรือบังในบ้าน */
 float cutA(vec3 w, float b){
@@ -68,6 +81,9 @@ vec3 worldLight(vec3 lit, vec3 alb, vec3 n, float keep){
 
 const SURF = /* glsl */`
 vec3 surf(float m, vec3 c, vec3 p, vec3 n){
+#ifdef LITE
+  if(m>6.5&&m<9.5||m>12.5&&m<13.5) return c*.95;
+#endif
   vec2 uv; float vert=step(abs(n.y),.75);
   vec2 hn=length(n.xz)>.01?normalize(n.xz):vec2(0.,1.);
   uv=vert>.5?vec2(dot(p.xz,vec2(-hn.y,hn.x)),p.y):p.xz;
@@ -164,6 +180,7 @@ export function uber(o: UberOpts = {}): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: !!o.transparent, map: o.map ?? null });
   if (o.transparent) m.depthWrite = false;
   m.customProgramCacheKey = () => `uber${o.ground ? 'g' : ''}${o.map ? 'm' : ''}${o.transparent ? 't' : ''}${o.keep ?? 0}`;
+  if (LITE.on) (m as { defines?: Record<string, string> }).defines = { LITE: '' };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader

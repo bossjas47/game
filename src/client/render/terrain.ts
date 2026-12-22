@@ -22,7 +22,7 @@ export class Terrain {
   anim = new Map<number, { v: number; to: number }>(); private animV = new Map<number, number>();
   crops = new Map<number, CropState>();
   /** วัตถุที่ไม่ต้องวาดในเมชรวม (เช่นไฟที่มีเอฟเฟกต์เอง) */
-  density = 1; radius = 2;
+  density = 1; radius = 2; /** เพิ่มทุกครั้งที่รูปทรงเปลี่ยน ใช้รู้ว่าต้องวาดเงาใหม่ */ rev = 0;
   constructor(public scene: THREE.Scene, public w: World) {
     U.uNoise.value = noiseTexture(); mapTextures(w);
     this.atlas = new SignAtlas(w); this.mSign = uber({ map: this.atlas.tex }); this.mGlass = uber({ transparent: true }); this.mGlass.opacity = .26; this.mGlass.side = THREE.FrontSide;
@@ -31,7 +31,7 @@ export class Terrain {
   private mesh(c: Chunk, geo: THREE.BufferGeometry | null, m: THREE.Material, old: THREE.Mesh | undefined, cast: boolean, recv = true): THREE.Mesh | undefined {
     if (old) { c.g.remove(old); old.geometry.dispose(); }
     if (!geo) return undefined;
-    const k = new THREE.Mesh(geo, m); k.matrixAutoUpdate = false; k.castShadow = cast; k.receiveShadow = recv; if (cast) k.customDepthMaterial = this.depth; c.g.add(k); return k;
+    const k = new THREE.Mesh(geo, m); if (cast) this.rev++; k.matrixAutoUpdate = false; k.castShadow = cast; k.receiveShadow = recv; if (cast) k.customDepthMaterial = this.depth; c.g.add(k); return k;
   }
   private geo(m: Merge): THREE.BufferGeometry | null { return m.build(); }
   private build(c: Chunk): void {
@@ -85,6 +85,7 @@ export class Terrain {
     return left;
   }
   private drop(c: Chunk): void { for (const k of ['ground', 'stat', 'props', 'sign', 'tuft', 'edge', 'glass'] as const) { const m = c[k]; if (m) { c.g.remove(m); m.geometry.dispose(); c[k] = undefined; } } c.ready = false; c.dP = c.dE = true; c.g.visible = false; }
+  dispose(): void { for (const c of this.chunks) { this.drop(c); c.g.removeFromParent(); } for (const m of [this.mGround, this.mMain, this.mGlass, this.mSign, this.depth]) m.dispose(); this.atlas.tex.dispose(); U.uFloor.value?.dispose(); U.uAO.value?.dispose(); U.uNoise.value?.dispose(); }
   rebuildAll(): void { for (const c of this.chunks) if (c.ready) this.drop(c); }
 }
 

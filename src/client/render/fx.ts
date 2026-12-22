@@ -37,6 +37,7 @@ export class Fx {
       fragmentShader: 'varying vec2 q; varying float t; uniform vec3 amb; void main(){ float d=length(q); float a=smoothstep(.3,0.,abs(d-.72))*(1.-t)*.4; if(a<.01) discard; gl_FragColor=vec4(vec3(.75,.82,.9)*(amb*1.4+.03),a); }' });
     this.splash = new THREE.Mesh(rg, this.splM); this.splash.frustumCulled = false; this.splash.renderOrder = 3; this.splash.visible = false; scene.add(this.splash);
   }
+  clear(): void { this.ps.length = 0; this.dn = this.di = 0; this.dGeo.instanceCount = 0; }
   private dB: THREE.InstancedBufferAttribute; private rainU: { amount: { value: number }; center: { value: THREE.Vector3 } };
   spawn(o: Partial<P>): void { if (this.ps.length >= MAXP) this.ps.shift(); this.ps.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, drag: 0, s0: .1, s1: .1, t: 0, life: 1, r: 1, gg: 1, b: 1, a: 1, add: 0, type: 0, rot: Math.random() * 6.28, vr: 0, floor: -9, ...o }); }
   /** รอยบนพื้น: kind 0 แอ่งเลือด 1 เลือดกระเซ็น 2 เขม่า 3 รอยยาง */

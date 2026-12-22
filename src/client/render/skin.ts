@@ -1,6 +1,7 @@
 /** วัสดุของสิ่งมีชีวิต: ขยับกระดูกบน GPU + ผิวจาก Blender + ลายผ้า เลือด คราบดิน */
 import * as THREE from 'three';
 import { RANGE } from './models';
+import { LITE } from './mats';
 
 /** ลำดับกระดูกของคน */
 export const B = { hips: 0, chest: 1, head: 2, armL: 3, foreL: 4, handL: 5, armR: 6, foreR: 7, handR: 8, thighL: 9, shinL: 10, footL: 11, thighR: 12, shinR: 13, footR: 14, jaw: 15 } as const;
@@ -19,7 +20,7 @@ vec3 bindP(){ vec3 p=position*${RANGE.toFixed(1)}; if((int(bone.w+.5)&7)==3){ fl
 
 export interface SkinOpt { bones: number; beast?: boolean }
 export function charMaterial(common: string, uniforms: Record<string, THREE.IUniform>, bones: THREE.IUniform, atlas: THREE.IUniform, o: SkinOpt): THREE.MeshLambertMaterial {
-  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }); mat.customProgramCacheKey = () => 'skin' + o.bones + (o.beast ? 'b' : 'h'); (mat as { defines?: Record<string, string> }).defines = o.beast ? { BEAST: '' } : {};
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }); mat.customProgramCacheKey = () => 'skin' + o.bones + (o.beast ? 'b' : 'h'); (mat as { defines?: Record<string, string> }).defines = { ...(o.beast ? { BEAST: '' } : {}), ...(LITE.on ? { LITE: '' } : {}) };
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms, { uBones: bones, uAtlas: atlas });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -59,7 +60,13 @@ vec3 charCol(){ vec4 t=texture(uAtlas,vec3(vT.xy,floor(vT.z+.5))); vec3 p=vL; fl
       .replace('#include <color_fragment>', 'diffuseColor.rgb=charCol(); float ind=texture2D(uAO,vW.xz/256.).g;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=mix(1.,.82,ind)*mix(.7,1.,smoothstep(0.,.5,vL.y));')
       .replace('#include <opaque_fragment>', `outgoingLight=worldLight(outgoingLight,diffuseColor.rgb,normalize(vWN),1.);
-{ vec3 V=normalize(cameraPosition-vW); float rim=pow(1.-max(dot(V,normalize(vWN)),0.),2.5); outgoingLight+=(diffuseColor.rgb*.7+.03)*rim*(.16*uSky+litAt(vW.xz-V.xz*.4,vec3(0.,1.,0.))*.55); outgoingLight=mix(outgoingLight,vec3(1.1,.95,.8),vF.y);
+{ vec3 V=normalize(cameraPosition-vW); float rim=pow(1.-max(dot(V,normalize(vWN)),0.),2.5);
+#ifdef LITE
+outgoingLight+=(diffuseColor.rgb*.7+.03)*rim*.2*uSky;
+#else
+outgoingLight+=(diffuseColor.rgb*.7+.03)*rim*(.16*uSky+litAt(vW.xz-V.xz*.4,vec3(0.,1.,0.))*.55);
+#endif
+outgoingLight=mix(outgoingLight,vec3(1.1,.95,.8),vF.y);
 #ifndef BEAST
 if(vF.z>1.5) outgoingLight+=diffuseColor.rgb*(vF.z-1.)*(1.-texture(uAtlas,vec3(vT.xy,floor(vT.z+.5))).a);
 #endif

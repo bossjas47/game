@@ -82,3 +82,11 @@ export const HEADLIGHTS: Record<string, [number, number, number][]> = {
   sedan: [[-.6, .64, 2.04], [.6, .64, 2.04]], pickup: [[-.66, .74, 2.37], [.66, .74, 2.37]], tuktuk: [[0, .77, 1.28]], moto: [[0, .9, .55]],
 };
 export const CAR_COLORS = [0xd8dcdc, 0x2a2d32, 0x8a949a, 0xa82a24, 0x24427a, 0xc9b98a, 0x2f5a44, 0xd8782a];
+
+/** เฮลิคอปเตอร์กู้ภัย หัวชี้ +z */
+export function heliBody(): Geo {
+  const g = new Geo(), c = 0x4a5a3c, dk = 0x2a332a; g.mat = M.metal; loft(g, [[-2.2, 1.25, 2.1, .32, .3], [-1.3, .72, 2.3, .85, .78], [.2, .55, 2.35, 1.0, .92], [1.5, .55, 2.1, .95, .8], [2.3, .68, 1.6, .7, .5], [2.75, .85, 1.25, .35, .22]], c);
+  loft(g, [[-6.4, 1.75, 2.1, .1, .08], [-4.2, 1.55, 2.12, .18, .15], [-2.0, 1.25, 2.15, .36, .32]], c); g.push().move(0, 1.7, -6.2).box(0, 0, 0, .08, 1.35, .6, c, { tz: .6 }).pop(); g.box(0, 1.72, -5.5, 1.7, .05, .34, dk); g.mat = M.glass; g.quad([-.62, 1.35, 2.42], [.62, 1.35, 2.42], [.78, 2.02, 1.62], [-.78, 2.02, 1.62], 0x24343c, [1, 1, 1.3, 1.3], true); for (const s of [-1, 1]) g.quad([s * .97, 1.3, 1.5], [s * .99, 1.3, .7], [s * .9, 2.0, .7], [s * .84, 1.98, 1.4], 0x24343c, [1, 1, 1.2, 1.2], true);
+  g.mat = M.plain; for (const s of [-1, 1]) g.box(s * .995, .75, -.75, .02, 1.25, 1.25, 0x14181a, { lo: 1 }); g.mat = M.metal; g.box(0, 2.28, -.1, .7, .28, 1.5, dk, { tx: .7, tz: .8 }); g.cyl(0, 2.5, .1, .07, .2, 0x55595d, 8); for (const s of [-1, 1]) { g.rod([s * .95, .08, -1.7], [s * .95, .08, 1.9], .045, 0x33383c, 6); g.rod([s * .95, .08, 1.9], [s * .95, .22, 2.2], .045, 0x33383c, 6); for (const z of [-.9, 1]) g.rod([s * .95, .08, z], [s * .6, .7, z], .04, 0x33383c, 5); } g.mat = M.plain; g.glow = 1; g.ball(0, .62, 2.1, .07, 0xfff4d0, 1, 7, 5); g.ball(0, 3.1, -6.3, .06, 0xff3020, 1, 6, 4); g.glow = 0; return g;
+}
+export function heliRotor(): Geo { const g = new Geo(); g.mat = M.metal; g.cyl(0, -.06, 0, .16, .14, 0x3a3f42, 8); for (let i = 0; i < 2; i++) { g.push().rotY(i * Math.PI / 2); g.box(0, 0, 0, 11, .03, .3, 0x202426); g.pop(); } return g; }

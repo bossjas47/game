@@ -80,7 +80,7 @@ export class Game {
 
   // ───────── ผู้เล่น ─────────
   pub(p: Pl): PubP { const it = (u: number): number => p.inv.find(i => i.u === u)?.t ?? 0; return { id: p.id, name: p.name, prof: p.prof, look: p.look, head: it(p.eq.head), body: it(p.eq.body), bag: it(p.eq.bag), on: !!p.conn, dead: p.dead, kills: p.kills }; }
-  private room(again = false): S2C { return { k: 'room', code: this.code, day: this.day, opt: this.opt, ps: [...this.pls.values()].map(p => this.pub(p)), max: MAX_PLAYERS, fresh: this.pls.size === 0 && this.time < 1, ...(again ? { again } : {}) }; }
+  private room(again = false): S2C { return { k: 'room', code: this.code, day: this.day, opt: this.opt, ps: [...this.pls.values()].map(p => this.pub(p)), max: MAX_PLAYERS, fresh: this.pls.size === 0 && this.time < 1, seed: this.seed, hour: +this.s.hour.toFixed(2), ...(again ? { again } : {}) }; }
   connect(c: Conn): void { this.conns.add(c); c.send(JSON.stringify([this.room()])); }
   disconnect(c: Conn): void {
     this.conns.delete(c); const p = this.who.get(c); this.who.delete(c); if (!p || p.conn !== c) return; this.wake(p); p.conn = null; p.job = null; p.cont = ''; if (p.veh) this.exitVeh(p); this.refresh(); this.all({ k: 'p', p: this.pub(p) }); this.say(`${p.name} ออกจากเกม`, 'dim'); this.dirty = true;

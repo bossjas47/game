@@ -47,15 +47,18 @@ export const SKINS_L = ['m_skin', 'm_skinz', 'm_cloth', 'm_acc', 'f_skin', 'f_sk
 
 /** โมเดลสัตว์: จำนวนสีขน */
 export const BEASTS: Record<string, number> = { dog: 4, cat: 4, hen: 3, rooster: 1, duck: 2, buffalo: 1, bird: 2 };
-export interface Art { people: Atlas; beasts: Atlas; models: Map<string, Model>; /** ชั้นแรกของสัตว์แต่ละชนิด */ layer: Map<string, number> }
-/** โหลดของจำเป็นก่อน (คน) แล้วค่อยโหลดที่เหลือตามหลัง */
+export interface Art { people: Atlas; beasts: Atlas; models: Map<string, Model>; /** ชั้นแรกของสัตว์แต่ละชนิด */ layer: Map<string, number>; /** แจ้งเมื่อโมเดลที่โหลดตามหลังพร้อมใช้ */ onModel?: (n: string, m: Model) => void; /** โหลดส่วนที่เหลือ (ซอมบี้พิเศษ ผี สัตว์) */ rest: () => Promise<void> }
+/** โหลดของจำเป็นก่อน (คน) ส่วนที่เหลือเรียก rest() ตอนเริ่มเล่นแล้ว */
 export async function loadArt(size: number, aniso: number, step: (done: number, all: number) => void, only?: string[]): Promise<Art> {
-  const people = new Atlas(size, SKINS_L.length, aniso), nb = Object.values(BEASTS).reduce((a, b) => a + b, 0), beasts = new Atlas(Math.max(256, size >> 1), nb, aniso), models = new Map<string, Model>(), layer = new Map<string, number>(); let d = 0, all = 0;
-  const go = <T>(p: Promise<T>): Promise<T> => { all++; return p.then(v => { step(++d, all); return v; }); }, jobs: Promise<unknown>[] = []; let l = 0;
-  const mod = (n: string): void => { jobs.push(go(loadModel(n).then(m => models.set(n, m)))); }; const want = (n: string): boolean => !only || only.includes(n);
-  if (want('man')) { mod('man'); for (let i = 0; i < 4; i++) jobs.push(go(people.load(i, `models/${SKINS_L[i]}.webp`))); }
-  if (want('woman')) { mod('woman'); for (let i = 4; i < 8; i++) jobs.push(go(people.load(i, `models/${SKINS_L[i]}.webp`))); }
-  for (let i = 8; i < SKINS_L.length; i++) if (want(SKINS_L[i])) { mod(SKINS_L[i]); jobs.push(go(people.load(i, `models/${SKINS_L[i]}.webp`))); }
-  for (const n in BEASTS) { layer.set(n, l); if (want(n)) { mod(n); for (let i = 0; i < BEASTS[n]; i++) jobs.push(go(beasts.load(l + i, `models/${n}_c${i}.webp`, false))); } l += BEASTS[n]; }
-  await Promise.all(jobs); return { people, beasts, models, layer };
+  const people = new Atlas(size, SKINS_L.length, aniso), nb = Object.values(BEASTS).reduce((a, b) => a + b, 0), beasts = new Atlas(Math.max(256, size >> 1), nb, aniso), models = new Map<string, Model>(), layer = new Map<string, number>(); let d = 0, all = 0, l = 0;
+  const go = <T>(p: Promise<T>): Promise<T> => { all++; return p.then(v => { step(++d, all); return v; }); }, jobs: Promise<unknown>[] = [], want = (n: string): boolean => !only || only.includes(n);
+  for (const [n, a] of [['man', 0], ['woman', 4]] as [string, number][]) if (want(n)) { jobs.push(go(loadModel(n).then(m => models.set(n, m)))); for (let i = a; i < a + 4; i++) jobs.push(go(people.load(i, `models/${SKINS_L[i]}.webp`))); }
+  for (const n in BEASTS) { layer.set(n, l); l += BEASTS[n]; }
+  const art: Art = { people, beasts, models, layer, rest: async () => {
+    // ทีละตัว เพื่อไม่ให้มือถือกระตุกตอนกำลังเล่น ตัวไหนโหลดไม่ได้ก็ข้าม เกมยังเล่นต่อได้
+    const one = async (n: string, tex: () => Promise<unknown>[]): Promise<void> => { if (!want(n) || models.has(n)) return; try { const [m] = await Promise.all([loadModel(n), ...tex()]); models.set(n, m as Model); art.onModel?.(n, m as Model); } catch (e) { console.warn('ข้ามโมเดล', n, e); } };
+    for (let i = 8; i < SKINS_L.length; i++) await one(SKINS_L[i], () => [people.load(i, `models/${SKINS_L[i]}.webp`)]);
+    for (const n in BEASTS) await one(n, () => Array.from({ length: BEASTS[n] }, (_, i) => beasts.load(layer.get(n)! + i, `models/${n}_c${i}.webp`, false)));
+  } };
+  await Promise.all(jobs); return art;
 }

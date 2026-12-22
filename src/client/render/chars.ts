@@ -1,6 +1,6 @@
 /** วาดผู้เล่น ซอมบี้ และสัตว์ แบบรวมชิ้นส่วนเหมือนกันไว้ในคำสั่งวาดเดียว */
 import * as THREE from 'three';
-import { GLSL_COMMON, U } from './mats';
+import { GLSL_COMMON, U, lite } from './mats';
 import { lin } from './geo';
 import { B, charDepth, charMaterial } from './skin';
 import type { Atlas, Clip, Model } from './models';
@@ -26,9 +26,14 @@ class Batcher {
   }
   batch(m: Model, part: string, lod: number): Batch | undefined {
     const k = m.h.name + '/' + part + '/' + lod; let b = this.map.get(k); if (b) return b; const p = m.parts.get(part); if (!p) return undefined;
-    b = new Batch(m, p.lod[Math.min(lod, p.lod.length - 1)], this.mat, this.dep, this.max); this.map.set(k, b); this.group.add(b.mesh); return b;
+    b = new Batch(m, p.lod[Math.min(lod, p.lod.length - 1)], this.mat, this.dep, this.max); b.mesh.castShadow = this.shadow; this.map.set(k, b); this.group.add(b.mesh); return b;
   }
   begin(): void { this.n = 0; }
+  /** ให้ตัวละครทอดเงาจริงไหม (มือถือใช้เงาวงกลมแทน) */
+  cast(on: boolean): void { this.shadow = on; for (const b of this.map.values()) b.mesh.castShadow = on; }
+  private shadow = true;
+  lite(): void { lite(this.mat); }
+  dispose(): void { this.group.removeFromParent(); for (const b of this.map.values()) b.mesh.geometry.dispose(); this.tex.dispose(); this.mat.dispose(); this.dep.dispose(); }
   /** ส่งเฉพาะแถวที่ใช้ขึ้น GPU ในครั้งเดียว (three ส่งบางส่วนได้ทีละแถวเท่านั้น จึงเรียก WebGL เอง) */
   end(): void {
     for (const b of this.map.values()) b.flush(); if (!this.n) return; const { r } = this, gl = r.getContext() as WebGL2RenderingContext, st = r.state; type P = { __webglTexture?: WebGLTexture };
@@ -39,6 +44,8 @@ class Batcher {
 }
 
 export interface Look { /** ชื่อโมเดล */ m: string; parts: string[]; pal: number[]; pat: number[]; /** ใส่หมวกคลุมผม */ hat: boolean; scale: number; fat: number; b?: (Batch | undefined)[][] }
+/** แถวข้อมูลของตัวที่ไม่ขยับแล้ว (ศพ) ใช้ซ้ำทุกเฟรมโดยไม่ต้องคำนวณท่าใหม่ */
+export interface Keep { row?: Float32Array }
 export interface CharState { alpha: number; flash: number; /** 0 คน 1 ซอมบี้ >1 เรืองแสง */ zombie: number; dirt: number; blood: number; seed: number }
 export class Chars extends Batcher {
   pose: Pose = newPose(); rigs = new Map<string, Rig>(); models = new Map<string, Model>(); shadows: Blobs;
@@ -50,8 +57,13 @@ export class Chars extends Batcher {
     solve(this.pose, rig, x, y, z, a, l.scale, l.fat, d, o); if (bones) for (const [b, q] of bones) boneWorld(b, q); if (s.alpha <= .01) return;
     for (let i = 0, q = o + 48 * 4; i < 8; i++, q += 4) { const c = lin(l.pal[i]); d[q] = c[0]; d[q + 1] = c[1]; d[q + 2] = c[2]; d[q + 3] = l.pat[i]; }
     const f = o + 56 * 4; d[f] = l.hat ? rig.o[B.head * 3 + 1] + .098 : 0; d[f + 1] = 0; d[f + 2] = s.blood; d[f + 3] = (s.seed * .137) % 1; d[f + 4] = s.alpha; d[f + 5] = s.flash; d[f + 6] = s.zombie; d[f + 7] = s.dirt;
-    const bs = (l.b ??= [])[lod] ??= l.parts.map(p => this.batch(m, p, lod)); for (const b of bs) b?.put(this.n); this.n++;
+    this.parts(l, m, lod);
   }
+  private parts(l: Look, m: Model, lod: number): void { const bs = (l.b ??= [])[lod] ??= l.parts.map(p => this.batch(m, p, lod)); for (const b of bs) b?.put(this.n); this.n++; }
+  /** จำแถวที่เพิ่งใส่ล่าสุดไว้ */
+  keep(k: Keep): void { const s = this.W * 4, o = (this.n - 1) * s; k.row = this.d.slice(o, o + s); }
+  /** วาดจากแถวที่จำไว้ */
+  replay(l: Look, k: Keep, alpha: number, lod: number): void { const m = this.models.get(l.m); if (!k.row || !m || this.n >= this.max || alpha <= .01) return; const o = this.n * this.W * 4; this.d.set(k.row, o); this.d[o + 57 * 4] = alpha; this.parts(l, m, lod); }
 }
 
 // ───────── สัตว์: เล่นท่าจากไฟล์ที่ทำใน Blender ─────────

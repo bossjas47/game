@@ -6,15 +6,20 @@ import { Terrain } from './terrain';
 import { Fields, type Light } from './fields';
 import { Post } from './post';
 import { Beasts, Chars } from './chars';
-import { BEASTS, type Art } from './models';
+import { BEASTS, type Art, type Model } from './models';
 import { Fx } from './fx';
-import { U } from './mats';
+import { LITE, U, lite } from './mats';
 
-export interface Quality { scale: number; shadow: number; samples: number; bloom: boolean; grass: number; radius: number }
+export interface Quality {
+  id: string; n: string; /** ความละเอียดสูงสุดต่อจุดบนจอ และต่ำสุดที่ยอมลดเมื่อเครื่องช้า */ dpr: number; min: number;
+  shadow: number; /** ตัวละครทอดเงาจริง (ต้องวาดเงาใหม่ทุกเฟรม) */ dyn: boolean; samples: number; bloom: boolean; grass: number; radius: number;
+  /** เชดเดอร์เบา */ lite: boolean; tex: number; /** จำนวนตัวที่ใช้โมเดลละเอียด */ near: number; /** ดวงไฟสูงสุดต่อเฟรม */ lights: number;
+}
 export const QUALITY: Record<string, Quality> = {
-  low: { scale: .8, shadow: 0, samples: 0, bloom: false, grass: 0, radius: 1.4 },
-  medium: { scale: 1, shadow: 1024, samples: 2, bloom: true, grass: .5, radius: 1.6 },
-  high: { scale: 1.5, shadow: 2048, samples: 4, bloom: true, grass: 1, radius: 2 },
+  low: { id: 'low', n: 'เบาที่สุด', dpr: 1, min: .6, shadow: 0, dyn: false, samples: 0, bloom: false, grass: 0, radius: 1.05, lite: true, tex: 512, near: 5, lights: 10 },
+  phone: { id: 'phone', n: 'มือถือ', dpr: 1.6, min: .75, shadow: 1024, dyn: false, samples: 0, bloom: false, grass: .35, radius: 1.15, lite: true, tex: 512, near: 9, lights: 16 },
+  medium: { id: 'medium', n: 'กลาง', dpr: 1.4, min: .75, shadow: 1536, dyn: true, samples: 2, bloom: true, grass: .6, radius: 1.5, lite: false, tex: 1024, near: 20, lights: 26 },
+  high: { id: 'high', n: 'สวยที่สุด', dpr: 2, min: 1, shadow: 2048, dyn: true, samples: 4, bloom: true, grass: 1, radius: 2, lite: false, tex: 1024, near: 48, lights: 40 },
 };
 export interface Eye { x: number; z: number; a: number; half: number; near: number; far: number }
 export interface Env { hour: number; rain: number; power: boolean; flash: number }
@@ -27,19 +32,30 @@ export class View {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(26, 1, 2, 240); terrain: Terrain; fields: Fields; post: Post; chars: Chars; beasts: Beasts; fx: Fx; sun = new THREE.DirectionalLight(0xffffff, 3); hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
   /** กล้อง */
   yaw = Math.PI / 4; yawTo = Math.PI / 4; zoom = 27; zoomTo = 27; tx = 0; tz = 0; shake = 0; pitch = .93; time = 0; private night = 0; private cutB = 0; width = 1; height = 1; expo = 1; dark = 0;
+  /** ลดความละเอียดเองเมื่อเครื่องวาดไม่ทัน 1 = เต็ม */
+  adapt = 1; private shKey = ''; lost = false;
   constructor(public canvas: HTMLCanvasElement, public w: World, public q: Quality, public art: Art) {
-    this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, alpha: false }); this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = false;
-    this.scene.background = new THREE.Color(0x0a0c0a); this.terrain = new Terrain(this.scene, w); this.terrain.density = q.grass; this.terrain.radius = q.radius; this.fields = new Fields(w); this.chars = new Chars(this.r, this.scene, art.people); this.beasts = new Beasts(this.r, this.scene, art.beasts); for (const [n, m] of art.models) if (BEASTS[n]) this.beasts.model(m); else this.chars.model(m); this.fx = new Fx(this.scene);
-    this.scene.add(this.hemi, this.sun, this.sun.target); this.r.shadowMap.enabled = q.shadow > 0; this.r.shadowMap.type = THREE.PCFShadowMap; this.sun.castShadow = q.shadow > 0; const s = this.sun.shadow; s.mapSize.set(q.shadow || 512, q.shadow || 512); s.camera.near = 1; s.camera.far = 130; s.camera.left = s.camera.bottom = -34; s.camera.right = s.camera.top = 34; s.bias = -.0006; s.normalBias = .035; s.radius = 2.2; s.intensity = .92;
-    this.post = new Post(4, 4, q.samples); this.post.bloom = q.bloom; this.resize();
+    LITE.on = q.lite; this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, alpha: false, depth: false }); this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = false;
+    this.scene.background = new THREE.Color(0x0a0c0a); this.terrain = new Terrain(this.scene, w); this.terrain.density = q.grass; this.terrain.radius = q.radius; this.fields = new Fields(w, q.lite ? 384 : 512, q.lite ? 224 : 336); this.chars = new Chars(this.r, this.scene, art.people); this.beasts = new Beasts(this.r, this.scene, art.beasts); for (const [n, m] of art.models) this.addModel(n, m); art.onModel = (n, m) => this.addModel(n, m); this.fx = new Fx(this.scene);
+    this.scene.add(this.hemi, this.sun, this.sun.target); this.r.shadowMap.type = THREE.PCFShadowMap; const s = this.sun.shadow; s.camera.near = 1; s.camera.far = 130; s.bias = -.0006; s.normalBias = .035; s.radius = 2.2; s.intensity = .92;
+    this.post = new Post(4, 4, q.samples); this.shadows(); this.resize();
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.shKey = ''; });
+  }
+  private addModel(n: string, m: Model): void { if (BEASTS[n]) this.beasts.model(m); else this.chars.model(m); }
+  private shadows(): void {
+    const q = this.q, s = this.sun.shadow, R = q.dyn ? 34 : 27, c = s.camera; this.r.shadowMap.enabled = q.shadow > 0; this.sun.castShadow = q.shadow > 0; this.r.shadowMap.autoUpdate = q.dyn; this.shKey = ''; c.left = c.bottom = -R; c.right = c.top = R; c.updateProjectionMatrix();
+    if (s.mapSize.x !== (q.shadow || 512)) { s.mapSize.set(q.shadow || 512, q.shadow || 512); s.map?.dispose(); (s as { map: unknown }).map = null; } this.chars.cast(q.dyn); this.beasts.cast(q.dyn); this.post.bloom = q.bloom;
+  }
+  /** เปลี่ยนเมือง (เข้าห้องใหม่) โดยใช้ตัววาดเดิม */
+  setWorld(w: World): void {
+    this.terrain.dispose(); this.w = w; const t = new Terrain(this.scene, w); t.density = this.q.grass; t.radius = this.q.radius; this.terrain = t; this.fields.setWorld(w); this.fx.clear(); this.cutB = 0; U.uCut.value = 0; this.shKey = '';
   }
   setQuality(q: Quality): void {
-    const o = this.q; this.q = q; this.terrain.radius = q.radius; if (o.grass !== q.grass) { this.terrain.density = q.grass; this.terrain.rebuildAll(); }
-    this.r.shadowMap.enabled = q.shadow > 0; this.sun.castShadow = q.shadow > 0; if (q.shadow && q.shadow !== o.shadow) { this.sun.shadow.mapSize.set(q.shadow, q.shadow); this.sun.shadow.map?.dispose(); (this.sun.shadow as { map: unknown }).map = null; }
-    if (o.samples !== q.samples) { const b = this.post.fin.uniforms; this.post = new Post(4, 4, q.samples); for (const k of ['hurt', 'panic', 'sick', 'dead', 'bri']) this.post.fin.uniforms[k].value = b[k].value; } this.post.bloom = q.bloom; this.scene.traverse(m => { const k = (m as THREE.Mesh).material as THREE.Material | undefined; if (k) k.needsUpdate = true; }); this.resize();
+    const o = this.q; this.q = q; this.adapt = 1; this.terrain.radius = q.radius; if (o.grass !== q.grass) { this.terrain.density = q.grass; this.terrain.rebuildAll(); } LITE.on = q.lite; const t = this.terrain; for (const m of [t.mGround, t.mMain, t.mGlass, t.mSign]) lite(m); this.chars.lite(); this.beasts.lite();
+    if (o.samples !== q.samples) { const b = this.post.fin.uniforms; this.post.dispose(); this.post = new Post(4, 4, q.samples); for (const k of ['hurt', 'panic', 'sick', 'dead', 'bri']) this.post.fin.uniforms[k].value = b[k].value; } this.shadows(); this.resize();
   }
   resize(): void {
-    const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, p = Math.min(devicePixelRatio || 1, 2) * (this.q.scale > 1 ? 1 : this.q.scale), k = Math.min(p, this.q.scale > 1 ? 1.75 : 1.25);
+    const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, k = Math.max(this.q.min, Math.min(devicePixelRatio || 1, this.q.dpr) * this.adapt);
     this.width = w; this.height = h; this.r.setPixelRatio(k); this.r.setSize(w, h, false); const W = Math.max(2, Math.floor(w * k)), H = Math.max(2, Math.floor(h * k)); this.post.setSize(W, H); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
   }
   /** สภาพแสงตามเวลาและอากาศ */
@@ -60,9 +76,10 @@ export class View {
     // ตัดหลังคาอาคารที่อยู่ข้างใน
     const B = bld ? this.w.buildings[bld - 1] : undefined; if (bld && bld !== this.cutB) { if (this.cutB && U.uCut.value > .05 && !snap) U.uCut.value = Math.max(0, U.uCut.value - dt * 9); else { this.cutB = bld; U.uCut.value = snap ? 1 : 0; } } else U.uCut.value = clamp(U.uCut.value + (bld ? dt * 4.5 : -dt * 4.5), 0, 1); if (!bld && U.uCut.value === 0) this.cutB = 0;
     const C = this.cutB ? this.w.buildings[this.cutB - 1] : B; U.uBld.value = this.cutB; if (C) U.uRect.value.set(C.x, C.z, C.x + C.w, C.z + C.d); U.uPl.value.set(eye?.x ?? this.tx, focus.y, eye?.z ?? this.tz); U.uHole.value += ((eye && !bld ? 1 : 0) - U.uHole.value) * Math.min(1, dt * 7); U.uSee.value = eye ? 1 : 0;
-    // เงาแดดตามผู้เล่น
-    const s = 68 / (this.q.shadow || 512) * 4, sx = Math.round(this.tx / s) * s, sz = Math.round(this.tz / s) * s; this.sun.target.position.set(sx, 0, sz); this.sun.position.x += sx; this.sun.position.z += sz; this.sun.target.updateMatrixWorld();
-    this.terrain.update(this.tx, this.tz, dt, snap ? 99 : 1); this.fields.render(this.r, this.tx, this.tz, eye, lights); this.fx.update(dt, this.tx, this.tz, env.rain);
+    this.terrain.update(this.tx, this.tz, dt, snap ? 99 : 1);
+    // เงาแดดตามผู้เล่น: แบบวาดทุกเฟรม หรือแบบเก็บไว้ใช้ซ้ำจนกว่าจะเดินไกลพอ (มือถือ)
+    const s = this.q.dyn ? 68 / (this.q.shadow || 512) * 4 : 5, sx = Math.round(this.tx / s) * s, sz = Math.round(this.tz / s) * s, p = this.sun.position; if (!this.q.dyn && this.q.shadow) { const key = `${sx},${sz},${Math.round(p.x / 1.1)},${Math.round(p.z / 1.1)},${this.terrain.rev}`; if (key !== this.shKey) { this.shKey = key; this.r.shadowMap.needsUpdate = true; } }
+    this.sun.target.position.set(sx, 0, sz); p.x += sx; p.z += sz; this.sun.target.updateMatrixWorld(); this.fields.render(this.r, this.tx, this.tz, eye, lights); this.fx.update(dt, this.tx, this.tz, env.rain);
     const f = this.post.fin.uniforms; f.time.value = this.time; f.expo.value = this.expo; this.r.info.reset(); this.r.setRenderTarget(this.post.rt); this.r.render(this.scene, this.cam); this.post.render(this.r); this.r.setRenderTarget(null);
   }
   /** จุดบนพื้นใต้เมาส์ที่ความสูง y */

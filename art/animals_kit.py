@@ -213,7 +213,9 @@ def qem(V, F, target, w=None, C=None, reg=3e-4, seam=.15, flip=.25):
     def bad(u, v, p):
         for i in vf[u]:
             if v in F[i]: continue
-            t = F[i]; a = [V[x] for x in t]; b = [p if x == u else V[x] for x in t]; n, m = nrm(*a), nrm(*b); ln, lm = math.sqrt(sum(x * x for x in n)), math.sqrt(sum(x * x for x in m)); e = max(sum((b[j][k] - b[j - 1][k]) ** 2 for k in range(3)) for j in range(3))
+            t = F[i]
+            if mid[v] and all(mid[x] for x in t if x != u): return True         # หน้าที่แบนลงบนเส้นกลางจะซ้ำกับคู่กระจก
+            a = [V[x] for x in t]; b = [p if x == u else V[x] for x in t]; n, m = nrm(*a), nrm(*b); ln, lm = math.sqrt(sum(x * x for x in n)), math.sqrt(sum(x * x for x in m)); e = max(sum((b[j][k] - b[j - 1][k]) ** 2 for k in range(3)) for j in range(3))
             if lm < .035 * e or n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < flip * ln * lm: return True
         return False
     def cand(a, b):
@@ -380,6 +382,12 @@ class Model:
         return Skin(P, N, A, I, [p.name for p in s.pieces])
 
 
+def soft(o, w, it=12):
+    """เกลี่ยผิวเฉพาะที่ w(จุด) 0-1 (ลบรอยต่อของดินใต้ขน)"""
+    v = co(o).astype(F32); E = edges(o); k = np.asarray(w(v), F32)[:, None] * .6; n = len(v); d = np.maximum(1, np.bincount(E.ravel(), minlength=n)).astype(F32)[:, None]
+    for _ in range(it): q = np.stack([np.bincount(E[:, 0], v[E[:, 1], c], n) + np.bincount(E[:, 1], v[E[:, 0], c], n) for c in range(3)], 1).astype(F32) / d; v = v + (q - v) * k
+    o.data.vertices.foreach_set('co', v.ravel()); o.data.update(); return o
+
 # ───────────── ทาสีทีละเท็กเซล ─────────────
 _L = np.random.RandomState(7).rand(64 ** 3).astype(F32)
 def noise(p, cell, seed=0):
@@ -440,6 +448,41 @@ def paint_eye(sk, k, c, gaze, r_iris, r_pupil, iris, sclera, slit=1., glint=.13,
     col = lerp3(col, np.array(rim, float), sstep(r_iris * .86, r_iris, th)); col = lerp3(col, np.asarray(sclera, float) * (1 - .4 * sstep(.6, 1.1, th))[:, None], sstep(r_iris, r_iris * 1.10, th)); col = lerp3(col, np.array([.012, .010, .010]), 1 - sstep(r_pupil * .82, r_pupil * 1.12, rp))
     if glint: h = unit(g + v * .34 + u * -.20); col = lerp3(col, np.array([.93, .95, .97]), (1 - sstep(glint * .6, glint, np.arccos(np.clip(q @ h, -1, 1)))) * .95); h = unit(g - v * .30 + u * .28); col = col + (.10 * (1 - sstep(0, .30, np.arccos(np.clip(q @ h, -1, 1)))))[:, None]
     return np.clip(col, 0, 1)
+
+class Quills:
+    """ขนนก: ประทับทีละเส้นจากหลังไปหน้าให้ซ้อนแบบกระเบื้อง แล้วจำว่าเท็กเซลไหนเป็นของเส้นใด ตรงไหนของเส้น
+    id เส้น (-1 = ไม่มีขน)  u ตามเส้น 0-1  v ขวางเส้น -1..1  e ระยะถึงขอบ 0-1  sh เงาจากเส้นบน"""
+    def __init__(s, sk): N = len(sk.p); s.sk = sk; s.id = np.full(N, -1, np.int32); s.u, s.v, s.e = [np.zeros(N, F32) for _ in range(3)]; s.sh = np.ones(N, F32); s.o = np.argsort(sk.p[:, 1]); s.y = sk.p[s.o, 1]; s.g, s.root, s.d = [], [], []
+    def stamp(s, i, a, b, L, w, g, root, d, tip=.45, sharp=2., sh=.0016):
+        """i = เท็กเซลที่อาจโดน, a/b = ระยะตามเส้น/ขวางเส้นจากโคน (เมตร), tip = สัดส่วนช่วงปลายที่สอบลง, sharp 2 = ปลายมน 1 = ปลายแหลม"""
+        def half(u, w): t = np.clip((u - 1 + tip) / tip, 0, 1); return w / 2 * (.6 + .4 * np.clip(u / .35, 0, 1)) * np.maximum(1 - t ** max(sharp, 1.2), 0) ** (1 / sharp)
+        if sh: u = (a - sh) / L; m = (u > 0) & (u < 1) & (np.abs(b) < half(u, w * 1.08)); k = i[m]; s.sh[k] = np.minimum(s.sh[k], .66)
+        u = a / L; h = half(u, w); m = (u > 0) & (u < 1) & (np.abs(b) < h); k = i[m]; h = np.maximum(h[m], 1e-5); q = b[m] / h; s.id[k] = len(s.g); s.u[k] = u[m]; s.v[k] = b[m] / (w / 2); s.e[k] = np.minimum(1 - np.abs(q), (1 - u[m]) * L / (w / 2)); s.sh[k] = 1; s.g.append(g); s.root.append(root); s.d.append(d)
+    def scatter(s, where, size, flow, phi, g, seed=0, gap=.60, cap=26000, **kw):
+        """โปรยขนทั่วบริเวณ where: size = (ยาว, กว้าง) ต่อเท็กเซล, flow = ทิศขน, phi = ลำดับ (มาก = อยู่ล่าง/ประทับก่อน), g = กลุ่มต่อเท็กเซล"""
+        k = np.nonzero(where)[0]; r = np.random.RandomState(seed); k = r.permutation(k)[:cap]; P = s.sk.p[k]; W = size[1][k] * gap; acc = np.zeros((len(k), 3), F32); rad = np.zeros(len(k), F32); nn = np.zeros((len(k), 3), F32); pick = []
+        for j in range(len(k)):
+            n = len(pick)
+            if n:
+                d = acc[:n] - P[j]; d2 = (d * d).sum(1); m = d2 < ((rad[:n] + W[j]) * .5) ** 2
+                if m.any() and (nn[:n][m] @ s.sk.n[k[j]] > .2).any(): continue
+            acc[n], rad[n], nn[n] = P[j], W[j], s.sk.n[k[j]]; pick.append(k[j])
+        if not pick: return 0
+        pick = np.array(pick); pick = pick[np.argsort(-phi[pick])]; ok = where.copy()
+        for q in pick:
+            L, w = float(size[0][q]), float(size[1][q]); p0, d, n = s.sk.p[q], flow[q], s.sk.n[q]; R = L + .004; i0, i1 = np.searchsorted(s.y, (p0[1] - R, p0[1] + R)); i = s.o[i0:i1]; D = s.sk.p[i] - p0; m = (np.abs(D[:, 2]) < R) & (np.abs(D[:, 0]) < R); i, D = i[m], D[m]; m = ok[i] & (np.abs(D @ n) < .42 * L) & (s.sk.n[i] @ n > .1); i, D = i[m], D[m]; b = np.cross(n, d); s.stamp(i, D @ d + L * .30, D @ b, L, w, int(g[q]), p0, d, **kw)
+        return len(pick)
+    def done(s): s.g, s.root, s.d = np.array(s.g + [-1]), np.array(s.root + [(0, 0, 0)], F32), np.array(s.d + [(0, 1, 0)], F32); s.r = np.random.RandomState(3).rand(len(s.g), 4).astype(F32); s.grp = s.g[s.id]; s.rnd = s.r[s.id]; s.at = s.root[s.id]; s.at[s.id < 0] = s.sk.p[s.id < 0]; return s
+    def normal(s, tilt=.17, curl=.22, lip=.45):
+        """นอร์มัล: ปลายขนเผยอ กลางเส้นนูน ขอบม้วนลง"""
+        n = s.sk.n; k = s.id >= 0; d = s.d[s.id]; d = unit(d - n * (d * n).sum(1, keepdims=True)).astype(F32); b = np.cross(n, d); rim = (1 - sstep(0, .22, s.e)) * k; f = n - d * (tilt * k * (1 - .4 * s.u))[:, None] + b * (s.v * curl * k + np.sign(s.v) * rim * lip * (s.u < .8))[:, None] + d * (rim * lip * sstep(.6, .9, s.u))[:, None]; return unit(f).astype(F32)
+
+def saccade(t, ks, dt=.035):
+    """ขยับแล้วนิ่ง (หัวนก): ks = [(เวลาเริ่มขยับ, ค่าใหม่)] วนรอบ 0-1"""
+    v = np.asarray(ks[-1][1], float)
+    for a, b in ks:
+        if t >= a: k = ease((t - a) / dt); v = v * (1 - k) + np.asarray(b, float) * k
+    return v
 
 def segdist(p, a, b):
     """ระยะถึงท่อน ab และตำแหน่ง 0-1 ตามท่อน"""

@@ -40,6 +40,7 @@ export class Fields {
         else i=f/(1.+d*d*5.)*1.25; gl_FragColor=vec4(cc*i*kk.y,1.); }` });
     const lm = new THREE.Mesh(this.lg, this.lm); lm.frustumCulled = false; this.lScene.add(lm);
   }
+  setWorld(w: World): void { this.w = w; this.cache.clear(); this.occRev = -1; }
   /** ระยะจากจุดถึงกำแพงทึบตามมุม */
   cast(x: number, z: number, dx: number, dz: number, R: number): number {
     const w = this.w; let tx = Math.floor(x), tz = Math.floor(z); const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, ax = dx ? Math.abs(1 / dx) : 1e9, az = dz ? Math.abs(1 / dz) : 1e9;

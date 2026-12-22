@@ -24,6 +24,7 @@ export class Post {
     this.q.frustumCulled = false; this.sc.add(this.q);
   }
   setSize(w: number, h: number): void { this.rt.setSize(w, h); this.b1.setSize(w >> 2, h >> 2); this.b2.setSize(w >> 2, h >> 2); this.bright.uniforms.px.value.set(1 / w, 1 / h); this.fin.uniforms.asp.value = w / h; }
+  dispose(): void { for (const t of [this.rt, this.b1, this.b2]) t.dispose(); for (const m of [this.bright, this.blur, this.fin]) m.dispose(); }
   private pass(r: THREE.WebGLRenderer, m: THREE.Material, to: THREE.WebGLRenderTarget | null): void { this.q.material = m; r.setRenderTarget(to); r.render(this.sc, this.cam); }
   render(r: THREE.WebGLRenderer): void {
     if (this.bloom) {
