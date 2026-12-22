@@ -16,7 +16,7 @@ export const LITE = { on: false };
 export const lite = (m: THREE.Material): void => { const q = m as { defines?: Record<string, string> }; const d = { ...(q.defines ?? {}) }; delete d.LITE; if (LITE.on) d.LITE = ''; q.defines = d; m.needsUpdate = true; };
 
 /** มุมของแผ่นช่อใบ → พิกัดภาพ (0 = ไม่ใช่แผ่นใบ) */
-const LEAF_UV = 'vLf = vec2(0.); if (aux.x > 17.5) { float k = floor(aux.z + .5), v = floor(k / 4.), q = k - v * 4.; vec2 u = vec2(q > .5 && q < 2.5 ? .985 : .015, q > 1.5 ? .015 : .985); vLf = (u + vec2(mod(v, 2.), floor(v / 2.))) * .5; }';
+const LEAF_UV = 'vLf = vec2(0.); if (aux.x > 17.5) { float k = floor(aux.z + .5), v = floor(k / 32.), q = k - v * 32., a = floor(q / 9.), b = q - a * 9.; vLf = (vec2(mix(.015, .985, a * .5), mix(.985, .015, b / 8.)) + vec2(mod(v, 4.), floor(v / 4.))) * vec2(.25, .5); }';
 export const GLSL_COMMON = /* glsl */`
 uniform sampler2D uVis, uLit, uAO, uNoise, uFloor, uLeaf; varying vec2 vLf; uniform vec4 uReg; uniform vec3 uPl; uniform float uBld, uCut, uHole, uTime, uWet, uNight, uPower, uSee, uFlash;
 uniform vec4 uRect; uniform vec3 uUnseen, uSky;
@@ -244,10 +244,11 @@ export function swayDepth(): THREE.MeshDepthMaterial {
   };
   return m;
 }
-/** ช่อใบ 4 แบบในแผ่นเดียว วาดครั้งเดียวตอนเริ่ม: สีเทาไล่ระดับ ย้อมด้วยสีของต้นไม้ */
+/** ช่อใบ 8 แบบในแผ่นเดียว วาดครั้งเดียวตอนเริ่ม: สีเทาไล่ระดับ ย้อมด้วยสีของต้นไม้
+ *  0 มะม่วง 1 ใบทั่วไป 2 ไผ่ 3 จามจุรี 4 ใบกล้วย 5 ทางมะพร้าว 6 กอหญ้า 7 กอข้าว */
 let leafT: THREE.Texture | null = null;
 export function leafTexture(): THREE.Texture {
-  if (leafT) return leafT; const S = 256, c = document.createElement('canvas'); c.width = c.height = S * 2; const g = c.getContext('2d', { willReadFrequently: true })!; let seed = 77; const R = (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  if (leafT) return leafT; const S = 256, c = document.createElement('canvas'); c.width = S * 4; c.height = S * 2; const g = c.getContext('2d', { willReadFrequently: true })!; let seed = 77; const R = (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const q = (v: number, y = 1): string => { const n = Math.max(0, Math.min(255, Math.round(v * 255))); return `rgb(${Math.round(n * .9 * y)},${n},${Math.round(n * .8 / y)})`; };
   /** ใบเดียว โคนเข้ม ปลายสว่าง ครึ่งใบล่างอยู่ในเงา */
   const leaf = (x: number, y: number, a: number, l: number, w: number, k: number): void => {
@@ -261,14 +262,32 @@ export function leafTexture(): THREE.Texture {
     for (let i = 0; i < n; i++) { const f = (i + R() * .5) / n, t = how === 0 ? .62 + .38 * f : .12 + .88 * f, [u, v, b] = px(t), side = i % 2 ? 1 : -1, sp = how === 0 ? 1.45 - f * 1.15 : how === 1 ? 1.05 - f * .55 : 1.25; if (how === 2) for (const e of [1, -1]) leaf(u, v, b + e * (sp + (R() - .5) * .25), L * (1 - Math.abs(f - .5) * .7), W * (.8 + R() * .4), k * (.86 + R() * .28)); else leaf(u, v, b + side * sp + (R() - .5) * .35, L * (.75 + R() * .45), W * (.8 + R() * .45), k * (.84 + R() * .32)); }
   };
   for (let v = 0; v < 4; v++) {
-    g.save(); g.beginPath(); g.rect((v % 2) * S + 3, (v >> 1) * S + 3, S - 6, S - 6); g.clip(); g.translate((v % 2) * S + S / 2, (v >> 1) * S + S - 26); const [n, len, m, L, W, how] = [[13, 168, 11, 46, 7, 0], [14, 188, 14, 32, 8.2, 1], [14, 172, 7, 62, 6, 0], [16, 196, 19, 15, 4.6, 2]][v];
+    g.save(); g.beginPath(); g.rect(v * S + 3, 3, S - 6, S - 6); g.clip(); g.translate(v * S + S / 2, S - 26); const [n, len, m, L, W, how] = [[13, 168, 11, 46, 7, 0], [14, 188, 14, 32, 8.2, 1], [14, 172, 7, 62, 6, 0], [16, 196, 19, 15, 4.6, 2]][v];
     // สามชั้นจากหลังมาหน้า ชั้นหลังมืดกว่า
     for (let p = 0; p < 3; p++) for (let i = 0; i < n; i++) { if (i % 3 !== p) continue; const f = (i + .5) / n * 2 - 1, up = R(); sprig(f * 26 + (R() - .5) * 20, 10 - up * 60 * (1 - Math.abs(f) * .7), -Math.PI / 2 + f * 1.2 + (R() - .5) * .26, len * (.5 + R() * .5) * (1 - Math.abs(f) * .42), m, L, W, how, [.44, .6, .76][p]); } g.restore();
   }
+  const cell = (v: number, f: () => void): void => { g.save(); g.beginPath(); g.rect((v % 4) * S + 3, (v >> 2) * S + 3, S - 6, S - 6); g.clip(); g.translate((v % 4) * S + S / 2, (v >> 2) * S + S - 4); f(); g.restore(); };
+  const poly = (f: string | CanvasGradient, ...p: number[]): void => { g.fillStyle = f; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.fill(); };
+  // ใบกล้วย: ริ้วตามเส้นใบ ฉีกเป็นแฉก ขอบแห้งเป็นหย่อม
+  cell(4, () => {
+    const L = S - 12, H = S / 2 - 7, w = (t: number): number => H * Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, t) * .9 + .1))) ** .55, N = 58;
+    for (const e of [-1, 1]) { let tilt = 0, gap = 0; for (let i = 0; i < N; i++) { const t = i / N, u = (i + 1.25) / N; if (R() < .15) { tilt = (R() - .3) * .075; gap = 2.5 + R() * 5; } else gap = 0; const k = .6 + R() * .13 + (e > 0 ? .1 : 0) + (i % 4 ? 0 : .07), a = e * w(t + .07), b = e * w(u + .07), dry = R() < .12, gr = g.createLinearGradient(0, 0, a || e, 0); gr.addColorStop(0, q(k * .8)); gr.addColorStop(.3, q(k)); gr.addColorStop(.86, q(k * 1.1)); gr.addColorStop(1, dry ? `rgb(${Math.round(k * 270)},${Math.round(k * 190)},${Math.round(k * 110)})` : q(k * 1.02)); poly(gr, 0, -t * L, a, -(t + .07 + tilt) * L, b, -(u + .07 + tilt) * L + gap, 0, -u * L); } }
+    poly(`rgb(236,240,176)`, -3.4, 0, 3.4, 0, .8, -L * .97, -.8, -L * .97); poly(`rgb(170,180,110)`, 1.2, 0, 3.4, 0, .8, -L * .97, .2, -L * .97);
+  });
+  // ทางมะพร้าว: ใบย่อยเรียวยาวสองข้างก้าน
+  cell(5, () => { const L = S - 14; for (let p = 0; p < 2; p++) for (let i = 0; i < 40; i++) { const t = .05 + .94 * (i + p * .5) / 40, l = S * .47 * Math.sin(Math.PI * Math.min(1, t * .78 + .2)) ** .7 * (.88 + R() * .2), a = 1.22 - t * .86; for (const e of [-1, 1]) leaf(0, -t * L, -Math.PI / 2 + e * (a + (R() - .5) * .16), l, 3.9, (p ? .76 : .52) * (.86 + R() * .28)); } poly('rgb(214,206,140)', -2.6, 0, 2.6, 0, .6, -L, -.6, -L); });
+  /** ใบหญ้าหนึ่งใบ โค้งไปตามแรงเอน */
+  const blade = (x: number, h: number, lean: number, w: number, k: number): void => { const tx = x + lean * h * .6, ty = -h * (1 - .16 * Math.abs(lean)), cx = x + lean * h * .1, cy = -h * .62, gr = g.createLinearGradient(0, 0, 0, ty); gr.addColorStop(0, q(k * .5)); gr.addColorStop(.55, q(k)); gr.addColorStop(1, q(k * 1.2, 1.1)); g.fillStyle = gr; g.beginPath(); g.moveTo(x - w, 0); g.quadraticCurveTo(cx - w, cy, tx, ty); g.quadraticCurveTo(cx + w, cy, x + w, 0); g.fill(); };
+  cell(6, () => { for (let p = 0; p < 3; p++) for (let i = 0; i < 19; i++) { const x = (R() - .5) * S * .42; blade(x, S * (.3 + R() * .56), (R() - .5) * 1.1 + x / S * 1.5, 2.3 + R() * 2.2, [.46, .64, .84][p] * (.85 + R() * .3)); } for (let i = 0; i < 4; i++) { const x = (R() - .5) * S * .3, h = S * (.72 + R() * .22), l = (R() - .5) * .35; g.strokeStyle = 'rgb(190,180,120)'; g.lineWidth = 1.7; g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x, -h * .6, x + l * h, -h); g.stroke(); for (let j = 0; j < 13; j++) { const t = 1 - j * .018, s = j % 2 ? 1 : -1; leaf(x + l * h * t * t, -h * t, -Math.PI / 2 + s * .5, 9, 1.9, .95 + R() * .15); } } });
+  cell(7, () => { for (let p = 0; p < 3; p++) for (let i = 0; i < 20; i++) { const x = (R() - .5) * S * .34; blade(x, S * (.42 + R() * .44), (R() - .5) * .8 + x / S * 1.1, 2 + R() * 1.6, [.46, .62, .8][p] * (.85 + R() * .3)); } for (let i = 0; i < 9; i++) { const x = (R() - .5) * S * .34, h = S * (.7 + R() * .2), s = i % 2 ? 1 : -1, r = S * (.09 + R() * .07); g.strokeStyle = 'rgb(214,196,120)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x, -h * 1.02, x + s * r, -h * .97); g.stroke(); for (let j = 0; j < 15; j++) { const t = j / 14; g.fillStyle = `rgb(${225 + Math.round(R() * 30)},${188 + Math.round(R() * 34)},${92 + Math.round(R() * 30)})`; g.beginPath(); g.ellipse(x + s * r * (.55 + t * 1.05) + (R() - .5) * 5, -h * (.985 - t * t * .24) + (R() - .5) * 4, 3.1, 1.9, s * .9, 0, 7); g.fill(); } } });
   // มิปแมปที่รักษาพื้นที่ใบ: มองไกลแล้วพุ่มไม่บางลง
-  let W = S * 2, src = g.getImageData(0, 0, W, W).data, cur = new Uint8Array(W * W * 4); for (let i = 0; i < cur.length; i += 4) { const a = src[i + 3] / 255; cur[i] = src[i] * a; cur[i + 1] = src[i + 1] * a; cur[i + 2] = src[i + 2] * a; cur[i + 3] = src[i + 3]; } const CUT = 107, over = (d: Uint8Array, k: number): number => { let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] * k > CUT) n++; return n / (d.length / 4); }, want = over(cur, 1), mip: { data: Uint8Array; width: number; height: number }[] = [{ data: cur, width: W, height: W }];
-  while (W > 1) { const w = W >> 1, d = new Uint8Array(w * w * 4); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) for (let e = 0; e < 4; e++) { const o = (y * 2 * W + x * 2) * 4 + e; d[(y * w + x) * 4 + e] = (cur[o] + cur[o + 4] + cur[o + W * 4] + cur[o + W * 4 + 4] + 2) >> 2; } cur = d; W = w; const out = new Uint8Array(d); if (w > 4) { let lo = 1, hi = 4; for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (over(d, m) < want) lo = m; else hi = m; } for (let i = 0; i < out.length; i += 4) { const a = d[i + 3], b = Math.min(255, a * hi), k = a ? b / a : 0; out[i] = Math.min(255, d[i] * k); out[i + 1] = Math.min(255, d[i + 1] * k); out[i + 2] = Math.min(255, d[i + 2] * k); out[i + 3] = b; } } mip.push({ data: out, width: w, height: w }); }
-  const t = new THREE.DataTexture(mip[0].data, S * 2, S * 2, THREE.RGBAFormat); t.mipmaps = mip as unknown as typeof t.mipmaps; t.generateMipmaps = false; t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 2; t.needsUpdate = true; return leafT = t;
+  let W = S * 4, src = g.getImageData(0, 0, W, W / 2).data, cur = new Uint8Array(W * W * 2); for (let i = 0; i < cur.length; i += 4) { const a = src[i + 3] / 255; cur[i] = src[i] * a; cur[i + 1] = src[i + 1] * a; cur[i + 2] = src[i + 2] * a; cur[i + 3] = src[i + 3]; } const CUT = 107, over = (d: Uint8Array, w: number, v: number, k: number): number => { const s = w >> 2, x0 = (v % 4) * s, y0 = (v >> 2) * s; let n = 0; for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) if (d[((y0 + y) * w + x0 + x) * 4 + 3] * k > CUT) n++; return n / (s * s); }, want = [0, 1, 2, 3, 4, 5, 6, 7].map(v => over(cur, W, v, 1)), mip: { data: Uint8Array; width: number; height: number }[] = [{ data: cur, width: W, height: W / 2 }];
+  while (W > 1) {
+    const w = W >> 1, h = Math.max(1, w >> 1), d = new Uint8Array(w * h * 4), dn = W > 2 ? W * 4 : 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let e = 0; e < 4; e++) { const o = (y * 2 * W + x * 2) * 4 + e; d[(y * w + x) * 4 + e] = (cur[o] + cur[o + 4] + cur[o + dn] + cur[o + dn + 4] + 2) >> 2; } cur = d; W = w; const out = new Uint8Array(d), s = w >> 2;
+    if (s > 1) for (let v = 0; v < 8; v++) { let lo = 1, hi = 4; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (over(d, w, v, m) < want[v]) lo = m; else hi = m; } for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { const i = (((v >> 2) * s + y) * w + (v % 4) * s + x) * 4, a = d[i + 3], b = Math.min(255, a * hi), k = a ? b / a : 0; for (let e = 0; e < 3; e++) out[i + e] = Math.min(255, d[i + e] * k); out[i + 3] = b; } }
+    mip.push({ data: out, width: w, height: h });
+  }
+  const t = new THREE.DataTexture(mip[0].data, S * 4, S * 2, THREE.RGBAFormat); t.mipmaps = mip as unknown as typeof t.mipmaps; t.generateMipmaps = false; t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 2; t.needsUpdate = true; return leafT = t;
 }
 
 /** เท็กซ์เจอร์นอยซ์ต่อขอบได้ 4 ช่อง: หยาบ กลาง ละเอียด และเส้นแตก */

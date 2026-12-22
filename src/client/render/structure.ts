@@ -2,7 +2,7 @@
 import { MAP, CHUNK, E, FL, FLOOR_Y, WALL_H } from '../../shared/const';
 import { World, idx, inMap, type Building } from '../../shared/world';
 import { Rng, hash, hash01 } from '../../shared/rng';
-import { Geo, M, GLOW, shade, mixHex } from './geo';
+import { Geo, M, GLOW, leafUV, lin, shade, mixHex } from './geo';
 
 const T = .06, CAP = 0x2b2723, H = WALL_H;
 type Side = { c: number; m: number; ext: boolean; base: number };
@@ -287,18 +287,18 @@ export { NAT };
 
 /** กอหญ้า ต้นข้าว ใบไม้ร่วง เศษขยะบนพื้น */
 export function tufts(w: World, X: number, Z: number, dens: number): Geo {
-  const g = new Geo(); g.mat = M.leaf;
+  const g = new Geo(); g.mat = M.card;
   for (let z = Z; z < Z + CHUNK; z++) for (let x = X; x < X + CHUNK; x++) {
     const i = idx(x, z), f = w.floor[i]; if (w.bld[i]) continue;
     const h0 = hash(i * 7 + 3), rice = f === FL.paddy;
     if (f !== FL.grass && !rice && !(f === FL.dirt && h0 % 7 === 0)) continue;
-    const n = rice ? 4 : f === FL.dirt ? 1 : Math.round((1 + (h0 % 5)) * dens);
+    const n = rice ? 4 : f === FL.dirt ? 1 : Math.round((1 + (h0 % 5)) * dens * 1.15);
     for (let k = 0; k < n; k++) {
       const a = hash01(i * 13 + k), b = hash01(i * 17 + k * 5 + 1), c = hash01(i * 19 + k * 3 + 2);
-      const px = rice ? x + .25 + (k % 2) * .5 + a * .08 : x + a, pz = rice ? z + .25 + (k >> 1) * .5 + b * .08 : z + b, y = rice ? -.12 : 0, hh = rice ? .34 + c * .2 : .1 + c * c * .34;
+      const px = rice ? x + .25 + (k % 2) * .5 + a * .08 : x + a, pz = rice ? z + .25 + (k >> 1) * .5 + b * .08 : z + b, y = rice ? -.12 : 0, hh = rice ? .5 + c * .2 : .17 + c * c * .4;
       if (!rice && w.at[i] && k > 1) continue;
-      const col = rice ? mixHex(0x8f9a3a, 0xc9a84a, hash01((x >> 3) * 31 + (z >> 3)) * .8) : mixHex(0x5f7a2c, 0x9a9a4a, hash01(i * 3 + k) * .7), m = rice ? 4 : 3;
-      for (let q = 0; q < m; q++) { const t = (q / m) * 3.14 + a * 6, dx = Math.cos(t), dz = Math.sin(t), l = hh * (.8 + ((q * 7 + k) % 3) * .2), ww = rice ? .022 : .028 + c * .02, ex = dx * l * .45, ez = dz * l * .45; g.tri([px - dz * ww, y, pz + dx * ww], [px + dz * ww, y, pz - dx * ww], [px + ex, y + l, pz + ez], col, [.5, .5, 1.15], true, [0, 0, .5]); }
+      const col = lin(rice ? mixHex(0x4b742a, 0x857840, hash01((x >> 3) * 31 + (z >> 3))) : mixHex(0x4c6427, 0x857c3c, hash01(i * 3 + k) * .8));
+      const wd = (rice ? .36 : .16 + hh * .34) * (.85 + a * .3), k1 = .9 + b * .25; for (let q = 0; q < 2; q++) { const t = a * 6 + q * 1.5708, dx = Math.cos(t) * wd, dz = Math.sin(t) * wd, o = g.count; for (let e = 0; e < 4; e++) { const s = e === 1 || e === 2 ? 1 : -1, top = e > 1; g.glow = leafUV(rice ? 7 : 6, s > 0 ? 2 : 0, top ? 8 : 0); g.v(px + dx * s, y + (top ? hh : -.01), pz + dz * s, 0, 1, 0, col, top ? k1 : k1 * .8, top ? .5 : 0); } g.i.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 2, o + 1, o, o + 3, o + 2); }
     }
   }
   return g;

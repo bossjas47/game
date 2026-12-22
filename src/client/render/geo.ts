@@ -3,11 +3,13 @@ import * as THREE from 'three';
 /** ลวดลายพื้นผิวที่เชดเดอร์วาดให้ (ไม่ใช้ไฟล์ภาพ) */
 export const M = {
   plain: 0, plaster: 1, wood: 2, metalroof: 3, tileroof: 4, leaf: 5, tile: 6, concrete: 7, fabric: 8,
-  metal: 9, bark: 10, glass: 11, rust: 12, skin: 13, plank: 14, mesh: 15, brick: 16, soil: 17, /** แผ่นช่อใบ: glow = มุม 0-3 + ลาย×4 */ card: 18,
+  metal: 9, bark: 10, glass: 11, rust: 12, skin: 13, plank: 14, mesh: 15, brick: 16, soil: 17, /** แผ่นช่อใบ: glow = leafUV(ลาย, กว้าง, ยาว) */ card: 18,
 } as const;
 /** การเรืองแสง: always = ตลอด, night = ไฟถนนตอนมีไฟ, power = เครื่องใช้ที่ต้องมีไฟ */
 export const GLOW = { none: 0, always: 1, night: 2, power: 3 } as const;
 
+/** พิกัดบนแผ่นช่อใบ: ลาย v กว้าง a 0–2 (ซ้าย กลาง ขวา) ยาว b 0–8 (โคน→ปลาย) */
+export const leafUV = (v: number, a: number, b: number): number => v * 32 + a * 9 + b;
 const tmpC = new THREE.Color();
 const cache = new Map<number, [number, number, number]>();
 export function lin(hex: number): [number, number, number] {

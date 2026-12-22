@@ -1,5 +1,5 @@
 /** โมเดลเฟอร์นิเจอร์ ต้นไม้ และของในเมืองทั้งหมด ปั้นด้วยโค้ด: จุดกำเนิดอยู่กลางฐาน หลังหัน -z หน้าหัน +z */
-import { Geo, M, GLOW, lin, shade, mixHex } from './geo';
+import { Geo, M, GLOW, leafUV, lin, shade, mixHex } from './geo';
 import { Rng } from '../../shared/rng';
 import { vehicleBody } from './vehicles';
 
@@ -161,8 +161,8 @@ R.lamp = g => { g.cut = 255; g.mat = M.metal; g.cyl(0, 0, 0, .1, .5, 0x7a8286, 8
 /** ช่อใบแผ่ออกจากจุดเดียว (กอไผ่ ไม้กระถาง) */
 function bushy(g: Geo, r: Rng, x: number, y: number, z: number, s: number, c: number, n: number): void {
   const m0 = g.mat; g.mat = M.card; for (let i = 0; i < n; i++) {
-    const a = i / n * PI * 2 + r.next() * .9, el = .15 + r.next() * .75, cx = Math.cos(a) * Math.cos(el), cy = Math.sin(el), cz = Math.sin(a) * Math.cos(el), l = s * (.95 + r.next() * .5), w = l * .46, sx = -Math.sin(a), sz = Math.cos(a), nx = -Math.cos(a) * Math.sin(el), ny = Math.cos(el), nz = -Math.sin(a) * Math.sin(el), col = lin(mixHex(c, 0x8a9a4c, r.next() * .4)), k = .82 + r.next() * .34, v = (r.next() < .7 ? 2 : 0) * 4;
-    for (const f of [1, -1]) { let o = 0; for (let e = 0; e < 4; e++) { const su = (e === 1 || e === 2 ? 1 : -1) * f, sv = e > 1 ? 1 : 0; g.glow = v + e; const q = g.v(x + sx * w * su + cx * l * sv, y + cy * l * sv - .1 * l * sv, z + sz * w * su + cz * l * sv, nx * .4, ny + .5, nz * .4, col, k * (sv ? 1.1 : .72), sv ? .62 : .3); if (!e) o = q; } g.i.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+    const a = i / n * PI * 2 + r.next() * .9, el = .15 + r.next() * .75, cx = Math.cos(a) * Math.cos(el), cy = Math.sin(el), cz = Math.sin(a) * Math.cos(el), l = s * (.95 + r.next() * .5), w = l * .46, sx = -Math.sin(a), sz = Math.cos(a), nx = -Math.cos(a) * Math.sin(el), ny = Math.cos(el), nz = -Math.sin(a) * Math.sin(el), col = lin(mixHex(c, 0x8a9a4c, r.next() * .4)), k = .82 + r.next() * .34, v = r.next() < .7 ? 2 : 0;
+    for (const f of [1, -1]) { let o = 0; for (let e = 0; e < 4; e++) { const su = (e === 1 || e === 2 ? 1 : -1) * f, sv = e > 1 ? 1 : 0; g.glow = leafUV(v, e === 1 || e === 2 ? 2 : 0, sv * 8); const q = g.v(x + sx * w * su + cx * l * sv, y + cy * l * sv - .1 * l * sv, z + sz * w * su + cz * l * sv, nx * .4, ny + .5, nz * .4, col, k * (sv ? 1.1 : .72), sv ? .62 : .3); if (!e) o = q; } g.i.push(o, o + 1, o + 2, o, o + 2, o + 3); }
   } g.glow = 0; g.mat = m0;
 }
 /** พุ่มใบแบบก้อนเหลี่ยม */
@@ -180,25 +180,37 @@ function foliage(g: Geo, r: Rng, x: number, y: number, z: number, s: number, c: 
     // แนวผิวของแผ่น: เอียงสุ่มจากแนวรัศมี ปลายช่อชี้ออกและห้อยลงเล็กน้อย
     let fx = nx + (r.next() - .5) * .9, fy = t + .45 + (r.next() - .5) * .7, fz = nz + (r.next() - .5) * .9; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
     const b = a + (r.next() - .5) * 1.7; let ux = Math.cos(b), uy = -.25, uz = Math.sin(b); const d = ux * fx + uy * fy + uz * fz; ux -= fx * d; uy -= fy * d; uz -= fz * d; const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
-    const rx = uy * fz - uz * fy, ry = uz * fx - ux * fz, rz = ux * fy - uy * fx, h = size * (.82 + r.next() * .4) * .5, col = lin(mixHex(c, r.next() < .07 ? 0xa08f48 : 0x6f8a44, r.next() * .42)), k = (inner ? .74 : 1) * (.74 + .42 * (t * .5 + .5)) * (.86 + r.next() * .3), v = kinds[Math.floor(r.next() * kinds.length)] * 4, ay = t + .3; let o = 0;
-    for (let e = 0; e < 4; e++) { const su = e === 1 || e === 2 ? 1 : -1, sv = e > 1 ? 1 : -1; g.glow = v + e; const w = g.v(px + (rx * su + ux * (sv + .35)) * h, py + (ry * su + uy * (sv + .35)) * h, pz + (rz * su + uz * (sv + .35)) * h, nx + fx * .5, ay + fy * .5, nz + fz * .5, col, k * (sv > 0 ? 1.12 : .8), sv > 0 ? .3 : .24); if (!e) o = w; }
+    const rx = uy * fz - uz * fy, ry = uz * fx - ux * fz, rz = ux * fy - uy * fx, h = size * (.82 + r.next() * .4) * .5, col = lin(mixHex(c, r.next() < .07 ? 0xa08f48 : 0x6f8a44, r.next() * .42)), k = (inner ? .74 : 1) * (.74 + .42 * (t * .5 + .5)) * (.86 + r.next() * .3), v = kinds[Math.floor(r.next() * kinds.length)], ay = t + .3; let o = 0;
+    for (let e = 0; e < 4; e++) { const su = e === 1 || e === 2 ? 1 : -1, sv = e > 1 ? 1 : -1; g.glow = leafUV(v, e === 1 || e === 2 ? 2 : 0, e > 1 ? 8 : 0); const w = g.v(px + (rx * su + ux * (sv + .35)) * h, py + (ry * su + uy * (sv + .35)) * h, pz + (rz * su + uz * (sv + .35)) * h, nx + fx * .5, ay + fy * .5, nz + fz * .5, col, k * (sv > 0 ? 1.12 : .8), sv > 0 ? .3 : .24); if (!e) o = w; }
     g.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }
+  g.glow = 0; g.mat = m0;
+}
+/** ใบยาวโค้งหนึ่งใบ: ออกจากจุดเดียว ชูขึ้นแล้วโน้มลง พับกลางตามก้าน (ใบกล้วย ทางมะพร้าว) */
+function longLeaf(g: Geo, x: number, y: number, z: number, a: number, len: number, wide: number, el0: number, el1: number, fold: number, kind: number, c: number, k: number): void {
+  const m0 = g.mat, S = 4, col = lin(c), dx = Math.cos(a), dz = Math.sin(a), b = g.count; g.mat = M.card; let px = x, py = y, pz = z;
+  for (let i = 0; i <= S; i++) {
+    const t = i / S, el = el0 + (el1 - el0) * t ** 1.15, ce = Math.cos(el), se = Math.sin(el), W = wide * .5, dr = fold * (.35 + t) * W, sw = t * t * .85, l = k * (.72 + .36 * Math.sin(t * 2.4));
+    for (let u = 0; u < 3; u++) { const s = u - 1; g.glow = leafUV(kind, u, i * 2); g.v(px - dz * W * s * (1 - fold * .3), py - Math.abs(s) * dr, pz + dx * W * s * (1 - fold * .3), -dx * se * .8 - dz * s * fold * .8, ce * .9 + .35, -dz * se * .8 + dx * s * fold * .8, col, l * (s ? 1 : .92), sw); }
+    px += dx * ce * len / S; py += se * len / S; pz += dz * ce * len / S;
+  }
+  for (let i = 0; i < S; i++) for (let u = 0; u < 2; u++) { const o = b + i * 3 + u; g.i.push(o, o + 1, o + 4, o, o + 4, o + 3, o, o + 4, o + 1, o, o + 3, o + 4); }
   g.glow = 0; g.mat = m0;
 }
 R.mango = (g, r, v) => { g.cut = 255; g.mat = M.bark; const h = 1.7 + (v % 5) * .12; g.cyl(0, 0, 0, .2, h, 0x6a5440, 7, .13); const c = LEAF[v % 4]; for (let i = 0; i < 3; i++) { const a = i * 2.1 + v; g.rod([0, h - .2, 0], [Math.cos(a) * .8, h + .8, Math.sin(a) * .8], .08, 0x6a5440, 5, .04); } g.mat = M.leaf; foliage(g, r, 0, h + 1.35, 0, 1.35, c); for (let i = 0; i < 5; i++) { const a = i * 1.26 + v; foliage(g, r, Math.cos(a) * 1.05, h + .85 + r.next() * .5, Math.sin(a) * 1.05, .85 + r.next() * .3, mixHex(c, 0x7a9a3a, r.next() * .35)); } if (v & 1) { g.mat = M.plain; for (let i = 0; i < 6; i++) { const a = r.next() * 6.28; g.ball(Math.cos(a) * 1.5, h + .35 + r.next() * .5, Math.sin(a) * 1.5, .07, 0xe8b034, 1.3, 5, 3); } } };
 R.raintree = (g, r, v) => { g.cut = 255; g.mat = M.bark; g.cyl(0, 0, 0, .46, 2.6, 0x5a4a3c, 9, .28); const c = LEAF[(v + 1) % 4]; for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28 + v, x = Math.cos(a) * 2.6, z = Math.sin(a) * 2.6; g.mat = M.bark; g.rod([0, 2.4, 0], [x, 4.4 + r.next() * .5, z], .16, 0x5a4a3c, 5, .06); g.mat = M.leaf; foliage(g, r, x, 5 + r.next() * .6, z, 1.7 + r.next() * .4, mixHex(c, 0x6a8a3a, r.next() * .4), .5, .6, [3, 3, 1]); } g.mat = M.leaf; foliage(g, r, 0, 5.8, 0, 2.3, c, .5, .6, [3, 3, 1]); };
 R.banana = (g, r, v) => {
   g.cut = 255; const n = 2 + (v % 2);
-  for (let q = 0; q < n; q++) { const x = (r.next() - .5) * .6, z = (r.next() - .5) * .6, h = 1.2 + r.next() * .8; g.mat = M.bark; g.cyl(x, 0, z, .11, h, 0x8a9a58, 7, .07); g.mat = M.leaf;
-    const m = 7; for (let i = 0; i < m; i++) { const a = (i / m) * 6.28 + q * 1.3, l = 1.25 + r.next() * .45, dx = Math.cos(a), dz = Math.sin(a), px = -dz * .22, pz = dx * .22, c = mixHex(0x6a9a34, 0x86a83c, r.next()); const P0: [number, number, number] = [x, h, z], P1: [number, number, number] = [x + dx * l * .42, h + .62, z + dz * l * .42], P2: [number, number, number] = [x + dx * l, h + .28, z + dz * l]; const off = (p: [number, number, number], k: number, y: number): [number, number, number] => [p[0] + px * k, p[1] + y, p[2] + pz * k];
-      for (const s of [-1, 1]) { g.quad(P0, off(P0, s * .3, -.02), off(P1, s, -.09), P1, c, [.6, .6, .95, 1.05], true, [0, 0, .4, .4]); g.quad(P1, off(P1, s, -.09), off(P2, s * .25, -.05), P2, c, [1.05, .95, .85, .9], true, [.4, .4, .9, .9]); } }
-    if (q === 0 && v & 2) { g.mat = M.plain; for (let i = 0; i < 8; i++) g.ball(x + .18 + Math.cos(i * 1.6) * .07, h - .28 - (i >> 2) * .12, z + Math.sin(i * 1.6) * .07, .045, 0xb8c04a, 1.8, 5, 3); } }
+  for (let q = 0; q < n; q++) {
+    const a0 = q * 2.3 + v, d = q ? .28 + r.next() * .14 : 0, x = Math.cos(a0) * d, z = Math.sin(a0) * d, h = q ? .75 + r.next() * .7 : 1.75 + r.next() * .5, s = q ? .72 + r.next() * .2 : 1; g.mat = M.bark; g.cyl(x, 0, z, .125 * s, h, 0x8a9650, 8, .07 * s); g.cyl(x, 0, z, .14 * s, h * .3, 0x7a6a40, 8, .11 * s);
+    const m = q ? 6 : 8; for (let i = 0; i < m; i++) { const old = i >= m - 2 && !q, a = i * 2.39996 + a0 + r.next() * .3, up = 1.25 - i / m * .75; longLeaf(g, x, h - .06, z, a, (1.7 + r.next() * .45) * s, (.52 + r.next() * .1) * s, old ? .35 : up, old ? -1.5 : -.15 - i / m * .75 - r.next() * .3, .28 + r.next() * .2, 4, old ? mixHex(0x6e6046, 0x4c4030, r.next()) : mixHex(0x567f30, 0x74923a, r.next()), .9 + r.next() * .2); }
+    if (q === 0 && v & 2) { const X = x + Math.cos(a0) * .34, Z = z + Math.sin(a0) * .34; g.mat = M.plain; g.rod([x, h, z], [X, h - .1, Z], .025, 0x7a8a40, 5); g.rod([X, h - .1, Z], [X, h - .85, Z], .02, 0x7a8a40, 5); for (let j = 0; j < 4; j++) for (let i = 0; i < 7; i++) { const a = i * .9 + j * .4; g.ball(X + Math.cos(a) * .085, h - .24 - j * .11, Z + Math.sin(a) * .085, .032, mixHex(0x9ab040, 0xd8c04a, r.next()), 2.1, 5, 3); } g.ball(X, h - .95, Z, .055, 0x6a2a3a, 1.7, 6, 4); }
+  }
 };
 R.coconut = (g, r, v) => {
-  g.cut = 255; g.mat = M.bark; const h = 5 + (v % 6) * .4, bx = ((v >> 3) % 5 - 2) * .22; let px = 0; const N = 6; for (let i = 0; i < N; i++) { const t = (i + 1) / N, nx = bx * t * t * 1.6; g.rod([px, (i * h) / N, 0], [nx, ((i + 1) * h) / N, 0], .16 - i * .012, 0x8a7a66, 7, .15 - i * .012); px = nx; }
-  g.mat = M.leaf; const m = 11; for (let i = 0; i < m; i++) { const a = (i / m) * 6.28 + v, dx = Math.cos(a), dz = Math.sin(a), l = 2 + r.next() * .4, up = i % 2 ? .75 : .3; let q: [number, number, number] = [px, h, 0]; const S = 4; for (let k = 1; k <= S; k++) { const t = k / S, e: [number, number, number] = [px + dx * l * t, h + up * Math.sin(t * 2.2) * 1.2 - t * t * 1.1, dz * l * t], w0 = .3 * (1 - Math.abs((k - 1) / S - .4)), w1 = k === S ? .05 : .3 * (1 - Math.abs(t - .4)); const c = mixHex(0x5a8a30, 0x7a9a3a, r.next() * .7); for (const s of [-1, 1]) g.quad(q, [q[0] - dz * w0 * s, q[1] - .16, q[2] + dx * w0 * s], [e[0] - dz * w1 * s, e[1] - .16, e[2] + dx * w1 * s], e, c, [1, .7, .7, 1], true, [(t - .25), (t - .25), t, t]); q = e; } }
-  g.mat = M.plain; for (let i = 0; i < 5; i++) { const a = i * 1.26; g.ball(px + Math.cos(a) * .2, h - .3, Math.sin(a) * .2, .13, 0x7a9a42, 1.1, 6, 4); }
+  g.cut = 255; g.mat = M.bark; const h = 5 + (v % 6) * .4, bx = ((v >> 3) % 5 - 2) * .22; let px = 0; const N = 6; for (let i = 0; i < N; i++) { const t = (i + 1) / N, nx = bx * t * t * 1.6; g.rod([px, (i * h) / N, 0], [nx, ((i + 1) * h) / N, 0], .17 - i * .012, 0x8a7a66, 7, .15 - i * .012); px = nx; }
+  const m = 15; for (let i = 0; i < m; i++) { const a = i * 2.39996 + v, t = i / m, old = i === m - 1; longLeaf(g, px, h - .02, 0, a, 2.35 + r.next() * .4, .95 + r.next() * .15, old ? -.4 : 1.3 - t * 1.25, old ? -1.5 : .1 - t * 1.25 - r.next() * .25, .5 + r.next() * .2, 5, old ? 0x66573e : mixHex(0x4c752c, 0x6f8c3a, r.next() * .8), .9 + r.next() * .2); }
+  g.mat = M.plain; for (let i = 0; i < 7; i++) { const a = i * .9; g.ball(px + Math.cos(a) * .21, h - .3 - (i % 2) * .12, Math.sin(a) * .21, .13, i % 3 ? 0x7a9a42 : 0x9a7a3a, 1.15, 7, 5); }
 };
 R.bamboo = (g, r, v) => { g.cut = 255; for (let i = 0; i < 11; i++) { const a = r.next() * 6.28, d = r.next() * .4, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 3.6 + r.next() * 2.2, lx = x + Math.cos(a) * (.5 + r.next() * .9), lz = z + Math.sin(a) * (.5 + r.next() * .9); g.mat = M.plain; g.sway = .12; g.rod([x, 0, z], [(x + lx) / 2 * .8 + x * .2, h * .6, (z + lz) / 2 * .8 + z * .2], .045, 0x8a9a42, 5, .038); g.rod([(x + lx) / 2 * .8 + x * .2, h * .6, (z + lz) / 2 * .8 + z * .2], [lx, h, lz], .038, 0x9aa84a, 5, .015); g.sway = 0; g.mat = M.leaf; bushy(g, r, lx, h * .82, lz, .75, 0x6a8f34, 5); bushy(g, r, (x + lx) / 2, h * .6, (z + lz) / 2, .6, 0x5f8530, 4); } void v; };
 R.bush = (g, r, v) => { g.mat = M.leaf; const c = LEAF[v % 4]; const K = [[1], [1, 3], [1, 0], [3]][v % 4]; foliage(g, r, 0, .3, 0, .44, c, .8, 1.6, K); foliage(g, r, .28, .2, .14, .32, shade(c, 1.1), .8, 1.4, K); if (v & 1) foliage(g, r, -.26, .22, -.12, .32, shade(c, .92), .8, 1.4, K); if (v % 5 === 0) { g.mat = M.plain; for (let i = 0; i < 8; i++) { const a = r.next() * 6.28; g.ball(Math.cos(a) * .38, .35 + r.next() * .25, Math.sin(a) * .38, .045, [0xe84a7a, 0xf0a02a, 0xf4f0e8][v % 3], 1, 5, 3); } } };
