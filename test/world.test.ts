@@ -51,6 +51,6 @@ test('ทุกห้องเดินเข้าได้ และที่�
     for (const k of need) assert.ok(kinds.has(k), `seed ${seed} ไม่มี ${k}`);
     assert.ok(w.quest.radio > 0, 'ไม่มีเครื่องส่งวิทยุ');
     assert.ok(w.vehs.length >= 8, 'รถน้อยไป ' + w.vehs.length);
-    assert.ok(w.buildings.length < 250);
+    assert.ok(w.lands[0].b < 250);
   }
 });
