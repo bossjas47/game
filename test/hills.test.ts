@@ -6,9 +6,10 @@ import { E, ES, FL, MAP, OPEN, shut } from '../src/shared/const';
 import { OBJS, VEHS, footprint } from '../src/shared/defs';
 import { HILLS } from '../src/shared/hilldata';
 import { Hills, inHills } from '../src/shared/hills';
-import { ITEMS } from '../src/shared/items';
+import { ITEMS, LOOT } from '../src/shared/items';
 import { generate } from '../src/shared/outer';
-import { PLANS } from '../src/shared/plans';
+import { PACKS } from '../src/shared/packs';
+import { LEGEND, PLANS } from '../src/shared/plans';
 import { idx, inMap, type Building, type Land, type World } from '../src/shared/world';
 
 const SEEDS = [77, 901, 4242, 5, 31337, 2654435761, 123456789, 8], FIRST = 70000, LAST = 89999, AV = 757;
@@ -93,7 +94,13 @@ test('ของในเขาหินและทุ่ง: ทุกตาร
   for (const [k, p] of Object.entries(HILLS.plans!)) { assert.ok(HILLS.place![k], `แปลน ${k} ไม่มีกลุ่มซอมบี้`); assert.ok(!/[01]$/.test(k), k); assert.ok((p.names?.length ?? 0) <= (p.signs?.length ?? 0) || !p.names, `ป้าย ${k}`); } for (const k of Object.keys(HILLS.rank!)) assert.ok(HILLS.rank![k] >= 1 && HILLS.rank![k] <= 8);
 });
 
+test('ชื่อในทุกผืนไม่ทับกัน: วัตถุ แปลน ตัวอักษรในแปลน และตารางของ ไม่งั้นอาคารของผืนอื่นเปลี่ยนไปเงียบ ๆ', () => {
+  const twice = (l: string[]): string[] => l.filter((k, i) => l.indexOf(k) !== i); assert.deepEqual(twice(OBJS.map(o => o.id)), [], 'วัตถุ'); assert.deepEqual(twice(ITEMS.map(i => i.id)), [], 'ของ');
+  for (const k of ['plans', 'legend', 'loot', 'place', 'areas', 'rank'] as const) assert.deepEqual(twice(PACKS.flatMap(p => Object.keys(p[k] ?? {}))), [], k);
+  for (const p of PACKS) { for (const k in p.plans) assert.equal(PLANS[k], p.plans[k], `แปลน ${k}`); for (const c in p.legend) { assert.equal(LEGEND[c], p.legend[c], `ตัวอักษร ${c}`); assert.ok(c.length === 1 && c > '~', `ตัวอักษร ${c} เป็นของแปลนเดิม`); } for (const k in p.loot) assert.equal(LOOT[k], p.loot[k], `ตาราง ${k}`); }
+});
+
 test('เขาหินและทุ่ง: ห้องที่สร้างตอนผืนยังปิดไม่มีรถค้างอยู่ข้างใน เปิดผืนแล้วรถไม่ซ้อนกัน', () => {
-  const g = new Game('HILL', 77), all = g.w.vehs.length - g.w.lands[2].v, here = (q: Game): number => [...q.vehs.values()].filter(v => inHills(Math.floor(v.x), Math.floor(v.z))).length; assert.equal(here(g), OPEN > 2 ? all : 0); assert.equal(g.vehs.size, g.w.lands[OPEN]?.v ?? g.w.vehs.length);
+  const g = new Game('HILL', 77), all = g.w.vehs.length - g.w.lands[2].v, here = (q: Game): number => [...q.vehs.values()].filter(v => inHills(Math.floor(v.x), Math.floor(v.z))).length; assert.equal(here(g), OPEN > 2 ? all : 0); assert.equal([...g.vehs.values()].filter(v => !VEHS[v.k].boat).length, g.w.lands[OPEN]?.v ?? g.w.vehs.length, 'ผืนที่เปิดแล้วรถต้องครบ');
   const d = JSON.parse(g.save()) as { lands: number; vehs: { x: number; z: number }[] }; d.lands = Math.min(OPEN, 2); d.vehs = d.vehs.filter(v => !inHills(Math.floor(v.x), Math.floor(v.z))); const q = new Game('HILL', 1, JSON.stringify(d)); assert.equal(q.seed, 77); assert.equal(here(q), OPEN > 2 ? all : 0); assert.equal(new Set([...q.vehs.values()].map(v => `${v.x},${v.z}`)).size, q.vehs.size, 'รถสองคันอยู่ที่เดียวกัน');
 });
