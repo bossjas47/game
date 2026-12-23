@@ -52,6 +52,7 @@ export const COAST: Pack = {
   recipes: [
     C('friedmack', 2, 5, [['mackerel', 2]], { tools: ['cook'], heat: true, xp: 8, note: 'ทอดกรอบ เก็บได้สองสามวัน' }),
     C('grillsquid', 1, 4, [['squid', 1]], { heat: true, xp: 7, note: 'ย่างบนไฟอ่อน' }),
+    C('grillsquid', 1, 3, [['driedsquid', 1]], { id: 'toastsquid', heat: true, xp: 5, note: 'ปิ้งหมึกแห้งให้หอม' }),
     C('steamcrab', 1, 5, [['bluecrab', 1]], { tools: ['boil'], heat: true, water: 1, xp: 9 }),
     C('grillbass', 1, 7, [['seabass', 1], ['salt', 1]], { heat: true, xp: 14, note: 'พอกเกลือแล้วเผาทั้งตัว ไม่ต้องใช้กระทะ' }),
     C('tomyum', 2, 6, [['squid', 1], ['mackerel', 1], ['chili', 2], ['lime', 1]], { tools: ['boil'], heat: true, water: 2, xp: 18, note: 'ไล่หวัดและความหนาว มีแรงขึ้น' }),
