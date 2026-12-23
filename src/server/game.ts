@@ -95,7 +95,7 @@ export class Game {
   private hideParts(r: Rng): void {
     const plan: [string, string[], string[]][] = [['q_coil', ['workshop', 'motorshop0', 'motorshop1'], ['toolcab', 'workbench', 'hshelf', 'shelf', 'crate']], ['q_amp', ['school'], ['desk', 'drawer', 'filecab', 'locker', 'shelf', 'crate', 'boxes']], ['q_mic', ['police'], ['desk', 'filecab', 'locker', 'reception', 'drawer']], ['q_battery', ['warehouse', 'hardware'], ['crate', 'boxes', 'toolcab', 'workbench', 'hshelf', 'lumber', 'sacks']]];
     for (const [item, kinds, boxes] of plan) {
-      const all = [...this.w.objs.values()].filter(o => { const d = OBJS[o.t], b = this.w.bld[idx(o.x, o.z)]; return d.cont && b && !this.questAt.has(o.id) && kinds.includes(this.w.buildings[b - 1].kind); }), good = all.filter(o => boxes.includes(OBJS[o.t].id));
+      const all = [...this.w.objs.values()].filter(o => { const d = OBJS[o.t], b = this.w.bld[idx(o.x, o.z)]; return d.cont && b && b <= (this.w.lands[0]?.b ?? 1e9) && !this.questAt.has(o.id) && kinds.includes(this.w.buildings[b - 1].kind); }), good = all.filter(o => boxes.includes(OBJS[o.t].id));
       const any = [...this.w.objs.values()].filter(o => OBJS[o.t].cont === 'drawer'); this.questAt.set(r.pick(good.length ? good : all.length ? all : any).id, item);
     }
   }

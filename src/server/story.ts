@@ -35,7 +35,7 @@ export class Story {
   /** อาคารแบบนี้ทั้งหมด หลังที่ยังไม่ได้ใช้มาก่อน */
   houses(kinds: readonly string[], r: Rng, used?: Set<number>): number[] {
     const { w } = this.g, home = w.bld[idx(Math.floor(w.spawn.x), Math.floor(w.spawn.z))] - 1, out: number[] = [];
-    for (const a of kinds) { if (a === 'spawn') { if (home >= 0) out.push(home); continue; } const l = r.shuffle(w.buildings.flatMap((b: Building, i) => (isKind(b.kind, a) && i !== home && !out.includes(i) && !inYard(b) ? [i] : []))); out.push(...l.filter(i => !used?.has(i)), ...l.filter(i => used?.has(i))); } return out;
+    for (const a of kinds) { if (a === 'spawn') { if (home >= 0) out.push(home); continue; } const l = r.shuffle(w.buildings.flatMap((b: Building, i) => (isKind(b.kind, a) && i < (w.lands[0]?.b ?? 1e9) && i !== home && !out.includes(i) && !inYard(b) ? [i] : []))); out.push(...l.filter(i => !used?.has(i)), ...l.filter(i => used?.has(i))); } return out;
   }
   /** วางจดหมายทุกฉบับ เมืองเดียวกันได้ที่เดิมทุกครั้ง */
   place(): void {
