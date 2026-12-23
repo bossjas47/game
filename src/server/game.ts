@@ -1,5 +1,5 @@
 /** โลกของเกม: เดินเวลา รับคำสั่ง ส่งสถานะ ใช้ได้ทั้ง Node, Cloudflare และในเบราว์เซอร์ */
-import { ACT, E, ES, FL, HOLD, MAP, MAX_PLAYERS, SNAP_EVERY, SPEED, TICK_MS, VIEW_R, angDiff, angTo, clamp, isWin, metalOf, planksOf } from '../shared/const';
+import { ACT, E, ES, FL, HOLD, MAP, MAX_PLAYERS, OPEN, SNAP_EVERY, SPEED, TICK_MS, VIEW_R, angDiff, angTo, clamp, isWin, metalOf, planksOf, shut } from '../shared/const';
 import { OBJS, OT, VEHS, type VehDef } from '../shared/defs';
 import { generate } from '../shared/outer';
 import { capOf, fresh, moveSpeed, put, totalW } from '../shared/inv';
@@ -35,11 +35,11 @@ import { cars, drive } from './cars';
 import { Flood } from './flood';
 import { land } from './boats';
 import { isBoat } from '../shared/boat';
-import { NEWS, grow, settle } from './grow';
+import { NEWS, grow, open, settle } from './grow';
 import { Board } from './board';
 import { setRules } from './rules';
 import { startAt } from '../shared/start';
-import { dropAt, refill } from './spread';
+import { dropAt, landOf, refill } from './spread';
 import { Book } from './book';
 
 const DT = TICK_MS / 1000, R = Math.random, rnd = (a: number, b: number): number => a + R() * (b - a);
@@ -95,8 +95,8 @@ export class Game {
   private hideParts(r: Rng): void {
     const plan: [string, string[], string[]][] = [['q_coil', ['workshop', 'motorshop0', 'motorshop1'], ['toolcab', 'workbench', 'hshelf', 'shelf', 'crate']], ['q_amp', ['school'], ['desk', 'drawer', 'filecab', 'locker', 'shelf', 'crate', 'boxes']], ['q_mic', ['police'], ['desk', 'filecab', 'locker', 'reception', 'drawer']], ['q_battery', ['warehouse', 'hardware'], ['crate', 'boxes', 'toolcab', 'workbench', 'hshelf', 'lumber', 'sacks']]];
     for (const [item, kinds, boxes] of plan) {
-      const all = [...this.w.objs.values()].filter(o => { const d = OBJS[o.t], b = this.w.bld[idx(o.x, o.z)]; return d.cont && b && !this.questAt.has(o.id) && kinds.includes(this.w.buildings[b - 1].kind); }), good = all.filter(o => boxes.includes(OBJS[o.t].id));
-      const any = [...this.w.objs.values()].filter(o => OBJS[o.t].cont === 'drawer'); this.questAt.set(r.pick(good.length ? good : all.length ? all : any).id, item);
+      const all = [...this.w.objs.values()].filter(o => { const d = OBJS[o.t], b = this.w.bld[idx(o.x, o.z)]; return d.cont && b && b <= this.w.lands[0].b && !this.questAt.has(o.id) && kinds.includes(this.w.buildings[b - 1].kind); }), good = all.filter(o => boxes.includes(OBJS[o.t].id));
+      const any = [...this.w.objs.values()].filter(o => o.id < 30000 && OBJS[o.t].cont === 'drawer'); this.questAt.set(r.pick(good.length ? good : all.length ? all : any).id, item);
     }
   }
   /** เปิดเนื้อเรื่องกลางเกม: ตู้ที่ถูกเปิดหรือรื้อไปตอนปิดเนื้อเรื่องไม่มีชิ้นส่วนวิทยุอยู่ข้างใน ใส่คืนให้ */
@@ -104,7 +104,7 @@ export class Game {
     const q = this.s.q, has = new Set<number>(), see = (l: readonly Item[]): void => { for (const i of l) has.add(i.t); }; for (const c of this.conts.values()) see(c); for (const p of this.pls.values()) see(p.inv); for (const b of this.gang.men) see(b.bag); see([...this.items.values()]);
     for (const [id, item] of [...this.questAt]) {
       const k = 'o' + id, c = this.conts.get(k), o = this.w.objs.get(id); if (q.parts & (1 << QPARTS.indexOf(item)) || has.has(T(item)) || (o && !c)) continue; if (o && c) { c.unshift(this.item(item)); continue; }
-      const l = [...this.w.objs.values()].filter(b => OBJS[b.t].cont === 'drawer' && this.w.bld[idx(b.x, b.z)] && !this.conts.has('o' + b.id) && !this.questAt.has(b.id)); if (!l.length) continue; this.questAt.delete(id); this.questAt.set(l[Math.floor(R() * l.length)].id, item);
+      const l = [...this.w.objs.values()].filter(b => b.id < 30000 && OBJS[b.t].cont === 'drawer' && this.w.bld[idx(b.x, b.z)] && !this.conts.has('o' + b.id) && !this.questAt.has(b.id)); if (!l.length) continue; this.questAt.delete(id); this.questAt.set(l[Math.floor(R() * l.length)].id, item);
     } if (q.at) { q.at = this.partPlaces(); this.all({ k: 'q', q }); } this.dirty = true;
   }
   /** เลิกเรียกเฮลิคอปเตอร์ ใช้ตอนห้องปิดเนื้อเรื่อง */
@@ -349,7 +349,7 @@ export class Game {
     if (p.anim && this.time > p.animEnd) p.anim = 0; if (p.job && this.time >= p.job.end) { const j = p.job; p.job = null; this.to(p, { k: 'act0', ok: true }); j.done(); }
     // แรง
     const load = totalW(p.inv, p.eq) / this.cap(p), fit = this.lv(p, 'fit'); if (p.run && v > .5) { s.st = Math.max(0, s.st - 7 * dt * (load > 1 ? 1.5 : 1) * (1 - fit * .06)); if (R() < dt * .5) this.xp(p, 'fit', 1); if (s.st <= 0) p.run = false; } else s.st = Math.min(Math.max(s.st - 6 * dt, stamCap(s)), s.st + (v > .3 ? 5 : 9) * dt * (1 + fit * .05) * (s.hu < 15 || s.th < 15 ? .5 : 1) * (s.bt >= 38 ? .6 : 1) * (s.co >= 35 ? .75 : 1) * (s.po > 30 ? .7 : 1) * (s.bl < 75 ? .75 : 1) * (p.buff.energy > this.s.hour ? 1.6 : 1)); if (p.drag && v > .4) s.st = Math.max(0, s.st - 6 * dt);
-    this.book.walk(p);
+    this.book.walk(p); if (this.tickN % 10 === p.id % 10) this.gate(p);
     // เสียงฝีเท้า
     p.ghostT -= dt; if (v > .3 && p.ghostT <= 0) { p.ghostT = .7; const sn = (p.fl & PF.sneak) > 0; this.zeds.noise(p.x, p.z, (sn ? 1 : p.run ? 9 : 3.6) * (STEP[this.w.floor[idx(Math.floor(p.x), Math.floor(p.z))]] ?? 1) * (load > 1 ? 1.2 : 1) * (p.drag ? 1.3 : 1)); if (sn && this.zeds.list.some(z => (z.x - p.x) ** 2 + (z.z - p.z) ** 2 < 120 && z.tgt !== p.id)) this.xp(p, 'sneak', 1); } p.mv = 0;
     // เสียงพูดของคนจริงผ่านไมค์: ซอมบี้ได้ยินตามความดัง ย่องอยู่ถือว่ากระซิบ ส่วนวิทยุของคนที่ฟังอยู่ก็มีเสียงลอดออกมา
@@ -358,6 +358,9 @@ export class Game {
     if (p.sleep) { s.re = Math.min(100, s.re + 12.5 * p.bed * this.rate * dt); if (s.re >= 100 && (this.hod > 5.5 && this.hod < 18)) { this.wake(p); this.tell(p, 'ตื่นนอนแล้ว สดชื่นขึ้นมาก', 'good'); } }
     if (p.light) { const l = this.lamp(p); if (!l) { p.light = false; this.tell(p, 'ไฟดับแล้ว', 'warn'); p.meKey = ''; } else if (this.tickN % 40 === 0) { const d = def(l.t); l.c = Math.max(0, (l.c ?? 0) - (d.id === 'torch' ? .55 : .16)); if (Math.floor(l.c) % 5 === 0) p.dInv = true; if (l.c <= 0 && d.id === 'torch') { p.inv.splice(p.inv.indexOf(l), 1); if (p.eq.main === l.u) p.eq.main = 0; p.dInv = p.dPub = true; } } }
   }
+
+  /** เดินหรือขับมาชนขอบพื้นที่ที่ยังไม่เปิด: บอกให้รู้ว่าไม่ได้ติดบั๊ก */
+  private gate(p: Pl): void { if (this.time < (p.note.shut ?? 0)) return; const x = Math.floor(p.x), z = Math.floor(p.z), d = p.veh ? 4 : 1; if (![[d, 0], [-d, 0], [0, d], [0, -d]].some(([a, b]) => shut(x + a, z + b))) return; p.note.shut = this.time + 40; this.tell(p, 'ทางนี้ยังปิดอยู่ กำลังเปิดเพิ่มเร็ว ๆ นี้', 'info'); }
 
   /** ทุกชั่วโมงเกม */
   private hourly(): void {
@@ -395,7 +398,7 @@ export class Game {
   }
   /** กล่องเสบียงกลางถนน */
   private supply(): void {
-    const wild = R() < .25; for (let t = 0; t < 80; t++) { const [x, z] = dropAt(this.w, wild && t < 60), i = idx(x, z); if (this.w.floor[i] !== FL.asphalt || this.w.at[i] || this.w.bld[i] || this.live.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < 1600)) continue; const o = this.addObj(OT('pcrate'), x, z, 0, 777 & 255), r = new Rng(hash(o.id * 31 ^ this.seed)); const c: Item[] = [...this.roll('guns', r), ...this.roll('med', r), ...this.roll('shop', r)]; if (r.chance(.35)) c.push(this.item('serum')); this.conts.set('o' + o.id, c); this.big('ทหารทิ้งกล่องเสบียง', 'มีควันแดงบอกตำแหน่ง ดูในแผนที่', 'good'); this.all({ k: 'ping', id: 0, x: x + .5, z: z + .5, t: 9 }); this.fx('smoke', x + .5, z + .5, { r: 400 }); this.zeds.noise(x, z, 40, 10); return; }
+    const wild = R() < .25, out = this.live.filter(p => landOf(p.x, p.z) >= 0), by = out.length && R() < .3 + .6 * out.length / this.live.length ? out[Math.floor(R() * out.length)] : undefined; for (let t = 0; t < 80; t++) { const [x, z] = dropAt(this.w, wild && t < 60, t < 60 ? by : undefined), i = idx(x, z); if (this.w.floor[i] !== FL.asphalt || this.w.at[i] || this.w.bld[i] || this.live.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < 1600)) continue; const o = this.addObj(OT('pcrate'), x, z, 0, 777 & 255), r = new Rng(hash(o.id * 31 ^ this.seed)); const c: Item[] = [...this.roll('guns', r), ...this.roll('med', r), ...this.roll('shop', r)]; if (r.chance(.35)) c.push(this.item('serum')); this.conts.set('o' + o.id, c); this.big('ทหารทิ้งกล่องเสบียง', 'มีควันแดงบอกตำแหน่ง ดูในแผนที่', 'good'); this.all({ k: 'ping', id: 0, x: x + .5, z: z + .5, t: 9 }); this.fx('smoke', x + .5, z + .5, { r: 400 }); this.zeds.noise(x, z, 40, 10); return; }
   }
   /** เรียก ฮ. แล้ว: นับถอยหลัง รับมือฝูง ขึ้นเครื่อง */
   private finale(dt: number): void {
@@ -425,7 +428,7 @@ export class Game {
       if (!p.conn) continue; const eye = p.dead ? this.live.find(q => q.id === p.watch) ?? this.live[0] ?? p : p, X = eye.x, Z = eye.z, R2 = VIEW_R * VIEW_R, vs: SnapV[] = [], as: SnapA[] = []; let zs: SnapZ[] = []; for (const v of this.vehs.values()) if (v.seats[0] || Math.abs(v.v) > .05 || (v.x - X) ** 2 + (v.z - Z) ** 2 < 900) if ((v.x - X) ** 2 + (v.z - Z) ** 2 < 14400) vs.push(v);
       if (this.shop.here && (this.shop.v.x - X) ** 2 + (this.shop.v.z - Z) ** 2 < 14400) vs.push(this.shop.v);
       for (const b of this.play.balls) if ((b.x - X) ** 2 + (b.z - Z) ** 2 < 2116) as.push(b.snap);
-      const far: [number, Zed][] = []; for (const z of this.zeds.list) { const d = (z.x - X) ** 2 + (z.z - Z) ** 2; if (d < R2) far.push([d, z]); } if (far.length > 110) { far.sort((a, b) => a[0] - b[0]); far.length = 110; } zs = far.map(([, z]) => ({ id: z.id, x: z.x, z: z.z, a: z.a, st: z.st, kind: z.kind, blood: z.blood, fire: z.fire > 0 }));
+      const far: [number, Zed][] = []; for (const z of this.zeds.on) { const d = (z.x - X) ** 2 + (z.z - Z) ** 2; if (d < R2) far.push([d, z]); } if (far.length > 110) { far.sort((a, b) => a[0] - b[0]); far.length = 110; } zs = far.map(([, z]) => ({ id: z.id, x: z.x, z: z.z, a: z.a, st: z.st, kind: z.kind, blood: z.blood, fire: z.fire > 0 }));
       for (const b of this.beasts.list) if ((b.x - X) ** 2 + (b.z - Z) ** 2 < R2) as.push({ id: b.id, k: b.k, v: b.v, x: b.x, z: b.z, a: b.a, st: b.st, own: b.own }); p.conn.send(encodeSnap(this.time * 1000, men.length ? [...ps, ...men.filter(q => (q.x - X) ** 2 + (q.z - Z) ** 2 < R2)] : ps, vs, zs, as));
     }
   }
@@ -442,7 +445,7 @@ export class Game {
   // ───────── บันทึก/โหลด ─────────
   save(): string {
     const s = this.s; return JSON.stringify({
-      map: MAP, // เซฟที่ไม่มีช่องนี้มาจากแผนที่เก่า 256×256 ดู grow.ts
+      map: MAP, lands: OPEN, // ไม่มี map = แผนที่ 256×256, 512 = แผนที่ 512×512, lands = เติมของในแผ่นดินใหม่แล้วกี่ผืน ดู grow.ts
       news: this.news.size ? [...this.news] : undefined,
       ver: 1, seed: this.seed, opt: this.opt, time: this.time, hour: s.hour, rain: s.rain, rainTo: this.rainTo, power: s.power, water: s.water, q: s.q, os: [...s.os], plan: this.plan, nid: this.nid, uid: this.uid, hourN: this.hourN,
       edges: [...this.edges], added: [...this.added.values()], gone: [...this.gone], edgeHp: [...this.edgeHp], lit: [...this.lit], questAt: [...this.questAt], conts: [...this.conts], items: [...this.items.values()], corpses: [...this.corpses.values()], vehs: [...this.vehs.values()].map(v => ({ ...v, seats: v.seats.map(() => 0), fl: v.fl & VF.lights, v: 0 })),
@@ -464,7 +467,7 @@ export class Game {
       this.home = new Home(this); this.home.load(d.home);
       for (const i of d.items) this.items.set(i.u, i); for (const c of d.corpses) this.corpses.set(c.id, { h: d.hour, ...c }); for (const v of d.vehs) this.vehs.set(v.id, { bat: 80, ...v }); for (const p of d.pls) this.pls.set(p.id, { ...body0(), ...p, s: { ...BODY0, ...p.s, dg: undefined }, drag: 0, gunS: newSteady() }); this.zeds = new Zeds(this); for (const [kind, x, z, hp, id, who, loot] of d.zeds) if (!isGhost(kind)) { const q = this.zeds.add(kind, x, z, { id, hp }); if (who) q.who = who; if (loot) q.loot = loot; }
       this.beasts = new Beasts(this); for (const b of d.beasts as Beast[]) { this.beasts.list.push(b); this.beasts.by.set(b.id, b); } this.base = new Base(this); for (const p of this.pls.values()) if (p.up && !this.w.objs.has(p.up)) p.up = 0;
-      if (old) settle(this, d);
+      if (old) settle(this, d); open(this, old ? 0 : d.lands ?? 0);
       this.book.load(d.book);
       this.flood = new Flood(this, d.flood ?? null);
       this.gang = new Gang(this); this.gang.load(d.gang);

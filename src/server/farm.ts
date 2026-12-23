@@ -142,7 +142,7 @@ export class Farm {
     const { g } = this, o = g.w.objs.get(id); if (!o) return; const [x, z] = g.w.objCenter(o); let n = g.beasts.list.filter(b => b.coop === id && !b.dead).length, all = g.beasts.list.filter(b => b.coop).length; for (const b of g.beasts.list) { if (n >= COOP_N || all >= FLOCK_MAX) break; if (b.dead || b.coop || !isBird(b.k) || Math.hypot(b.x - x, b.z - z) > COOP_R) continue; b.coop = id; b.v |= VB.tame; b.hx = x; b.hz = z; n++; all++; } this.recount(id);
   }
   /** ที่ว่างในรายชื่อสัตว์: ถ้าเต็มให้ไก่หรือแมวจรที่อยู่ไกลทุกคนหายไปหนึ่งตัว */
-  private room(): boolean { const { g } = this, l = g.beasts.list; if (l.length < 118) return true; const far = l.find(b => !b.dead && !b.coop && !b.own && b.k !== BUFFALO && BEAST[b.k] !== 'dog' && g.live.every(p => Math.hypot(p.x - b.x, p.z - b.z) > 60)); if (!far) return false; g.beasts['drop'](far); return true; }
+  private room(): boolean { const { g } = this, l = g.beasts.list; if (l.length < 190) return true; const far = l.find(b => !b.dead && !b.coop && !b.own && b.k !== BUFFALO && BEAST[b.k] !== 'dog' && g.live.every(p => Math.hypot(p.x - b.x, p.z - b.z) > 60)); if (!far) return false; g.beasts['drop'](far); return true; }
   /** กดใช้ของในกระเป๋า: ปล่อยไก่ลงพื้น */
   use(p: Pl, i: Item): boolean {
     const { g } = this, k = LIVE[def(i.t).id]; if (k === undefined) return false;

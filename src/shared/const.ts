@@ -5,6 +5,8 @@ export const OLD = 512;
 export const CORE = 256, CX = (OLD - CORE) / 2;
 /** พื้นที่ใหม่ที่ยังสร้างไม่เสร็จ [x0, z0, x1, z1]: เดิน ขับ แล่นเรือ หรือวางของไม่ได้จนกว่าจะเปิด */
 export const SHUT: readonly (readonly [number, number, number, number])[] = [[512, 0, 1024, 88], [512, 380, 1024, 1024], [0, 512, 512, 1024]];
+/** เปิดแล้วกี่ผืนตามลำดับใน lands.ts (1 ตัวจังหวัด 2 ชายทะเล 3 เขาหินและทุ่ง) เซฟจำเลขนี้ไว้ ห้องเดิมจึงได้ของของผืนที่เปิดเพิ่มทีหลัง */
+export const OPEN = 1;
 export const shut = (x: number, z: number): boolean => (x >= OLD || z >= OLD) && SHUT.some(q => x >= q[0] && z >= q[1] && x < q[2] && z < q[3]);
 /** เลขแทนอาคารของช่องที่อยู่ใต้หลังคาที่ผู้เล่นมุงเอง */
 export const OWN = 65535;

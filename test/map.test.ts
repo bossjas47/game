@@ -1,15 +1,15 @@
-/** แผนที่ 512×512 เมตร: ห้องที่เล่นค้างไว้บนแผนที่เก่า 256×256 ต้องเล่นต่อได้ และเมืองเดิมต้องเหมือนเดิมทุกช่อง */
+/** แผนที่ 1024×1024 เมตร: ห้องที่เล่นค้างไว้บนแผนที่ 256×256 และ 512×512 ต้องเล่นต่อได้ และแผ่นเดิมต้องเหมือนเดิมทุกช่อง */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { FLAG } from '../src/server/base';
 import { Game } from '../src/server/game';
-import { NEWS, clearSpot, isOld, oldEdge, unstick } from '../src/server/grow';
-import { WILD, refill, zoneOf } from '../src/server/spread';
+import { NEWS, clearSpot, isMid, isOld, oldEdge, unstick } from '../src/server/grow';
+import { LAND, WILD, beyond, landOf, refill, zoneOf } from '../src/server/spread';
 import { NOTE, STASH, isKind } from '../src/server/story';
 import type { Conn, Pl } from '../src/server/types';
 import { Room } from '../src/server/worker';
-import { CORE, CX, E, ES, FL, MAP, metalOf, planksOf } from '../src/shared/const';
+import { CORE, CX, E, ES, FL, MAP, OLD as WIDE, OPEN, metalOf, planksOf, shut } from '../src/shared/const';
 import { OBJS, OT, VEHS, footprint } from '../src/shared/defs';
 import { town } from '../src/shared/gen';
 import { VF, encodeDrive } from '../src/shared/net';
@@ -19,6 +19,7 @@ import { idx, inMap, type Obj, type World } from '../src/shared/world';
 import { ZS } from '../src/shared/zombies';
 import { Bot } from './bots';
 import { join, secs } from './kit';
+import { landPrint } from './land';
 import { townPrint } from './old';
 
 /** เซฟจริงจากโค้ดก่อนขยายแผนที่ กับสิ่งที่โค้ดเก่าเห็นหลังโหลดเซฟนั้น (พิกัดเก่า) */
@@ -32,7 +33,7 @@ const foot = (t: number, r: number): P2 => footprint(OBJS[t], r), near = (a: num
 /** เลขอาคารและเลขห้องตรงที่ยืน */
 const where = (w: World, x: number, z: number): P2 => { const i = idx(Math.floor(x), Math.floor(z)); return [w.bld[i], w.room[i]]; };
 /** จำนวนซอมบี้ในเมืองและแต่ละเขตนอกเมือง */
-const heads = (g: Game): Record<string, number> => { const n: Record<string, number> = {}; for (const z of g.zeds.list) { const k = inCore(z.x, z.z) ? 'town' : zoneOf(g.w, z.x, z.z) || 'none'; n[k] = (n[k] ?? 0) + 1; } return n; };
+const heads = (g: Game): Record<string, number> => { const n: Record<string, number> = {}; for (const z of g.zeds.list) { const l = landOf(z.x, z.z), k = inCore(z.x, z.z) ? 'town' : l >= 0 ? 'new' + l : zoneOf(g.w, z.x, z.z) || 'none'; n[k] = (n[k] ?? 0) + 1; } return n; };
 const near2 = (a: number, b: number, d: number): void => assert.ok(Math.abs(a - b) <= d, `${a} ควรอยู่ราว ${b.toFixed(0)}`);
 /** กลับเข้าห้องด้วยตัวละครเดิม */
 function back(g: Game, token: string): { b: Bot; p: Pl } { let b: Bot; const c: Conn = { send: d => b.recv(d), close: () => { /* จำลอง */ } }; b = new Bot('กลับมา', 0, d => g.message(c, d)); g.connect(c); b.join({ token }); g.tick(); return { b, p: [...g.pls.values()].find(q => q.token === token)! }; }
@@ -68,7 +69,7 @@ test('เซฟจากแผนที่เก่า: คน ของ รถ 
   for (const id of S.gone) assert.ok(!w.objs.has(id)); assert.deepEqual([...g.gone], S.gone, 'ไม่มีของรอบนอกทับของเดิม จึงไม่ต้องเอาอะไรออกเพิ่ม');
   // รอบนอกที่เซฟเก่าไม่มี
   assert.equal([...g.vehs.values()].filter(v => !VEHS[v.k].boat).length, F.car.n + w.vehs.length - w.core.v); assert.equal([...g.vehs.values()].filter(v => VEHS[v.k].boat).length, 8); assert.ok([...g.vehs.keys()].every(i => i > 0 && i < 256)); assert.equal(S.lit.filter(i => g.lit.has(i)).length, F.lit); const L = w.lamps.filter((l, i) => i >= w.core.l && l.kind === 'room').length, on = [...g.lit].filter(i => i >= w.core.l); assert.ok(on.length > L * .15 && on.length < L * .45 && on.every(i => w.lamps[i].kind === 'room'), `ไฟรอบนอก ${on.length}/${L}`); assert.ok(g.dirty, 'ต้องบันทึกฉบับที่แปลงแล้ว');
-  const n = heads(g), live = F.pls.length; assert.equal(n.town, S.zeds.length, 'ซอมบี้ในเมืองต้องเท่าเดิม'); near2(g.zeds.list.length - n.town, (230 + 45 * (live - 1)) * WILD, 12); assert.ok(!n.none); assert.ok(g.beasts.list.length > S.beasts.length + 20 && g.beasts.list.length <= 110, `สัตว์ ${g.beasts.list.length}`); assert.equal(new Set(g.beasts.list.map(b => b.id)).size, g.beasts.list.length); assert.equal(new Set(g.zeds.list.map(z => z.id)).size, g.zeds.list.length);
+  const n = heads(g), live = F.pls.length; assert.equal(n.town, S.zeds.length, 'ซอมบี้ในเมืองต้องเท่าเดิม'); near2(g.zeds.list.filter(z => landOf(z.x, z.z) < 0).length - n.town, (230 + 45 * (live - 1)) * WILD, 12); near2(g.zeds.list.filter(z => landOf(z.x, z.z) >= 0).length, beyond(230 + 45 * (live - 1)), 6); assert.ok(!n.none); assert.ok(g.beasts.list.length > S.beasts.length + 20 && g.beasts.list.length <= 110, `สัตว์ ${g.beasts.list.length}`); assert.equal(new Set(g.beasts.list.map(b => b.id)).size, g.beasts.list.length); assert.equal(new Set(g.zeds.list.map(z => z.id)).size, g.zeds.list.length);
 });
 test('เซฟจากแผนที่เก่า: เข้าห้องเดิม เล่นต่อ ขับรถ บันทึก แล้วโหลดซ้ำ ตำแหน่งไม่เลื่อนอีก', () => {
   const g = new Game('OLD', 1, OLD), w = g.w, A = back(g, S.pls[0].token), B = back(g, S.pls[1].token), hi = A.b.msgs.find(m => m.k === 'hi')!; assert.equal(A.p.id, S.pls[0].id); assert.ok(hi.k === 'hi' && hi.seed === S.seed); assert.deepEqual(A.b.w.kN, w.kN, 'เครื่องผู้เล่นต้องเห็นประตูเดียวกัน'); assert.deepEqual(A.b.w.sW, w.sW); assert.deepEqual(A.b.w.block, w.block); assert.equal(A.b.w.objs.size, w.objs.size);
@@ -96,22 +97,42 @@ test('ห้องบน Cloudflare: สำรองเซฟเก่าไว�
   const kept = cutUp(OLD), r = room(kept), g = await r.load('OLD'); assert.equal(g.seed, S.seed); const copy = (): string => [...Array(kept.get('b_n') as number).keys()].map(i => kept.get('b_s' + i)).join(''); assert.equal(copy(), OLD); await r.save(true); const now = [...Array(kept.get('n') as number).keys()].map(i => kept.get('s' + i)).join(''); assert.ok(!isOld(now)); assert.equal(copy(), OLD); const again = await room(kept).load('OLD'); assert.deepEqual([...again.pls.values()].map(p => [p.x, p.z]), [...g.pls.values()].map(p => [p.x, p.z])); assert.equal(copy(), OLD, 'สำรองครั้งเดียว');
   const twice = cutUp(OLD); twice.set('b_n', 1); twice.set('b_s0', 'ฉบับแรก'); await room(twice).load('OLD'); assert.equal(twice.get('b_s0'), 'ฉบับแรก', 'มีสำรองอยู่แล้วต้องไม่ทับ'); console.error = () => { /* คาดไว้แล้ว */ }; try { const q = await room(cutUp(OLD), true).load('OLD'); assert.equal(q.seed, S.seed); assert.equal(q.pls.size, S.pls.length); } finally { console.error = err; } const fresh = cutUp(new Game('NEW', 3).save()); await room(fresh).load('NEW'); assert.ok(!fresh.has('b_n'), 'เซฟรุ่นใหม่ไม่ต้องสำรอง');
 });
+// ───────── ห้องจากแผนที่ 512×512 ─────────
+interface Mid { save: { seed: number; vehs: Row[]; zeds: number[][]; items: Row[]; beasts: Row[]; board: { p: Row[] }; conts: [string, unknown[]][] }; facts: { print: string; n: { b: number; l: number; v: number }; pls: { id: number; x: number; z: number; home: P2 | null; back: P2 | null; inv: number }[]; room: P2; doors: [number, number, number][]; hp: number; box: number; vehs: number; lit: number; roofs: number; under: number } }
+const { save: M, facts: Q } = JSON.parse(readFileSync('test/old512.json', 'utf8')) as Mid, MID = JSON.stringify(M);
+test('ห้องจากแผนที่ 512×512: พื้น กำแพง ประตู บ้านที่สร้างเอง ของ รถ และคนอยู่ที่เดิมทุกช่อง ผืนที่เปิดใหม่มีรถและซอมบี้', () => {
+  assert.ok(isMid(MID) && !isOld(MID) && !isMid(OLD)); const g = new Game('MID', 1, MID), w = g.w, at = (x: number, z: number, west = 0): number => idx(x, z) * 2 + west; assert.equal(g.seed, M.seed); assert.deepEqual({ b: w.lands[0].b, l: w.lands[0].l, v: w.lands[0].v }, Q.n);
+  const gate = (o: { t: number; x: number }): boolean => o.t === OT('jersey') && o.x > 495 && o.x < 503; /* ด่านตะวันออกเปิดแล้ว แท่งกั้นสองแท่งหายไป */ assert.equal(landPrint(w, MAP, gate), Q.print, 'แผ่นเดิมไม่เหมือนที่โค้ดเก่าเห็น');
+  for (const q of Q.pls) { const p = g.pls.get(q.id)!; near(p.x, q.x, 'x ผู้เล่น'); near(p.z, q.z, 'z ผู้เล่น'); assert.deepEqual(p.home ?? null, q.home); assert.deepEqual(p.back ?? null, q.back); assert.equal(p.inv.length, q.inv); }
+  const [X, Z] = Q.room; assert.equal(w.getK(at(X + 3, Z + 6)), E.pdoor); assert.equal(w.getK(at(X, Z + 2, 1)), E.pwall); assert.equal(w.roofs, Q.roofs); assert.equal(w.under.size, Q.under); assert.equal(w.floor[idx(X + 1, Z)], FL.wood); assert.equal(w.paint.get(at(X, Z)), 3); assert.equal(w.paint.get(at(X, Z + 1, 1)), 5); assert.ok(w.indoor(X + 2.5, Z + 2.5)); assert.equal(g.edgeHp.get(at(X + 1, Z)), JSON.parse(MID).edgeHp[0][1]); assert.equal(g.conts.get('o' + Q.box)!.length, 2);
+  for (const [x, z, s] of Q.doors) { assert.equal(w.getK(at(x, z, s)), E.door); assert.equal(w.getS(at(x, z, s)), 2 << 4); assert.ok(planksOf(2 << 4) > 0); }
+  for (const v of M.vehs) { const q = g.vehs.get(v.id)!; near(q.x, v.x, 'รถ'); near(q.z, v.z, 'รถ'); } for (const o of M.items) near(g.items.get(o.u as number)!.x, o.x, 'ของ'); for (const [k, x, z, hp, id] of M.zeds) { const q = g.zeds.by.get(id)!; assert.deepEqual([q.kind, q.x, q.z, q.hp], [k, x, z, hp]); } assert.deepEqual([g.board.pins[0].x, g.board.pins[0].z], [M.board.p[0].x, M.board.p[0].z]);
+  assert.equal(g.vehs.size, M.vehs.length + w.vehs.slice(w.lands[0].v, w.lands[OPEN]?.v).length); assert.ok(g.zeds.list.filter(z => landOf(z.x, z.z) >= 0).length > 0); assert.equal(g.zeds.list.filter(z => landOf(z.x, z.z) < 0).length, M.zeds.length, 'แผ่นเดิมไม่แน่นขึ้น'); assert.equal(g.news.size, Q.pls.length); assert.equal(new Set(g.vehs.keys()).size, g.vehs.size);
+  // บันทึกแล้วเปิดอีกครั้ง: ไม่แปลงซ้ำ ไม่เติมซ้ำ
+  const s2 = g.save(), h = new Game('MID', 1, s2); assert.ok(!isMid(s2) && s2.startsWith(`{"map":${MAP},"lands":${OPEN},`)); assert.equal(landPrint(h.w, MAP, gate), Q.print); assert.equal(h.vehs.size, g.vehs.size); assert.equal(h.zeds.list.length, g.zeds.list.length); assert.equal(h.w.paint.get(at(X, Z)), 3); assert.equal(h.edgeHp.get(at(X + 1, Z)), g.edgeHp.get(at(X + 1, Z)));
+  const ps = [...h.pls.values()]; for (const p of ps) { p.prot = 1e9; back(h, p.token); } secs(h, 20, true);
+});
+test('Cloudflare: เซฟ 512×512 ถูกสำรองแยกจากรุ่นแรกก่อนเขียนทับ', async () => {
+  const kept = new Map<string, unknown>([['n', 1], ['s0', MID], ['b_n', 1], ['b_s0', 'รุ่นแรก']]), room = new Room({ storage: { get: async (k: string) => kept.get(k), put: async (o: Record<string, unknown>) => { for (const k in o) kept.set(k, o[k]); } }, blockConcurrencyWhile: async (f: () => Promise<unknown>) => f(), waitUntil: () => undefined } as never, {} as never) as unknown as { load(c: string): Promise<Game>; save(all: boolean): Promise<void> };
+  const g = await room.load('MID'); assert.equal(g.seed, M.seed); await room.save(true); const all = (k: string): string => [...Array(kept.get(k ? k + '_n' : 'n') as number).keys()].map(i => kept.get((k ? k + '_s' : 's') + i)).join(''); assert.equal(all('c'), MID); assert.equal(kept.get('b_s0'), 'รุ่นแรก'); assert.ok(all('').startsWith(`{"map":${MAP}`));
+});
+
 test('ห้องที่แปลงแล้วบอกผู้เล่นเดิมคนละครั้งว่าแผนที่กว้างขึ้น คนที่ยังไม่กลับมาได้อ่านทีหลัง', () => {
   const read = (b: Bot): number => b.msgs.filter(m => m.k === 'msg' && m.m === NEWS).length, g = new Game('OLD', 1, OLD), A = back(g, S.pls[0].token); assert.equal(read(A.b), 0); secs(g, 6); assert.equal(read(A.b), 1); const N = join(g, 'คนใหม่'); secs(g, 6); assert.equal(read(N.b), 0, 'ตัวละครใหม่ไม่ต้องบอก');
   const h = new Game('OLD', 1, g.save()), A2 = back(h, S.pls[0].token), B = back(h, S.pls[1].token); secs(h, 6); assert.equal(read(A2.b), 0, 'บอกครั้งเดียว'); assert.equal(read(B.b), 1); B.p.conn = null; const B2 = back(h, S.pls[1].token); secs(h, 6); assert.equal(read(B2.b), 0); assert.ok(!new Game('NEW', 5).save().includes('"news"'), 'ห้องใหม่ไม่ต้องมีช่องนี้'); assert.deepEqual([...new Game('OLD', 1, h.save()).news], [3]);
 });
 test('ซอมบี้และสัตว์: ในเมืองหนาแน่นเท่าเดิม นอกเมืองกระจายตามเขต ไม่มีตัวไหนอยู่ในลานโรงเลื่อย', () => {
   for (const seed of [1, 77, 901]) {
-    const g = new Game('POP', seed), n = heads(g), W: [string, number][] = [['army', 44], ['village', 32], ['port', 28], ['factory', 14], ['road', 18], ['forest', 12], ['farm', 12]]; assert.equal(n.town, 230, 'จำนวนในเมืองต้องเท่าเดิม'); assert.equal(g.zeds.want, 390); for (const [k, v] of W) near2(n[k] ?? 0, v, 2); assert.ok(!n.none); assert.ok(!g.zeds.list.some(inYard));
-    const army = g.zeds.list.filter(z => zoneOf(g.w, z.x, z.z) === 'army'); assert.ok(army.filter(z => z.kind === ZS.soldier).length > army.length * .6, 'ในค่ายต้องเป็นทหารเป็นส่วนใหญ่'); assert.equal(g.zeds.list.filter(z => z.kind === ZS.soldier && inCore(z.x, z.z)).length, 0); const inside = g.zeds.list.filter(z => !inCore(z.x, z.z) && g.w.indoor(z.x, z.z)).length; assert.ok(inside > 50 && inside < 105, `ในอาคารนอกเมือง ${inside}`);
-    const l = g.beasts.list, t = l.filter(b => inCore(b.x, b.z)).length; assert.ok(l.length <= 110 && t >= 45 && t <= 60 && l.length - t >= 20, `สัตว์ในเมือง ${t} นอกเมือง ${l.length - t}`); assert.ok(l.every(b => !g.w.block[idx(Math.floor(b.x), Math.floor(b.z))]));
+    const g = new Game('POP', seed), n = heads(g), W: [string, number][] = [['army', 44], ['village', 32], ['port', 28], ['factory', 14], ['road', 18], ['forest', 12], ['farm', 12]]; assert.equal(n.town, 230, 'จำนวนในเมืองต้องเท่าเดิม'); assert.equal(g.zeds.want, 390 + beyond(230)); for (let k = 0; k < LAND.length; k++) near2(n['new' + k] ?? 0, k < OPEN ? 230 * LAND[k] : 0, 4); assert.ok(!g.zeds.list.some(z => shut(Math.floor(z.x), Math.floor(z.z)))); for (const [k, v] of W) near2(n[k] ?? 0, v, 2); assert.ok(!n.none); assert.ok(!g.zeds.list.some(inYard));
+    const army = g.zeds.list.filter(z => zoneOf(g.w, z.x, z.z) === 'army'); assert.ok(army.filter(z => z.kind === ZS.soldier).length > army.length * .6, 'ในค่ายต้องเป็นทหารเป็นส่วนใหญ่'); assert.equal(g.zeds.list.filter(z => z.kind === ZS.soldier && inCore(z.x, z.z)).length, 0); const inside = g.zeds.list.filter(z => !inCore(z.x, z.z) && landOf(z.x, z.z) < 0 && g.w.indoor(z.x, z.z)).length; assert.ok(inside > 50 && inside < 105, `ในอาคารนอกเมือง ${inside}`);
+    const l = g.beasts.list.filter(b => landOf(b.x, b.z) < 0), t = l.filter(b => inCore(b.x, b.z)).length; assert.ok(g.beasts.list.length <= 150 && l.length <= 110 && t >= 45 && t <= 60 && l.length - t >= 20, `สัตว์ในเมือง ${t} นอกเมือง ${l.length - t}`); assert.ok(l.every(b => !g.w.block[idx(Math.floor(b.x), Math.floor(b.z))]));
   }
   const g = new Game('POP', 5); assert.equal(g.zeds.town(7), 500); g.opt.diff = 2; assert.equal(g.zeds.town(1), 311);
 });
 test('ซอมบี้ที่ตายไปเกิดใหม่ตามเขตเดิม ไกลสายตาผู้เล่น ในเมืองกับนอกเมืองไม่ปนกัน', () => {
-  const g = new Game('FILL', 77), kill = (f: (z: { x: number; z: number }) => boolean, n: number): void => { for (const z of [...g.zeds.list]) if (n > 0 && f(z)) { g.zeds.drop(z); n--; } }; g.pls.set(1, Object.assign(g.make(1, 'ก', 0, { skin: 0, hair: 0, style: 0 }), { x: g.w.spawn.x, z: g.w.spawn.z })); const day = 1 + .06 * g.day;
-  kill(z => zoneOf(g.w, z.x, z.z) === 'army', 99); kill(z => inCore(z.x, z.z), 120); const old = new Set(g.zeds.list.map(z => z.id)), a = heads(g); refill(g); const c = heads(g); assert.equal(c.town - a.town, 14); near2(g.zeds.list.length - old.size, 24, 1); for (let i = 0; i < 60; i++) refill(g); const n = heads(g); near2(n.town, 230 * day, 4); near2(g.zeds.list.length - n.town, 160 * day, 9); near2(n.army, 44 * day, 5); assert.ok(!n.none);
-  for (const z of g.zeds.list) if (!old.has(z.id)) { assert.ok(Math.hypot(z.x - g.w.spawn.x, z.z - g.w.spawn.z) >= 58, 'ห้ามเกิดใกล้ผู้เล่น'); assert.ok(!g.w.indoor(z.x, z.z)); } for (let i = 0; i < 20; i++) refill(g); near2(g.zeds.list.length, 390 * day, 12);
+  const g = new Game('FILL', 77), far = beyond(230), kill = (f: (z: { x: number; z: number }) => boolean, n: number): void => { for (const z of [...g.zeds.list]) if (n > 0 && f(z)) { g.zeds.drop(z); n--; } }; g.pls.set(1, Object.assign(g.make(1, 'ก', 0, { skin: 0, hair: 0, style: 0 }), { x: g.w.spawn.x, z: g.w.spawn.z })); const day = 1 + .06 * g.day;
+  kill(z => zoneOf(g.w, z.x, z.z) === 'army', 99); kill(z => inCore(z.x, z.z), 120); const old = new Set(g.zeds.list.map(z => z.id)), a = heads(g); refill(g); const c = heads(g); assert.equal(c.town - a.town, 14); const added = (k: string): number => (c[k] ?? 0) - (a[k] ?? 0), beyondN = (q: Record<string, number>): number => Object.keys(q).filter(k => k.startsWith('new')).reduce((s, k) => s + q[k], 0); near2(g.zeds.list.length - old.size - (beyondN(c) - beyondN(a)), 24, 1); assert.ok(added('army') >= 0); for (let i = 0; i < 60; i++) refill(g); const n = heads(g); near2(n.town, 230 * day, 4); near2(g.zeds.list.length - n.town - beyondN(n), 160 * day, 9); near2(beyondN(n), far * day, 6); near2(n.army, 44 * day, 5); assert.ok(!n.none);
+  for (const z of g.zeds.list) if (!old.has(z.id)) { assert.ok(Math.hypot(z.x - g.w.spawn.x, z.z - g.w.spawn.z) >= 58, 'ห้ามเกิดใกล้ผู้เล่น'); assert.ok(!g.w.indoor(z.x, z.z)); } for (let i = 0; i < 20; i++) refill(g); near2(g.zeds.list.length, (390 + far) * day, 14);
 });
 test('กล่องเสบียงลงกลางถนนเสมอ ส่วนใหญ่ในเมือง บางครั้งนอกเมือง', () => {
   const g = new Game('DROP', 901), t = OT('pcrate'); let had = new Set(g.added.keys()), town = 0, wild = 0; for (let i = 0; i < 80; i++) { g['supply'](); const l = [...g.added.values()].filter(o => o.t === t && !had.has(o.id)); had = new Set(g.added.keys()); for (const o of l) { assert.equal(g.w.floor[idx(o.x, o.z)], FL.asphalt); if (inCore(o.x, o.z)) town++; else { wild++; assert.ok(zoneOf(g.w, o.x, o.z)); } } } assert.ok(town >= 35 && wild >= 5, `ในเมือง ${town} นอกเมือง ${wild}`);
