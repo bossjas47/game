@@ -178,7 +178,7 @@ export class Farm {
     b.v |= VB.tame; b.cd = 1e9; b.ch = 0; this.tie(b); g.say(`${p.name} ฝึกควายจนเชื่องแล้ว จูงไปไหนมาไหนและให้แบกของได้`, 'good'); g.fx('love', b.x, b.z, { i: b.k }); g.book.add(p, 'pet');
   }
   /** ตะกร้าบนหลังควาย */
-  pack(id: number): ReturnType<Game['contInfo']> { const b = this.g.beasts.by.get(id); return b && !b.dead && b.v & VB.tame ? { n: 'ตะกร้าบนหลังควาย', cap: PACK_KG, x: b.x, z: b.z, d: (x, z) => Math.hypot(x - b.x, z - b.z) - .6 } : null; }
+  pack(id: number): ReturnType<Game['contInfo']> { const b = this.g.beasts.by.get(id); return b && !b.dead && b.v & VB.tame ? { n: 'ตะกร้าควาย', cap: PACK_KG, x: b.x, z: b.z, d: (x, z) => Math.hypot(x - b.x, z - b.z) - .6 } : null; }
   /** สัตว์กำลังจะตาย บอกเจ้าของบ้านครั้งเดียวต่อช่วง */
   private cry = -1e9;
   died(b: Beast, by: Pl | null): void {
