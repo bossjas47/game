@@ -1,4 +1,5 @@
 /** บอกชื่อเขตตอนเดินหรือขับเข้าพื้นที่ใหม่ จะได้รู้ว่าอยู่ตรงไหนของแผนที่ */
+import { BASE_R, CORE, CX, DIR_N } from '../../shared/const';
 import { inCore } from '../../shared/outer';
 import type { World } from '../../shared/world';
 
@@ -17,6 +18,13 @@ const AREA: Record<string, [number, number, string]> = {
   orchard: [18, 20, 'มะม่วง กล้วย และมะพร้าว'],
 };
 const TOWN = 'อำเภอดงร้าง', AGAIN = 6 * 60e3;
+
+/** ชื่อย่านของจุดหนึ่งในแผนที่ ใช้บอกว่าเพื่อนอยู่แถวไหน */
+export function spotName(w: World, x: number, z: number, base?: { x: number; z: number } | null): string {
+  if (base && Math.hypot(base.x - x, base.z - z) < BASE_R) return 'ที่ฐาน'; let n = '', d = 26;
+  for (const p of w.places) { const a = AREA[p.k], k = Math.hypot(p.x - x, p.z - z); if (a && !inCore(p.x, p.z) && Math.abs(x - p.x) < a[0] && Math.abs(z - p.z) < a[1]) return p.n; if (k < d) { d = k; n = p.n; } }
+  if (n) return n; if (inCore(x, z)) return 'ในเมือง'; const c = CX + CORE / 2; return 'นอกเมืองทาง' + DIR_N[Math.round(Math.atan2(x - c, z - c) / (Math.PI / 4) + 8) % 8];
+}
 
 export class Zones {
   private t = 0; private cur = TOWN; private seen = new Map<string, number>([[TOWN, 0]]);
