@@ -9,6 +9,7 @@ import { FAR, Flows, WAY } from './flow';
 import { WILD, fill, inTown } from './spread';
 import type { Game } from './game';
 import type { Pl, Zed } from './types';
+import { tough } from '../shared/home';
 
 const R = Math.random, rnd = (a: number, b: number): number => a + R() * (b - a);
 export const HARD = { hp: [.8, 1, 1.25], dmg: [.65, 1, 1.4], run: [.10, .24, .42], n: [.65, 1, 1.35], sight: [.85, 1, 1.15] };
@@ -124,7 +125,7 @@ export class Zeds {
     g.traps(z, dt);
   }
   /** ฐานถูกปิดทึบจนไม่มีทางเข้า: หาลังหรือของที่ขวางหน้าไว้ทุบ */
-  private blocker(z: Zed): number { const { w } = this.g, f = this.g.base.flag; if (!f || this.flows.big(f.x + .5, f.z + .5, this.g.time).at(Math.floor(z.x), Math.floor(z.z)) !== FAR) return 0; let id = 0, bd = .62; w.near(z.x, z.z, 1, o => { const d = OBJS[o.t], q = d.hp && d.solid ? w.objDist(o, z.x, z.z) : 9; if (q < bd) { bd = q; id = o.id; } }); return id; }
+  private blocker(z: Zed): number { const { w } = this.g, f = this.g.base.flag; if (!f || this.flows.big(f.x + .5, f.z + .5, this.g.time).at(Math.floor(z.x), Math.floor(z.z)) !== FAR) return 0; let id = 0, bd = .62; w.near(z.x, z.z, 1, o => { const d = OBJS[o.t], q = (d.hp || (this.g.added.has(o.id) && tough(o.t))) && d.solid ? w.objDist(o, z.x, z.z) : 9; if (q < bd) { bd = q; id = o.id; } }); return id; }
   /** มองหาเหยื่อ */
   private look(z: Zed, ps: Pl[], night: number): void {
     const { g } = this, w = g.w, H = HARD.sight[g.opt.diff]; let best: Pl | undefined, bd = 1e9; z.dz = night > .3 && g.base.beam(z.x, z.z);
@@ -144,7 +145,7 @@ export class Zeds {
   /** จุดเดินถัดไปตามสนามทิศทาง */
   private nav(z: Zed): void {
     const w = this.g.w, d = Math.hypot(z.gx - z.x, z.gz - z.z); z.ex = -1; if (d < 15 && w.clear(z.x, z.z, z.gx, z.gz)) { z.wx = z.gx; z.wz = z.gz; return; }
-    const f = z.sg && !z.tgt && this.g.base.flag?.id === z.ob ? this.flows.big(z.gx, z.gz, this.g.time) : this.flows.to(z.gx, z.gz, this.g.time, z.tgt ? (d > 10 ? 2 : 0) : 3); if (!f.step(z.x, z.z, z.gx, z.gz)) { const a = angTo(z.gx - z.x, z.gz - z.z) + rnd(-.6, .6); z.wx = z.x + Math.sin(a) * 3; z.wz = z.z + Math.cos(a) * 3; if (d < 40) z.mem -= .5; return; }
+    const f = z.sg && !z.tgt && this.g.base.flag?.id === z.ob ? this.flows.big(z.gx, z.gz, this.g.time) : this.flows.to(z.gx, z.gz, this.g.time, z.tgt ? (d > 10 ? 2 : 0) : 3); if (!f.step(z.x, z.z, z.gx, z.gz)) { const a = angTo(z.gx - z.x, z.gz - z.z) + rnd(-.6, .6); z.wx = z.x + Math.sin(a) * 3; z.wz = z.z + Math.cos(a) * 3; if (d < 40) z.mem -= .5; if (z.tgt && !z.sg) z.ob = this.g.home.bar(z.x, z.z) || z.ob; return; }
     z.ex = WAY.e; z.wx = WAY.x; z.wz = WAY.z;
   }
   private bite(z: Zed, p: Pl): void {

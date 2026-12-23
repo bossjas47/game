@@ -5,13 +5,14 @@ import { Game } from '../src/server/game';
 import type { Pl } from '../src/server/types';
 import { E, ES, FL, MAP, planksOf } from '../src/shared/const';
 import { OBJS, OT, footprint } from '../src/shared/defs';
-import { COLORS, MAX_OBJ, MAX_TILE, backEdge, heavy, isMine, liftAs, nameOf } from '../src/shared/home';
+import { COLORS, MAX_OBJ, MAX_TILE, backEdge, heavy, isMine, liftAs, nameOf, tough } from '../src/shared/home';
 import { T, def } from '../src/shared/items';
 import { BUILDS } from '../src/shared/recipes';
 import { edgeOps, jarOf, objOps } from '../src/shared/state';
 import { edgeClimb, edgeKey, edgeOpaque, edgeSolid, idx, type Obj } from '../src/shared/world';
 import type { Bot } from './bots';
 import { heal, join, kit, open, secs, solo } from './kit';
+import { FARM_TREES } from '../src/shared/farmdata';
 
 type Spot = [number, number, number];
 /** ที่วางของชิ้นนี้ได้ใกล้ตัว ที่ไม่ใช่ที่เดิม */
@@ -115,4 +116,12 @@ test('ย้ายราวตาก ไห กล่องแบต และ�
     const o = g.addObj(OT(t), x + 1, z, 0); g.setOs(o.id, s as never); const L = objOps(g.s, g.actor(p), o); assert.ok(L.some(q => q.op === 'mv'), t); assert.ok(!L.some(q => q.op === 'lift'), t); assert.ok(L.findIndex(q => q.op === 'mv') < L.findIndex(q => q.op === 'dis')); assert.equal(liftAs(o.t), ''); const [c, d, r] = place(g, p, o.t, o.id, o); b.cmd({ k: 'mv', id: o.id, x: c, z: d, r }); secs(g, 3); assert.deepEqual([o.x, o.z, o.r], [c, d, r], t); const now = JSON.stringify(g.s.os.get(o.id)); for (const k of Object.keys(s)) assert.ok(now.includes(`"${k}"`), t + ' ' + now); same(g, b); g.delObj(o.id);
   }
   const o = g.addObj(OT('solar'), x + 1, z, 0); g.setOs(o.id, { sun: { on: true, q: 0 } }); const f: number[] = []; for (let j = -2; j <= 4; j++) for (let i = -3; i <= 4; i++) if (j > 0) f.push(idx(x + i, z + j), 1); (g.home as unknown as { set(m: object): void }).set({ k: 'tile', r: f }); b.cmd({ k: 'mv', id: o.id, x, z: z + 2, r: 0 }); g.tick(); assert.equal(p.job, null, 'ใต้หลังคาตั้งแผงไม่ได้'); assert.match(JSON.stringify(b.msgs.at(-1)), /กลางแดด/); assert.deepEqual([o.x, o.z], [x + 1, z]);
+});
+test('เอาตู้ไปปิดทางเข้าเดียวของบ้านปูนได้ แต่ซอมบี้ทุบตู้พังแล้วเข้ามา ของในตู้หล่นอยู่ที่พื้น', () => {
+  const { g, p, b } = solo(), [x, z] = open(g, p, 8), X = x - 1, Z = z - 1; for (let i = 0; i < 3; i++) { g.setEdge(edgeKey(X + i, Z, false), E.wall, 0); if (i !== 1) g.setEdge(edgeKey(X + i, Z + 3, false), E.wall, 0); g.setEdge(edgeKey(X, Z + i, true), E.wall, 0); g.setEdge(edgeKey(X + 3, Z + i, true), E.wall, 0); }
+  const o = g.addObj(OT('filecab'), X, Z, 0); g.conts.set('o' + o.id, [{ u: 4242, t: T('plank'), n: 3 }]); p.x = X + 1.5; p.z = Z + 1.3; b.cmd({ k: 'mv', id: o.id, x: X + 1, z: Z + 2, r: 0 }); secs(g, 4); assert.deepEqual([o.x, o.z], [X + 1, Z + 2]); assert.ok(OBJS[o.t].hp === undefined && tough(o.t) > 0);
+  p.prot = 0; g.items.clear(); g.zeds.list.length = 0; g.zeds.by.clear(); for (let i = 0; i < 3; i++) g.zeds.add(0, X + .8 + i * .7, Z + 5.5); let t = 0; for (; t < 150 && g.w.objs.has(o.id); t++) { heal(p); g.zeds.noise(p.x, p.z, 20); secs(g, 1, true); } assert.ok(t > 3 && t < 150, `ตู้พังใน ${t} วินาที`); assert.ok([...g.items.values()].some(i => i.t === T('plank') && i.n === 3), 'ของในตู้หาย'); assert.ok(!g.added.has(o.id));
+});
+test('ของทึบทุกอย่างที่ผู้เล่นตั้งหรือปลูกเองได้ ซอมบี้ทุบพังได้ ไม่มีกำแพงที่ไม่มีวันพัง', () => {
+  for (const id of [...BUILDS.filter(b => b.on === 'obj').map(b => b.out), ...Object.values(FARM_TREES).map(q => q.obj)]) { const t = OT(id); if (OBJS[t].solid) assert.ok(tough(t) > 0, OBJS[t].n); }
 });

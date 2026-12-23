@@ -19,6 +19,10 @@ const KG: Record<string, number> = {
 /** ย้ายที่ได้ แต่ยกติดตัวไปไม่ได้ (ของที่ตากหรือหมักอยู่ และไฟในแบต ไปด้วยกับของชิ้นนั้น) */
 const STAY = new Set(['gen', 'baseflag', 'spot', 'tower', 'sandbag', 'dryrack', 'crock', 'batbox', 'solar']);
 export const heavy = (t: number): number => KG[OBJS[t].id] ?? 0;
+/** ของทึบที่ยกไม่ได้และไม่มีเลือดของตัวเอง แต่ผู้เล่นตั้งหรือปลูกขวางทางได้ */
+const STURDY: Record<string, number> = { coop: 140, well: 400, papayat: 120, limet: 140, banana: 120 };
+/** พลังของชิ้นนี้ เครื่องเรือนของเมืองที่ถูกย้ายไปขวางทางก็ทุบพังได้ ยิ่งหนักยิ่งทน */
+export const tough = (t: number): number => OBJS[t].hp ?? (heavy(t) ? 40 + heavy(t) * 5 : STURDY[OBJS[t].id] ?? 0);
 /** ของชิ้นนี้กลายเป็นของถือชนิดไหน ('' = ยกไปไม่ได้) */
 export const liftAs = (t: number): string => { const k = heavy(t); return !k || k > 30 || STAY.has(OBJS[t].id) ? '' : k <= 5 ? 'furn_s' : k <= 14 ? 'furn_m' : 'furn_l'; };
 /** ชื่อของในกระเป๋า เครื่องเรือนที่ยกมาใช้ชื่อของมันเอง */

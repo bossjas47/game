@@ -25,6 +25,7 @@ import { Shop } from './shop';
 import { Play } from './play';
 import { Home } from './home';
 import { Farm } from './farm';
+import { tough } from '../shared/home';
 import { Story } from './story';
 import { dragStep, letGo, survive } from './body';
 import { fight, fires, hurt } from './fight';
@@ -233,7 +234,7 @@ export class Game {
     else if (k === E.door || k === E.gate || k === E.shutter) { this.setEdge(e, k, (s | ES.broken | ES.open) & ~ES.locked); this.fx('break', mx, mz); } else { this.setEdge(e, E.none, 0); this.fx('break', mx, mz); }
     if (canPlank(k) || k === E.pwall) for (const p of this.live) if ((p.x - mx) ** 2 + (p.z - mz) ** 2 < 400) this.tell(p, `${EDGE_N[k] ?? 'กำแพง'}พังแล้ว!`, 'bad');
   }
-  objHp(o: Obj, dmg: number): void { const d = OBJS[o.t]; if (!d.hp) return; const st = this.s.os.get(o.id) ?? {}, was = st.hp ?? d.hp, hp = Math.min(d.hp, was - dmg); if (hp <= 0) { this.base.fall(o); return; } st.hp = hp; this.s.os.set(o.id, st); if ((o.t === FLAG || o.t === SPOT || o.t === TOWER) && Math.ceil(was / d.hp * 10) !== Math.ceil(hp / d.hp * 10)) this.all({ k: 'os', id: o.id, s: st }); }
+  objHp(o: Obj, dmg: number): void { const d = { hp: tough(o.t) }; if (!d.hp) return; const st = this.s.os.get(o.id) ?? {}, was = st.hp ?? d.hp, hp = Math.min(d.hp, was - dmg); if (hp <= 0) { this.base.fall(o); return; } st.hp = hp; this.s.os.set(o.id, st); if ((o.t === FLAG || o.t === SPOT || o.t === TOWER) && Math.ceil(was / d.hp * 10) !== Math.ceil(hp / d.hp * 10)) this.all({ k: 'os', id: o.id, s: st }); }
   /** ซอมบี้เดินผ่านกับดัก */
   traps(z: Zed, dt: number): void {
     const a = this.w.at[idx(Math.floor(z.x), Math.floor(z.z))]; if (!a) return;
