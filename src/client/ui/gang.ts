@@ -41,12 +41,12 @@ export class GangUi {
   frame(dt: number): void {
     const { app } = this, s = app.sim, d = this.deal; if (!this.box.isConnected) app.hud.root.append(this.box); if (!!d !== this.was) { this.was = !!d; cls(this.box, 'on', !!d); cls(app.hud.root, 'dealing', !!d); if (d) { this.t = 0; this.hail(d); this.spin(d); } else app.shift(); } this.aims(); this.look(d, dt);
     if (!d) return; const t = Math.max(0, (d.e - s.server) / 1000); ($('u', this.box)).style.transform = `scaleX(${Math.min(1, t / (d.r ? KNOCK : WAIT)).toFixed(3)})`; cls(this.box, 'late', t < 8); this.t -= dt; if (this.t > 0) return; this.t = .2;
-    const q = side(s, d.n), c = cow(q), who = d.to === s.id || d.r ? '' : s.pubs.get(d.to)?.name ?? '', more = d.n - 1;
-    put($('.dh', this.box), `${ui('mask')}<p><b>${esc(boss(d.by, s))}</b>${more > 0 ? `<span>กับอีก ${more} คน</span> ` : ''}<span>${d.r ? 'ขอของในฐาน' : who ? `ขอจาก${esc(who)}` : 'ขอค่าผ่าน'}</span></p><ul>${d.p.map(([i, n]) => `<li><p>${item(i)}<b>×${n}</b></p><small>${esc(def(i).n)}</small></li>`).join('') || '<li><small>กำลังดูของ…</small></li>'}</ul><time>${Math.ceil(t)}</time>`);
-    put($('.dc3', this.box), `<button class="go" data-a="deal:pay">${ui('give')}<b>จ่าย<small>${d.r ? 'จากลังที่ฐาน' : who ? `ออกให้${esc(who)}` : 'แล้วผ่านไปได้'}</small></b></button><button class="${d.h ? '' : 'no'}" data-a="${d.h ? 'deal:haggle' : ''}">${ui('chat')}<b>ต่อรอง<small>${d.h ? ODDS(sway(q)) : 'ต่อไปแล้ว'}</small></b></button><button class="bad" data-a="deal:fight">${ui('push')}<b>${c > 0 ? 'ขู่กลับ' : 'ไม่จ่าย'}<small>${c > 0 ? ODDS(c) : 'ต้องสู้กัน'}</small></b></button>`);
+    const H = innerHeight, q = side(s, d.n), c = cow(q), who = d.to === s.id || d.r ? '' : s.pubs.get(d.to)?.name ?? '', more = d.n - 1;
+    put($('.dh', this.box), `${ui('mask')}<p><b>${esc(boss(d.by, s))}</b>${more > 0 ? `<span>กับอีก ${more} คน</span> ` : ''}<span>${d.r ? 'ขอของในฐาน' : who ? `ขอจาก${esc(who)}` : 'ขอค่าผ่าน'}</span></p><ul style="--n:${d.p.length || 2}"${d.p.length > 3 ? ' class="n4"' : ''}>${d.p.map(([i, n]) => `<li><p>${item(i)}<b>×${n}</b></p><small>${esc(def(i).n)}</small></li>`).join('') || '<li><small>กำลังดูของ…</small></li>'}</ul><time>${Math.ceil(t)}</time>`);
+    put($('.dc3', this.box), `<button class="go" data-a="deal:pay">${ui('give')}<b>จ่าย<small>${d.r ? 'จากลังที่ฐาน' : who ? `ออกให้${esc(who)}` : 'แล้วผ่านไปได้'}</small></b></button><button class="${d.h ? '' : 'no'}" data-a="${d.h ? 'deal:haggle' : ''}">${ui('chat')}<b>ต่อรอง<small>${d.h ? ODDS(sway(q)) : 'ต่อไปแล้ว'}</small></b></button><button class="bad" data-a="deal:fight">${ui('push')}<b>${c > 0 ? 'ขู่กลับ' : 'ไม่จ่าย'}<small>${c > 0 ? ODDS(c) : 'ต้องสู้กัน'}</small></b></button>`); this.top = this.box.offsetTop || H;
   }
   /** มุมกล้องเดิมก่อนโดนเรียก มุมที่หันไป และค่าที่เราตั้งไว้ล่าสุด (ผู้เล่นหมุนเองเมื่อไรก็เลิกยุ่ง) */
-  private eye: { was: number; to: number; last: number } | null = null; private rest = 0;
+  private eye: { was: number; to: number; last: number } | null = null; private rest = 0; /** ขอบบนของกล่อง (พิกเซล) */ private top = 999;
   /** จอสัมผัสเห็นแคบ: หมุนให้คนที่เรียกอยู่ด้านข้างบนจอนอน หรือด้านบนค่อนซ้ายบนจอตั้ง กล่องกับนาฬิกาจะได้ไม่บังใคร */
   private spin(d: DealS): void {
     const { app } = this, s = app.sim, v = app.view; if (!v || !app.input.touch) return; const a = angTo(d.x - s.x, d.z - s.z), Q = Math.PI / 2; let b = 9; for (const o of innerHeight > innerWidth ? [a + Math.PI - .2] : [a - Q - .16, a + Q + .16]) { const q = angDiff(v.yawTo, o); if (Math.abs(q) < Math.abs(b)) b = q; }
@@ -54,8 +54,8 @@ export class GangUi {
   }
   /** ระหว่างเจรจากล้องขยับและถอยให้เห็นทั้งเราและเขา จบเรื่องแล้วกลับมุมเดิม */
   private look(d: DealS | undefined, dt: number): void {
-    const { app } = this, s = app.sim, L = app.scene?.lure, v = app.view; if (!L || !v) return; const tall = innerHeight > innerWidth, f = 1 - Math.exp(-dt * 2.8); let x = 0, z = 0, k = 0;
-    if (d) { const dx = d.x - s.x, dz = d.z - s.z, l = Math.hypot(dx, dz) || 1, g = tall ? clamp((l - 16) * .4, 0, 6) : Math.min(11, l * .42), r = v.cam.aspect; x = dx / l * g; z = dz / l * g; k = clamp((l - g + 1.5) / (v.zoom * (tall ? .29 * (1 + (1 - r) * 1.4) : .23 * r)), 1, 1.7) - 1; if (!app.panels.cur && !tall && innerHeight < 480) v.offY = .085; }
+    const { app } = this, s = app.sim, L = app.scene?.lure, v = app.view; if (!L || !v) return; const H = innerHeight, tall = H > innerWidth, f = 1 - Math.exp(-dt * 2.8); let x = 0, z = 0, k = 0;
+    if (d) { const dx = d.x - s.x, dz = d.z - s.z, l = Math.hypot(dx, dz) || 1, g = tall ? 0 : Math.min(13, l * .46), r = v.cam.aspect; x = dx / l * g; z = dz / l * g; k = (tall ? clamp(l * .855 * H / (v.zoom * Math.max(60, this.top - 100)), 1, 2.2) : clamp((l - g + 1.5) / (v.zoom * .23 * r), 1, 1.7)) - 1; if (!app.panels.cur) v.offY = clamp((H / 2 + 44 - this.top) / H, 0, .28); }
     if (d || L.on) { L.x += (x - L.x) * f; L.z += (z - L.z) * f; L.k += (k - L.k) * f; L.on = !!d || Math.hypot(L.x, L.z) + L.k > .05; }
     const E = this.eye; if (!E) return; if (Math.abs(v.yawTo - E.last) > .001) { this.eye = null; return; } if (d || s.gang.hot) this.rest = 0; else if ((this.rest += dt) > 3) E.to = E.was;
     v.yawTo = E.last = v.yawTo + (E.to - v.yawTo) * (1 - Math.exp(-dt * 3.4)); if (E.to === E.was && Math.abs(E.to - v.yawTo) < .004) { v.yawTo = E.was; this.eye = null; }
