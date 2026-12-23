@@ -20,6 +20,7 @@ import { npcLook, playerLook, zombieLook } from './render/looks';
 import { BEASTS } from './render/models';
 import { Merge } from './render/pack';
 import { prop, spotHead } from './render/props';
+import { packSaddle } from './render/farm3d';
 import { posePlayer, poseZombie, type PAnim, type ZAnim } from './render/pose';
 import { B } from './render/skin';
 import { beat, isSpecial, poseSpecial, specialLook } from './render/specials';
@@ -126,7 +127,13 @@ export class Scene {
   // ───────── สัตว์ ─────────
   private beast(b: RA, dt: number, near: boolean): void {
     const { v, s } = this, n = BEAST[b.s.k], m = v.beasts.models.get(n); if (!m) return; const adv = (c: number): number => { const q = m.clips.get(BA_N[c]); return q && q.spd > .01 && (c === 1 || c === 2) ? clamp(b.v / q.spd, .4, 1.8) : 1; }; b.t0 += dt * adv(b.c0); b.t1 += dt * adv(b.c1); const boat = b.c0 === BA.sit || b.c1 === BA.sit ? this.boats?.dog(b.x, b.z) : undefined, X = boat?.x ?? b.x, Z = boat?.z ?? b.z, y = boat ? boat.y + .13 : v.w.groundY(b.x, b.z);
+    if (n === 'buffalo' && b.s.v & VB.tame && b.c0 !== BA.die) this.saddle(X, y, Z, b.a);
     v.beasts.add(n, (v.art.layer.get(n) ?? 0) + b.s.v % BEASTS[n], X, y, Z, b.a, n === 'buffalo' ? 1 : (.94 + (b.id % 5) * .03) * (b.s.v & VB.young ? .5 : 1), BA_N[b.c0], b.t0, BA_N[b.c1], b.t1, b.w, { alpha: 1, flash: b.fl2, zombie: 0, dirt: n === 'buffalo' ? .5 : .15, blood: b.c0 === 7 ? .5 : 0, seed: b.id }, near ? 0 : 1); b.fl2 = Math.max(0, b.fl2 - dt * 6); v.chars.shadows.put(X, y, Z, n === 'buffalo' ? 1.15 : n === 'dog' ? .42 : .22); void s;
+  }
+  /** ตะกร้าบนหลังควายของเรา ใช้ช่องวาดเดียวกับของในมือ */
+  private saddle(x: number, y: number, z: number, a: number): void {
+    let h = this.held[this.nHeld]; if (!h) { h = { k: -1, m: new THREE.Mesh() }; h.m.matrixAutoUpdate = false; h.m.frustumCulled = false; this.root.add(h.m); this.held.push(h); } this.nHeld++; if (h.k !== -2) { h.k = -2; h.m.geometry = this.geo('saddle', packSaddle); }
+    h.m.material = this.v.terrain.mMain; h.m.visible = true; h.m.castShadow = this.v.q.dyn; h.m.receiveShadow = true; h.m.matrix.makeRotationY(a).setPosition(x, y, z); h.m.matrixWorldNeedsUpdate = true;
   }
   /** นกเป็นบรรยากาศ อยู่เฉพาะในเครื่อง บินหนีเมื่อมีใครเข้าใกล้ */
   private flock(dt: number): void {

@@ -1,5 +1,6 @@
 /** ทำมาหากิน: ปลูก ไม้ผล ปุ๋ย เลี้ยงสัตว์ จับปลา ถนอมอาหาร หาของป่า บ่อบาดาล โซลาร์เซลล์ */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Game } from '../src/server/game';
 import type { Pl } from '../src/server/types';
@@ -163,4 +164,8 @@ test('ของเน่าเอาไปตากหรือหมักไ�
 });
 test('รื้อแผงกับกล่องแบตได้แบตคืน เมืองที่สร้างฟรีไม่ปั๊มวัสดุ', () => {
   const { g, p, b, x, z } = yard(); kit(g, p, ['screwdriver', 1], ['shovel', 1]); const at = (t: string, dx: number): Obj => { const o = g.addObj(OT(t), x + dx, z, 0, 0); if (t !== 'crock') g.setOs(o.id, { sun: { on: true, q: 5 } }); return o; }; const q = at('batbox', 1); assert.equal(ops(g, p, q).filter(f => f.op === 'dis').length, 1); act(g, b, q.id, 'dis', 7); assert.ok(!g.w.objs.has(q.id)); assert.equal(n(p, 'carbatt'), 1); g.opt.free = true; const s = at('crock', -1); act(g, b, s.id, 'dis', 4); assert.ok(!g.w.objs.has(s.id)); assert.equal(n(p, 'stone'), 0); assert.ok(!powered(g.s, x, z) || g.s.power);
+});
+
+test('เซฟรุ่นแรกสุดโหลดแล้วเล่นต่อสองวัน ของป่าขึ้นเอง และเซฟซ้ำได้', () => {
+  const S = JSON.parse(readFileSync('test/old256.json', 'utf8')).save, g = new Game('OLD', 1, JSON.stringify(S)), beasts = g.beasts.list.length; assert.ok(beasts); hrs(g, 48); const wild = [...g.s.os.values()].filter(q => q.wild).length; assert.ok(wild >= 15 && wild <= 46, `ของป่า ${wild}`); const h = reload(g); assert.equal([...h.s.os.values()].filter(q => q.wild).length, wild); hrs(h, 3); assert.ok(h.save().length > 1000);
 });
