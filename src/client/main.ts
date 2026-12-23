@@ -11,6 +11,7 @@ import { SIG } from '../shared/sig';
 import { buildOf, buildWhy } from '../shared/state';
 import { NPC0 } from '../shared/story';
 import { edgeKey } from '../shared/world';
+import { lookOf } from '../shared/farm';
 import { ZS, ZT } from '../shared/zombies';
 import { makeIcons, ui } from './icons';
 import { Input, type Aim } from './input';
@@ -105,13 +106,14 @@ export class App {
   join(take = 0): void { const t = this.token(), m = this.menu; this.full(); this.link?.send(JSON.stringify({ k: 'join', v: SIG, token: take ? undefined : t?.token, take, name: m.me.name, prof: m.me.prof, look: m.me.look, opts: m.opts })); this.snd.play('ok', .5); }
   /** openExternalBrowser ทำให้ลิงก์ที่ส่งในไลน์เปิดในเบราว์เซอร์จริง (เต็มจอได้ และจำตัวละครเดิม) แอปอื่นไม่สนใจค่านี้ */
   async invite(): Promise<void> { const u = new URL(location.href); u.search = `?room=${this.room}&openExternalBrowser=1`; u.hash = ''; const say = (t: string): void => { if (this.state === 'play') this.hud.say(t, 'good'); else this.menu.say(t); }; try { if (navigator.share && this.input.touch) { await navigator.share({ title: 'อำเภอร้าง', text: `มาเอาชีวิตรอดด้วยกัน ห้อง ${this.room}`, url: u.href }); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; } try { await navigator.clipboard.writeText(u.href); say('คัดลอกลิงก์แล้ว ส่งให้เพื่อนได้เลย'); } catch { say('ลิงก์ห้อง: ' + u.href); } }
-  private crop(id: number): void { const t = this.view?.terrain, o = this.sim.w.objs.get(id), c = this.sim.os.get(id)?.crop, had = t?.crops.get(id); if (!t) return; if (!c || !o) { if (t.crops.delete(id) && o) t.dirtyObj(o.x, o.z); return; } const g = c.g >= 1 ? 1 : Math.floor(c.g * 5) / 5; if (had && had.k === c.k && had.g === g) return; t.crops.set(id, { k: c.k, g }); t.dirtyObj(o.x, o.z); }
+  private crop(id: number): void { const t = this.view?.terrain, o = this.sim.w.objs.get(id), c = lookOf(this.sim.os.get(id)), had = t?.crops.get(id); if (!t) return; if (!c || !o) { if (t.crops.delete(id) && o) t.dirtyObj(o.x, o.z); return; } const g = c.g; if (had && had.k === c.k && had.g === g) return; t.crops.set(id, { k: c.k, g }); t.dirtyObj(o.x, o.z); }
   /** เข้าเมืองสำเร็จ */
   private ready(first: boolean): void {
     if (first) this.zones.reset();
     this.book.reset();
     const s = this.sim, v = this.view!; store.set('tok.' + this.room, { id: s.id, name: s.pub?.name ?? '', token: s.token }); if (!this.local) store.set('rooms', [this.room, ...store.get<string[]>('rooms', []).filter(q => q !== this.room)].slice(0, 6)); this.tries = 0; this.hud.net(''); v.terrain.crops.clear(); for (const [id, o] of s.os) if (o.crop) v.terrain.crops.set(id, { k: o.crop.k, g: o.crop.g >= 1 ? 1 : Math.floor(o.crop.g * 5) / 5 }); v.terrain.refresh(); this.scene!.reset(); this.snap = true; this.state = 'play'; this.settle = 3; this.hud.show(true); emptied.clear(); this.voice.enter();
     if (first) { this.input.clear(); this.input.sneak = false; v.pitch = .93; v.yaw = v.yawTo = Math.PI / 4; v.zoom = v.zoomTo = this.input.touch ? 19 : 26; this.menu.go(s.dead ? 'dead' : ''); void this.art?.rest(); this.awake(); if (!store.get('seen', 0)) { store.set('seen', 1); this.tips(); } else if (store.get('news', 0) < NEWS.length) this.news(); store.set('news', NEWS.length); }
+    for (const k of s.os.keys()) this.crop(k);
   }
   /** ของใหม่ตั้งแต่ครั้งก่อนที่เล่น ขึ้นทีละบรรทัด ไม่เกินสี่เรื่องล่าสุด */
   private news(): void { NEWS.slice(Math.max(store.get('news', 0), NEWS.length - 4)).forEach((t, i) => setTimeout(() => { if (this.state === 'play' && !this.sim.dead) this.hud.say('ใหม่: ' + t, 'good'); }, 2500 + i * 5500)); }

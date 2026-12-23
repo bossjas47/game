@@ -24,6 +24,7 @@ import { Gang } from './gang';
 import { Shop } from './shop';
 import { Play } from './play';
 import { Home } from './home';
+import { Farm } from './farm';
 import { Story } from './story';
 import { dragStep, letGo, survive } from './body';
 import { fight, fires, hurt } from './fight';
@@ -53,6 +54,7 @@ export class Game {
   /** รถพุ่มพวง */ shop!: Shop;
   /** กิจกรรมกับเพื่อน */ play!: Play;
   gang!: Gang; /** ของที่ย้าย พื้น หลังคา สี ป้าย */ home!: Home;
+  farm!: Farm;
   time = 0; tickN = 0; rate = 0;
   pls = new Map<number, Pl>(); conns = new Set<Conn>(); who = new Map<Conn, Pl>();
   vehs = new Map<number, Veh>(); corpses = new Map<number, Corpse>(); items = new Map<number, GItem>(); fires = new Map<number, FireS>(); conts = new Map<string, Item[]>();
@@ -85,6 +87,7 @@ export class Game {
     this.shop = new Shop(this);
     this.play = new Play(this);
     this.home = new Home(this);
+    this.farm = new Farm(this);
   }
   private world(): void { this.w = generate(this.seed); startAt(this.w, this.opt.home, this.seed); this.s = { w: this.w, os: new Map(), eh: new Map(), hour: START_HOUR, rain: 0, power: true, water: true, q: { parts: 0, eta: 0, done: false }, opt: this.opt }; }
   /** ซ่อนชิ้นส่วนวิทยุ 4 ชิ้นไว้คนละสถานที่ */
@@ -257,6 +260,7 @@ export class Game {
     return out;
   }
   contInfo(key: string): { n: string; cap: number; x: number; z: number; d: (x: number, z: number) => number } | null {
+    if (key[0] === 'b') return this.farm.pack(+key.slice(1));
     const id = +key.slice(1); if (key[0] === 'o') { const o = this.w.objs.get(id); if (!o) return null; const d = OBJS[o.t], [x, z] = this.w.objCenter(o); return { n: d.n, cap: d.cap ?? 20, x, z, d: (a, b) => this.w.objDist(o, a, b) }; }
     if (key[0] === 'c') { const c = this.corpses.get(id); return c ? { n: c.p ? `ศพของ${c.p.name}` : `ศพ${ZKINDS[c.kind].n}`, cap: 80, x: c.x, z: c.z, d: (a, b) => Math.hypot(a - c.x, b - c.z) - .4 } : null; }
     const b = this.vehs.get(id); if (b && isBoat(b.k)) return { n: VEHS[b.k].n, cap: VEHS[b.k].cap, x: b.x, z: b.z, d: (x, z) => this.vehDist(b, x, z) };
@@ -357,6 +361,7 @@ export class Game {
   /** ทุกชั่วโมงเกม */
   private hourly(): void {
     const s = this.s, h = this.hourN; if (h % 24 === 0) { const d = h / 24 + 1; this.big(`วันที่ ${d}`, d === 2 && this.opt.zed && this.opt.wave ? 'ระวังคืนนี้ให้ดี' : s.power ? '' : 'เมืองนี้มืดสนิทแล้ว'); this.dirty = true; }
+    this.farm.hourly();
     for (const [id, o] of s.os) {
       const b = this.w.objs.get(id); if (!b) { s.os.delete(id); continue; } let ch = false;
       if (o.crop) { const c = o.crop, C = CROPS[c.k]; if (c.g < 1 && c.w > .05) { const up = this.opt.grow / C.hours; c.g = Math.min(1, c.g + up); ch = Math.floor(c.g * 8) !== Math.floor((c.g - up) * 8) || c.g >= 1; } c.w = clamp(c.w - .035 + s.rain * .5, 0, 1); }
@@ -465,6 +470,7 @@ export class Game {
       this.board = new Board(this, d.board);
       this.shop = new Shop(this); this.shop.load(d.shop);
       this.play = new Play(this); this.play.load(d.play);
+      this.farm = new Farm(this);
       this.story = new Story(this); this.folk = new Folk(this); this.folk.load(d.folk); if (d.story) this.story.load(d.story); else this.story.place(); return true;
     } catch (e) { console.error('โหลดเซฟไม่ได้', e); for (const m of [this.pls, this.vehs, this.corpses, this.items, this.conts, this.edges, this.added, this.edgeHp, this.questAt]) m.clear(); this.gone.clear(); this.lit.clear(); return false; }
   }

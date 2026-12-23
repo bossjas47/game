@@ -11,6 +11,8 @@ import { BEAST } from './zombies';
 import { edgeSolid, idx, inMap, type Obj, type World } from './world';
 import { BASE_R, isWin } from './const';
 import { homeOps, layWhy, taken } from './home';
+import { FARM_FRUIT } from './farmdata';
+import { farmOps, farmWhy, plotOps, sunny, treeOps } from './farm';
 
 export interface ObjState {
   /** แปลงผัก: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ crop?: { k: string; g: number; w: number };
@@ -35,6 +37,7 @@ const O = (op: string, n: string, t = 0, ok = true, why = '', snd = 0): Op => ({
 export function powered(s: State, x: number, z: number): boolean {
   if (s.power) return true;
   for (const [id, o] of s.os) if (o.gen?.on) { const g = s.w.objs.get(id); if (g && (g.x - x) ** 2 + (g.z - z) ** 2 < 14 * 14) return true; }
+  if (sunny(s, x, z)) return true;
   return false;
 }
 export const ripe = (s: State, id: number): boolean => (s.os.get(id)?.pick ?? 0) <= s.hour;
@@ -45,10 +48,12 @@ export const gasOf = (s: State, o: Obj): number => s.os.get(o.id)?.gas ?? 6 + Ma
 /** ไฟหุงต้มที่ใช้ได้ */
 export const hot = (s: State, o: Obj): boolean => !!OBJS[o.t].heat && (OBJS[o.t].id === 'campfire' ? (s.os.get(o.id)?.fire ?? 0) > 0 : gasOf(s, o) > 0);
 const FRUIT: Record<string, [string, number, number, number, string]> = { mango: ['mango', 2, 4, 60, 'สอยมะม่วง'], banana: ['banana', 3, 6, 72, 'ตัดกล้วย'], coconut: ['coconut', 1, 3, 72, 'สอยมะพร้าว'] };
+Object.assign(FRUIT, FARM_FRUIT);
 export const fruitOf = (id: string): [string, number, number, number, string] | undefined => FRUIT[id];
 const FOODY = new Set(['food', 'drink']);
 export const foodFor = (inv: readonly Item[]): Item | undefined => inv.find(i => { const d = def(i.t); return FOODY.has(d.cat) && !!d.eat; });
 const TREES = new Set(['mango', 'raintree', 'coconut', 'banana', 'teak']);
+for (const k in FARM_FRUIT) TREES.add(k);
 const METAL = new Set(['fridge', 'stove', 'sink', 'washer', 'cooler', 'vending', 'locker', 'filecab', 'toolcab', 'wreck', 'tuktuk', 'bike', 'barrier', 'medcab', 'hbed', 'noodlecart', 'cart', 'tv', 'pcdesk', 'fan', 'army6', 'coach']);
 
 /** สิ่งก่อสร้างของป้อมฐาน */
@@ -56,11 +61,13 @@ const BASE = new Set(['baseflag', 'spot', 'tower']);
 export const objOps = (s: State, me: Actor, o: Obj): Op[] => homeOps(s, me, o, baseOps(s, me, o));
 function baseOps(s: State, me: Actor, o: Obj): Op[] {
   const d = OBJS[o.t], st = s.os.get(o.id), r: Op[] = [];
+  if (farmOps(s, me, o, st, r)) return r;
   if (d.id === 'plot') {
     const c = st?.crop;
     if (!c) { for (const k in CROPS) if (has(me, CROPS[k].seed)) r.push(O('plant:' + k, 'ปลูก' + CROPS[k].n, fast(me, 'farm', 2))); if (!r.length) r.push(O('plant', 'ปลูกผัก', 0, false, 'ไม่มีเมล็ดพันธุ์')); }
     else if (c.g >= 1) r.push(O('harvest', 'เก็บ' + CROPS[c.k].n, fast(me, 'farm', 2)));
     else r.push(O('water', `รดน้ำ${CROPS[c.k].n} (โต ${Math.floor(c.g * 100)}%)`, 1.4, c.w < .9 && has(me, 'water'), c.w >= .9 ? 'ดินยังชุ่มอยู่' : 'ไม่มีน้ำ'));
+    plotOps(me, st, r);
     r.push(O('dis', 'ถมแปลง', 2)); return r;
   }
   if (d.id === 'note') { r.push(O('read', 'อ่านจดหมาย', .6)); return r; }
@@ -93,6 +100,7 @@ function baseOps(s: State, me: Actor, o: Obj): Op[] {
   if (d.id === 'mat') r.push(O('home', 'ตั้งเป็นจุดเกิดใหม่', 1));
   if (d.id === 'pump') { const p = powered(s, o.x, o.z), can = me.inv.some(i => i.t === T('gascan') && (i.c ?? 0) < 20); r.push(O('gas', 'เติมน้ำมันใส่แกลลอน', 3, p && can, !p ? 'ไม่มีไฟ ต้องใช้เครื่องปั่นไฟ' : 'ไม่มีแกลลอนว่าง', 10)); }
   const f = FRUIT[d.id]; if (f) r.push(O('fruit', f[4], 2.5, ripe(s, o.id), 'ยังไม่มีผลสุก', 4));
+  treeOps(s, me, o, r);
   if (d.id === 'bamboo') r.push(O('cut', 'ตัดไม้ไผ่', 3.5, tool(me, 'knife') || tool(me, 'chop'), 'ต้องมีมีด', 8));
   if (TREES.has(d.id)) r.push(O('chop', 'โค่น' + d.n, 9, tool(me, 'chop'), 'ต้องมีขวานหรือพร้า', 16));
   if (d.id === 'radio' && s.opt.story) {
@@ -196,6 +204,7 @@ export function buildWhy(s: State, me: Actor, b: Build, x: number, z: number, r:
   }
   const d = OBJS[OT(b.out)], [fw, fd] = footprint(d, r); if (Math.hypot(x + fw / 2 - px, z + fd / 2 - pz) > 3) return 'ไกลเกินไป';
   if (d.id === 'sandbag' && !(s.tide?.x && Math.hypot(x + .5 - s.tide.x, z + .5 - s.tide.z) <= BASE_R)) return 'ต้องวางในเขตฐาน ห่างธงไม่เกิน 16 ม.';
+  const own = farmWhy(s, b, x, z, r, px, pz); if (own !== undefined) return own;
   for (let q = z; q < z + fd; q++) for (let c = x; c < x + fw; c++) {
     if (!inMap(c, q)) return 'นอกแผนที่'; const i = idx(c, q), f = w.floor[i]; if (w.at[i] && taken(w, i, OT(b.out), r)) return 'มีของวางอยู่แล้ว'; if (f === FL.water || f === FL.paddy) return 'วางในน้ำไม่ได้';
     if (w.roof[i]) { if (b.id === 'jar') return 'ต้องวางกลางแจ้งให้รับฝนได้'; if (b.id === 'gen') return 'ต้องวางนอกบ้าน ควันพิษอันตราย'; if (b.id === 'tower') return 'หอคอยต้องสร้างกลางแจ้ง'; if (b.out === 'campfire') return 'ควันจะเต็มบ้าน ต้องก่อไฟข้างนอก'; }

@@ -8,10 +8,11 @@ import { count } from '../shared/inv';
 import { def } from '../shared/items';
 import type { VehS } from '../shared/net';
 import { NPC0, PS, folkOps } from '../shared/story';
-import { EDGE_N, beastOps, corpseOps, donorFor, edgeOps, objOps, powered, vehOps, waterNear, waterOps, type Op } from '../shared/state';
+import { EDGE_N, beastOps, corpseOps, donorFor, edgeOps, objOps, powered, vehOps, waterOps, type Op } from '../shared/state';
 import { edgeKey, idx, inMap } from '../shared/world';
 import { BA, BEAST_N } from '../shared/zombies';
 import { tidy } from './home';
+import { SHORE_N, VB, herdName, herdOps, shoreOf, shoreOps } from '../shared/farm';
 import type { Sim } from './world';
 import { boatOps, isBoat } from '../shared/boat';
 
@@ -45,8 +46,8 @@ export function targets(s: Sim): Target[] {
   for (const v of s.vehs.values()) if (isBoat(v.d.k)) { const d = vehDist(v, v.d.k, x, z); if (d <= 1.6 && w.reach(x, z, v.x, v.z)) add('veh', v.id, VEHS[v.d.k].n, v.x, .8, v.z, d, boatOps(s, me, v.d, v.x, v.z), 0); }
   if (s.me.dg) { let c = [x, z, 0], q = 9; for (const r of s.corpses.values()) { const d = Math.hypot(r.c.x - x, r.c.z - z); if (d < q) { q = d; c = [r.c.x, r.c.z, r.c.id]; } } add('corpse', c[2], 'ศพที่ลากอยู่', c[0], .5, c[1], .1, [op('dropc', 'วางศพลง')], -6); }
   else for (const r of s.corpses.values()) { const d = Math.hypot(r.c.x - x, r.c.z - z), em = emptied.has('c' + r.c.id); if (d >= 1.85 || !w.reach(x, z, r.c.x, r.c.z)) continue; const ops = corpseOps(s, me, r.c); add('corpse', r.c.id, r.c.p ? 'ศพ ' + r.c.p.name : 'ศพ', r.c.x, .5, r.c.z, d, em ? ops.slice(1) : ops, em ? 1.6 : .1); }
-  for (const b of s.beasts.values()) { if (b.s.st === BA.die) continue; const d = Math.hypot(b.x - x, b.z - z); if (d < 2.05 && w.reach(x, z, b.x, b.z)) { const ops = beastOps(me, b.s.k, b.s.own, s.id, b.s.st === BA.sit || b.s.st === BA.sleep); if (ops.length) add('beast', b.id, BEAST_N[b.s.k], b.x, .9, b.z, d, ops, .15); } }
-  if (waterNear(w, x, z)) add('water', 0, 'คลอง', x + Math.sin(s.a) * .8, .1, z + Math.cos(s.a) * .8, .4, waterOps(me), 1.2);
+  for (const b of s.beasts.values()) { if (b.s.st === BA.die) continue; const d = Math.hypot(b.x - x, b.z - z); if (d < 2.05 && w.reach(x, z, b.x, b.z)) { const ops = herdOps(me, b.s.k, b.s.v) ?? beastOps(me, b.s.k, b.s.own, s.id, b.s.st === BA.sit || b.s.st === BA.sleep); if (ops.length) add('beast', b.id, herdName(b.s.k, b.s.v), b.x, .9, b.z, d, ops, b.s.v & VB.tame ? .5 : .15); } }
+  const sh = shoreOf(w, x, z); if (sh) add('water', 0, SHORE_N[sh], x + Math.sin(s.a) * .8, .1, z + Math.cos(s.a) * .8, .4, shoreOps(me, sh, waterOps(me)), sh === 'paddy' ? 1.7 : 1.2);
   const rm = inMap(tx, tz) ? w.room[idx(tx, tz)] : 0; if (rm) { const i = w.lamps.findIndex(l => l.kind === 'room' && l.room === rm); if (i >= 0) { const l = w.lamps[i], p = powered(s, x, z); add('lamp', i, 'ไฟห้อง', l.x, 2.2, l.z, 1, [op('lamp', s.lit.has(i) ? 'ปิดไฟห้อง' : 'เปิดไฟห้อง', p, 'ไฟดับอยู่')], 2); } }
   shopTarget(s, out);
   funTarget(s, out);

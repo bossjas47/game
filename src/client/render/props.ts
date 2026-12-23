@@ -7,6 +7,7 @@ import { OUTER } from './props2';
 import { WETS } from './props3';
 import { PLAYS } from './props5';
 import { DECO } from './props4';
+import { FARM_PROPS, farmCrop } from './farm3d';
 import { DK, DOCS } from '../../shared/story';
 
 type Fn = (g: Geo, r: Rng, v: number) => void;
@@ -247,6 +248,7 @@ Object.assign(R, OUTER);
 Object.assign(R, WETS);
 Object.assign(R, PLAYS);
 Object.assign(R, DECO);
+Object.assign(R, FARM_PROPS);
 export const PROP_IDS = Object.keys(R);
 const cacheG = new Map<string, Geo>();
 /** โมเดลของวัตถุ (มีแคช) */
@@ -259,6 +261,7 @@ export function prop(id: string, v: number): Geo {
 
 /** ต้นพืชในแปลงผัก: stage 0-1 */
 export function crop(kind: string, st: number, seed: number): Geo {
+  const own = farmCrop(kind, st, seed); if (own) return own;
   const g = new Geo(), r = new Rng(seed + 7); g.mat = M.leaf;
   for (let i = 0; i < 4; i++) {
     const x = -.27 + (i % 2) * .54, z = -.24 + (i >> 1) * .48, h = .08 + st * (kind === 'corn' ? 1.2 : kind === 'chili' ? .55 : .3);

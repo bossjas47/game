@@ -1,6 +1,7 @@
 /** โมเดลไอเท็ม: ด้ามจับอยู่ที่จุดกำเนิด ปลายชี้ +y (ปืน: ลำกล้องชี้ +y ศูนย์เล็งหัน +z) */
 import { ITEMS, def } from '../../shared/items';
 import { Geo, M, GLOW, shade } from './geo';
+import { FARM_SHAPES } from './farm3d';
 
 type C = number;
 type F = (g: Geo, a: C, b: C, c: C) => void;
@@ -92,6 +93,7 @@ const S: Record<string, F> = {
   cash: (g, a, b) => { g.mat = M.plain; for (let i = 0; i < 3; i++) { g.push().move((i - 1) * .012, i * .024, 0).rotY(i * .22 - .18); g.box(0, 0, 0, .17, .022, .085, i % 2 ? shade(b, .96) : b, { lo: .9 }); g.box(0, .0225, 0, .15, .001, .066, i % 2 ? shade(a, .9) : a); g.box(0, .0236, 0, .05, .001, .04, shade(b, 1.02)); g.pop(); } g.box(.03, .0, 0, .012, .078, .092, 0xc8503a, { lo: 1 }); },
   firework: (g, a, b) => { g.mat = M.plain; g.cyl(0, 0, 0, .045, .2, a, 10); for (let i = 0; i < 3; i++) g.cyl(0, .03 + i * .06, 0, .0458, .02, b, 10, .0458, { cap: false, lo: 1 }); g.cyl(0, .2, 0, .052, .09, b, 10, .004); g.mat = M.wood; g.rod([.05, -.16, 0], [.05, .16, 0], .006, 0xd8c08a, 4); g.mat = M.plain; g.rod([-.02, .0, .04], [-.05, -.06, .06], .003, 0xe8e0c8, 3); },
 };
+Object.assign(S, FARM_SHAPES);
 for (const d of ITEMS) if (!S[d.m[0] as string]) throw new Error('no item model ' + d.m[0]);
 
 const cache = new Map<number, Geo>();

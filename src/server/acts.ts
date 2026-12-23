@@ -81,6 +81,7 @@ function equip(g: Game, p: Pl, slot: string, u: number): void {
 /** กิน ดื่ม ใช้ยา สวม ซ่อม */
 function use(g: Game, p: Pl, u: number): void {
   const i = own(p, u); if (!i) return; const d = def(i.t), s = p.s, one = (): boolean => { if (!p.inv.includes(i)) return false; if (d.uses) { i.c = (i.c ?? 1) - 1; if (i.c <= 0 && !KEEP.has(d.id)) p.inv.splice(p.inv.indexOf(i), 1); } else if (--i.n <= 0) p.inv.splice(p.inv.indexOf(i), 1); p.dInv = true; return true; };
+  if (g.farm.use(p, i)) return;
   if (d.armor) { equip(g, p, d.armor.slot, u); return; } if (d.bag) { equip(g, p, 'bag', u); return; }
   if (d.id === 'water') {
     if ((i.c ?? 0) <= 0) { g.tell(p, 'ขวดเปล่า เติมน้ำก่อน', 'warn'); return; } g.job(p, 'ดื่มน้ำ', 1.2, ACT.drink, () => { const dirty = i.f === -1; let n = 0; while ((i.c ?? 0) > 0 && s.th < 92 && n < 3) { i.c!--; n++; s.th = Math.min(100, s.th + 14); } if (!n && (i.c ?? 0) > 0) { i.c!--; s.th = 100; } if ((i.c ?? 0) <= 0) delete i.f; if (s.bt > 37.4) s.bt -= .25; if (dirty && R() < .6) { s.po = Math.min(100, s.po + rnd(18, 38)); g.tell(p, 'น้ำนี่กลิ่นแปลก ๆ… ปวดท้องแล้ว', 'bad'); } p.dInv = true; p.meKey = ''; g.fx('drink', p.x, p.z, { p: p.id, r: 8 }); }); return;
@@ -91,6 +92,7 @@ function use(g: Game, p: Pl, u: number): void {
       const q = d.uses ? 1 : i.c ?? 1; if (!one()) return; const k = rot ? .4 : q; s.hu = clamp(s.hu + (e.h ?? 0) * k, 0, 100); s.th = clamp(s.th + (e.t ?? 0) * (rot ? .5 : 1), 0, 100); s.re = clamp(s.re + (e.rest ?? 0), 0, 100); s.st = clamp(s.st + (e.stam ?? 0), 0, 100); s.pa = clamp(s.pa + (e.panic ?? 0) * (rot ? 0 : q), 0, 100); if (d.id === 'energy') p.buff.energy = g.hour + 1.5; if (d.id === 'coffee') p.buff.energy = g.hour + .8;
       let c = e.sick ?? 0; if (rot) c = Math.max(c, 70); if (c && R() * 100 < c) { s.po = Math.min(100, s.po + rnd(26, 48)); g.tell(p, rot ? 'ของเน่าชัด ๆ ท้องไส้ปั่นป่วน' : 'กินดิบแล้วปวดท้อง', 'bad'); } if (HOT.has(d.id) && !rot) { if (s.bt < 36.8) s.bt = Math.min(36.8, s.bt + .6); s.co = Math.max(0, s.co - (d.id === 'tomyum' ? 14 : 5)); } p.meKey = ''; g.fx(d.cat === 'drink' ? 'drink' : 'eat', p.x, p.z, { p: p.id, r: 8 });
       g.book.ate(p, d, rot);
+      g.farm.ate(p, d, rot);
     }); return;
   }
   if (d.raw) { g.tell(p, 'ต้องปรุงให้สุกก่อน', 'warn'); return; } if (d.med) { heal(g, p, p.id, -1, u); return; }
@@ -152,6 +154,7 @@ function build(g: Game, p: Pl, m: C2S): void {
     else { const o = g.addObj(OT(b.out), x, z, r); if (b.id === 'jar') g.setOs(o.id, { jar: 0 }); if (b.id === 'gen') g.setOs(o.id, { gen: { f: 0, on: false } }); if (b.id.startsWith('campfire') || b.id === 'torchstand') g.setOs(o.id, { fire: b.id === 'torchstand' ? -1 : 0 }); if (b.id === 'crate') g.conts.set('o' + o.id, []); if (b.id === 'mat' && !p.home) { p.home = [x + .5, z + .5]; g.tell(p, 'ตั้งเสื่อเป็นจุดเกิดใหม่แล้ว', 'good'); } if (o.t === FLAG) g.base.raise(o, p); if (o.t === SPOT) { g.setOs(o.id, { spot: { on: powered(g.s, x, z), a: (8 - 2 * r) & 7 } }); g.base.lamps(); if (!powered(g.s, x, z)) g.tell(p, 'ยังไม่มีไฟ วางเครื่องปั่นไฟไว้ใกล้ ๆ แล้วเปิดสปอตไลต์', 'info'); } } g.fx('built', p.x, p.z);
     g.book.built(p, b.id, g.nid - 1);
     g.home.built(p, b, b.on === 'edge' ? e : g.nid - 1);
+    if (b.on === 'obj') g.farm.built(p, b.id, g.nid - 1);
   });
 }
 
@@ -164,6 +167,7 @@ function op(g: Game, p: Pl, kind: string, id: number, name: string): void {
   if (kind === 'edge') { if (id < 0 || id >= MAP * MAP * 2) return; const [mx, mz] = g.w.edgeMid(id); if (Math.hypot(mx - p.x, mz - p.z) > 2.2 || !g.w.reachEdge(id, p.x, p.z)) { far(g, p); return; } const f = edgeOps(g.s, me, id).find(q => q.op === name); if (!f) return; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return; } facing(p, mx, mz); edgeDo(g, p, id, f); return; }
   if (kind === 'veh' && boatOp(g, p, id, name)) return;
   if (kind === 'veh') { const v = g.vehs.get(id); if (!v) return; if (g.vehDist(v, p.x, p.z) > 2.1 || !g.w.reach(p.x, p.z, v.x, v.z)) { far(g, p); return; } const f = vehOps(me, v, v.seats.indexOf(0), !!donorFor(v, g.vehs.values())).find(q => q.op === name || (name.startsWith('seat') && q.op.startsWith('seat'))); if (!f) return; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return; } facing(p, v.x, v.z); vehDo(g, p, v, f); return; }
+  if (kind === 'water' && g.farm.water(p, name)) return;
   if (kind === 'water') { if (!waterNear(g.w, p.x, p.z)) return; const f = waterOps(me).find(q => q.op === name); if (!f) return; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return; } if (name === 'fish') g.job(p, f.n, f.t * (PROFS[p.prof].id === 'farmer' ? .7 : 1), ACT.fish, () => { g.xp(p, 'farm', 6); if (R() < .62) { g.give(p, g.item('fish')); g.book.add(p, 'fish'); g.tell(p, 'ได้ปลาแล้ว!', 'good'); g.fx('splash', p.x, p.z); } else g.tell(p, 'ปลาไม่กินเบ็ด', 'warn'); }); else g.job(p, f.n, f.t, ACT.search, () => { const i = p.inv.find(q => def(q.t).id === 'water' && (q.c ?? 0) <= 0); if (i) { i.c = 5; i.f = -1; p.dInv = true; g.fx('splash', p.x, p.z); } }); return; }
   if (kind === 'corpse') {
     if (p.drag) { letGo(g, p); if (name === 'dropc') return; } const c = g.corpses.get(id); if (!c) return; if (Math.hypot(c.x - p.x, c.z - p.z) > 2.3 || !g.w.reach(p.x, p.z, c.x, c.z)) { far(g, p); return; } const f = corpseOps(g.s, me, c).find(q => q.op === name); if (!f) return; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return; } facing(p, c.x, c.z); const key = 'c' + id, has = (): boolean => g.corpses.has(id);
@@ -176,6 +180,7 @@ function op(g: Game, p: Pl, kind: string, id: number, name: string): void {
   if (kind === 'npc' && id === DRIVER) { g.shop.op(p, name); return; }
   if (kind === 'beast' && id >= BALL) { g.play.kick(p); return; }
   if (kind === 'npc') { g.folk.op(p, id, name); return; }
+  if (kind === 'beast' && g.farm.beast(p, id, name)) return;
   if (kind === 'beast') { const b = g.beasts.by.get(id); if (!b || b.dead) return; if (Math.hypot(b.x - p.x, b.z - p.z) > 2.6 || !g.w.reach(p.x, p.z, b.x, b.z)) { far(g, p); return; } const f = beastOps(me, b.k, b.own, p.id, b.stay).find(q => q.op === name); if (!f) return; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return; } facing(p, b.x, b.z);
     if (name === 'feed') { b.wx = b.x; b.wz = b.z; b.cd = 2; g.job(p, f.n, f.t, ACT.search, () => { const i = DOG_FOOD.find(q => count(p.inv, q)); if (!i || b.dead) return; take(p.inv, i, 1); p.dInv = true; g.beasts.feed(b, p, i); }); } else if (name === 'catch') g.job(p, f.n, f.t, ACT.search, () => g.beasts.grab(b, p)); else if (name === 'pet') { b.st = BA.sit; b.t = 0; b.cd = 3; g.job(p, f.n, f.t, ACT.search, () => { p.s.pa = Math.max(0, p.s.pa - 25); p.meKey = ''; g.book.add(p, 'pet'); g.fx('love', b.x, b.z, { i: b.k }); }); } else { b.stay = name === 'stay'; b.hx = b.x; b.hz = b.z; g.fx('whistle', p.x, p.z, { r: 24 }); g.tell(p, b.stay ? 'หมานั่งเฝ้าตรงนี้แล้ว' : 'หมาจะตามคุณไป', 'good'); } }
 }
@@ -184,6 +189,7 @@ function bodyGone(g: Game, id: number): void { if (!g.corpses.delete(id)) return
 const wood = (p: Pl): string | undefined => ['stick', 'bamboo', 'plank'].find(i => count(p.inv, i) > 0);
 function objDo(g: Game, p: Pl, o: Obj, f: Op): void {
   const d = OBJS[o.t], st: ObjState = g.s.os.get(o.id) ?? {}, [k, arg] = f.op.split(':'), snd = f.snd ?? 0, alive = (): boolean => g.w.objs.has(o.id), farmer = PROFS[p.prof].id === 'farmer'; const go = (n: string, anim: number, fn: () => void, fx = ''): void => { if (fx) for (let t = .3; t < f.t; t += .9) g.after(t, () => { if (p.job) g.fx(fx, o.x + .5, o.z + .5); }); g.job(p, n, f.t, anim, () => { if (!alive()) return; if (snd) g.zeds.noise(o.x + .5, o.z + .5, snd); fn(); }); };
+  if (g.farm.obj(p, o, f)) return;
   if (k === 'dis' && ((o.t === FLAG && g.base.on) || (o.t === TOWER && g.live.some(q => q.up === o.id)))) { g.tell(p, o.t === FLAG ? 'กำลังโดนบุก ถอนธงไม่ได้' : 'มีคนอยู่บนหอคอย', 'warn'); return; }
   switch (k) {
     case 'climbt': g.base.climb(p, o, f.t); return;

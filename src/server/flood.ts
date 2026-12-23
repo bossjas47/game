@@ -81,6 +81,7 @@ export class Flood {
   /** ทุกชั่วโมงเกม: อาหาร ยา เมล็ดพันธุ์ และของใช้ไฟฟ้าในที่เก็บที่จมน้ำเสียไปราวแปดในร้อย ศพไม่นับ ท้ายรถนับเมื่อน้ำท่วมถึงกระบะ */
   private rot(): void {
     const { g } = this, s = g.s, at = g.base.at(), h = s.hour; let base = false; for (const [key, c] of g.conts) {
+      if (key[0] === 'b') continue;
       if (!c.length || key[0] === 'c') continue; const id = +key.slice(1); let d = 0, x = 0, z = 0; if (key[0] === 'o') { const o = g.w.objs.get(id); if (!o) continue; d = soakIf(s, this.tide.l, o); [x, z] = g.w.objCenter(o); } else { const v = g.vehs.get(id); if (!v || VEHS[v.k].boat) continue; x = v.x; z = v.z; d = depthAt(s, x, z) - 32; } if (d <= SOAK) continue;
       const own = !!at && Math.hypot(x - at[0], z - at[1]) <= BASE_R, near = own || g.live.some(p => Math.hypot(p.x - x, p.z - z) < 12); let hit = false; for (let i = c.length - 1; i >= 0; i--) { const q = c[i]; if (!soaks(q.t)) continue; const e = q.n * .08, k = Math.min(q.n, Math.floor(e) + (R() < e % 1 ? 1 : 0)); if (!k) continue; hit = true; q.n -= k; if (!q.n) c.splice(i, 1); if (near) this.lost.set(def(q.t).n, (this.lost.get(def(q.t).n) ?? 0) + k); if (own) base = true; } if (hit) { g.dirty = true; g.showCont(key); }
     }
