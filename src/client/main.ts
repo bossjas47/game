@@ -23,6 +23,7 @@ import { Sound } from './sound';
 import { Voice } from './voice';
 import { $, clock, cls, el, esc } from './ui/dom';
 import { BookUi } from './ui/book';
+import { GangUi, nearest } from './ui/gang';
 import { Hud } from './ui/hud';
 import { Menu, code } from './ui/menu';
 import { Panels } from './ui/panels';
@@ -39,6 +40,7 @@ export class App {
   state: 'title' | 'lobby' | 'play' = 'title'; room = ''; demo = !!document.querySelector('meta[name=demo]'); set: Settings; snd = new Sound(); sim: Sim; view?: View; scene?: Scene; input: Input; hud: Hud; panels: Panels; menu: Menu; voice: Voice; link?: Link; zones = new Zones();
   cont: Cont | null = null; placing: Placing | null = null; lastCool = 1; watch = false; private art?: Art; private artP?: Promise<Art>; private artK = 0; private canvas = $<HTMLCanvasElement>('#c'); private aim = { on: false, a: 0, gun: false }; private stay = 0; private stayT = 0; private free = true; private pushT = 0; private was: Sim['job'] = null; private chase = 0; private snap = true; private grow = 0; private last = 0; private tries = 0; private retry = 0; private pingT = 0; private info?: Extract<S2C, { k: 'room' }>; private icons = false; private serial = 0; private dry = 0; private wake?: { release(): Promise<void> };
   /** สมุดสถิติ */ book = new BookUi(this);
+  /** กลุ่มโจร */ gang = new GangUi(this);
   constructor() {
     const d: Settings = { gfx: 'auto', fps: 0, vol: .8, sens: 1, ui: 1, lum: 1, swap: false, vib: true, talk: 1, hear: true }; this.set = { ...d, ...store.get<Partial<Settings>>('set', {}) }; if (params.get('q')) this.set.gfx = params.get('q')!;
     this.sim = new Sim(q => this.link?.send(q), { msg: m => this.msg(m), ready: f => this.ready(f), world: () => { if (this.view) { this.view.setWorld(this.sim.w); this.scene!.reset(); } }, item: () => { if (this.scene) this.scene.itemsDirty = true; }, obj: (x, z) => this.view?.terrain.dirtyObj(x, z), crop: id => this.crop(id), edge: (e, from, to, k) => { const o = this.view?.terrain; if (!o) return; const kind = this.sim.w.getK(e); o.dirtyEdge(e, Sim.open(kind, from), Sim.open(kind, to)); if (k !== kind) { const i = e >> 1; o.dirtyObj(i % MAP, Math.floor(i / MAP)); } } });
@@ -134,6 +136,7 @@ export class App {
       case 'book': this.book.open(); return;
       case 'mic': void this.voice.toggle(); return; case 'air': void this.voice.air(); return;
       case 'kick': this.shove(); return; case 'reload': this.reload(); return; case 'sneak': this.input.sneak = !this.input.sneak; snd.play('switch', .2); return; case 'light': s.cmd({ k: 'light' }); return; case 'exit': s.cmd({ k: 'leave' }); return; case 'engine': s.cmd({ k: 'engine' }); return; case 'lights': { const c = s.car; if (c) c.s.fl ^= VF.lights; snd.play('switch', .4); return; }
+      case 'deal:pay': case 'deal:haggle': case 'deal:fight': this.gang.answer(a.slice(5)); return;
       case 'rot': if (this.placing) { this.placing.r = (this.placing.r + 1) & 3; snd.play('tap', .3); } return; case 'unplace': this.placing = null; this.scene?.ghost(null); return; case 'place': this.build(); return;
     }
   }
@@ -158,6 +161,7 @@ export class App {
   }
   /** แตะที่ตัวโลก: ของใกล้มือ → ใช้ ซอมบี้ → ตี */
   private tap(x: number, y: number): void {
+    const q = this.gang.at(x, y); if (q) { this.attack(angTo(q.x - this.sim.x, q.z - this.sim.z), q); return; }
     const v = this.view!, s = this.sim; if (this.panels.cur) { this.panels.close(); return; } if (this.placing) { this.placing.at = v.pick(x, y); return; } if (s.dead || s.car) return; let best: Target | undefined, d = 50; for (const t of this.hud.near) { const [px, py] = v.project(t.x, t.y * .6, t.z), k = Math.hypot(px - x, py - y); if (k < d) { d = k; best = t; } } let z: RZ | undefined, dz = 46; for (const q of s.zeds.values()) { if (!q.vis) continue; const [px, py] = v.project(q.x, .9, q.z), k = Math.hypot(px - x, py - y); if (k < dz) { dz = k; z = q; } } if (z && dz < d) { this.attack(angTo(z.x - s.x, z.z - s.z), z); return; } if (best) this.interact(best, primary(best).op);
   }
   private mark(x: number, y: number): void { if (!this.sim.on) return; const [a, b] = this.view!.pick(x, y); this.sim.cmd({ k: 'ping', x: +a.toFixed(1), z: +b.toFixed(1), t: 0 }); if (this.set.vib) navigator.vibrate?.(18); }
@@ -178,7 +182,8 @@ export class App {
   // ───────── ต่อสู้ ─────────
   private get arm(): { it?: Item; gun?: Gun; thr: boolean; m: Melee } { const it = this.sim.held, d = it && def(it.t); return { it, gun: d?.gun, thr: !!d?.throws, m: d?.melee ?? FIST }; }
   /** ซอมบี้ที่ควรตีที่สุดในระยะ */
-  private target(R: number): RZ | undefined { const s = this.sim; let b: RZ | undefined, top = 1e9; for (const z of s.zeds.values()) { if (z.st === ZT.dead || !z.vis) continue; const dx = z.x - s.x, dz = z.z - s.z, d = Math.hypot(dx, dz); if (d > R) continue; const sc = d + Math.abs(angDiff(s.a, angTo(dx, dz))) * .55 + (z.st === ZT.down ? 1.1 : 0); if (sc < top) { top = sc; b = z; } } return b; }
+  private target(R: number): RZ | undefined { return nearest(this.sim, R, this.zed(R)); }
+  private zed(R: number): RZ | undefined { const s = this.sim; let b: RZ | undefined, top = 1e9; for (const z of s.zeds.values()) { if (z.st === ZT.dead || !z.vis) continue; const dx = z.x - s.x, dz = z.z - s.z, d = Math.hypot(dx, dz); if (d > R) continue; const sc = d + Math.abs(angDiff(s.a, angTo(dx, dz))) * .55 + (z.st === ZT.down ? 1.1 : 0); if (sc < top) { top = sc; b = z; } } return b; }
   /** ระยะที่เล็งปืนให้เองได้ บนหอคอยไกลกว่า */
   private far(G: Gun): number { const up = this.sim.up; return Math.min(G.range * (up ? 1.2 : 1), up ? 26 : 20); }
   /** บนหอคอยตีหรือผลักไม่ถึง */
@@ -226,6 +231,7 @@ export class App {
     }
     this.ghost(); this.snd.x = s.x; this.snd.z = s.z; this.snd.yaw = v.yaw; this.scene!.draw(dt, this.snap, this.aim); this.snap = false; this.hud.frame(dt); this.panels.frame(dt); const w = s.w; this.snd.tick(dt, { title: false, night: v.isNight, rain: s.rain, indoor: w.indoor(s.x, s.z) > 0, hour: s.hour, panic: s.me.pa, hp: s.me.hp, threat: this.hud.threat(), play: s.on && !s.dead });
     this.book.frame(dt);
+    this.gang.frame(dt);
     // ชื่อเขตตอนเข้าพื้นที่ใหม่
     if (s.on && !s.dead) { const a = this.zones.tick(w, s.x, s.z, performance.now(), () => !!document.querySelector('.big.on,.morn.on')); if (a) this.hud.big(a[0], a[1], 'zone'); }
     this.pingT -= dt; if (this.pingT < 0) { this.pingT = 5; s.cmd({ k: 'ping0', t: Math.round(performance.now()) }); const l = this.link; if (l && !l.local && performance.now() - l.last > 8500) { l.close(); this.lost(); } }

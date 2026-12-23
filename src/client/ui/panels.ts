@@ -14,6 +14,7 @@ import { item, ui } from '../icons';
 import type { App } from '../main';
 import { store } from '../link';
 import { $, CATN, CATO, clock, cls, el, esc, kg, put, stats, taps, wear, wearText } from './dom';
+import { gangMarks } from './gang';
 import { paper, questList } from './quest';
 import { boatMarks, damp, legend, sheet } from './flood';
 import { spotName } from './zone';
@@ -110,6 +111,7 @@ export class Panels {
     // จดหมายที่มีคนพูดถึง กล่องที่ซ่อนไว้ และคนในเรื่อง
     for (const [k, mx, mz, i] of S.story.marks) L(mx, mz, k === MK.box ? 'pl gb' : 'pl gc', `${ui(k === MK.box ? 'box' : 'paper')}${esc(k === MK.box ? DOCS[i].box!.n : DOCS[i].hint)}`);
     const cl = S.story.call; if (cl) L(cl.x, cl.z, 'pl gh', `${ui('radio')}${WHO[cl.w].n}`); for (const f of S.story.ppl) { const o = S.pls.get(NPC0 + f.w); if (f.s === PS.call || f.s === PS.dead) continue; if (o) L(o.x, o.z, 'pp fk', `<i></i>${f.s === PS.home ? '' : WHO[f.w].n}`); else if (f.s === PS.stay && f.x !== undefined) L(f.x, f.z!, 'pp fk', `<i></i>${WHO[f.w].n}รออยู่`); }
+    gangMarks(S, L);
     for (const g of S.pubs.values()) { const o = S.pls.get(g.id); if (g.id === S.id) continue; if (o) L(o.x, o.z, 'pp', `<i></i>${esc(g.name)}`); } L(S.x, S.z, 'me', `<i style="transform:rotate(${(Math.PI - S.a).toFixed(2)}rad)">${ui('up')}</i>`); put(m, h.join(''));
   }
   /** ชื่อสถานที่: ย่อจนซ้อนกันเมื่อไรเหลือที่สำคัญกว่า ซูมเข้าไปแล้วเห็นครบ */

@@ -3,6 +3,7 @@ import type { Item } from './items';
 import type { BookS, MornS } from './book';
 import type { Skill } from './recipes';
 import type { ObjState, Quest } from './state';
+import type { GangS } from './gang';
 import type { StoryS } from './story';
 
 /** คืนบุกใหญ่: at ชั่วโมงเกมที่ฝูงแรกมาถึง, w มาแล้วกี่ฝูง 0–3 (0 = ยังไม่เริ่ม), d ทิศที่มา 0–7 (-1 ยังไม่รู้), left เหลือกี่ตัว, n รอดมาแล้วกี่คืน */
@@ -104,6 +105,7 @@ export type S2C =
   | /** น้ำหลาก ส่งเมื่อระดับเปลี่ยนทีละเซนติเมตร */ { k: 'tide'; s: import('./flood').Tide }
   | { k: 'st'; s: StoryS } | /** เปิดอ่านเอกสารนี้ */ { k: 'doc'; i: number }
   | /** สรุปเช้าและฉายา old = ของเช้าที่แล้ว ส่งให้คนที่เพิ่งเข้ามา */ { k: 'morn'; m: MornS; old?: 1 } | /** สมุดสถิติที่ขอเปิดดู */ { k: 'book'; b: BookS }
+  | /** กลุ่มโจร */ { k: 'gang'; s: GangS }
   | { k: 'rtc'; from: number; d: unknown } | { k: 'ice'; s: Ice[] }
   | { k: 'mk'; b: number } | { k: 'pong'; t: number } | { k: 'err'; m: string } | /** ตัวละครนี้ไปเล่นที่อีกหน้าแล้ว หน้านี้ต้องหยุดต่อกลับ */ { k: 'out' };
 /** คำสั่งจากผู้เล่น */
