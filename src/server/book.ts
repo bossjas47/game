@@ -5,6 +5,7 @@ import { totalW } from '../shared/inv';
 import { def, type ItemDef } from '../shared/items';
 import { PF } from '../shared/net';
 import { hash } from '../shared/rng';
+import { inCore } from '../shared/outer';
 import { NPC0 } from '../shared/story';
 import { ZS } from '../shared/zombies';
 import type { Man } from './folk';
@@ -79,7 +80,7 @@ export class Book {
     for (const p of g.pls.values()) {
       if (!p.conn) continue; this.add(p, 'on', hr); let e = this.eyes.get(p.id); if (!e) this.eyes.set(p.id, e = { a: 0, n: 0, talk: p.talk, ask: 0 }); if (p.talk > e.talk) { e.talk = p.talk; this.add(p, 'chat'); } if (p.dead) continue;
       const s = p.s, inn = !!g.w.indoor(p.x, p.z), left = p.animEnd - g.time; this.most(p, 'life', g.hour - p.born); if (p.vox && g.time < p.voxT) this.add(p, 'talk', dt); if (H && inn && Math.hypot(p.x - H[0], p.z - H[1]) < BASE_R) this.add(p, 'home', hr); if (p.sleep) { this.add(p, 'sleep', hr); continue; }
-      if (p.up) this.add(p, 'tower', hr); else if (!inn && !p.veh) { if (dark) this.add(p, 'night', hr); if (g.rain > .2) this.add(p, 'rain', hr); } if (s.pa > 70) this.add(p, 'fear', dt); if (s.hu < 15) this.add(p, 'hungry', hr); if (totalW(p.inv, p.eq) > g.cap(p)) this.add(p, 'heavy', hr);
+      if (p.up) this.add(p, 'tower', hr); else if (!inn && !p.veh) { if (dark) this.add(p, 'night', hr); if (g.rain > .2) this.add(p, 'rain', hr); } if (!inCore(p.x, p.z)) this.add(p, 'away', hr); if (s.pa > 70) this.add(p, 'fear', dt); if (s.hu < 15) this.add(p, 'hungry', hr); if (totalW(p.inv, p.eq) > g.cap(p)) this.add(p, 'heavy', hr);
       if (p.anim === ACT.dance) this.add(p, 'dance', dt); if (!p.anim || (p.anim === e.a && p.animN === e.n)) continue; e.a = p.anim; e.n = p.animN;
       if (e.a === ACT.shove || (e.a === ACT.muay && !p.job && left < .6)) this.add(p, 'shove'); else if (e.a === ACT.throw) this.add(p, 'throw'); else if (e.a === ACT.climb) this.add(p, 'climb'); else if (e.a === ACT.wai && !p.job) this.add(p, 'wai');
     }

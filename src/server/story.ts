@@ -44,7 +44,7 @@ export class Story {
   }
   /** ฉบับที่ยังวางอยู่ในเมือง */
   private find(i: number): Obj | undefined { for (const o of this.g.w.objs.values()) if (o.t === NOTE && o.v === i) return o; return undefined; }
-  read(p: Pl, o: Obj): void { const { g } = this, i = o.v, fresh = !this.docs.some(q => q[0] === i); g.delObj(o.id); if (!DOCS[i]) return; this.learn(i, p.name, o); g.to(p, { k: 'doc', i }); p.s.pa = Math.max(0, p.s.pa - 8); p.meKey = ''; if (fresh) for (const q of g.live) if (q !== p) g.tell(q, `${p.name} เจอ “${DOCS[i].t}” อ่านได้ในแท็บภารกิจ`, 'good'); }
+  read(p: Pl, o: Obj): void { const { g } = this, i = o.v, fresh = !this.docs.some(q => q[0] === i); g.delObj(o.id); if (!DOCS[i]) return; if (fresh) g.book.add(p, 'letter'); this.learn(i, p.name, o); g.to(p, { k: 'doc', i }); p.s.pa = Math.max(0, p.s.pa - 8); p.meKey = ''; if (fresh) for (const q of g.live) if (q !== p) g.tell(q, `${p.name} เจอ “${DOCS[i].t}” อ่านได้ในแท็บภารกิจ`, 'good'); }
   /** ทุกคนในเมืองได้รู้เรื่องนี้แล้ว */
   learn(i: number, by: string, from?: Obj): void {
     const { g } = this, d = DOCS[i]; if (!d || this.docs.some(q => q[0] === i)) return; const was = this.pages; this.docs.push([i, +g.hour.toFixed(1), by]); this.marks = this.marks.filter(m => m[0] !== MK.clue || m[3] !== i);

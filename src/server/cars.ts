@@ -13,6 +13,7 @@ export function burst(g: Game, v: Veh): void { if (v.flat) return; v.flat = true
 export function drive(g: Game, p: Pl, m: SnapV): void {
   const v = g.vehs.get(p.veh); if (!v || p.seat !== 0 || v.id !== m.id || !Number.isFinite(m.x + m.z + m.a)) return; const d = VEHS[v.k], dist = Math.hypot(m.x - v.x, m.z - v.z);
   if (dist > v.budget + .6 || g.w.ray(v.x, v.z, m.x, m.z, edgeSolid) >= 0) { g.vehMsg(v); v.budget = Math.max(v.budget, 2); return; } v.budget -= dist; if (dist > .02 && !(v.fl & VF.engine) && Math.abs(m.v) > 4) return;
+  g.book.drive(p, v, dist);
   if (v.fuel > 0) { v.fuel = Math.max(0, v.fuel - dist * d.use * (.85 + .6 * (Math.abs(m.v) / d.top) ** 2) * (v.flat ? 1.3 : 1)); if (v.fuel <= 0) { v.fl &= ~VF.engine; g.tell(p, 'น้ำมันหมดแล้ว', 'bad'); g.vehMsg(v); } } v.x = m.x; v.z = m.z; v.a = m.a; v.v = clamp(m.v, -8, d.top * 1.15); v.steer = m.steer; const keep = v.fl & VF.engine; v.fl = keep | (m.fl & (VF.lights | VF.horn | VF.brake));
 }
 export function cars(g: Game, dt: number): void {
