@@ -28,7 +28,7 @@ const boss = (i: number, s: Sim): string => (i ? THUGS[i]?.n : s.gang.b) ?? '';
 
 /** ปุ่มจ่าย ต่อรอง ขู่ และเครื่องหมายเตือนระหว่างสู้ */
 export class GangUi {
-  private box = el('div', 'deal'); private was = false; private lock = 0; private t = 0; private marks = new Map<number, HTMLElement>();
+  private box = el('div', 'deal'); private was = false; /** เตือนช่วงสิบวินาทีสุดท้ายไปแล้ว: ปิดแผงที่บังกล่องอยู่ */ private last = false; private lock = 0; private t = 0; private marks = new Map<number, HTMLElement>();
   constructor(private app: App) { this.box.innerHTML = '<u></u><div class="dh"></div><div class="dc3"></div>'; }
   /** ข้อเสนอที่เราตอบได้จากตรงนี้ */
   get deal(): DealS | undefined { const s = this.app.sim, d = s.gang.deal; return d && !s.dead && !s.down && flat(s, d) < (d.r ? FAR : EAR) && d.e - s.server > -1200 ? d : undefined; }
@@ -40,7 +40,7 @@ export class GangUi {
   }
   frame(dt: number): void {
     const { app } = this, s = app.sim, d = this.deal; if (!this.box.isConnected) app.hud.root.append(this.box); if (!!d !== this.was) { this.was = !!d; cls(this.box, 'on', !!d); cls(app.hud.root, 'dealing', !!d); if (d) { this.t = 0; this.hail(d); this.spin(d); } else app.shift(); } this.aims(); this.look(d, dt);
-    if (!d) return; const t = Math.max(0, (d.e - s.server) / 1000); ($('u', this.box)).style.transform = `scaleX(${Math.min(1, t / (d.r ? KNOCK : WAIT)).toFixed(3)})`; cls(this.box, 'late', t < 8); this.t -= dt; if (this.t > 0) return; this.t = .2;
+    if (!d) return; const t = Math.max(0, (d.e - s.server) / 1000); ($('u', this.box)).style.transform = `scaleX(${Math.min(1, t / (d.r ? KNOCK : WAIT)).toFixed(3)})`; cls(this.box, 'late', t < 8); if (t > 10) this.last = false; else if (!this.last) { this.last = true; if (app.panels.cur) { app.panels.close(); app.snd.play('stinger', .35); } } this.t -= dt; if (this.t > 0) return; this.t = .2;
     const H = innerHeight, q = side(s, d.n), c = cow(q), who = d.to === s.id || d.r ? '' : s.pubs.get(d.to)?.name ?? '', more = d.n - 1, /** เพื่อนโดนเรียก เราจ่ายแทนได้เมื่อมีของครบอยู่กับตัว */ pays = !who || d.p.every(([i, n]) => pcs(s.inv, i) >= n);
     put($('.dh', this.box), `${ui('mask')}<p><b>${esc(boss(d.by, s))}</b>${more > 0 ? `<span>กับอีก ${more} คน</span> ` : ''}<span>${d.r ? 'ขอของในฐาน' : who ? `ขอจาก${esc(who)}` : 'ขอค่าผ่าน'}</span></p><ul style="--n:${d.p.length || 2}"${d.p.length > 3 ? ' class="n4"' : ''}>${d.p.map(([i, n]) => `<li><p>${item(i)}<b>×${n}</b></p><small>${esc(def(i).n)}</small></li>`).join('') || '<li><small>กำลังดูของ…</small></li>'}</ul><time>${Math.ceil(t)}</time>`);
     put($('.dc3', this.box), `<button class="${pays ? 'go' : 'no'}" data-a="${pays ? 'deal:pay' : ''}">${ui('give')}<b>จ่าย<small>${d.r ? 'จากลังที่ฐาน' : !who ? 'แล้วผ่านไปได้' : pays ? `ออกให้${esc(who)}` : `ของอยู่กับ${esc(who)}`}</small></b></button><button class="${d.h ? '' : 'no'}" data-a="${d.h ? 'deal:haggle' : ''}">${ui('chat')}<b>ต่อรอง<small>${d.h ? ODDS(sway(q)) : 'ต่อไปแล้ว'}</small></b></button><button class="bad" data-a="deal:fight">${ui('push')}<b>${c > 0 ? 'ขู่กลับ' : 'ไม่จ่าย'}<small>${c > 0 ? ODDS(c) : 'ต้องสู้กัน'}</small></b></button>`); this.top = this.box.offsetTop || H;
