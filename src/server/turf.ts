@@ -34,7 +34,7 @@ export class Turf {
   /** พื้นที่ประชากร → [ย่าน, ส่วนของพื้นที่นั้นที่อยู่ในย่าน] */ private part = new Map<string, [number, number][]>();
   constructor(private g: Game, d?: TurfSave) {
     const share = (l: Line, r: Row): Gate => { let q = this.gates.find(k => k.l.v === l.v && Math.abs(k.l.x - l.x) < 3 && Math.abs(k.l.z - l.z) < 3); if (!q) this.gates.push(q = { l, hp: 0, post: 0, objs: [], of: [] }); q.of.push(r); return q; };
-    this.rows = TURFS.flatMap((t, i): Row[] => { if (!openTurf(i)) return []; const r: Row = { i, s: 0, nest: 0, burn: 0, wave: 0, seen: false, g: [] }; r.g = gatesOf(g.w, t.r).map(l => share(l, r)); return [r]; });
+    this.rows = TURFS.flatMap((t, i): Row[] => { if (!openTurf(i)) return []; const r: Row = { i, s: 0, nest: 0, burn: 0, wave: 0, seen: false, g: [] }; r.g = gatesOf(g.w, t.r, t.soft).map(l => share(l, r)); return [r]; });
     if (Array.isArray(d)) for (const [i, s, nest, burn, seen, G] of d) { const r = this.rows.find(q => q.i === i); if (!r) continue; r.s = s; r.nest = nest; r.burn = burn; r.seen = !!seen; r.wave = WAVES.filter(v => v <= burn).length; for (const [hp, post, objs, x, z] of G) { const q = r.g.find(k => Math.abs(k.l.x - x) < 3 && Math.abs(k.l.z - z) < 3); if (q) { q.hp = hp; q.post = post; q.objs = objs; } } }
     this.shares(); if (g.opt.turf) this.setup(); this.publish();
   }
@@ -63,11 +63,12 @@ export class Turf {
   private lair(r: Row): number {
     const { g } = this, w = g.w, [x0, z0, x1, z1] = TURFS[r.i].r, mine = [...g.added.values()].filter(o => o.id >= 100000 && ![POST, BLK, GRID, NEST, SAFE].includes(o.t)), flag = g.base?.at(), who = [...g.pls.values()];
     const far = (x: number, z: number): boolean => x > x0 + 1 && x < x1 - 1 && z > z0 + 1 && z < z1 - 1 && Math.hypot(w.spawn.x - x, w.spawn.z - z) > 42 && (!flag || Math.hypot(flag[0] - x, flag[1] - z) > 48) && who.every(p => Math.hypot(p.x - x, p.z - z) > 32 && (!p.home || Math.hypot(p.home[0] - x, p.home[1] - z) > 32)) && mine.every(o => Math.hypot(o.x - x, o.z - z) > 13);
-    const L = w.buildings.filter(b => { const x = b.x + b.w / 2, z = b.z + b.d / 2; return x > x0 + 6 && x < x1 - 6 && z > z0 + 6 && z < z1 - 6 && !NOT.has(b.kind) && b.w * b.d >= 42; }).map(b => [Math.sqrt(b.w * b.d) * rnd(.5, 1.5), b] as const).sort((a, b) => b[0] - a[0]);
-    for (const [, b] of L) { const at = this.den(b, far); if (!at) continue; const o = g.addObj(NEST, at[0], at[1], 0), n = 3 + TURFS[r.i].lv * 2; for (let k = 0, t = 0; k < n * g.opt.zed && t < 80; t++) { const x = Math.floor(rnd(b.x, b.x + b.w)), z = Math.floor(rnd(b.z, b.z + b.d)); if (w.bld[idx(x, z)] !== b.i || !g.zeds.open(x, z)) continue; g.zeds.add(g.zeds.pickKind(placeOf(b.kind)), x + .5, z + .5); k++; } return o.id; } return 0;
+    /* ย่านเล็กอย่างเกาะมีแต่บ้านหลังเล็ก รอบแรกหาไม่ได้จึงยอมที่แคบลง */ for (const [least, room] of [[42, 6], [24, 4]]) {
+    const L = w.buildings.filter(b => { const x = b.x + b.w / 2, z = b.z + b.d / 2; return x > x0 + 6 && x < x1 - 6 && z > z0 + 6 && z < z1 - 6 && !NOT.has(b.kind) && b.w * b.d >= least; }).map(b => [Math.sqrt(b.w * b.d) * rnd(.5, 1.5), b] as const).sort((a, b) => b[0] - a[0]);
+    for (const [, b] of L) { const at = this.den(b, far, room); if (!at) continue; const o = g.addObj(NEST, at[0], at[1], 0), n = 3 + TURFS[r.i].lv * 2; for (let k = 0, t = 0; k < n * g.opt.zed && t < 80; t++) { const x = Math.floor(rnd(b.x, b.x + b.w)), z = Math.floor(rnd(b.z, b.z + b.d)); if (w.bld[idx(x, z)] !== b.i || !g.zeds.open(x, z)) continue; g.zeds.add(g.zeds.pickKind(placeOf(b.kind)), x + .5, z + .5); k++; } return o.id; } } return 0;
   }
   /** จุดว่าง 2×2 ในอาคารที่เดินจากข้างนอกเข้าไปถึง */
-  private den(b: Building, far: (x: number, z: number) => boolean): [number, number] | null {
+  private den(b: Building, far: (x: number, z: number) => boolean, room = 6): [number, number] | null {
     const { w } = this.g, X = b.x - 2, Z = b.z - 2, W = b.w + 4, D = b.d + 4, seen = new Uint8Array(W * D), Q: number[] = [], free = (x: number, z: number): boolean => inMap(x, z) && !w.block[idx(x, z)] && w.floor[idx(x, z)] !== FL.water, soft = (k: number): boolean => k === E.none || k === E.door || k === E.opening || k === E.gate || k === E.shutter || k === E.pdoor;
     for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) if ((x === 0 || z === 0 || x === W - 1 || z === D - 1) && free(X + x, Z + z) && !w.bld[idx(X + x, Z + z)]) { seen[z * W + x] = 1; Q.push(z * W + x); }
     for (let q = 0; q < Q.length; q++) { const x = Q[q] % W, z = (Q[q] / W) | 0; for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, nz = z + c, j = nz * W + nx; if (nx < 0 || nz < 0 || nx >= W || nz >= D || seen[j] || !free(X + nx, Z + nz)) continue; const m = idx(X + x, Z + z), n = idx(X + nx, Z + nz); if (!soft(a > 0 ? w.kW[n] : a < 0 ? w.kW[m] : c > 0 ? w.kN[n] : w.kN[m])) continue; seen[j] = 1; Q.push(j); } }
@@ -75,7 +76,7 @@ export class Turf {
       if (![[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, c]) => { const i = idx(x + a, z + c); return w.bld[i] === b.i && !w.block[i] && !w.at[i]?.length && !w.post[i] && seen[(z + c - Z) * W + x + a - X]; }) || w.kW[idx(x + 1, z)] || w.kW[idx(x + 1, z + 1)] || w.kN[idx(x, z + 1)] || w.kN[idx(x + 1, z + 1)] || !far(x + 1, z + 1)) continue;
       // ไม่ขวางประตู และยังเดินรอบได้อย่างน้อยหนึ่งในสามของรอบรัง
       let open = 0, door = false; for (let k = -1; k < 3; k++) for (const [a, c] of [[k, -1], [k, 2], [-1, k], [2, k]]) if (seen[(z + c - Z) * W + x + a - X]) open++; for (const [a, c] of [[0, 0], [1, 0], [0, 2], [1, 2]]) if (![E.none, E.wall].includes(w.kN[idx(x + a, z + c)] as 0)) door = true; for (const [a, c] of [[0, 0], [0, 1], [2, 0], [2, 1]]) if (![E.none, E.wall].includes(w.kW[idx(x + a, z + c)] as 0)) door = true;
-      if (open >= 6 && !door) C.push([x, z, open + R() * 6]);
+      if (open >= room && !door) C.push([x, z, open + R() * 6]);
     }
     C.sort((a, c) => c[2] - a[2]); return C.length ? [C[0][0], C[0][1]] : null;
   }

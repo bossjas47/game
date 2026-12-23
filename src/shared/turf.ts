@@ -10,7 +10,7 @@ import type { Actor, Op, State } from './state';
 import { idx, inMap, type Obj, type World } from './world';
 
 type Rect = readonly [x0: number, z0: number, x1: number, z1: number];
-export interface TurfDef { /** ชื่อ ว่าง = ตั้งตามสถานที่สำคัญที่สุดในกรอบ */ n: string; /** หมวดในรายการ ลำดับใน PART */ p: number; /** อยู่ผืนไหนของแผ่นดินใหม่ −1 = แผ่นเดิม */ l: number; /** รังแน่นแค่ไหน 1–3 */ lv: number; r: Rect }
+export interface TurfDef { /** ชื่อ ว่าง = ตั้งตามสถานที่สำคัญที่สุดในกรอบ */ n: string; /** หมวดในรายการ ลำดับใน PART */ p: number; /** อยู่ผืนไหนของแผ่นดินใหม่ −1 = แผ่นเดิม */ l: number; /** รังแน่นแค่ไหน 1–3 */ lv: number; r: Rect; /** ไม่มีถนนลาดยาง นับทางลูกรังกับทางดินด้วย */ soft?: 1 }
 export const PART = ['ในอำเภอ', 'รอบอำเภอ', 'ตัวจังหวัด', 'ชายทะเลและเกาะ', 'เขาหินและทุ่ง'];
 /** ลำดับคือเลขของย่านในเซฟ ห้ามแทรกหรือสลับ ของใหม่ต่อท้ายเท่านั้น ขอบย่านวางระหว่างถนน ถนนจึงตัดขอบตรง ๆ */
 export const TURFS: readonly TurfDef[] = [
@@ -24,6 +24,15 @@ export const TURFS: readonly TurfDef[] = [
   { n: 'ตลาดกลางเมือง', p: 2, l: 0, lv: 2, r: [728, 160, 840, 262] }, { n: 'ย่านสถานีขนส่ง', p: 2, l: 0, lv: 2, r: [840, 160, 960, 310] },
   { n: 'ย่านโรงพักใหญ่', p: 2, l: 0, lv: 3, r: [728, 262, 840, 310] }, { n: 'ย่านวัดหลวง', p: 2, l: 0, lv: 2, r: [619, 262, 728, 344] },
   { n: 'ย่านสถานีรถไฟ', p: 2, l: 0, lv: 2, r: [728, 310, 960, 378] }, { n: 'เขตโรงงาน', p: 2, l: 0, lv: 2, r: [960, 96, 1020, 336] },
+  // ── ชายทะเลและเกาะ ──
+  { n: 'บ้านท่าดง', p: 3, l: 1, lv: 1, r: [410, 518, 498, 640] }, { n: 'บ้านปากน้ำ', p: 3, l: 1, lv: 2, r: [384, 668, 482, 762] },
+  { n: 'รีสอร์ตริมเล', p: 3, l: 1, lv: 2, r: [550, 640, 704, 744] }, { n: 'โรงงานปลากระป๋อง', p: 3, l: 1, lv: 3, r: [770, 640, 872, 770] },
+  { n: 'บ้านนาเกลือ', p: 3, l: 1, lv: 1, r: [114, 520, 228, 580] }, { n: 'เกาะดง', p: 3, l: 1, lv: 1, r: [160, 836, 340, 944] },
+  { n: 'เกาะประภาคาร', p: 3, l: 1, lv: 2, r: [516, 872, 604, 938] }, { n: 'เกาะร้าง', p: 3, l: 1, lv: 3, r: [770, 846, 902, 932] },
+  // ── เขาหินและทุ่ง ──
+  { n: 'บ้านหนองปรือ', p: 4, l: 2, lv: 1, r: [516, 400, 658, 500] }, { n: 'บ้านทุ่งใหม่', p: 4, l: 2, lv: 1, r: [516, 522, 686, 630] },
+  { n: 'ย่านโรงงานทุ่งใหม่', p: 4, l: 2, lv: 2, r: [690, 384, 800, 639] }, { n: 'สนามบินดงร้าง', p: 4, l: 2, lv: 3, r: [800, 445, 1012, 558] },
+  { n: 'เหมืองหินเขาผา', p: 4, l: 2, lv: 3, r: [826, 8, 966, 83], soft: 1 },
 ];
 /** ชื่อย่านในตัวอำเภอ: สถานที่ที่คนรู้จักที่สุดก่อน */
 const KNOWN: [string, string][] = [['market', 'ตลาดสด'], ['clinic', 'โรงพยาบาล'], ['school', 'โรงเรียน'], ['office', 'ที่ว่าการ'], ['police', 'โรงพัก'], ['temple', 'วัด'], ['mart', '24 มาร์ท'], ['hardware', 'ร้านวัสดุ'], ['workshop', 'อู่ลุงดำ'], ['warehouse', 'โรงสี'], ['gas', 'ปั๊มน้ำมัน']];
@@ -50,8 +59,8 @@ export interface Line { x: number; z: number; n: number; v: 0 | 1 }
 const APART = 44, MOST = 3;
 const pass = (w: World, x: number, z: number): boolean => { if (!inMap(x, z)) return false; const i = idx(x, z); return !w.block[i] && w.floor[i] !== FL.water; };
 /** ทางที่พวกมันใช้เดินเข้าย่าน: ถนนลาดยางที่ตัดขอบ กว้างก่อน ห่างกันพอสมควร ไม่เกินสามทาง ย่านที่ไม่มีถนนตัดใช้ทางเดินที่สั้นที่สุดออกไปนอกย่าน */
-export function gatesOf(w: World, r: Rect): Line[] {
-  const [x0, z0, x1, z1] = r, all: Line[] = [], tar = (x: number, z: number): boolean => inMap(x, z) && w.floor[idx(x, z)] === FL.asphalt;
+export function gatesOf(w: World, r: Rect, soft?: 1): Line[] {
+  const [x0, z0, x1, z1] = r, all: Line[] = [], tar = (x: number, z: number): boolean => { if (!inMap(x, z)) return false; const i = idx(x, z), f = w.floor[i]; return f === FL.asphalt || (!!soft && !w.block[i] && (f === FL.gravel || f === FL.dirt)); };
   const scan = (v: 0 | 1, at: number, a: number, b: number): void => { let run = 0; for (let i = a; i <= b; i++) { const on = i < b && (v ? tar(at, i) : tar(i, at)); if (on) { run++; continue; } if (run >= 4 && run <= 10) { const s = i - run, m = s + (run >> 1); if ([-4, -2, 2, 4].every(k => (v ? tar(at + k, m) : tar(m, at + k)))) all.push(v ? { x: at, z: s, n: run, v } : { x: s, z: at, n: run, v }); } run = 0; } };
   scan(0, z0, x0, x1); scan(0, z1, x0, x1); scan(1, x0, z0, z1); scan(1, x1, z0, z1); const mid = (l: Line): [number, number] => [l.x + (l.v ? .5 : l.n / 2), l.z + (l.v ? l.n / 2 : .5)], out: Line[] = [];
   for (const l of all.sort((a, b) => b.n - a.n)) { if (out.length >= MOST) break; const [a, b] = mid(l); if (out.every(o => { const [c, d] = mid(o); return Math.hypot(a - c, b - d) >= APART; })) out.push(l); }
