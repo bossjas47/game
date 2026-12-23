@@ -1,5 +1,6 @@
 /** หน้าจอระหว่างเล่น: สภาพร่างกาย เพื่อนในทีม ปุ่มสัมผัส ปุ่มโต้ตอบ ข้อความ */
 import { airTemp, conditions, needOf, urgency } from '../../shared/body';
+import { PIN_K } from '../../shared/board';
 import { DIR_N } from '../../shared/const';
 import { OBJS, VEHS } from '../../shared/defs';
 import { count } from '../../shared/inv';
@@ -13,6 +14,7 @@ import { perform, primary, second, targets, type Target } from '../near';
 import type { App } from '../main';
 import { $, clock, cls, el, esc, put, wear } from './dom';
 import { boatHud, tideChip } from './flood';
+import { topGoal } from './goals';
 import { gangGoal, gangWay, hot, menace, swapIcon } from './gang';
 import { isBand } from '../../shared/gang';
 
@@ -58,6 +60,7 @@ export class Hud {
     const seen = new Set<string>(), L = this.near.filter(t => { if (t.score >= 2.2) return false; const k = t.kind + (t.kind === 'item' || t.kind === 'mate' || t.kind === 'beast' || t.kind === 'npc' ? t.id : primary(t).n); return seen.has(k) ? false : (seen.add(k), true); }), top = this.order(L).flatMap((t, i) => { const o = primary(t), q = i ? undefined : second(t); return [o, ...(q ? [q] : [])].map((c, j) => `<button class="${i || j ? '' : 'go'}${c.ok ? '' : ' no'}" data-t="${t.kind + t.id}" data-o="${c.op}">${this.icon(t, c.op)}<b>${esc(c.n)}</b></button>`); }).slice(0, 3).reverse(), rest = L.reduce((n, t) => n + t.ops.length, 0) - top.length; put(box, (rest > 0 && L.length ? `<button class="mo" data-a="more">${ui('more')}</button>` : '') + top.join(''));
   }
   icon(t: Target, op: string): string { if (t.kind === 'npc' && isBand(t.id)) return swapIcon(this.app.sim, op); if (t.kind === 'item') { const i = this.app.sim.items.get(t.id); return i ? item(i.t) : ui('hand'); } if (t.kind === 'npc') { const f = this.app.sim.folk(t.id), q = f?.q === undefined ? undefined : WHO[f.w].want[f.q]; if (op === 'gift' && q) return item(T(q.i)); return ui(op === 'go' ? 'run' : op === 'talk' ? 'chat' : op === 'gift' ? 'give' : 'hand'); } const m: Record<string, string> = { read: 'paper', cont: 'bag', open: 'exit', close: 'exit', climb: 'up', sleep: 'sleep', drink: 'water', fill: 'water', fillc: 'water', cook: 'food', light: 'pain', revive: 'body', heal: 'body', lamp: 'sun', dis: 'craft', chop: 'craft', cut: 'craft', plank: 'build', unplank: 'build', metal: 'shield', unmetal: 'shield', mend: 'craft', ofix: 'craft', rehang: 'build', climbt: 'tower', downt: 'exit', spot: 'spot', spotr: 'rot', pry: 'lock', kick: 'kick', smash: 'pain', fruit: 'food', harvest: 'food', feed: 'food', pet: 'hand', catch: 'hand', gas: 'drop', vgas: 'drop', vfix: 'craft', pray: 'wai', merit: 'wai', call: 'radio', inspect: 'radio', radio: 'radio', news: 'radio', home: 'flag', fish: 'water', gtoggle: 'battery', gfuel: 'drop', drag: 'push', dropc: 'drop', bury: 'craft', burn: 'pain', vtire: 'tire', vjump: 'battery', vbat: 'battery', vsip: 'drop', bathe: 'water' }; const k = op.split(':')[0]; return ui(k === 'seat' ? 'key' : k === 'plant' ? 'food' : k === 'part' ? 'radio' : m[k] ?? 'hand'); }
+  /** หมุดที่กำลังนำทางไปหา 0 = ไม่มี */ nav = 0;
   /** ปุ่มลัดเมื่อจำเป็น: ทำแผล ดื่มน้ำ กินข้าว */
   private quicks(): void {
     const { app } = this, s = app.sim, m = s.me, r: string[] = [], V = app.voice, air = !app.local && !s.dead && V.radio; if (air) r.push(`<button class="air${V.tx ? ' act' : ''}" data-a="air">${item(WALKIE)}<em>${V.tx ? 'กำลังส่ง' : 'วิทยุ'}</em></button>`); if (s.ghostOk() && !s.job && !app.placing) {
@@ -110,6 +113,7 @@ export class Hud {
     // ป้ายชี้ทางไปหาคนที่ขอความช่วยเหลือ และกลับธงฐานระหว่างพาคนเดิน
     const cl = s.story.call, fl = s.flag, go: [string, string, number, number, string][] = []; if (cl) go.push(['sos', 'folk', cl.x, cl.z, WHO[cl.w].n]); if (fl && s.story.ppl.some(p => p.s === PS.follow && p.l === s.id)) go.push(['home', 'flag', fl.x + .5, fl.z + .5, 'ฐาน']);
     const gw = gangWay(s); if (gw) go.push(gw);
+    if (this.nav) { const p = s.board.p.find(q => q.id === this.nav); if (!p) this.nav = 0; else if (Math.hypot(p.x - s.x, p.z - s.z) < 5) { this.nav = 0; this.say(`ถึง “${p.n}” แล้ว`, 'good'); app.snd.play('ok', .4); } else go.push(['nav', PIN_K[p.i][0], p.x, p.z, p.n]); }
     for (const [k, ic, gx, gz, n] of go) { const d = Math.hypot(gx - s.x, gz - s.z), [px, py] = v.project(gx, .6, gz), out = px < 36 || py < 60 || px > W - 36 || py > H - 60; let e = this.ways.get(k); if (!out && d < 14) { if (e) { e.remove(); this.ways.delete(k); } continue; } if (!e) { e = el('div', 'ping way ' + k, `<i>${ui(ic)}</i><span></span>`); $('.world', this.root).append(e); this.ways.set(k, e); } const [x, y] = out ? this.edge(px, py, W, H, 46) : [px, py]; e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; const t = `${n} ${Math.round(d)} ม.`; if (e.children[1].textContent !== t) e.children[1].textContent = t; }
     for (const [k, e] of this.ways) if (!go.some(g => g[0] === k)) { e.remove(); this.ways.delete(k); }
     const b = this.best; if (b && s.ghostOk() && !s.car && !s.job && !app.panel) { const [x, y, ok] = v.project(b.x, b.y, b.z); this.spot.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; cls(this.spot, 'on', ok); const t = b.n; if (this.spot.textContent !== t) this.spot.textContent = t; } else cls(this.spot, 'on', false);
@@ -140,16 +144,17 @@ export class Hud {
   private flagHp(): string { const s = this.app.sim, f = s.flag; if (!f) return ''; const p = Math.ceil((s.os.get(f.id)?.hp ?? 1e9) / OBJS[s.w.objs.get(f.id)!.t].hp! * 100); return p < 100 ? ` · ธง ${p}%` : ''; }
   /** ขึ้นข้อความเมื่อจบตอนหนึ่งของเรื่อง */
   private saga(): void {
-    const C = this.app.sim.tale, now = C.reduce((n, c, i) => n | (c.done ? 1 << i : 0), 0), old = this.tale; this.tale = now; if (old < 0) return; const i = C.findIndex((_, k) => (now & ~old) >> k & 1); if (i < 0) return; const next = C.find(c => !c.done); this.later(`สำเร็จ: ${C[i].n}`, next ? `ต่อไป: ${next.n}` : 'ครบทุกตอนของเรื่องแล้ว');
+    if (!this.app.sim.opt.story) { this.tale = -1; return; } const C = this.app.sim.tale, now = C.reduce((n, c, i) => n | (c.done ? 1 << i : 0), 0), old = this.tale; this.tale = now; if (old < 0) return; const i = C.findIndex((_, k) => (now & ~old) >> k & 1); if (i < 0) return; const next = C.find(c => !c.done); this.later(`สำเร็จ: ${C[i].n}`, next ? `ต่อไป: ${next.n}` : 'ครบทุกตอนของเรื่องแล้ว');
   }
   private goal(): void {
-    this.saga(); const s = this.app.sim, q = s.q, S = s.siege, G = $('.goal', this.root), far = S.at - s.hour, bad = !q.done && !q.eta && (S.w > 0 || (S.d >= 0 && far < 14)); cls(G, 'bad', bad); if (bad) { put(G, ui('skull') + `<span>${S.w ? `คืนบุกใหญ่ ฝูงที่ ${S.w}/3 ${S.left ? `เหลือ ${S.left} ตัว` : 'ฝูงต่อไปกำลังมา'}${this.flagHp()}` : `ฝูงใหญ่บุกใน ${Math.floor(Math.max(0, far))} ชม. ${Math.floor(Math.max(0, far) % 1 * 60)} น. จากทิศ${DIR_N[S.d]}`}</span>`); return; }
+    this.saga(); const s = this.app.sim, q = s.q, S = s.siege, G = $('.goal', this.root), far = S.at - s.hour, bad = !q.done && !q.eta && (S.w > 0 || !!S.own || (S.at > 0 && S.d >= 0 && far < 14)); cls(G, 'bad', bad); if (bad && S.own) { put(G, ui('skull') + `<span>${S.w ? `ระลอก ${S.w}/${S.own} ${S.left ? `เหลือ ${S.left} ตัว` : 'ระลอกต่อไปกำลังมา'}${this.flagHp()}` : `ฝูงที่เรียกกำลังมาจากทิศ${DIR_N[S.d]}`}</span>`); return; } if (bad) { put(G, ui('skull') + `<span>${S.w ? `คืนบุกใหญ่ ฝูงที่ ${S.w}/3 ${S.left ? `เหลือ ${S.left} ตัว` : 'ฝูงต่อไปกำลังมา'}${this.flagHp()}` : `ฝูงใหญ่บุกใน ${Math.floor(Math.max(0, far))} ชม. ${Math.floor(Math.max(0, far) % 1 * 60)} น. จากทิศ${DIR_N[S.d]}`}</span>`); return; }
     const gg = gangGoal(s); if (gg) { cls(G, 'bad', true); put(G, ui('mask') + `<span>${gg}</span>`); return; }
     const set = (ic: string, t: string): void => { put(G, t ? ui(ic) + `<span>${t}</span>` : ''); }; if (q.done) { set('', ''); return; }
     if (q.eta) { const h = q.eta - s.hour; set('heli', h > 0 ? `ฮ. จะมาถึงใน ${Math.floor(h)} ชม. ${Math.floor(h % 1 * 60)} น. ไปรอที่จุดจอด` : 'ฮ. มาแล้ว รีบไปขึ้น!'); return; }
     // พาคนอยู่ → มีคนเรียก → ตอนของเรื่องที่ยังไม่จบ
     const my = s.story.ppl.filter(p => p.s === PS.follow && p.l === s.id), fl = s.flag, c = s.story.call; if (my.length) { const n = my.length > 2 ? `${my.length} คน` : my.map(p => WHO[p.w].n).join('กับ'); set('folk', fl ? `พา${n}กลับธงฐาน` : `ปักธงฐาน ให้${n}มีที่อยู่`); return; }
     if (c) { set('radio', `ไปช่วย${WHO[c.w].n}ที่${esc(c.n)}`); return; }
+    const own = topGoal(s); if (own) { set('flag', esc(own)); return; } if (!s.opt.story) { set('flag', !s.board.g.length && s.day < 3 ? 'แตะเพื่อตั้งเป้าหมายของทีม' : ''); return; }
     const C = s.tale, i = C.findIndex(k => !k.done), k = i < 0 ? undefined : i > 1 && q.at ? C.find((_, j) => j > 4 && !C[j].done) ?? C[i] : C[i]; set(!k || C.indexOf(k) > 4 ? 'radio' : C.indexOf(k) === 1 ? 'flag' : C.indexOf(k) === 2 ? 'folk' : C.indexOf(k) > 2 ? 'paper' : 'moon', k?.g ?? '');
   }
   /** ซอมบี้ที่กำลังไล่อยู่ใกล้ ๆ ใช้ปรับเสียงกลอง */

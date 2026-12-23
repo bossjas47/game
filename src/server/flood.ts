@@ -38,11 +38,19 @@ export class Flood {
   // ───────── ปฏิทิน ─────────
   private calendar(): void {
     const { g, s } = this, P = g.plan, h = g.s.hour;
+    if (!s.t0 && !g.opt.flood) { s.want = Math.max(s.want, h + PRE + 30); return; }
     if (!s.t0) { if (h > s.want - PRE - 2 && !P.sw) { const w = Math.max(s.want, h + 20), t = pickStart(w, P.siege, R()); if (t) { s.t0 = +t.toFixed(2); s.said = 0; g.dirty = true; } } return; }
     // คืนบุกใหญ่ที่ถูกเลื่อนมาชนช่วงน้ำสูง: ฝูงข้ามน้ำมาไม่ได้ เลื่อนออกไปทีละวัน
     if (!P.sw && !P.warn && h > P.siege - 15 && clash(P.siege, s.t0, s.pk)) { P.siege += 24; g.dirty = true; }
     this.wetSeason(h); this.news(h); if (h > s.t0 + RISE + PEAK + FALL + POST) { s.want = s.t0 + rnd(264, 288); s.t0 = 0; s.said = 0; s.n++; s.pk = Math.round(rnd(78, 95)); g.dirty = true; }
   }
+  /** ห้องปิดน้ำหลาก: ที่ยังไม่ล้นตลิ่งก็ยกเลิก ที่ท่วมอยู่เริ่มลดตั้งแต่ตอนนี้ */
+  ebb(): void {
+    const { g, s } = this, h = g.s.hour, t = h - s.t0; if (!s.t0) return; if (t < 0) { s.t0 = 0; s.said = 0; s.want = h + 240; }
+    else if (t < RISE + PEAK) { s.pk = Math.round(levelAt(h, s.t0, s.pk)); s.t0 = +(h - RISE - PEAK - .01).toFixed(2); s.said = 4; } this.step(); g.dirty = true;
+  }
+  /** เปิดน้ำหลากอีกครั้ง มาเร็วสุดในสามวัน */
+  again(): void { if (!this.s.t0) this.s.want = this.g.s.hour + PRE + rnd(36, 90); this.g.dirty = true; }
   /** ฝนถี่และหนักขึ้นตั้งแต่น้ำเริ่มขึ้นจนน้ำเริ่มลด */
   private wetSeason(h: number): void {
     const { g, s } = this, P = g.plan, t = h - s.t0; if (t < -PRE || t > RISE + PEAK) return; if (g['rainTo'] > 0) { if (g['rainTo'] < .6) g['rainTo'] = rnd(.6, 1); } else if (P.rainAt > h + 8) P.rainAt = h + rnd(2, 7);

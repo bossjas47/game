@@ -1,0 +1,25 @@
+/** หน้ากติกาเมือง: เลือกแบบเมืองหรือปรับทีละข้อ ใช้ทั้งตอนเปิดห้องใหม่และระหว่างเล่น */
+import type { Options } from '../../shared/net';
+import { PRESETS, RULE, RULES, changed, presetOf, presetOpt, ruleText, type Rule } from '../../shared/rules';
+import { ui } from '../icons';
+
+/** ข้อที่ไม่มีผลเมื่อเมืองไม่มีซอมบี้ */
+const MOOT = new Set<string>(['diff', 'spec', 'wave', 'infect']);
+const row = (r: Rule, o: Options): string => `<div class="rl"><p><b>${r.n}</b>${r.d ? `<small>${r.d}</small>` : ''}</p><span class="seg">${r.o.map(([v, n], i) => `<button data-rk="${r.k}" data-ri="${i}" class="${v === o[r.k] ? 'act' : ''}">${n}</button>`).join('')}</span></div>`;
+const rows = (o: Options): string => RULES.map(g => { const L = g.l.filter(r => o.zed || !MOOT.has(r.k)); return L.length ? `<h4>${g.n}</h4>${L.map(r => row(r, o)).join('')}` : ''; }).join('');
+export const townName = (o: Options): string => presetOf(o)?.n ?? 'ปรับเอง';
+
+/** กดแบบเมืองหรือตัวเลือก คืนกติกาชุดใหม่ ไม่ได้กดอะไรในหน้านี้คืน undefined */
+export function pickRule(g: HTMLElement, o: Options): Options | undefined {
+  const p = g.closest<HTMLElement>('[data-ps]')?.dataset.ps, r = g.closest<HTMLElement>('[data-rk]'); if (p) { const q = PRESETS.find(k => k.id === p); return q && presetOpt(q, o.dayMin); }
+  const R = r && RULE.get(r.dataset.rk as keyof Options), v = R?.o[Number(r!.dataset.ri)]; return R && v ? { ...o, [R.k]: v[0] } : undefined;
+}
+/** ตอนเปิดห้องใหม่: แถวแบบเมือง คำอธิบายของแบบที่เลือก และปุ่มกางรายการทั้งหมด */
+export function townPick(o: Options, all: boolean): string {
+  const p = presetOf(o); return `<section class="town"><h3>เมืองแบบไหน <small>เปลี่ยนทีหลังได้ตลอด</small></h3><div class="chips">${PRESETS.map(q => `<button data-ps="${q.id}" class="${q === p ? 'act' : ''}">${ui(q.ic)}${q.n}</button>`).join('')}</div><p>${p ? p.d : 'ปรับเองแล้วหลายข้อ แตะแบบเมืองด้านบนเพื่อกลับไปค่าของแบบนั้น'}</p><button class="more" data-rall>${ui(all ? 'check' : 'gear')}${all ? 'พับรายการ' : 'ปรับกติกาทีละข้อ'}</button>${all ? `<div class="rules">${rows(o)}</div>` : ''}</section>`;
+}
+/** ระหว่างเล่น: o = ที่กำลังเลือกไว้ now = ที่ใช้อยู่จริง */
+export function townPage(o: Options, now: Options, busy: boolean): string {
+  const p = presetOf(o), ch = changed(now, o).filter(k => RULE.has(k)), bar = ch.length ? `<footer class="rbar"><p><b>เปลี่ยน ${ch.length} ข้อ</b><small>${ch.slice(0, 2).map(k => ruleText(k, o)).join(' · ')}${ch.length > 2 ? ' …' : ''}</small></p><button data-rno>ยกเลิก</button><button class="pri" data-ryes ${busy ? 'disabled' : ''}>${busy ? 'กำลังเปลี่ยน' : 'ใช้กติกานี้'}</button></footer>` : '';
+  return `<header class="hd"><b>กติกาเมือง</b><span>ทุกคนในห้องปรับได้ มีผลทันที</span></header><div class="scroll rules"><div class="pz">${PRESETS.map(q => `<button data-ps="${q.id}" class="${q === p ? 'act' : ''}">${ui(q.ic)}<span><b>${q.n}</b><small>${q.d}</small></span></button>`).join('')}</div>${rows(o)}</div>${bar}`;
+}

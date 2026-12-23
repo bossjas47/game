@@ -5,9 +5,10 @@ import type { Skill } from './recipes';
 import type { ObjState, Quest } from './state';
 import type { GangS } from './gang';
 import type { StoryS } from './story';
+import type { BoardS } from './board';
 
-/** คืนบุกใหญ่: at ชั่วโมงเกมที่ฝูงแรกมาถึง, w มาแล้วกี่ฝูง 0–3 (0 = ยังไม่เริ่ม), d ทิศที่มา 0–7 (-1 ยังไม่รู้), left เหลือกี่ตัว, n รอดมาแล้วกี่คืน */
-export interface SiegeS { at: number; w: number; d: number; left: number; n: number }
+/** คืนบุกใหญ่: at ชั่วโมงเกมที่ฝูงแรกมาถึง, w มาแล้วกี่ฝูง 0–3 (0 = ยังไม่เริ่ม), d ทิศที่มา 0–7 (-1 ยังไม่รู้), left เหลือกี่ตัว, n รอดมาแล้วกี่คืน at 0 = ห้องนี้ไม่มีคืนบุกใหญ่ own = ฝูงที่ผู้เล่นเรียกมาเอง มากี่ระลอก */
+export interface SiegeS { at: number; w: number; d: number; left: number; n: number; own?: number }
 
 export const PF = { aim: 1, sneak: 2, run: 4, light: 8, down: 16, sleep: 32, chat: 64, dead: 128 } as const;
 /** เสียงคุยของผู้เล่น: ฟังเสียงเพื่อนได้ เปิดไมค์อยู่ กำลังส่งผ่านวิทยุ วิทยุเปิดเครื่องอยู่ */
@@ -114,6 +115,7 @@ export type S2C =
   | /** สรุปเช้าและฉายา old = ของเช้าที่แล้ว ส่งให้คนที่เพิ่งเข้ามา */ { k: 'morn'; m: MornS; old?: 1 } | /** สมุดสถิติที่ขอเปิดดู */ { k: 'book'; b: BookS }
   | /** กลุ่มโจร */ { k: 'gang'; s: GangS }
   | /** กติกาเมืองเปลี่ยน */ { k: 'opt'; opt: Options }
+  | /** เป้าหมายของทีมและหมุดบนแผนที่ */ { k: 'board'; s: BoardS }
   | { k: 'rtc'; from: number; d: unknown } | { k: 'ice'; s: Ice[] }
   | { k: 'mk'; b: number } | { k: 'pong'; t: number } | { k: 'err'; m: string } | /** ตัวละครนี้ไปเล่นที่อีกหน้าแล้ว หน้านี้ต้องหยุดต่อกลับ */ { k: 'out' };
 /** คำสั่งจากผู้เล่น */

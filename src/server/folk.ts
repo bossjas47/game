@@ -256,8 +256,11 @@ export class Folk {
   }
 
   // ───────── ขอความช่วยเหลือ ─────────
+  /** ห้องปิดเรื่องนี้: คนที่กำลังเรียกอยู่ย้ายที่หลบไป คนที่ฐานแล้วอยู่ต่อเหมือนเดิม */
+  hush(): void { const c = this.call; if (!c) return; const f = this.men[c.w]; if (f.s === PS.call) f.s = PS.away; f.qt = this.g.hour + 6; this.call = null; this.g.story.push(); }
   private ring(): void {
     const { g } = this, h = g.hour, c = this.call; if (this.men[LAB].s === PS.home && !this.men[LAB].hun && g.tickN % 400 < 10) for (const [k, l] of this.crates()) { const n = l.filter(i => def(i.t).id === 'water' && i.f === -1); if (n.length) { for (const i of n) delete i.f; g.showCont(k); this.news.push('ฟ้ากรองน้ำคลองในลังให้ดื่มได้แล้ว'); } }
+    if (!g.opt.folk) { this.next = Math.max(this.next, h + 1); return; }
     if (c) { const f = this.men[c.w]; if (h > c.end && !this.close(f.p, 30)) { f.s = PS.away; f.qt = h + 30; this.call = null; this.next = this.daytime(h + rnd(5, 12)); g.say(`สัญญาณของ${f.p.name}เงียบไปแล้ว อาจย้ายที่หลบ รอฟังวิทยุไว้`, 'warn'); g.story.push(); } return; }
     if (h < this.next || g.s.q.eta || g.base.tense || g.hod < 6.5 || g.hod > 19) return; const first = !this.men.some(f => f.s !== PS.away), l = this.men.filter(f => f.s === PS.away && h >= f.qt && (!first || FIRST.includes(f.w))).sort(() => R() - .5); for (const f of l) if (this.hide(f)) return; this.next = h + 2;
   }
@@ -266,7 +269,7 @@ export class Folk {
     const { g } = this, w = g.w, W = WHO[f.w], r = new Rng(Math.floor(R() * 4e9)), o = any(g.live), hx = this.bx < 0 ? o.x : this.bx, hz = this.bx < 0 ? o.z : this.bz, D = (b: number): number => { const B = w.buildings[b], x = B.x + B.w / 2, z = B.z + B.d / 2; return g.live.some(p => Math.hypot(p.x - x, p.z - z) < 36) ? 0 : Math.hypot(hx - x, hz - z); }, all = g.story.houses(W.at, r).filter(b => D(b) > 36), bs = [...all.filter(b => D(b) < 125), ...all.filter(b => D(b) >= 125)].slice(0, 5); // เลือกที่ที่เดินไปกลับไหวก่อน
     for (const b of bs) {
       const t = g.story.spot(b, r, (x, z) => !g.zeds.list.some(q => Math.hypot(q.x - x - .5, q.z - z - .5) < 1.6)); if (!t) continue; const B = w.buildings[b], p = f.p; p.x = t[0] + .5; p.z = t[1] + .5; p.a = rnd(0, TAU); p.s.hp = 100; p.down = 0; p.dead = false; p.up = p.veh = 0; f.met = f.out = false; f.s = PS.call; f.job = null; f.aid = 0;
-      this.call = { w: f.w, x: +p.x.toFixed(1), z: +p.z.toFixed(1), n: B.name || 'บ้านคน', end: +(g.hour + 30).toFixed(2) }; const n = clamp(Math.round((3 + g.live.length * .8) * [.7, 1, 1.4][g.opt.diff]), 3, 9); let got = 0; for (let k = 0; k < 90 && got < n; k++) { const a = rnd(0, TAU), x = Math.floor(B.x + B.w / 2 + Math.sin(a) * (B.w / 2 + rnd(1, 5))), z = Math.floor(B.z + B.d / 2 + Math.cos(a) * (B.d / 2 + rnd(1, 5))); if (!g.zeds.open(x, z) || w.bld[idx(x, z)]) continue; g.zeds.add(g.zeds.pickKind('street'), x + .5, z + .5); got++; }
+      this.call = { w: f.w, x: +p.x.toFixed(1), z: +p.z.toFixed(1), n: B.name || 'บ้านคน', end: +(g.hour + 30).toFixed(2) }; const n = g.opt.zed ? clamp(Math.round((3 + g.live.length * .8) * [.7, 1, 1.4][g.opt.diff] * Math.max(.5, g.opt.zed)), g.opt.zed < 1 ? 2 : 3, 9) : 0; let got = 0; for (let k = 0; k < 90 && got < n; k++) { const a = rnd(0, TAU), x = Math.floor(B.x + B.w / 2 + Math.sin(a) * (B.w / 2 + rnd(1, 5))), z = Math.floor(B.z + B.d / 2 + Math.cos(a) * (B.d / 2 + rnd(1, 5))); if (!g.zeds.open(x, z) || w.bld[idx(x, z)]) continue; g.zeds.add(g.zeds.pickKind('street'), x + .5, z + .5); got++; }
       g.big('มีคนขอความช่วยเหลือ', `${W.n} หลบอยู่ที่${this.call.n} ดูในแผนที่`, 'info'); g.all({ k: 'chat', id: p.id, n: W.n + ' (วิทยุ)', m: W.call, sys: 'radio' }); for (const q of g.live) g.fx('radio', q.x, q.z, { r: 3 }); g.story.push(); g.dirty = true; return true;
     }
     return false;

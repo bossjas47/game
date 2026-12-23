@@ -31,7 +31,7 @@ function around(g: Game, p: Pl): { feel: number; dry: number; rain: number } {
 }
 
 export function survive(g: Game, dt: number): void {
-  const hr = g.rate * dt, hour = g.hour, S = soft(g), sec = hr / (24 / (g.opt.dayMin * 60));
+  const hr = g.rate * dt, hour = g.hour, S = soft(g), N = g.opt.need, sec = hr / (24 / (g.opt.dayMin * 60));
   for (const p of g.live) {
     const s = p.s; if (p.down > 0) { p.down -= dt; if (p.down <= 0) die(g, p, p.downBy); continue; } if (p.saved) continue;
     // ── อากาศ ความเปียก อุณหภูมิ
@@ -41,7 +41,8 @@ export function survive(g: Game, dt: number): void {
     const hot = s.bt >= 38, cold = s.bt < 35.9, eff = (p.run ? 1.5 : 1) * (p.sleep ? .45 : 1);
     note(g, p, 'hot', s.bt >= 38.4 && !fever, s.bt < 37.7, 'ร้อนจนเริ่มหน้ามืด หาที่ร่มแล้วดื่มน้ำ', 'warn'); note(g, p, 'heat', s.bt >= 39.8 && !fever, s.bt < 38.6, 'ฮีตสโตรก! หยุดพักในร่มเดี๋ยวนี้'); note(g, p, 'cold', cold, s.bt > 36.2, 'หนาวจนตัวสั่น หาที่แห้งหรือผิงไฟ', 'warn');
     // ── หิว น้ำ ง่วง
-    s.hu = Math.max(0, s.hu - 2.5 * hr * eff * (cold ? 1.25 : 1)); s.th = Math.max(0, s.th - 3.8 * hr * eff * (hot ? 1.6 : 1)); if (!p.sleep) s.re = Math.max(0, s.re - 4.2 * hr * (PROFS[p.prof].id === 'farmer' ? .75 : 1) * (s.co > 40 || s.bl < 70 ? 1.3 : 1));
+    s.hu = Math.max(0, s.hu - 2.5 * N * hr * eff * (cold ? 1.25 : 1)); s.th = Math.max(0, s.th - 3.8 * N * hr * eff * (hot ? 1.6 : 1)); if (!p.sleep) s.re = Math.max(0, s.re - 4.2 * N * hr * (PROFS[p.prof].id === 'farmer' ? .75 : 1) * (s.co > 40 || s.bl < 70 ? 1.3 : 1));
+    if (!N) { s.hu = Math.max(s.hu, 70); s.th = Math.max(s.th, 70); s.re = Math.max(s.re, 70); }
     // ── แผล เลือด การอักเสบ
     let loss = 0, pain = 0; const fed = s.hu > 30, wetD = s.wt > 50 ? 2 : 1;
     for (const w of s.w) {

@@ -7,6 +7,7 @@ import type { App } from '../main';
 import type { Sim } from '../world';
 import { clock, esc } from './dom';
 import { gangBlock } from './gang';
+import { goalList, pinList, topGoal } from './goals';
 
 /** ไอคอนตามชนิดเอกสาร */
 const KI: Record<number, string> = { [DK.letter]: 'letter', [DK.diary]: 'book', [DK.memo]: 'paper', [DK.notice]: 'notice' };
@@ -28,7 +29,8 @@ export function questList(app: App, seen: ReadonlySet<number>): string {
   for (const f of by(PS.follow)) { const W = WHO[f.w], me = f.l === s.id; L.push(`<div class="sos fol"><h4>${ui('folk')}${W.n}เดินตาม${me ? 'คุณ' : esc(s.pubs.get(f.l ?? 0)?.name ?? 'เพื่อน')}อยู่</h4><p>${fl ? `พาไปที่ธงฐาน ${way(s, fl.x, fl.z)}` : 'ยังไม่มีธงฐาน เปิดกระเป๋าแล้วกด ก่อสร้าง เลือก ธงฐาน'}</p>${fl ? pin(fl.x, fl.z) : ''}</div>`); }
   for (const f of by(PS.stay)) { const p = spot(s, f); L.push(`<div class="sos fol"><h4>${ui('folk')}${WHO[f.w].n}รออยู่คนเดียว</h4><p>กลับไปรับ${p ? ` ${way(s, p[0], p[1])}` : ''} แล้วพาไปที่ธงฐาน</p>${p ? pin(p[0], p[1]) : ''}</div>`); }
   const gb = gangBlock(s, way), G = s.gang, hurry = !!(G.raid || G.deal || G.loot.length); if (gb && hurry) L.push(gb);
-  L.push(`<h4>เรื่องราว</h4><ol class="chap">${C.map((c, i) => `<li class="${c.done ? 'done' : i === now ? 'now' : ''}"><i>${c.done ? ui('check') : i + 1}</i><p><b>${c.n}</b>${c.done ? '' : `<span>${esc(c.d)}</span>`}</p>${c.k && !c.done ? `<em>${c.k[0]}/${c.k[1]}</em>` : ''}</li>`).join('')}</ol>`);
+  const tale = s.opt.story, docsOn = tale || S.docs.length > 0; const ours = `<h4>เป้าหมายของเรา</h4>${goalList(s, 3)}`, top = tale && !!topGoal(s); if (!tale) L.push(goalList(s)); else if (top) L.push(ours);
+  if (tale) L.push(`<h4>เรื่องราว</h4><ol class="chap">${C.map((c, i) => `<li class="${c.done ? 'done' : i === now ? 'now' : ''}"><i>${c.done ? ui('check') : i + 1}</i><p><b>${c.n}</b>${c.done ? '' : `<span>${esc(c.d)}</span>`}</p>${c.k && !c.done ? `<em>${c.k[0]}/${c.k[1]}</em>` : ''}</li>`).join('')}</ol>`);
   if (gb && !hurry) L.push(gb);
   const home = by(PS.home), ask = home.filter(f => f.q !== undefined && WHO[f.w].want[f.q]);
   if (ask.length) L.push(`<h4>ของที่ฝากหา</h4>${ask.map(f => { const W = WHO[f.w], q = W.want[f.q!], n = have(s.inv, q.i), d = def(T(q.i)); return `<div class="ask${n >= q.n ? ' ok' : ''}">${item(T(q.i))}<p><b>${esc(d.n)} <em>${Math.min(n, q.n)}/${q.n}</em></b><span>${W.n}: “${esc(q.ask)}”</span></p></div>`; }).join('')}`);
@@ -36,7 +38,10 @@ export function questList(app: App, seen: ReadonlySet<number>): string {
   const lost = by(PS.dead); if (lost.length) L.push(`<p class="tip">จากไปแล้ว: ${lost.map(f => WHO[f.w].n).join(' ')}</p>`);
   const ev = proofs(S), pg = pages(S), D = [...S.docs].reverse().filter(d => DOCS[d[0]]), next = trail(s, () => true);
   const docs = D.map(([i]) => { const d = DOCS[i]; return `<button class="dc${seen.has(i) ? '' : ' new'}" data-read="${i}">${ui(KI[d.k])}<span><b>${esc(d.t)}</b><small>${esc(d.by)} · ${d.d}</small></span>${d.ev ? '<em>หลักฐาน</em>' : d.f ? '<em class="fx">สูตรยา</em>' : ''}</button>`; }).join('');
-  return `<div class="cols qs"><section class="scroll"><header><b>ภารกิจ</b><span>วันที่ ${s.day} · ${clock(s.hour)}</span></header>${L.join('')}</section><section class="scroll dcs"><header><b>จดหมาย ${D.length}/${DOCS.length}</b><span>หลักฐาน ${ev}/${PROOF} · สูตรยา ${pg}/${PAGES}</span></header>${next ? `<h4>รู้ที่อยู่แล้ว</h4>${next}` : ''}${docs ? `${next ? '<h4>ที่เจอแล้ว</h4>' : ''}${docs}` : '<p class="none">ยังไม่เจอจดหมาย ลองเดินดูในบ้านแต่ละหลัง จะเห็นประกายจาง ๆ บนพื้น</p>'}</section></div>`;
+  if (tale && !top) L.push(ours);
+  const pins = `<h4>หมุดของทีม ${s.board.p.length || ''}</h4>${pinList(s, way, app.hud.nav)}`, letters = `<header><b>จดหมาย ${D.length}/${DOCS.length}</b><span>หลักฐาน ${ev}/${PROOF} · สูตรยา ${pg}/${PAGES}</span></header>`;
+  if (!tale) return `<div class="cols qs"><section class="scroll"><header><b>เป้าหมาย</b><span>วันที่ ${s.day} · ${clock(s.hour)}</span></header>${L.join('')}</section><section class="scroll dcs">${pins}${docsOn ? `<h4>จดหมายที่เก็บไว้</h4>${docs}` : ''}</section></div>`;
+  return `<div class="cols qs"><section class="scroll"><header><b>ภารกิจ</b><span>วันที่ ${s.day} · ${clock(s.hour)}</span></header>${L.join('')}${pins}</section><section class="scroll dcs">${letters}${next ? `<h4>รู้ที่อยู่แล้ว</h4>${next}` : ''}${docs ? `${next ? '<h4>ที่เจอแล้ว</h4>' : ''}${docs}` : '<p class="none">ยังไม่เจอจดหมาย ลองเดินดูในบ้านแต่ละหลัง จะเห็นประกายจาง ๆ บนพื้น</p>'}</section></div>`;
 }
 
 export function paper(app: App, i: number): string {

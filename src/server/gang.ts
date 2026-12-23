@@ -63,7 +63,7 @@ export class Gang {
   state(): GangS {
     const a = this.att(), A = this.act, r = (n: number): number => +n.toFixed(1); let hot = 0; for (const b of this.men) if (b.st === B.fight || b.st === B.loot) hot |= 1 << b.i; const o = this.box.map(i => this.g.w.objs.get(i)).find(q => q && this.g.conts.get('o' + q.id)?.length), G = a === GA.calm || a === GA.paid ? this.men.find(b => b.home && b.i > 0 && b.st === B.stand && Math.hypot(b.p.x - GATE.x, b.p.z - GATE.z) < 6) : undefined;
     return {
-      k: this.met, a, to: r(a === GA.hate ? this.hate : a === GA.paid ? this.paid : a === GA.out ? this.out : 0), n: this.up.length, b: this.boss, m: r(this.mood), loot: this.stolen().slice(0, 6), ...(o ? { at: [o.x + .5, o.z + .5] as [number, number] } : {}), hot, g: G?.p.id ?? 0, sold: this.sday === this.g.day ? this.sold : 0,
+      k: this.met && this.g.opt.gang, a, to: r(a === GA.hate ? this.hate : a === GA.paid ? this.paid : a === GA.out ? this.out : 0), n: this.up.length, b: this.boss, m: r(this.mood), loot: this.stolen().slice(0, 6), ...(o ? { at: [o.x + .5, o.z + .5] as [number, number] } : {}), hot, g: G?.p.id ?? 0, sold: this.sday === this.g.day ? this.sold : 0,
       ...(this.warned && this.from ? { raid: [r(this.raid), this.from[0], this.from[1]] as [number, number, number] } : A?.k === 1 && A.st < 3 ? { raid: [r(this.raid), r(A.x), r(A.z)] as [number, number, number] } : {}), ...(A?.st === 1 ? { deal: { r: A.k === 1, by: A.by, x: r(A.x), z: r(A.z), p: A.p, h: A.hag, to: A.who, e: Math.round(A.end * 1000), n: A.n } } : {}),
     };
   }
@@ -74,7 +74,7 @@ export class Gang {
 
   // ───────── ทุก tick ─────────
   update(dt: number): void {
-    const { g } = this; if (!g.live.length) { if (this.act) { this.act.t += dt; this.act.end += dt; } return; } if (g.s.q.done || !this.on) return; this.slowT += dt; if (this.slowT >= .5) { this.slowT -= .5; this.slow(); } const M = this.men; if (!M.length) return;
+    const { g } = this; if (!g.live.length) { if (this.act) { this.act.t += dt; this.act.end += dt; } return; } if (g.s.q.done || !this.on || !g.opt.gang) return; this.slowT += dt; if (this.slowT >= .5) { this.slowT -= .5; this.slow(); } const M = this.men; if (!M.length) return;
     const tg = g.targets(); for (const b of M) if (b.st !== B.give) tg.push(b.p); for (const b of [...M]) this.crew.step(b, dt);
     for (let i = 1; i < M.length; i++) for (let j = 0; j < i; j++) { const a = M[i].p, b = M[j].p, dx = a.x - b.x, dz = a.z - b.z, l = Math.hypot(dx, dz); if (l < .62 && l > 1e-3) { const k = (.62 - l) * 2.4 * dt / l; [a.x, a.z] = g.w.move(a.x, a.z, dx * k, dz * k, .27); [b.x, b.z] = g.w.move(b.x, b.z, -dx * k, -dz * k, .27); } }
   }
@@ -92,6 +92,11 @@ export class Gang {
     // ศพของกลุ่มไม่ถูกเก็บตามปกติเพราะเป็นศพที่มีชื่อ จึงต้องเก็บเอง
     if (g.time > this.dustT) { this.dustT = g.time + 30; const l = [...g.corpses.values()].filter(c => (c.p?.c ?? 0) >= 100); l.forEach((c, k) => { if (h - (c.h ?? h) < 30 && l.length - k <= 10) return; g.corpses.delete(c.id); g.conts.delete('c' + c.id); g.all({ k: 'co-', id: c.id }); }); }
   }
+
+  /** ห้องปิดกลุ่มโจร: หายไปจากถนนและค่ายทั้งหมด ของที่ปล้นไปยังอยู่ในลังที่ค่ายให้ไปเอาคืน */
+  quit(): void { for (const b of [...this.men]) this.left(b); this.men = []; this.act = null; this.warned = false; this.from = null; this.alarm = 0; this.filled = false; this.push(); this.g.dirty = true; }
+  /** เปิดกลุ่มโจรอีกครั้ง ให้เวลาตั้งตัวก่อน */
+  back(): void { const h = this.g.hour; this.hate = this.paid = 0; this.next = h + rnd(6, 14); this.raid = this.slot(h + rnd(24, 44)); this.push(); this.g.dirty = true; }
 
   // ───────── คนในกลุ่ม ─────────
   private summon(i: number, x: number, z: number): Bad { const b = this.crew.born(i, i ? THUGS[i].n : this.boss, x, z); this.men.push(b); return b; }

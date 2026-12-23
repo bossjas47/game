@@ -39,14 +39,18 @@ export class Story {
   }
   /** วางจดหมายทุกฉบับ เมืองเดียวกันได้ที่เดิมทุกครั้ง */
   place(): void {
-    const { g } = this, r = new Rng(hash(g.seed ^ 0x57a7)), used = new Set<number>();
+    if (!this.g.opt.story) return; const { g } = this, r = new Rng(hash(g.seed ^ 0x57a7)), used = new Set<number>();
     DOCS.forEach((d, i) => { for (const b of d.at.length ? this.houses(d.at, r, used) : []) { const t = this.spot(b, r); if (!t) continue; used.add(b); g.addObj(NOTE, t[0], t[1], r.int(0, 3), i); return; } });
   }
   /** จดหมายที่เพิ่มเข้าเกมหลังห้องนี้เริ่มเล่น: ฉบับที่ยังไม่มีใครอ่านและไม่ได้วางอยู่ที่ไหน วางให้ตอนโหลด */
   late(): void {
-    const { g } = this, has = new Set(this.docs.map(q => q[0])), used = new Set<number>(); for (const o of g.added.values()) if (o.t === NOTE) { has.add(o.v); used.add(g.w.bld[idx(o.x, o.z)] - 1); }
+    if (!this.g.opt.story) return; const { g } = this, has = new Set(this.docs.map(q => q[0])), used = new Set<number>(); for (const o of g.added.values()) if (o.t === NOTE) { has.add(o.v); used.add(g.w.bld[idx(o.x, o.z)] - 1); }
     DOCS.forEach((d, i) => { if (!d.at.length || has.has(i)) return; const r = new Rng(hash(g.seed ^ (i + 1) * 104729)); for (const b of this.houses(d.at, r, used)) { const t = this.spot(b, r); if (!t) continue; used.add(b); g.addObj(NOTE, t[0], t[1], r.int(0, 3), i); g.dirty = true; return; } });
   }
+  /** ห้องปิดเนื้อเรื่อง: เก็บฉบับที่ยังไม่มีใครอ่านออกจากเมือง สิ่งที่รู้แล้วยังอยู่ เปิดอีกครั้ง late() วางคืนให้ */
+  off(): void { for (const o of [...this.g.added.values()]) if (o.t === NOTE) this.g.delObj(o.id); }
+  /** เปิดเนื้อเรื่องกลางเกม: วางจดหมายที่ยังไม่มีใครอ่าน แล้วขยับหมุดที่รู้ที่อยู่แล้วไปหาฉบับที่วางใหม่ */
+  back(): void { this.late(); this.marks = this.marks.flatMap(m => { if (m[0] !== MK.clue) return [m]; const o = this.find(m[3]); return o ? [[MK.clue, o.x, o.z, m[3]] as typeof m] : []; }); this.push(); }
   /** ฉบับที่ยังวางอยู่ในเมือง */
   private find(i: number): Obj | undefined { for (const o of this.g.w.objs.values()) if (o.t === NOTE && o.v === i) return o; return undefined; }
   read(p: Pl, o: Obj): void { const { g } = this, i = o.v, fresh = !this.docs.some(q => q[0] === i); g.delObj(o.id); if (!DOCS[i]) return; if (fresh) g.book.add(p, 'letter'); this.learn(i, p.name, o); g.to(p, { k: 'doc', i }); p.s.pa = Math.max(0, p.s.pa - 8); p.meKey = ''; if (fresh) for (const q of g.live) if (q !== p) g.tell(q, `${p.name} เจอ “${DOCS[i].t}” อ่านได้ในแท็บภารกิจ`, 'good'); }

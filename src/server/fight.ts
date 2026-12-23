@@ -56,8 +56,8 @@ export function down(g: Game, p: Pl, why: string): void {
   g.book.add(p, 'down');
 }
 export function die(g: Game, p: Pl, why: string): void {
-  if (p.dead) return; if (p.up) g.base.off(p); p.dead = true; p.down = 0; p.downBy = why; g.stop(p); g.wake(p); letGo(g, p); if (p.veh) g.exitVeh(p); const id = g.zeds.newId(), rise = p.infected || /กัด|ติดเชื้อ/.test(why) || R() < .5;
-  const c = { id, x: +p.x.toFixed(2), z: +p.z.toFixed(2), a: p.a, kind: 0, seed: p.id, t: Math.round(g.time * 1000), h: +g.hour.toFixed(2), p: { name: p.name, prof: p.prof, look: p.look }, ...(rise ? { rise: g.time + 45 } : {}) }; g.corpses.set(id, c); g.conts.set('c' + id, p.inv); p.inv = []; p.eq = { main: 0, head: 0, body: 0, bag: 0 }; p.cont = ''; p.light = false; p.infected = false;
+  if (p.dead) return; if (p.up) g.base.off(p); p.dead = true; p.down = 0; p.downBy = why; g.stop(p); g.wake(p); letGo(g, p); if (p.veh) g.exitVeh(p); const id = g.zeds.newId(), rise = g.opt.zed > 0 && (p.infected || /กัด|ติดเชื้อ/.test(why) || R() < .5);
+  const c = { id, x: +p.x.toFixed(2), z: +p.z.toFixed(2), a: p.a, kind: 0, seed: p.id, t: Math.round(g.time * 1000), h: +g.hour.toFixed(2), p: { name: p.name, prof: p.prof, look: p.look }, ...(rise ? { rise: g.time + 45 } : {}) }; g.corpses.set(id, c); if (g.opt.keep) g.conts.set('c' + id, []); else { g.conts.set('c' + id, p.inv); p.inv = []; p.eq = { main: 0, head: 0, body: 0, bag: 0 }; } p.cont = ''; p.light = false; p.infected = false;
   const { rise: _, ...pub } = c as typeof c & { rise?: number }; void _; g.all({ k: 'co+', c: pub }); g.all({ k: 'p', p: g.pub(p) }); g.say(`${p.name} เสียชีวิต: ${why}`, 'bad'); g.to(p, { k: 'dead', why, day: g.day, kills: p.kills }); g.fx('death', p.x, p.z, { p: p.id }); g.dirty = true;
   g.book.add(p, 'death');
 }

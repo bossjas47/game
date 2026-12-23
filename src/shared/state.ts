@@ -88,7 +88,7 @@ export function objOps(s: State, me: Actor, o: Obj): Op[] {
   const f = FRUIT[d.id]; if (f) r.push(O('fruit', f[4], 2.5, ripe(s, o.id), 'ยังไม่มีผลสุก', 4));
   if (d.id === 'bamboo') r.push(O('cut', 'ตัดไม้ไผ่', 3.5, tool(me, 'knife') || tool(me, 'chop'), 'ต้องมีมีด', 8));
   if (TREES.has(d.id)) r.push(O('chop', 'โค่น' + d.n, 9, tool(me, 'chop'), 'ต้องมีขวานหรือพร้า', 16));
-  if (d.id === 'radio') {
+  if (d.id === 'radio' && s.opt.story) {
     for (let i = 0; i < 4; i++) if (!(s.q.parts & (1 << i)) && has(me, QPARTS[i])) r.push(O('part:' + i, 'ติดตั้ง' + def(T(QPARTS[i])).n, fast(me, 'mech', 5)));
     const n = [0, 1, 2, 3].filter(i => s.q.parts & (1 << i)).length, p = powered(s, o.x, o.z);
     if (!s.q.at) r.push(O('inspect', 'ตรวจดูเครื่องส่งวิทยุ', 2.5)); else if (s.q.eta) r.push(O('radio', 'ฟังวิทยุ')); else { const soon = (s.q.next ?? 0) > s.hour; r.push(O('call', n < 4 ? `ซ่อมวิทยุ (มีชิ้นส่วน ${n}/4)` : 'เรียกเฮลิคอปเตอร์', 4, n === 4 && p && !soon, n < 4 ? 'ชิ้นส่วนยังไม่ครบ' : soon ? `นักบินขอพักก่อน เรียกได้อีกใน ${Math.ceil(s.q.next! - s.hour)} ชั่วโมง` : 'ไม่มีไฟ ต้องใช้เครื่องปั่นไฟ')); } return r;

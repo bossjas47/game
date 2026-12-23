@@ -18,10 +18,10 @@ export class Zeds {
   list: Zed[] = []; by = new Map<number, Zed>(); flows: Flows; private head = new Int32Array(GH * GH).fill(-1); private nxt = new Int32Array(2048); private used = new Int32Array(2048); private nu = 0; private next = 1; private hordeT = 0; horde = new Set<number>(); spawnedNight = -1; private far = 0;
   constructor(private g: Game) { this.flows = new Flows(g.w); }
   /** จำนวนในตัวเมืองเมื่อมีผู้เล่น n คน และจำนวนทั้งแผนที่ */
-  town(n = Math.max(1, this.g.alive().length)): number { return Math.round((230 + 45 * (n - 1)) * HARD.n[this.g.opt.diff]); }
+  town(n = Math.max(1, this.g.alive().length)): number { return Math.min(675, Math.round((230 + 45 * (n - 1)) * HARD.n[this.g.opt.diff] * this.g.opt.zed)); } // เพดานเท่ากับ 7 คนระดับโหดสุด
   get want(): number { return this.town() + Math.round(this.town() * WILD); }
   newId(): number { for (;;) { const i = this.next++; if (this.next > 65000) this.next = 1; if (!this.by.has(i) && !this.g.corpses.has(i)) return i; } }
-  pickKind(place: string): number { const day = this.g.day, sp = clamp(.012 + .009 * day, 0, .09) * [.6, 1, 1.4][this.g.opt.diff]; if (R() < sp) { const q = R(); return q < .34 ? ZS.brute : q < .62 ? ZS.screamer : ZS.crawler; } const t = ZPLACE[place] ?? ZPLACE.street; let s = t.reduce((a, b) => a + b[1], 0) * R(); for (const [k, w] of t) if ((s -= w) < 0) return ZKINDS.findIndex(q => q.id === k); return 0; }
+  pickKind(place: string): number { const day = this.g.day, sp = this.g.opt.spec ? clamp(.012 + .009 * day, 0, .09) * [.6, 1, 1.4][this.g.opt.diff] : 0; if (R() < sp) { const q = R(); return q < .34 ? ZS.brute : q < .62 ? ZS.screamer : ZS.crawler; } const t = ZPLACE[place] ?? ZPLACE.street; let s = t.reduce((a, b) => a + b[1], 0) * R(); for (const [k, w] of t) if ((s -= w) < 0) return ZKINDS.findIndex(q => q.id === k); return 0; }
   add(kind: number, x: number, z: number, o: Partial<Zed> = {}): Zed {
     const d = this.g.opt.diff, run = R() < HARD.run[d], sp = kind === ZS.brute ? 1.15 : kind === ZS.screamer ? 1.9 : kind === ZS.crawler ? rnd(2.7, 3.3) : kind === ZS.krasue ? 2.7 : kind === ZS.pret ? 1.35 : run ? rnd(1.9, 2.9) : rnd(.8, 1.25);
     const z_: Zed = { id: this.newId(), kind, x, z, a: rnd(0, TAU), hp: 62 * ZKINDS[kind].hp * rnd(.85, 1.15) * HARD.hp[d], st: kind === ZS.crawler ? ZT.crawl : R() < .1 ? ZT.sit : ZT.idle, t: 0, sp, tgt: 0, gx: 0, gz: 0, mem: 0, cd: 0, hit: false, blood: Math.floor(R() * 4), fire: 0, wx: x, wz: z, ex: -1, nav: 0, think: R() * .3, acc: 0, stuck: 0, cx: x, cz: z, prey: 0, scared: 0, vx: 0, vz: 0, ob: 0, sg: false, dz: false, ...o };
@@ -29,13 +29,18 @@ export class Zeds {
   }
   open(x: number, z: number): boolean { if (!inMap(x, z)) return false; const i = idx(x, z), f = this.g.w.floor[i]; return !this.g.w.block[i] && f !== FL.water && f !== FL.paddy; }
   safe(x: number, z: number, r: number): boolean { for (const p of this.g.pls.values()) if (!p.dead && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return false; const s = this.g.w.spawn; return this.g.hour > 30 || (s.x - x) ** 2 + (s.z - z) ** 2 > r * r; }
-  /** ประชากรเริ่มต้น กระจายตามชนิดอาคารและถนน */
-  populate(n: number): void {
-    const wild = Math.round(n * WILD / (1 + WILD)); fill(this.g, wild); n -= wild;
+  /** เอาออกเงียบ ๆ n ตัว ไกลผู้เล่นที่สุดก่อน ตัวที่กำลังบุกฐานไม่นับ ตัวที่มีของติดอยู่กลายเป็นศพให้ค้นต่อได้ */
+  thin(n: number, ok: (z: Zed) => boolean = () => true): void {
+    const ps = this.g.alive(), d = (z: Zed): number => { let m = 1e9; for (const p of ps) m = Math.min(m, (p.x - z.x) ** 2 + (p.z - z.z) ** 2); return m; }, out = this.list.filter(z => !z.sg && !isGhost(z.kind) && ok(z)).map(z => [d(z), z] as const).sort((a, b) => b[0] - a[0]).slice(0, n), gone = new Set(out.map(q => q[1]));
+    for (const z of gone) if (z.loot?.length || z.who) { gone.delete(z); this.kill(z, null, ''); } this.list = this.list.filter(z => !gone.has(z)); for (const z of gone) { this.by.delete(z.id); this.horde.delete(z.id); }
+  }
+  /** ประชากรเริ่มต้น กระจายตามชนิดอาคารและถนน far = เติมระหว่างเกม ต้องห่างผู้เล่นอย่างน้อยเท่านี้ */
+  populate(n: number, far = 0): void {
+    const wild = Math.round(n * WILD / (1 + WILD)); fill(this.g, wild, Math.max(24, far)); n -= wild;
     const w = this.g.w, bs = w.buildings.slice(0, w.core.b).map(b => ({ b, k: b.w * b.d * (b.kind.startsWith('house') ? .7 : b.kind === 'shack' ? .4 : ['clinic', 'police', 'market', 'mart'].includes(b.kind) ? 1.9 : 1.1) })), tot = bs.reduce((a, b) => a + b.k, 0);
     let made = 0; for (let t = 0; t < n * 14 && made < n; t++) {
-      if (R() < .5) { let s = R() * tot, b: Building = bs[0].b; for (const q of bs) if ((s -= q.k) < 0) { b = q.b; break; } const x = Math.floor(rnd(b.x, b.x + b.w)), z = Math.floor(rnd(b.z, b.z + b.d)); if (!this.open(x, z) || !this.safe(x, z, 22)) continue; this.add(this.pickKind(placeOf(b.kind)), x + .5, z + .5); made++; }
-      else { const x = Math.floor(inTown(24, 34)), z = Math.floor(inTown(16, 16)), i = idx(x, z); if (!this.open(x, z) || w.bld[i] || !this.safe(x, z, 24)) continue; const f = w.floor[i], road = f === FL.asphalt || f === FL.sidewalk || f === FL.concrete; if (!road && R() < .62) continue; const k = this.pickKind(road ? 'street' : 'field'); this.add(k, x + .5, z + .5); made++; }
+      if (R() < .5) { let s = R() * tot, b: Building = bs[0].b; for (const q of bs) if ((s -= q.k) < 0) { b = q.b; break; } const x = Math.floor(rnd(b.x, b.x + b.w)), z = Math.floor(rnd(b.z, b.z + b.d)); if (!this.open(x, z) || !this.safe(x, z, Math.max(22, far))) continue; this.add(this.pickKind(placeOf(b.kind)), x + .5, z + .5); made++; }
+      else { const x = Math.floor(inTown(24, 34)), z = Math.floor(inTown(16, 16)), i = idx(x, z); if (!this.open(x, z) || w.bld[i] || !this.safe(x, z, Math.max(24, far))) continue; const f = w.floor[i], road = f === FL.asphalt || f === FL.sidewalk || f === FL.concrete; if (!road && R() < .62) continue; const k = this.pickKind(road ? 'street' : 'field'); this.add(k, x + .5, z + .5); made++; }
     }
   }
   /** เกิดนอกสายตาผู้เล่น */

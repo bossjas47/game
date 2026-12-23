@@ -10,6 +10,7 @@ import { def, type Item } from '../shared/items';
 import { DEFAULTS, PF, VF, encodeDrive, encodeMove, type C2S, type CorpseS, type Eq, type FireS, type GItem, type MeS, type Options, type PubP, type S2C, type SiegeS, type Snap, type SnapA, type SnapP, type SnapV, type SnapZ, type VehS } from '../shared/net';
 import { PROFS, SKILL_KEYS, levelOf, type Skill } from '../shared/recipes';
 import type { Actor, ObjState, Quest, State } from '../shared/state';
+import { NO_BOARD, type BoardS } from '../shared/board';
 import { NO_STORY, NPC0, WHO, chapters, type Chapter, type FolkS, type StoryS } from '../shared/story';
 import { edgeSolid, idx, inMap, World, type Obj } from '../shared/world';
 import { ZT, isGhost } from '../shared/zombies';
@@ -51,6 +52,7 @@ export class Sim implements State {
   /** ท่าทีของกลุ่มโจร ราคาที่กำลังขอ และของที่โดนเอาไป */ gang: GangS = NO_GANG;
   inv: Item[] = []; eq: Eq = { main: 0, head: 0, body: 0, bag: 0 }; xp = Object.fromEntries(SKILL_KEYS.map(k => [k, 0])) as Record<Skill, number>; me: MeS = { hp: 100, hu: 80, th: 80, re: 90, st: 100, pa: 0, pn: 0, si: 0, w: [], ...BODY0 };
   /** น้ำหลาก */ tide?: Tide;
+  /** เป้าหมายของทีมและหมุดบนแผนที่ */ board: BoardS = NO_BOARD;
   /** ตัวเรา (คำนวณเองทันที ไม่รอเซิร์ฟเวอร์) */
   x = 0; z = 0; a = 0; vx = 0; vz = 0; ph = 0; fl = 0; dead = false; act = 0; actT = -9; actD = 1; cool = 0; stam = 100; /** ความนิ่งของมือตอนเล็ง */ steady = newSteady(); /** เซจนถึงเวลานี้เพราะเพิ่งโดนตี */ slowT = 0;
   private off = -Infinity; private jit = 40; private sent = { t: 0, x: 0, z: 0, a: 0, fl: 0 }; private carHit = 0; now = 0; job: { n: string; t: number; d: number } | null = null; ping = 0;
@@ -85,7 +87,7 @@ export class Sim implements State {
   build(seed: number, fresh = false): void { if (this.seed === seed && !fresh) return; this.seed = seed; this.w = generate(seed); this.h.world(); }
   msg(m: S2C): void {
     switch (m.k) {
-      case 'room': this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.opt = m.opt; if (!this.on || m.again) { this.build(m.seed, !!m.again); if (!this.on) this.hour = m.hour; } if (m.again) { this.on = false; this.story = NO_STORY; } break;
+      case 'room': this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.opt = m.opt; if (!this.on || m.again) { this.build(m.seed, !!m.again); if (!this.on) this.hour = m.hour; } if (m.again) { this.on = false; this.story = NO_STORY; this.board = NO_BOARD; } break;
       case 'hi': {
         const back = this.on && this.seed === m.seed; if (back || this.w.rev > this.w0) this.build(m.seed, true); else this.build(m.seed); const w = this.w; this.id = m.id; this.token = m.token; this.opt = m.opt; this.hour = m.hour; this.q = m.q; this.story = m.story; this.power = m.power; this.water = m.water; this.rain = m.rain; this.off = -Infinity;
         for (const id of m.del) w.removeObj(id); for (const o of m.add) w.addObj({ id: o[0], t: o[1], x: o[2], z: o[3], r: o[4], v: o[5] }); for (const [e, k, s] of m.edges) w.setEdge(e, k, s); this.os = new Map(m.os); this.eh = new Map(m.eh); this.siege = m.siege; this.up = m.up; this.lit = new Set(m.lit); this.items = new Map(m.items.map(i => [i.u, i])); this.fires = new Map(m.fires.map(f => [f.id, f])); this.corpses.clear(); this.who.clear(); for (const c of m.corpses) this.corpse(c, true);
@@ -109,6 +111,7 @@ export class Sim implements State {
       case 'act': this.job = { n: m.n, t: this.now, d: m.d }; break; case 'act0': this.job = null; break;
       case 'fire+': this.fires.set(m.f.id, m.f); break; case 'fire-': this.fires.delete(m.id); break;
       case 'tide': this.tide = m.s; break;
+      case 'opt': this.opt = m.opt; break; case 'board': this.board = m.s; break;
       case 'gang': this.gang = m.s; BAND[0].name = m.s.b; break;
       case 'q': this.q = m.q; break; case 'st': this.story = m.s; break; case 'dead': this.dead = true; this.job = null; break; case 'pong': this.ping = Math.round(performance.now() - m.t); break;
       case 'fx': if (m.t === 'hurt' && m.p === this.id) { this.cool = Math.max(this.cool, this.now + .12); this.slowT = this.now + .55; } if (m.t === 'shot') { const r = this.pls.get(m.p ?? 0); if (r) r.rec = 1; } break;

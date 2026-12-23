@@ -33,7 +33,7 @@ function put(g: Game, k: Zone, far: number, bs: Building[] = []): boolean {
   for (let t = 0; t < 600; t++) { const [x0, z0, x1, z1] = Z.at[Math.floor(R() * Z.at.length)], x = Math.floor(rnd(x0, x1)), z = Math.floor(rnd(z0, z1)); if (zoneOf(w, x, z) === k && !w.bld[idx(x, z)] && q.open(x, z) && q.safe(x, z, far)) return add(x, z, Z.k); } return false;
 }
 /** ซอมบี้นอกเมืองชุดแรก n ตัว ตอนเริ่มห้องใหม่หรือห้องเก่าเพิ่งขยายแผนที่ */
-export function fill(g: Game, n: number): void { const bs = blocks(g.w); for (const k of ALL) for (let i = Math.round(n * ZONES[k].n / SUM); i > 0; i--) put(g, k, 24, bs.get(k)); }
+export function fill(g: Game, n: number, far = 24): void { const bs = blocks(g.w); for (const k of ALL) for (let i = Math.round(n * ZONES[k].n / SUM); i > 0; i--) put(g, k, far, bs.get(k)); }
 /** เติมตัวที่ตายไปทีละน้อยไกลสายตาผู้เล่น นับในเมืองกับแต่ละเขตแยกกัน ล้างเมืองจนเกลี้ยงแล้วนอกเมืองจึงไม่แน่นขึ้น */
 export function refill(g: Game): void {
   const { w, zeds: q } = g, up = Math.min(1.5, 1 + .06 * g.day), n: Record<string, number> = {}; let town = 0, wild = 0; for (const z of q.list) if (inCore(z.x, z.z)) town++; else { const k = zoneOf(w, z.x, z.z); n[k] = (n[k] ?? 0) + 1; wild++; }
