@@ -64,12 +64,12 @@ export class City extends Ground {
   private bays(x0: number, z0: number, n: number, w: number, d: number): void { for (let k = 0; k <= n; k++) this.line(x0 + k * w - .06, z0, .12, d); }
   private take(big: boolean): string { const q = big ? this.bagB : this.bagS; if (!q.length) q.push(...this.r.shuffle([...(big ? BIG : SMALL)])); return q.pop()!; }
 
-  /** ตึกแถวติดกันหนึ่งแนว ลึก 10 หันหน้าไปทาง dir · must ร้านที่ต้องมี · hi ชั้นเพิ่ม · ที่ที่จองไว้คือปากซอย */
+  /** ตึกแถวติดกันหนึ่งแนว ลึก 10 หันหน้าไปทาง dir · must ร้านที่ต้องมี · hi ย่านกลางเมืองตึกสูงกว่า · แถวที่หันเหนือหรือตะวันตกเตี้ยกว่า กล้องมองจากตะวันออกเฉียงใต้จะได้เห็นถนน · ที่ที่จองไว้คือปากซอย */
   private row(dir: number, line: number, a0: number, a1: number, must: string[] = [], hi = 0, big = .34): void {
     const { r } = this, f = this.F(dir, line, a0, a1); let a = a0, run = 0, fl = 3, tone = TONE[0];
     const wide = (k: string): number => (PLANS[k].rows[0].length - 1) / 2; let left = must.reduce((s, k) => s + wide(k), 0);
     while (a + 5 <= a1) {
-      if (!run) { run = r.int(3, 6); fl = r.int(2, 3) + hi + (r.chance(.25) ? 1 : 0); tone = r.pick(TONE); }
+      if (!run) { run = r.int(3, 6); fl = dir === 1 || dir === 2 ? (r.chance(.15) ? 3 : 2) : 3 + (r.chance(hi ? .55 : .2) ? 1 : 0); tone = r.pick(TONE); }
       let k = must.length && (a1 - a <= left + 6 || r.chance(.3)) ? must[0] : this.take(a + 10 <= a1 && r.chance(big)), w = wide(k); if (a + w > a1) { if (k === must[0]) must.shift(); k = 'rowhome'; w = 5; }
       const [x0, z0, x1, z1] = rect(f, a, a + w, 0, 10); if (!this.free(x0, z0, x1, z1)) { a++; continue; } if (k === must[0]) { must.shift(); left -= w; }
       const b = this.build(k, PLANS[k], x0, z0, dir, r.chance(.5)); b.floors = fl; b.color = tone; b.roofColor = r.pick(DECK); const old = this.signs.get(k.slice(0, -1)); if (old) { const q = r.pick(old); this.call(b, q[0], q[1]); } a += w; run--;
