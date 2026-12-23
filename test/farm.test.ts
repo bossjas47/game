@@ -5,11 +5,11 @@ import { Game } from '../src/server/game';
 import type { Pl } from '../src/server/types';
 import { FL, MAP } from '../src/shared/const';
 import { OBJS, OT } from '../src/shared/defs';
-import { BREW, FARM_CROPS, FARM_RECIPES, FARM_TREES, WILDS } from '../src/shared/farmdata';
+import { BREW, DRY, FARM_CROPS, FARM_RECIPES, FARM_TREES, WILDS } from '../src/shared/farmdata';
 import { shoreOf } from '../src/shared/farm';
 import { count } from '../src/shared/inv';
 import { ITEMS, T, def } from '../src/shared/items';
-import { BUILDS, CROPS, PROFS } from '../src/shared/recipes';
+import { BUILDS, CROPS, PROFS, RECIPES } from '../src/shared/recipes';
 import { buildWhy, objOps, powered } from '../src/shared/state';
 import type { Obj } from '../src/shared/world';
 import type { Bot } from './bots';
@@ -154,4 +154,13 @@ test('ฟาร์มใหญ่ 40 วันไม่มีอะไรโต�
   for (let i = 0; i < 9; i++) g.setOs(g.addObj(OT('plot'), x - 4 + i, z - 6, 0, 0).id, { crop: { k: Object.keys(CROPS)[i % 8], g: .2, w: 1 }, fert: 40 }); for (let i = 0; i < 4; i++) g.setOs(g.addObj(OT('crock'), x - 4 + i, z - 8, 0, 0).id, { crock: { k: 'plara', h: 0 } }); const trap = g.addObj(OT('fishtrap'), x - 8, z, 0, 0); g.setOs(trap.id, { trap: { c: [], b: 4 } }); g.setOs(g.addObj(OT('sapling'), x + 6, z + 6, 0, 0).id, { tree: { k: 'banana', g: 0, w: 1 } });
   const size: number[] = []; let hourT = 0; for (let d = 0; d < 40; d++) { for (let h = 0; h < 24; h++) { const t = performance.now(); hrs(g, 1); hourT = Math.max(hourT, d ? performance.now() - t : 0); for (const o of C) { const c = g.s.os.get(o.id)!.coop!; c.f = 20; } } size.push(g.save().length); assert.ok(g.beasts.list.length <= 120 && g.items.size <= 260, `สัตว์ ${g.beasts.list.length} ของพื้น ${g.items.size}`); }
   assert.ok(g.beasts.list.filter(q => q.coop).length <= 24); assert.ok(size[39] < size[4] * 1.35 + 9000, `เซฟโตจาก ${size[4]} เป็น ${size[39]}`); let sum = 0, step = 0; for (let i = 0; i < 600; i++) { g.zeds.list.length = 0; const t = performance.now(); g.beasts.update(.05); sum += performance.now() - t; step++; } console.log(`เซฟวันที่ 5: ${size[4]} วันที่ 40: ${size[39]} ไบต์ ชั่วโมงที่ช้าสุด ${hourT.toFixed(1)} ms สัตว์ ${g.beasts.list.length} ตัวต่อ tick ${(sum / step).toFixed(3)} ms ของพื้น ${g.items.size} วัตถุเพิ่ม ${g.added.size}`); assert.ok(sum / step < 1.2); assert.ok(p.s.hp > 0);
+});
+
+test('ของเน่าเอาไปตากหรือหมักไม่ได้ และของที่ถนอมไว้ทุกอย่างมีสูตรให้ใช้', () => {
+  const { g, p, b, x, z } = yard(), o = g.addObj(OT('dryrack'), x + 1, z, 0, 0), c = g.addObj(OT('crock'), x - 1, z, 0, 0); kit(g, p, ['fish', 3], ['salt', 1], ['rice', 1]); for (const i of p.inv) if (i.t === T('fish')) i.f = g.hour - 200; assert.ok(!ops(g, p, o).some(q => q.op === 'hang:driedfish')); assert.ok(!ops(g, p, c).some(q => q.op === 'brew:plara')); act(g, b, o.id, 'hang:driedfish', 4); assert.ok(!g.s.os.get(o.id)?.rack); assert.equal(n(p, 'fish'), 3);
+  g.give(p, g.item('fish', 2)); act(g, b, o.id, 'hang:driedfish', 4); assert.equal(g.s.os.get(o.id)!.rack!.n, 2, 'หยิบเฉพาะตัวที่สด'); assert.equal(n(p, 'fish'), 3);
+  for (const k of [...Object.keys(DRY), ...Object.keys(BREW), 'smokedfish']) assert.ok(RECIPES.some(r => r.need.some(q => q[0] === k)), k + ' ไม่มีสูตรใช้'); for (const w of Object.values(WILDS)) assert.ok(RECIPES.some(r => r.need.some(q => q[0] === w.out)), w.out);
+});
+test('รื้อแผงกับกล่องแบตได้แบตคืน เมืองที่สร้างฟรีไม่ปั๊มวัสดุ', () => {
+  const { g, p, b, x, z } = yard(); kit(g, p, ['screwdriver', 1], ['shovel', 1]); const at = (t: string, dx: number): Obj => { const o = g.addObj(OT(t), x + dx, z, 0, 0); if (t !== 'crock') g.setOs(o.id, { sun: { on: true, q: 5 } }); return o; }; const q = at('batbox', 1); assert.equal(ops(g, p, q).filter(f => f.op === 'dis').length, 1); act(g, b, q.id, 'dis', 7); assert.ok(!g.w.objs.has(q.id)); assert.equal(n(p, 'carbatt'), 1); g.opt.free = true; const s = at('crock', -1); act(g, b, s.id, 'dis', 4); assert.ok(!g.w.objs.has(s.id)); assert.equal(n(p, 'stone'), 0); assert.ok(!powered(g.s, x, z) || g.s.power);
 });

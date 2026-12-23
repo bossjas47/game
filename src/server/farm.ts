@@ -3,7 +3,7 @@
 import { ACT, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { OBJS, OT } from '../shared/defs';
 import { BREW, DRY, FARM_BUILDS, FARM_TREES, WILDS } from '../shared/farmdata';
-import { BAT_Q, COOP_E, COOP_F, COOP_M, COOP_N, COOP_R, DRY_H, FERT_H, FERT_UP, RACK_N, SHOAL, SUCKER, SUN_R, TRAP_B, TRAP_N, VB, WELL_UP, WET_H, feedOf, herdOps, shoreOf, shoreOps, type Shore } from '../shared/farm';
+import { BAT_Q, COOP_E, COOP_F, COOP_M, COOP_N, COOP_R, DRY_H, FERT_H, FERT_UP, RACK_N, SHOAL, SUCKER, SUN_R, TRAP_B, TRAP_N, VB, WELL_UP, WET_H, feedOf, good, herdOps, shoreOf, shoreOps, takeGood, type Shore } from '../shared/farm';
 import { count, needsMet, take } from '../shared/inv';
 import { T, def, type Item, type ItemDef } from '../shared/items';
 import { CROPS, PROFS } from '../shared/recipes';
@@ -46,7 +46,8 @@ export class Farm {
   /** ปุ่มของวัตถุ คืน true ถ้าจัดการแล้ว */
   obj(p: Pl, o: Obj, f: Op): boolean {
     const { g } = this, d = OBJS[o.t], cx = o.x + .5, cz = o.z + .5, os = (): ObjState => g.s.os.get(o.id) ?? {}, go = (anim: number, fn: () => void, fx = ''): true => { if (fx) for (let t = .3; t < f.t; t += .9) g.after(t, () => { if (p.job) g.fx(fx, cx, cz); }); g.job(p, f.n, f.t, anim, () => { if (!g.w.objs.has(o.id)) return; if (f.snd) g.zeds.noise(cx, cz, f.snd); fn(); }); return true; };
-    const [op, arg] = f.op.split(':'); if (op === 'hang') return this.hang(p, arg, os, go, o.id); if (op === 'brew') return this.brew(p, arg, os, go, o.id);
+    /** ได้วัสดุคืน (เมืองที่สร้างฟรีไม่มีวัสดุให้คืน) */ const back = (...l: [string, number][]): void => { if (!g.opt.free) for (const [i, n] of l) g.give(p, g.item(i, n)); };
+    const [op, arg] = f.op.split(':'); if (op === 'hang') return this.hang(p, arg, os, go, o); if (op === 'brew') return this.brew(p, arg, os, go, o.id);
     switch (f.op) {
       case 'look': return true;
       case 'sunsw': { const q = os().sun; if (!q) return true; g.setOs(o.id, { ...os(), sun: { ...q, off: !q.off } }); this.power(true); g.fx('switch', cx, cz, { r: 12 }); return true; }
@@ -63,10 +64,11 @@ export class Farm {
       case 'feedc': return go(ACT.search, () => { const c = os().coop; if (!c) return; let f = c.f, n = 0; while (f <= COOP_F - 4) { const q = feedOf(p.inv); if (!q || !take(p.inv, q[0], 1)) break; f = Math.min(COOP_F, f + q[1]); n++; } if (!n) return; p.dInv = true; g.setOs(o.id, { ...os(), coop: { ...c, f } }); g.xp(p, 'farm', 4); g.fx('cluck', cx, cz, { r: 18 }); g.tell(p, c.n ? 'เทอาหารลงรางแล้ว ไก่กรูกันมากิน' : 'เทอาหารลงรางแล้ว แต่ยังไม่มีไก่สักตัว', 'good'); });
       case 'trapget': return go(ACT.search, () => { const t = os().trap; if (!t?.c.length) return; for (const k of new Set(t.c)) g.give(p, g.item(k, t.c.filter(q => q === k).length)); g.setOs(o.id, { ...os(), trap: { ...t, c: [] } }); g.fx('splash', cx, cz, { r: 16 }); g.book.add(p, 'fish'); g.xp(p, 'farm', 4 + t.c.length * 2); });
       case 'trapbait': return go(ACT.search, () => { const t = os().trap; if (!t) return; const k = take(p.inv, 'worm', 1) ? 1 : take(p.inv, 'rice', 1) ? 3 : 0; if (!k) return; p.dInv = true; g.setOs(o.id, { ...os(), trap: { ...t, b: Math.min(TRAP_B, t.b + k) } }); g.xp(p, 'farm', 2); });
-      case 'dis': if (d.id === 'dryrack') return go(ACT.search, () => { this.unhang(p, os()); g.delObj(o.id); g.give(p, g.item('bamboo', 3)); g.give(p, g.item('rope')); });
-        if (d.id === 'crock') return go(ACT.search, () => { g.delObj(o.id); g.give(p, g.item('stone', 3)); });
-        if (d.id === 'fishtrap') return go(ACT.search, () => { const t = os().trap; g.delObj(o.id); for (const k of t?.c ?? []) g.give(p, g.item(k)); g.give(p, g.item('bamboo', 3)); g.give(p, g.item('rope')); }, 'splash');
-        if (d.id === 'sapling') return go(ACT.dig, () => { const t = os().tree, T = t && FARM_TREES[t.k]; g.delObj(o.id); if (T) g.give(p, g.item(T.seed)); }, 'dig');
+      case 'dis': if (d.id === 'dryrack') return go(ACT.search, () => { this.unhang(p, os()); g.delObj(o.id); back(['bamboo', 3], ['rope', 1]); });
+        if (d.id === 'solar' || d.id === 'batbox') return go(ACT.saw, () => { g.delObj(o.id); g.base.lamps(); back(...(d.id === 'solar' ? [['elec', 6], ['wire', 3], ['scrap', 4]] : [['carbatt', 1], ['wire', 2], ['elec', 2], ['plank', 1]]) as [string, number][]); g.xp(p, 'build', 5); }, 'saw');
+        if (d.id === 'crock') return go(ACT.search, () => { g.delObj(o.id); back(['stone', 3]); });
+        if (d.id === 'fishtrap') return go(ACT.search, () => { const t = os().trap; g.delObj(o.id); for (const k of t?.c ?? []) g.give(p, g.item(k)); back(['bamboo', 3], ['rope', 1]); }, 'splash');
+        if (d.id === 'sapling') return go(ACT.dig, () => { const t = os().tree, T = t && FARM_TREES[t.k]; g.delObj(o.id); if (T) back([T.seed, 1]); }, 'dig');
     }
     return false;
   }
@@ -85,13 +87,13 @@ export class Farm {
   }
 
   // ───────── ตากและหมัก ─────────
-  private hang(p: Pl, k: string, os: () => ObjState, go: (a: number, fn: () => void) => true, id: number): true {
-    const { g } = this, D = DRY[k]; if (!D) return true; return go(ACT.search, () => { const s = os(), f: string[] = []; if (s.rack || (D.salt && !count(p.inv, 'salt'))) return; for (const i of D.from) while (f.length < RACK_N && take(p.inv, i, 1)) f.push(i); if (!f.length) return; if (D.salt) take(p.inv, 'salt', 1); p.dInv = true; g.setOs(id, { ...s, rack: { k, n: f.length, h: 0, w: 0, f } }); g.xp(p, 'cook', 4); g.tell(p, g.w.bld[idx(Math.floor(p.x), Math.floor(p.z))] ? 'แขวนแล้ว ในร่มแห้งช้ากว่ากลางแดดเท่าตัว' : 'ตากแล้ว แดดดีราวแปดชั่วโมงก็แห้ง ฝนมาให้รีบเก็บ', 'info'); });
+  private hang(p: Pl, k: string, os: () => ObjState, go: (a: number, fn: () => void) => true, o: Obj): true {
+    const { g } = this, D = DRY[k]; if (!D) return true; return go(ACT.search, () => { const s = os(), f: string[] = []; if (s.rack || (D.salt && !count(p.inv, 'salt'))) return; for (const i of D.from) while (f.length < RACK_N && takeGood(p.inv, i, g.hour)) f.push(i); if (!f.length) return; if (D.salt) take(p.inv, 'salt', 1); p.dInv = true; g.setOs(o.id, { ...s, rack: { k, n: f.length, h: 0, w: 0, f } }); g.xp(p, 'cook', 4); g.tell(p, g.w.bld[idx(o.x, o.z)] ? 'แขวนแล้ว ในร่มแห้งช้ากว่ากลางแดดเท่าตัว' : 'ตากแล้ว แดดดีราวแปดชั่วโมงก็แห้ง ฝนมาให้รีบเก็บ', 'info'); });
   }
   /** เก็บของลงจากราว ยังไม่แห้งก็ได้ของสดที่ใกล้เสียคืน */
   private unhang(p: Pl, s: ObjState): void { const { g } = this, q = s.rack; if (!q) return; if (q.h >= DRY_H) { g.give(p, g.item(q.k, q.n)); g.xp(p, 'cook', 6 + q.n); return; } for (const k of new Set(q.f)) { const it = g.item(k, q.f.filter(i => i === k).length); it.f = g.hour - (def(it.t).spoil ?? 0) * .5; g.give(p, it); } }
   private brew(p: Pl, k: string, os: () => ObjState, go: (a: number, fn: () => void) => true, id: number): true {
-    const { g } = this, B = BREW[k]; if (!B) return true; return go(ACT.search, () => { const s = os(); if (s.crock || !needsMet(p.inv, B.need) || B.any[0].reduce((a, i) => a + count(p.inv, i), 0) < B.any[1]) return; let n = B.any[1]; for (const i of B.any[0]) while (n > 0 && take(p.inv, i, 1)) n--; for (const [i, q] of B.need) take(p.inv, i, q); p.dInv = true; g.setOs(id, { ...s, crock: { k, h: 0 } }); g.xp(p, 'cook', 6); g.tell(p, `ปิดฝาไหแล้ว อีก ${Math.ceil(B.hours / g.opt.grow / 24 * 10) / 10} วันค่อยมาเปิด`, 'info'); });
+    const { g } = this, B = BREW[k]; if (!B) return true; return go(ACT.search, () => { const s = os(); if (s.crock || !needsMet(p.inv, B.need) || good(p.inv, B.any[0], g.hour) < B.any[1]) return; let n = B.any[1]; for (const i of B.any[0]) while (n > 0 && takeGood(p.inv, i, g.hour)) n--; for (const [i, q] of B.need) take(p.inv, i, q); p.dInv = true; g.setOs(id, { ...s, crock: { k, h: 0 } }); g.xp(p, 'cook', 6); g.tell(p, `ปิดฝาไหแล้ว อีก ${Math.ceil(B.hours / g.opt.grow / 24 * 10) / 10} วันค่อยมาเปิด`, 'info'); });
   }
   private keep(): void {
     const { g } = this, grow = g.opt.grow, sun = g.hod >= 7 && g.hod < 17.5 && g.s.rain < .15, wet = g.s.rain > .2; for (const [id, s] of g.s.os) {
@@ -188,7 +190,7 @@ export class Farm {
     if (!(b.v & VB.tame)) return false; const { g } = this, w = g.w;
     if (b.k === BUFFALO) { this.buffalo(b, dt, think); return true; } if (!b.coop) { b.v &= ~VB.tame; return false; }
     const o = w.objs.get(b.coop); if (!o || o.t !== COOP) { delete b.coop; b.v &= ~VB.tame; return false; } const [cx, cz] = w.objCenter(o), d = Math.hypot(b.x - cx, b.z - cz), run = b.k === DUCK ? 2.4 : 2.9, slot = b.id * 2.39996;
-    if (think) { let zd = 3.6, zx = 0, zz = 0; for (const q of g.zeds.list) { const r = Math.hypot(q.x - b.x, q.z - b.z); if (r < zd && q.st !== 5) { zd = r; zx = q.x; zz = q.z; } } if (zd < 3.6) { g.beasts['flee'](b, zx, zz); b.st = BA.run; } }
+    if (think) { let zd = 3.6, zx = 0, zz = 0; for (const q of g.zeds.list) { const ax = q.x - b.x, az = q.z - b.z; if (ax > zd || ax < -zd || az > zd || az < -zd || q.st === 5) continue; const r = Math.hypot(ax, az); if (r < zd) { zd = r; zx = q.x; zz = q.z; } } if (zd < 3.6) { g.beasts['flee'](b, zx, zz); b.st = BA.run; } }
     if (b.sp > 1) { this.walk(b, b.wx, b.wz, b.sp, dt, cx, cz); if (b.t > b.d || Math.hypot(b.wx - b.x, b.wz - b.z) < .2) { b.sp = 0; b.t = 0; b.d = 1; } return true; }
     // กลางคืนมุดนอนใต้เล้า เช้าออกมาคุ้ยเขี่ยรอบ ๆ
     if (g.isNight) { const sx = cx + Math.sin(slot) * .55, sz = cz + Math.cos(slot) * .55; if (Math.hypot(sx - b.x, sz - b.z) < .12) { b.st = BA.sleep; return true; } if (d > 14) { b.x = sx; b.z = sz; return true; } this.walk(b, sx, sz, d > 5 ? run * .6 : .6, dt, cx, cz); return true; }

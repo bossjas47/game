@@ -61,9 +61,12 @@ export const FARM_ITEMS: ItemDef[] = [
   I('antomelet', 'ไข่เจียวไข่มดแดง', .3, 'food', ['bowl', 0xf0c04a, 0xf4f0e4], 70, { st: 2, spoil: 34, buff: ['energy', 1.5], eat: { h: 40, stam: 40, panic: -14, time: 3 }, d: 'ของหากินยาก กินแล้วแรงดีไปอีกนาน' }),
   I('hedpad', 'ผัดเห็ด', .3, 'food', ['dish', 0xa8804a, 0x5f8f3a], 40, { st: 3, spoil: 36, eat: { h: 30, panic: -10, time: 2.5 } }),
   I('kungpao', 'กุ้งเผา', .5, 'food', ['prawn', 0xe0703a, 0xc84a2a], 110, { st: 2, spoil: 34, eat: { h: 46, panic: -24, time: 3 }, d: 'มันเยิ้ม เผาแบบไม่ต้องมีกระทะ' }),
-  I('dryrice', 'ข้าวผัดปลาแห้ง', .45, 'food', ['dish', 0xd8a45a, 0x8a5a34], 60, { st: 3, spoil: 72, eat: { h: 50, panic: -10, stam: 15, time: 3 }, d: 'ห่อไปกินระหว่างทางได้หลายวัน' }),
+  I('dryrice', 'ข้าวผัดห่อใบตอง', .45, 'food', ['dish', 0xd8a45a, 0x8a5a34], 60, { st: 3, spoil: 72, eat: { h: 50, panic: -10, stam: 15, time: 3 }, d: 'ห่อไปกินระหว่างทางได้หลายวัน' }),
   I('buadchi', 'กล้วยบวชชี', .4, 'food', ['bowl', 0xf4ecd8, 0x7fb0c8], 45, { st: 2, spoil: 30, eat: { h: 30, t: 14, rest: 10, panic: -30, time: 2.5 }, d: 'หวานมัน ใจเย็นลงเยอะ' }),
   I('khaolam', 'ข้าวหลาม', .5, 'food', ['bamboo', 0x8a7a4a], 40, { st: 4, spoil: 160, buff: ['full', 6], eat: { h: 36, panic: -8, time: 3 }, d: 'เผาในกระบอกไม้ไผ่ เก็บได้เกือบสัปดาห์' }),
+  I('tomkhlong', 'ต้มโคล้งปลาย่าง', .6, 'food', ['bowl', 0xa8602a, 0x6a4a2a], 70, { st: 2, spoil: 36, hot: true, eat: { h: 46, t: 22, panic: -18, time: 3.5 }, d: 'หอมควัน ร้อน ๆ ไล่หวัดได้ดี' }),
+  I('yamkhai', 'ยำไข่เค็ม', .3, 'food', ['dish', 0xf0a03a, 0x5fa044], 40, { st: 3, spoil: 30, buff: ['energy', .7], eat: { h: 28, panic: -10, stam: 15, time: 2.5 }, d: 'เค็มเปรี้ยวเผ็ด ไม่ต้องใช้ไฟ' }),
+  I('padpickle', 'ผัดผักดองใส่ไข่', .35, 'food', ['dish', 0xb8a84a, 0xf0d060], 42, { st: 2, spoil: 40, eat: { h: 36, panic: -10, time: 3 }, d: 'กับข้าวง่าย ๆ จากของในไห' }),
 ];
 /** ตากแดด: ของสดที่ใช้ได้ ผลที่ได้ ชื่อปุ่ม ต้องใช้เกลือไหม */
 export const DRY: Record<string, { from: string[]; n: string; salt: boolean }> = { driedfish: { from: ['fish', 'snakehead', 'catfish'], n: 'ตากปลา', salt: true }, jerky: { from: ['pork', 'chicken', 'duckm'], n: 'ตากเนื้อ', salt: true }, driedbanana: { from: ['banana'], n: 'ตากกล้วย', salt: false } };
@@ -151,8 +154,13 @@ export const FARM_RECIPES: Recipe[] = [
   C('antomelet', 1, 4, [['egg', 2], ['anteggs', 1], ['fishsauce', 1]], { tools: ['cook'], heat: true, xp: 13, note: 'แรงดีไปอีกนาน' }),
   C('hedpad', 1, 4, [['mushroom', 3], ['chili', 1], ['fishsauce', 1]], { tools: ['cook'], heat: true }),
   C('kungpao', 1, 6, [['prawn', 3]], { heat: true, xp: 12 }),
-  C('dryrice', 2, 5, [['rice', 1], ['driedfish', 1], ['egg', 1]], { tools: ['cook'], heat: true, xp: 13, note: 'เก็บได้สามวัน เหมาะห่อไปเดินทาง' }),
+  C('dryrice', 2, 5, [['rice', 1], ['driedfish', 1], ['egg', 1]], { tools: ['cook'], heat: true, xp: 13, note: 'ใส่ปลาแห้ง เก็บได้สามวัน เหมาะห่อไปเดินทาง' }),
+  C('dryrice', 2, 5, [['rice', 1], ['jerky', 1], ['egg', 1]], { id: 'dryrice2', tools: ['cook'], heat: true, xp: 13, note: 'ใส่เนื้อแดดเดียว เก็บได้สามวัน เหมาะห่อไปเดินทาง' }),
+  C('tomkhlong', 2, 6, [['smokedfish', 1], ['mushroom', 1], ['chili', 2], ['lime', 1]], { tools: ['boil'], heat: true, water: 2, xp: 16, note: 'ใช้ปลารมควัน ไล่หวัดและความหนาว' }),
+  C('yamkhai', 1, 3, [['saltegg', 2], ['chili', 1], ['lime', 1]], { tools: ['knife'], xp: 10, note: 'ไม่ต้องใช้ไฟ มีแรงขึ้น' }),
+  C('padpickle', 1, 4, [['pickle', 1], ['egg', 1]], { tools: ['cook'], heat: true, xp: 9 }),
   C('buadchi', 2, 6, [['banana', 3], ['coconut', 1], ['salt', 1]], { tools: ['boil'], heat: true, water: 1, xp: 12, note: 'หวานมัน หายตกใจ' }),
+  C('buadchi', 2, 6, [['driedbanana', 3], ['coconut', 1], ['salt', 1]], { id: 'buadchi2', tools: ['boil'], heat: true, water: 2, xp: 12, note: 'ใช้กล้วยตากแทนกล้วยสดก็ได้' }),
   C('khaolam', 2, 10, [['rice', 1], ['coconut', 1], ['bamboo', 1]], { heat: true, xp: 14, note: 'เผาข้างกองไฟ เก็บได้เกือบสัปดาห์ อยู่ท้อง' }),
 ];
 

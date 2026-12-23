@@ -4,8 +4,8 @@ import { FL } from './const';
 import { OBJS, footprint } from './defs';
 import { BREW, DRY, FARM_TREES, WILDS } from './farmdata';
 import { TOOL_N, count, needsMet } from './inv';
-import { T, def, hasTool } from './items';
-import { CROPS, levelOf, type Build, type Skill } from './recipes';
+import { T, def, freshness, hasTool, type Item } from './items';
+import { levelOf, type Build, type Skill } from './recipes';
 import type { Actor, ObjState, Op, State } from './state';
 import { edgeSolid, idx, inMap, type Obj, type World } from './world';
 import { BEAST, BEAST_N } from './zombies';
@@ -40,7 +40,9 @@ export const FEED: readonly [string, number][] = [['paddy', 2], ['corn', 4], ['m
 export const feedOf = (inv: Actor['inv']): [string, number] | undefined => FEED.find(f => count(inv, f[0]) > 0);
 /** ราวหนึ่งตากได้กี่ชิ้น ต้องโดนแดดกี่ชั่วโมง เปียกฝนกี่ชั่วโมงถึงเสีย */
 export const RACK_N = 5, DRY_H = 8, WET_H = 3;
-const many = (me: Actor, l: readonly string[]): number => l.reduce((a, i) => a + count(me.inv, i), 0);
+/** นับและหยิบเฉพาะชิ้นที่ยังไม่เน่า ของเน่าเอาไปตากหรือหมักไม่ได้ */
+export const good = (inv: Actor['inv'], l: readonly string[], hour: number): number => inv.reduce((a, i) => a + (l.includes(def(i.t).id) && freshness(i, hour) > 0 ? i.n : 0), 0);
+export function takeGood(inv: Item[], id: string, hour: number): boolean { for (let k = inv.length - 1; k >= 0; k--) { const i = inv[k]; if (def(i.t).id !== id || freshness(i, hour) <= 0) continue; if (--i.n <= 0) inv.splice(k, 1); return true; } return false; }
 /** ไฟจากแผงและกล่องแบตไปได้กี่เมตร ความจุของกล่องแบตเป็นชั่วโมงเกม และน้ำซึมเข้าบ่อชั่วโมงละเท่าไร */
 export const SUN_R = 9, BAT_Q = 11, WELL_UP = 4;
 /** มีไฟจากแดดหรือแบตเตอรี่ใกล้ ๆ ไหม */
@@ -76,7 +78,7 @@ export function treeOps(s: State, me: Actor, o: Obj, r: Op[]): void {
 }
 /** ของทำมาหากินทั้งหมด คืน true ถ้าจัดปุ่มครบแล้ว */
 export function farmOps(s: State, me: Actor, o: Obj, st: ObjState | undefined, r: Op[]): boolean {
-  void s; const d = OBJS[o.t];
+  const d = OBJS[o.t];
   if (d.id === 'ricefield') {
     const c = st?.crop; if (!c) r.push(O('plant:rice', 'ดำข้าว', fast(me, 'farm', 2.5), has(me, 'paddy'), 'ไม่มีข้าวเปลือก'));
     else if (c.g >= 1) { r.push(O('harvest', 'เกี่ยวข้าว', fast(me, 'farm', 2.5))); plotOps(me, st, r); } else { r.push(O('look', `ข้าวโตแล้ว ${Math.floor(c.g * 100)}%`)); plotOps(me, st, r); }
@@ -95,17 +97,17 @@ export function farmOps(s: State, me: Actor, o: Obj, st: ObjState | undefined, r
     const t = st?.trap ?? { c: [], b: 0 }, k = t.c.length, bait = has(me, 'worm') || has(me, 'rice'); r.push(k ? O('trapget', `กู้ลอบ (ได้ ${k} ตัว)`, 2) : O('look', 'ลอบยังว่าง ทิ้งไว้ก่อน')); r.push(O('trapbait', `ใส่เหยื่อ (${t.b}/${TRAP_B})`, 1.2, t.b < TRAP_B && bait, t.b >= TRAP_B ? 'ใส่เหยื่อเต็มแล้ว' : 'ต้องมีไส้เดือนหรือข้าวสาร')); r.push(O('dis', 'เก็บลอบ', 2)); return true;
   }
   if (d.id === 'dryrack') {
-    const q = st?.rack; if (!q) { let any = false; for (const k in DRY) { const D = DRY[k], m = many(me, D.from); if (!m) continue; any = true; r.push(O('hang:' + k, `${D.n} ${Math.min(RACK_N, m)} ชิ้น`, 2.5, !D.salt || has(me, 'salt'), 'ต้องมีเกลือ')); } if (!any) r.push(O('hang', 'ตากของ', 0, false, 'ต้องมีปลา เนื้อ หรือกล้วย')); }
+    const q = st?.rack; if (!q) { let any = false; for (const k in DRY) { const D = DRY[k], m = good(me.inv, D.from, s.hour); if (!m) continue; any = true; r.push(O('hang:' + k, `${D.n} ${Math.min(RACK_N, m)} ชิ้น`, 2.5, !D.salt || has(me, 'salt'), 'ต้องมีเกลือ')); } if (!any) r.push(O('hang', 'ตากของ', 0, false, 'ต้องมีปลา เนื้อ หรือกล้วยที่ยังไม่เสีย')); }
     else { const N = def(T(q.k)).n; if (q.h >= DRY_H) r.push(O('unhang', `เก็บ${N} ${q.n} ชิ้น`, 1.6)); else { r.push(O('look', `${N}ใกล้แห้ง ${Math.floor(q.h / DRY_H * 100)}%${q.w > 0 ? ' เริ่มขึ้นรา' : ''}`)); r.push(O('unhang', 'เก็บลงก่อน ยังไม่แห้ง', 1.6)); } }
     r.push(O('dis', 'รื้อราวตาก', 2)); return true;
   }
   if (d.id === 'crock') {
-    const q = st?.crock; if (!q) { let any = false; for (const k in BREW) { const b = BREW[k]; if (many(me, b.any[0]) < b.any[1]) continue; any = true; r.push(O('brew:' + k, b.n, 3, needsMet(me.inv, b.need), 'ต้องมี' + b.need.map(([i, n]) => `${def(T(i)).n} ${n}`).join(' '))); } if (!any) r.push(O('brew', 'หมักของในไห', 0, false, 'ต้องมีปลา 3 ผัก 3 หรือไข่ 5 กับเกลือ')); }
+    const q = st?.crock; if (!q) { let any = false; for (const k in BREW) { const b = BREW[k]; if (good(me.inv, b.any[0], s.hour) < b.any[1]) continue; any = true; r.push(O('brew:' + k, b.n, 3, needsMet(me.inv, b.need), 'ต้องมี' + b.need.map(([i, n]) => `${def(T(i)).n} ${n}`).join(' '))); } if (!any) r.push(O('brew', 'หมักของในไห', 0, false, 'ต้องมีปลา 3 ผัก 3 หรือไข่ 5 กับเกลือ')); }
     else { const N = def(T(q.k)).n, left = Math.ceil(BREW[q.k].hours - q.h); r.push(left <= 0 ? O('unbrew', `ตัก${N}ออกจากไห`, 1.8) : O('look', `${N}หมักอยู่ อีก ${left} ชม.`)); }
     r.push(O('dis', 'เก็บไห', 2)); return true;
   }
   if (d.id === 'solar' || d.id === 'batbox') {
-    const q = st?.sun, open = tool(me, 'screw') || tool(me, 'wrench'); if (d.id === 'solar') r.push(O('look', q?.on ? 'กำลังจ่ายไฟรอบแผง' : 'ไม่มีแดด แผงไม่จ่ายไฟ')); else r.push(O('sunsw', `${q?.off ? 'เปิด' : 'ปิด'}ไฟจากแบต (เหลือ ${Math.round((q?.q ?? 0) / BAT_Q * 100)}%)`, .4));
+    const q = st?.sun, open = tool(me, 'screw') || tool(me, 'wrench'); if (d.id === 'solar') r.push(O('look', q?.on ? 'กำลังจ่ายไฟรอบแผง' : 'ไม่มีแดด แผงไม่จ่ายไฟ')); else r.push(O('sunsw', `${q?.off ? 'เปิด' : 'ปิด'}ไฟแบต (${Math.round((q?.q ?? 0) / BAT_Q * 100)}%)`, .4));
     r.push(O('dis', 'รื้อ' + d.n, fast(me, 'build', 5), open, 'ต้องมีประแจหรือไขควง')); return true;
   }
   const w = WILDS[d.id]; if (w) { const t = d.id === 'shoots' ? tool(me, 'knife') || tool(me, 'dig') : d.id !== 'antnest' || has(me, 'stick') || has(me, 'bamboo'); r.push(O('wild', w.act, d.id === 'shoots' || d.id === 'antnest' ? 3.5 : 2, t, d.id === 'shoots' ? 'ต้องมีมีด จอบ หรือพลั่ว' : 'ต้องมีไม้ยาว ใช้ไม้ไผ่หรือกิ่งไม้ก็ได้', 2)); return true; }
@@ -138,4 +140,3 @@ export function lookOf(st: ObjState | undefined): { k: string; g: number } | und
   if (st.trap) return { k: 'f' + Math.min(3, st.trap.c.length), g: 0 };
   return undefined;
 }
-void CROPS;
