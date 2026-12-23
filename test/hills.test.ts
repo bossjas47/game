@@ -1,7 +1,8 @@
 /** เขาหิน เหมือง ถ้ำ หมู่บ้านในทุ่ง ย่านโรงงาน และสนามบินเล็ก: ทุกที่มีครบ เดินถึงได้ และไม่ไปยุ่งกับผืนอื่น */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { E, ES, FL, MAP, shut } from '../src/shared/const';
+import { Game } from '../src/server/game';
+import { E, ES, FL, MAP, OPEN, shut } from '../src/shared/const';
 import { OBJS, VEHS, footprint } from '../src/shared/defs';
 import { HILLS } from '../src/shared/hilldata';
 import { Hills, inHills } from '../src/shared/hills';
@@ -90,4 +91,9 @@ test('เขาหินและทุ่ง: seed เดียวกันไ�
 test('ของในเขาหินและทุ่ง: ทุกตารางค้นของใช้ของที่มีจริง ทุกแปลนมีกลุ่มซอมบี้', () => {
   const ids = new Set(ITEMS.map(i => i.id)), kinds = new Set(OBJS.map(o => o.id)); for (const [k, l] of Object.entries(HILLS.loot!)) for (const [id] of l.t) assert.ok(ids.has(id), `${k}: ไม่มีของชื่อ ${id}`); for (const [c, id] of Object.entries(HILLS.legend!)) assert.ok(kinds.has(id), `${c}: ไม่มีวัตถุ ${id}`);
   for (const [k, p] of Object.entries(HILLS.plans!)) { assert.ok(HILLS.place![k], `แปลน ${k} ไม่มีกลุ่มซอมบี้`); assert.ok(!/[01]$/.test(k), k); assert.ok((p.names?.length ?? 0) <= (p.signs?.length ?? 0) || !p.names, `ป้าย ${k}`); } for (const k of Object.keys(HILLS.rank!)) assert.ok(HILLS.rank![k] >= 1 && HILLS.rank![k] <= 8);
+});
+
+test('เขาหินและทุ่ง: ห้องที่สร้างตอนผืนยังปิดไม่มีรถค้างอยู่ข้างใน เปิดผืนแล้วรถไม่ซ้อนกัน', () => {
+  const g = new Game('HILL', 77), all = g.w.vehs.length - g.w.lands[2].v, here = (q: Game): number => [...q.vehs.values()].filter(v => inHills(Math.floor(v.x), Math.floor(v.z))).length; assert.equal(here(g), OPEN > 2 ? all : 0); assert.equal(g.vehs.size, g.w.lands[OPEN]?.v ?? g.w.vehs.length);
+  const d = JSON.parse(g.save()) as { lands: number; vehs: { x: number; z: number }[] }; d.lands = Math.min(OPEN, 2); d.vehs = d.vehs.filter(v => !inHills(Math.floor(v.x), Math.floor(v.z))); const q = new Game('HILL', 1, JSON.stringify(d)); assert.equal(q.seed, 77); assert.equal(here(q), OPEN > 2 ? all : 0); assert.equal(new Set([...q.vehs.values()].map(v => `${v.x},${v.z}`)).size, q.vehs.size, 'รถสองคันอยู่ที่เดียวกัน');
 });
