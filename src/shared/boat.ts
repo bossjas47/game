@@ -1,4 +1,5 @@
 /** เรือ: ลอยบนแม่น้ำ บึง และพื้นที่น้ำหลากที่ลึกพอ การบังคับและการชนตลิ่งใช้กติกาเดียวกันทั้งเซิร์ฟเวอร์และเครื่องผู้เล่น */
+import { under } from './arch';
 import { clamp } from './const';
 import { VEHS } from './defs';
 import { FLOAT, LOW, depthAt, dykeAt, heights, type Tide } from './flood';
@@ -12,7 +13,7 @@ export interface Hull { k: number; x: number; z: number; a: number; v: number; s
 
 export const isBoat = (k: number): boolean => !!VEHS[k]?.boat;
 /** น้ำตรงนี้ลึกพอให้เรือลอย */
-export const floats = (s: Sea, x: number, z: number): boolean => inMap(Math.floor(x), Math.floor(z)) && depthAt(s, x, z) >= FLOAT;
+export const floats = (s: Sea, x: number, z: number): boolean => inMap(Math.floor(x), Math.floor(z)) && (depthAt(s, x, z) >= FLOAT || under(s.w, x, z));
 
 /** ระหว่างขยับเรือ ช่องแม่น้ำไม่ใช่กำแพง (ตามปกติคนกับรถลงแม่น้ำไม่ได้) */
 let afloat = false; const known = new WeakSet<World>();

@@ -1,5 +1,6 @@
 import { MAP, E, ES, FL, FLOOR_Y, OWN, PLAYER_R, isWin, metalOf, planksOf, shut } from './const';
 import { OBJS, footprint, type ObjDef } from './defs';
+import { hump, type Arch } from './arch';
 
 export interface Obj {
   id: number; t: number; x: number; z: number; r: number; v: number;
@@ -79,6 +80,8 @@ export class World {
   lands: { b: number; v: number; l: number }[] = [];
   /** แม่น้ำดง: ขอบตะวันตกและความกว้างของทุกแถว z (คำนวณจาก seed จึงตรงกันทุกเครื่อง) */
   river = { a: new Int16Array(MAP), w: new Int16Array(MAP) };
+  /** สะพานโค้งข้ามปากแม่น้ำ (ดู arch.ts) */
+  arch?: Arch;
   /** ข้อความบนป้ายข้างทางและป้ายหมู่บ้าน */
   boards = new Map<number, Board>();
   /** เส้นบนผิวถนน: x, z, กว้าง, ลึก, สี (0 ขาว 1 เหลือง) */
@@ -138,9 +141,10 @@ export class World {
     return [o.x + w / 2, o.z + h / 2];
   }
 
-  groundY(x: number, z: number): number {
+  /** k ย่อความสูงของพื้น (รถใช้ครึ่งเดียว) แต่ความโค้งของสะพานเต็มเสมอ */
+  groundY(x: number, z: number, k = 1): number {
     const tx = Math.floor(x), tz = Math.floor(z);
-    return inMap(tx, tz) ? FLOOR_Y[this.floor[idx(tx, tz)]] : 0;
+    return inMap(tx, tz) ? FLOOR_Y[this.floor[idx(tx, tz)]] * k + hump(this, x, z) : 0;
   }
   isWater(x: number, z: number): boolean { return inMap(x, z) && this.floor[idx(x, z)] === FL.water; }
 

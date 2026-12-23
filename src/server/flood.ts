@@ -6,12 +6,13 @@ import { BAG_MAX, FALL, LOW, PEAK, PH, POST, PRE, RISE, SOAK, STALL, clash, dept
 import { OBJS, VEHS } from '../shared/defs';
 import { def } from '../shared/items';
 import { ashore, launch } from './boats';
+import { seaBoats } from './coastboats';
 import type { Game } from './game';
 import type { Pl, Veh } from './types';
 
 const R = Math.random, rnd = (a: number, b: number): number => a + R() * (b - a);
 /** ส่วนที่บันทึก: อยากให้น้ำล้นตลิ่งไม่เร็วกว่า want, เวลาที่ล้นจริง t0 (0 = ยังไม่กำหนด), ระดับสูงสุด, ท่วมมาแล้วกี่ครั้ง, ประกาศไปถึงขั้นไหน, วางเรือไว้แล้วกี่ลำ */
-export interface FloodSave { want: number; t0: number; pk: number; n: number; said: number; boats?: number }
+export interface FloodSave { want: number; t0: number; pk: number; n: number; said: number; boats?: number; /** เรือทะเลที่วางไว้แล้ว */ sea?: number }
 
 export class Flood {
   s: FloodSave; tide: Tide = { l: LOW, d: 0, x: 0, z: 0, p: PH.dry, at: 0, m: 0 }; /** มีพื้นดินบางส่วนจมน้ำอยู่ */ wet = false; private t = 0; private sent = ''; private hr = 0; private slowT = 0;
@@ -20,6 +21,7 @@ export class Flood {
   constructor(private g: Game, d?: Partial<FloodSave> | null) {
     const h = g.s.hour; this.s = { want: d === undefined ? 101 + R() * 4 : h + 50 + PRE + R() * 20, t0: 0, pk: 88, n: 0, said: 0, ...d }; g.s.tide = this.tide; this.step();
     if (!this.s.boats) this.s.boats = launch(g); if (d !== undefined) ashore(g);
+    if (!this.s.sea) this.s.sea = seaBoats(g);
   }
   save(): FloodSave { return this.s; }
 

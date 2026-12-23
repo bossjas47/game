@@ -33,6 +33,7 @@ function drift(g: Game, v: Veh): void {
   if (to) { const dx = to[0] - v.x, dz = to[1] - v.z, l = Math.hypot(dx, dz) || 1; for (let d = .15; d < 2.6; d += .15) { const x = v.x + dx / l * d, z = v.z + dz / l * d; if (!fits(g.s, v.k, x, z, v.a)) break; if (shore(g, { ...v, x, z }, 1.2)) { v.x = x; v.z = z; return; } } }
   const [x, z] = bank(g, v.x, v.z), m = moor(g, g.s, v.k, v.x, v.z, 3, true) ?? moor(g, g.s, v.k, x, z, 9, true); if (m) { v.x = m.x; v.z = m.z; v.a = m.a; }
 }
+export { moor };
 /** คนพายไม่อยู่แล้วแต่ยังมีคนนั่งอยู่ ให้คนนั้นพายแทน จะได้ไม่ติดอยู่กลางน้ำ */
 function relay(g: Game, v: Veh): void { if (v.seats[0]) return; const n = v.seats.findIndex(q => g.pls.has(q)), q = g.pls.get(v.seats[n]); if (!q) return; v.seats[n] = 0; v.seats[0] = q.id; q.seat = 0; g.stop(q); g.tell(q, 'ไม่มีคนบังคับเรือแล้ว คุณบังคับแทนได้เลย', 'warn'); }
 /** เรือแปดลำของอำเภอ: ท่าเรือ ชาวประมงฝั่งตะวันตก บึงด้านตะวันตก และริมคลองในเมือง ใช้เลขรถที่ว่างจากท้ายช่วงหนึ่งไบต์ คืนจำนวนที่วางได้ */

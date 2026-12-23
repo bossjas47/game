@@ -18,7 +18,7 @@ export class Coast extends Ground {
   private v0 = 0;
   constructor(W: World, private L: Layout, seed: number, occ: Uint8Array) { super(W, MAP, seed, 0x2c0a57e7, FIRST, occ); this.gw = 3; }
   run(): void {
-    this.v0 = this.W.vehs.length; const b0 = this.W.buildings.length; this.hold(); this.street();
+    this.v0 = this.W.vehs.length; const b0 = this.W.buildings.length; this.hold(); this.arch(); this.street();
     this.salt(); this.shrimp(); this.farms(); this.bank(); this.mangroves();
     this.fishers(); this.resort(); this.beach(); this.roadside(); this.cannery(); this.palms();
     this.isleFish(); this.isleLight(); this.isleWild();
@@ -34,6 +34,11 @@ export class Coast extends Ground {
   private low(x0: number, x1: number): number { let s = 0; for (let x = x0; x < x1; x++) s = Math.max(s, this.L.shore[x]); return s; }
   /** จองแนวถนนท่าเรือไว้แม้ยังไม่เปิดเขต ผังจะได้ไม่ขยับตอนเปิด */
   private hold(): void { const { v4, cr } = this.L; for (let z = OLD; z < cr; z++) this.occ.fill(1, idx(v4 - 1, z), idx(v4 + 6, z)); }
+  /** สะพานเลียบทะเลโค้งขึ้นกลางแม่น้ำให้เรือลอด ราวเดิมถอดออกเพราะวาดตามแนวโค้งแทน น้ำสองข้างกันตกอยู่แล้ว */
+  private arch(): void {
+    const { W, L: { cr } } = this; let a = MAP, b = 0; for (let z = cr; z < cr + 5; z++) { a = Math.min(a, this.a(z) - 2); b = Math.max(b, this.b(z) + 2); }
+    for (let x = a; x < b; x++) for (const z of [cr, cr + 5]) W.setEdge(idx(x, z) * 2, E.none, 0); W.arch = { x0: a + 1, x1: b - 1, z0: cr, z1: cr + 5 };
+  }
   private take(x0: number, z0: number, x1: number, z1: number): void { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (this.has(x, z)) this.occ[idx(x, z)] = 1; }
   /** ของวางเกลื่อนในลานนี้ ไม่ให้ตกเข้าไปในอาคาร */
   private loose(k: string[], n: number, x0: number, z0: number, x1: number, z1: number, loot?: string): void { const { r, W } = this; for (let i = 0; i < n; i++) { const x = r.int(x0, x1), z = r.int(z0, z1), id = r.pick(k), t = r.int(0, 1); if (this.has(x, z) && !W.bld[idx(x, z)] && !W.at[idx(x, z)]) this.obj(id, x, z, t, undefined, loot); } }
@@ -141,7 +146,7 @@ export class Coast extends Ground {
     const { r, L: { v4: v, cr, shore }, W } = this, C = FL.concrete, Z1 = 690 + this.j(1), Z2 = 712 + this.j(1), lx = v + 1, end = shore[lx + 1], X1 = 475, west = (z: number): number => { let k = 0; for (let q = z - 2; q < z + 3; q++) k = Math.max(k, this.b(q)); return k + 2; };
     this.fill(lx, cr + 6, lx + 3, end - 1, C, 1); this.lay(west(Z1), Z1, X1, Z1 + 2, C, 1); this.lay(west(Z2), Z2, X1, Z2 + 2, C, 1);
     // สะพานปลา: ยื่นลงทะเลตรงสุดซอย กับอีกแห่งยื่นลงปากแม่น้ำ
-    this.pier(lx, end - 3, 0, 30, 3); this.name(lx + 1, end + 4, 'สะพานปลาบ้านปากน้ำ', 'pierc'); const pz = Z1 + 11, px = this.b(pz + 1) + 2; this.pier(px, pz, 1, 18, 3); this.lay(px, pz, lx, pz + 3, C, 1);
+    this.pier(lx, end - 3, 0, 30, 3); this.name(lx + 1, end + 4, 'สะพานปลาบ้านปากน้ำ', 'pierc'); const pz = Z1 + 11, px = this.b(pz + 1) + 2; this.pier(px, pz, 1, 18, 3); this.name(px - 9, pz + 1, 'ท่าน้ำปากแม่น้ำ', 'pierc'); this.lay(px, pz, lx, pz + 3, C, 1);
     // ของกลาง: ตลาดปลา โรงน้ำแข็ง อู่ต่อเรือ
     const m = this.one(this.F(1, lx + 3, Z2 + 4, end - 4), 'fishmkt', Z2 + 5, 2, 0, 1, C, 0, ['fishbox', 'fishbox', 'crate', 'netpile'], 8); if (m) { this.call(m, 'ตลาดปลาปากน้ำ', 0x1f5f8a); this.name(m.x + 3, m.z + 6, m.name, 'market'); } const ic = this.one(this.F(3, lx, Z1 + 3, Z2), 'icehouse', Z1 + 3, 2, 0, 1, C, 0, ['barrel', 'fishbox'], 4); if (ic) { this.call(ic, 'โรงน้ำแข็งปากน้ำ', 0x2a6a9a); this.name(ic.x + 3, ic.z + 4, ic.name, 'warehouse'); }
     const bs = this.one(this.F(0, Z1, west(Z1 - 6), lx), 'boatshop', west(Z1 - 6), 2, 1, 1, FL.dirt, 0, ['lumber', 'tires', 'barrel', 'crate'], 5); if (bs) { this.call(bs, 'อู่ซ่อมเรือปากน้ำ', 0x5a3a20); this.name(bs.x + 5, bs.z + 3, bs.name, 'workshop'); }

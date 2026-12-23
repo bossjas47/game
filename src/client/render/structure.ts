@@ -4,6 +4,7 @@ import { World, idx, inMap, type Building } from '../../shared/world';
 import { Rng, hash, hash01 } from '../../shared/rng';
 import { PLANS, isHome } from '../../shared/plans';
 import { PACK_SHELLS } from './packs3d';
+import { arch, over } from './arch';
 import { Geo, M, GLOW, cutOf, leafUV, lin, shade, mixHex } from './geo';
 
 const T = .06, CAP = 0x2b2723, H = WALL_H;
@@ -260,7 +261,7 @@ export function wires(w: World, poleT: number, X: number, Z: number): Geo {
 /** ผิวดิน ถนน พื้นบ้าน ผิวน้ำ */
 export function ground(w: World, X: number, Z: number): Geo {
   const g = new Geo(), done = new Uint8Array(CHUNK * CHUNK);
-  const F = (x: number, z: number): number => (inMap(x, z) ? w.floor[idx(x, z)] : w.floor[idx(Math.max(0, Math.min(MAP - 1, x)), Math.max(0, Math.min(MAP - 1, z)))] === FL.water ? FL.water : FL.grass);
+  const F = (x: number, z: number): number => over(w, x, z) ? FL.water : (inMap(x, z) ? w.floor[idx(x, z)] : w.floor[idx(Math.max(0, Math.min(MAP - 1, x)), Math.max(0, Math.min(MAP - 1, z)))] === FL.water ? FL.water : FL.grass);
   const flat = (x0: number, z0: number, x1: number, z1: number, y: number, m: number, glow = 0, c = 0xffffff): void => { g.mat = m; g.glow = glow; g.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c); g.glow = 0; };
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
     if (done[j * CHUNK + i]) continue;
@@ -269,6 +270,7 @@ export function ground(w: World, X: number, Z: number): Geo {
     for (let q = 0; q < b; q++) for (let p = 0; p < a; p++) done[(j + q) * CHUNK + i + p] = 1;
     flat(X + i, Z + j, X + i + a, Z + j + b, FLOOR_Y[f], f);
   }
+  arch(g, w, X, Z);
   // ขอบต่างระดับ
   g.glow = 1; g.mat = 0;
   for (let z = Z; z < Z + CHUNK; z++) for (let x = X; x < X + CHUNK; x++) {
