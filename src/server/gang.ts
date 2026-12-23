@@ -35,7 +35,7 @@ const GAP: readonly [number, number][] = [[72, 104], [54, 92], [48, 74]];
 /** เรื่องที่กำลังเกิดขึ้น: ดักบนถนน (0) หรือปล้นฐาน (1) */
 export interface Act {
   k: 0 | 1; /** 0 กำลังออกมา 1 รอคำตอบ 2 สู้กัน 3 แยกย้าย */ st: 0 | 1 | 2 | 3; /** ผู้เล่นที่โดนเรียก */ who: number; x: number; z: number; /** เข้าช่วงนี้เมื่อ และรอถึงเมื่อ */ t: number; end: number;
-  p: Price; hag: boolean; /** คนพูด */ by: number; /** มากี่คน หมดสภาพไปแล้วกี่คน */ n: number; lost: number; /** ไม่เจอใครมากี่วินาที */ far: number; /** ผู้เล่นหนีไปเมื่อ */ ran: number; /** ได้ของไปแล้ว */ took: Price; /** เร่งไปแล้ว */ hur: boolean; /** ได้สู้กันแล้ว */ war: boolean; /** ชั่งใจไปแล้วตอนเสียไปกี่คน */ seen: number; /** ปล้นฐาน: ขนได้อีกเท่าไร (มูลค่า) */ cap?: number;
+  p: Price; hag: boolean; /** คนพูด */ by: number; /** มากี่คน หมดสภาพไปแล้วกี่คน */ n: number; lost: number; /** ไม่เจอใครมากี่วินาที */ far: number; /** ผู้เล่นหนีไปเมื่อ */ ran: number; /** ได้ของไปแล้ว */ took: Price; /** เร่งไปแล้ว */ hur: boolean; /** ได้สู้กันแล้ว */ war: boolean; /** ชั่งใจไปแล้วตอนเสียไปกี่คน */ seen: number; /** ปล้นฐาน: ขนได้อีกเท่าไร (มูลค่า) */ cap?: number; /** เรียกตอนอยู่ในรถ จึงคุยกันได้ไกลกว่า แม้ลงจากรถแล้ว */ car?: boolean;
 }
 
 export class Gang {
@@ -186,19 +186,19 @@ export class Gang {
     const { g } = this, now = g.time, q = g.pls.get(A.who), M = this.men.filter(b => !b.home); if (!M.length) return; if (A.st < 2 && (!q || !q.conn || q.dead || q.down > 0)) { this.leave(A, true); return; } const s = this.voice(A); if (!s || !q) return; for (const b of M) if (b.st === B.stand) { b.fx = q.x; b.fz = q.z; } const d = Math.min(...M.map(b => Math.hypot(b.p.x - q.x, b.p.z - q.z))); if (A.st < 2) { A.x = +s.p.x.toFixed(1); A.z = +s.p.z.toFixed(1); }
     if (A.st === 0) { if (d < (q.veh ? 27 : 13.5) && this.crew.sight(s.p, q)) this.halt(A, q, s); else if (now - A.t > 45 || d > 62) this.leave(A, true); return; }
     if (A.st === 1) {
-      if (d > (q.veh ? 34 : 25)) { A.ran = now; this.crew.say(s, any(SAY.run)); this.cheer(-.4); this.war(A); return; } if (now >= A.end) { this.war(A); return; } if (!A.hur && A.end - now < 12) { A.hur = true; this.crew.say(s, any(SAY.hurry)); }
+      if (d > (q.veh || A.car ? 34 : 25)) { A.ran = now; this.crew.say(s, any(SAY.run)); this.cheer(-.4); this.war(A); return; } if (now >= A.end) { this.war(A); return; } if (!A.hur && A.end - now < 12) { A.hur = true; this.crew.say(s, any(SAY.hurry)); }
       if (g.zeds.list.filter(z => z.tgt && Math.hypot(z.x - s.p.x, z.z - s.p.z) < 11).length > 4) { this.crew.say(s, any(SAY.zed)); this.after(A); this.leave(A, true); }
     }
   }
   private halt(A: Act, q: Pl, s: Bad): void {
-    const { g } = this; this.meet(); A.st = 1; A.t = g.time; A.end = g.time + 30; A.p = this.quote(A, q); this.next = g.hour + rnd(20, 30); this.crew.say(s, any(SAY.halt)); g.dirty = true; if (!A.p.length) g.after(2.5, () => { if (this.act === A && A.st === 1) { this.waive(A); this.push(); } });
+    const { g } = this; this.meet(); A.st = 1; A.t = g.time; A.car = !!q.veh; A.end = g.time + 30; A.p = this.quote(A, q); this.next = g.hour + rnd(20, 30); this.crew.say(s, any(SAY.halt)); g.dirty = true; if (!A.p.length) g.after(2.5, () => { if (this.act === A && A.st === 1) { this.waive(A); this.push(); } });
   }
 
   // ───────── ระหว่างสู้ ─────────
   private brawl(A: Act): void {
     const { g } = this, now = g.time, F = this.men.filter(b => !b.home && (b.st === B.fight || b.st === B.loot)), s = F[0]; if (!s) { if (A.st === 2) A.st = 3; return; } if (A.k === 0 && A.ran && now - A.ran > 10) { this.crew.say(s, any(SAY.drop)); this.leave(A, true); return; }
     if (A.lost > A.seen) { A.seen = A.lost; if (A.lost * 2 >= A.n && this.luck() < [.95, .6, .35][g.opt.diff]) { this.crew.say(s, any(SAY.flee)); this.leave(A, false); return; } } if (now - A.t > (A.k ? 105 : 90) || (A.k === 1 && !this.haul() && !F.some(b => b.st === B.loot))) { this.crew.say(s, any(SAY.drop)); this.leave(A, false); return; }
-    const near = g.live.filter(q => !q.saved && F.some(b => Math.hypot(b.p.x - q.x, b.p.z - q.z) < 30)), alive = near.filter(q => q.down <= 0 && g.time > q.prot); if (alive.length && F.some(b => now - b.seen < 6)) { A.far = 0; return; } A.far += .5; if (A.k === 1) { if (A.far > 5 && F.every(b => b.st === B.fight && !this.goal(b))) this.leave(A, false); return; } if (A.far < 4) return;
+    const near = g.live.filter(q => !q.saved && F.some(b => Math.hypot(b.p.x - q.x, b.p.z - q.z) < 30)), alive = near.filter(q => q.down <= 0 && g.time > q.prot); if (alive.length && F.some(b => now - b.seen < 6)) { A.far = 0; return; } A.far += .5; if (A.k === 1) { if (A.far > 5 && F.every(b => b.st === B.fight && !this.goal(b))) this.leave(A, false); return; } if (A.far < 6.5) return; // นานกว่าช่วงคุ้มกันตอนเน็ตหลุดแล้วกลับเข้ามา
     for (const q of near) if (q.down > 0) { const b = F.find(o => Math.hypot(o.p.x - q.x, o.p.z - q.z) < 14); if (b) { this.rob(A, q, b); break; } } this.leave(A, true);
   }
   /** หยิบของจากคนที่สู้ไม่ไหวแล้ว ไม่เกินที่ขอไว้ */
@@ -294,9 +294,10 @@ export class Gang {
   private calm(): void { this.alarm = 0; this.quiet = 0; this.heat.clear(); for (const b of this.men) if (b.home && b.st === B.fight) { this.crew.set(b, B.stand); if (b.bag.length) { this.stash(b.bag); b.bag = []; } } }
 
   // ───────── แลกของหน้าค่าย ─────────
+  /** แตะซ้ำเร็ว ๆ ไม่กลายเป็นแลกอย่างถัดไปที่เลื่อนมาอยู่ใต้นิ้ว */ private wait = 0;
   op(p: Pl, id: number, name: string): void {
     const { g } = this, b = this.men.find(o => o.p.id === id); if (!b || !b.home || b.st !== B.stand || id !== this.state().g) return; const q = b.p; if (Math.hypot(q.x - p.x, q.z - p.z) > 2.9 || !g.w.reach(p.x, p.z, q.x, q.z)) { g.tell(p, 'ไกลไปนิด เข้าใกล้อีกหน่อย', 'warn'); return; }
-    const o = gangOps(this.state(), g.seed, g.day, p.inv).find(k => k.op === name); if (!o) return; if (!o.ok) { g.tell(p, o.why ?? '', 'warn'); return; } p.a = angTo(q.x - p.x, q.z - p.z); b.fx = p.x; b.fz = p.z; const uid = (): number => g.uid++; if (name === 'talk') { this.crew.say(b, any(SAY.talk), 1.2); return; }
+    const o = gangOps(this.state(), g.seed, g.day, p.inv).find(k => k.op === name); if (!o) return; if (!o.ok) { g.tell(p, o.why ?? '', 'warn'); return; } p.a = angTo(q.x - p.x, q.z - p.z); b.fx = p.x; b.fz = p.z; const uid = (): number => g.uid++; if (name === 'talk') { this.crew.say(b, any(SAY.talk), 1.2); return; } if (g.time < this.wait) return; this.wait = g.time + .5;
     if (name === 'fee') { const [i, n] = fee(p.inv); draw(p.inv, T(i), n, uid); this.paid = Math.max(this.paid, g.hour) + FEE_H; this.cheer(1); if (this.warned) { this.warned = false; this.from = null; } if (this.raid < this.paid) this.raid = this.slot(this.paid + rnd(4, 24)); this.next = Math.max(this.next, this.paid); this.crew.say(b, any(SAY.fee)); g.say(`${p.name} จ่ายค่าคุ้มครองแล้ว โจรจะไม่ยุ่งกับเรา 2 วัน`, 'good'); }
     else { const i = Number(name.slice(4)), S = swaps(g.seed, g.day)[i]; if (!S || this.sold >> i & 1) return; draw(p.inv, T(S[0][0]), S[0][1], uid); this.sold |= 1 << i; this.sday = g.day; const it = g.item(S[1][0], S[1][1]); if (S[1][2]) it.c = S[1][2]; g.give(p, it); this.cheer(.15); this.crew.say(b, any(SAY.swap)); g.tell(p, 'แลกได้ ' + bill([[it.t, S[1][1]]]), 'good'); }
     p.dInv = p.dPub = true; g.fx('pick', p.x, p.z, { r: 12 }); g.dirty = true; this.push();
@@ -324,7 +325,7 @@ export class Gang {
       this.gen = n(d.gen, 0); this.up = [...new Set(a<number>(d.up).filter(ok))]; this.rest = new Map(a<[number, number]>(d.rest).filter(q => Array.isArray(q) && ok(q[0]) && n(q[1], -1) >= 0)); this.mood = n(d.mood, 0); this.met = !!d.met; this.paid = n(d.paid, 0); this.hate = n(d.hate, 0); this.out = n(d.out, 0); this.next = n(d.next, this.next); this.raid = n(d.raid, this.raid); this.warned = !!d.warned; this.from = xy(d.from); this.aim = xy(d.aim); this.box = a<number>(d.box).filter(q => Number.isInteger(q)); this.sold = n(d.sold, 0); this.sday = n(d.sday, 0); this.grow = n(d.grow, 0); this.lastSiege = n(d.last, -99);
       for (const m of a<Record<string, number & string & boolean & Item[]>>(d.men)) { if (!ok(m.i) || this.men.some(b => b.i === m.i)) continue; const b = this.summon(m.i, n(m.x, 0), n(m.z, 0)), it = b.p.inv[0]; b.st = n(m.st, 0); b.p.a = n(m.a, 0); b.p.s.hp = n(m.hp, 50); b.bag = a<Item>(m.bag); b.am = n(m.am, 0); if (m.no) { b.p.inv = []; b.p.eq.main = 0; } else if (typeof m.c === 'number') it.c = m.c; b.home = !!m.home; b.px = n(m.px, b.p.x); b.pz = n(m.pz, b.p.z); b.fx = n(m.fx, b.p.x); b.fz = n(m.fz, b.p.z); b.calm = !!m.calm; b.sunk = !!m.sunk; b.goal = String(m.goal ?? ''); b.foeT = this.g.time + 1; b.cool = this.g.time + 2; }
       const A = d.act as Partial<Act> | null, now = this.g.time, list = (v: unknown): Price => a<Price[number]>(v).filter(q => Array.isArray(q) && n(q[0], -1) >= 0 && n(q[1], 0) > 0); if (A && typeof A === 'object' && this.men.some(b => !b.home)) {
-        const st = ([0, 1, 2, 3] as const).find(q => q === A.st) ?? 3; this.act = { k: A.k === 1 ? 1 : 0, st, who: n(A.who, 0), x: n(A.x, 0), z: n(A.z, 0), t: Math.max(n(A.t, 0), now - 20), end: st === 1 ? Math.max(n(A.end, 0), now + 20) : n(A.end, 0), p: list(A.p), hag: !!A.hag, by: n(A.by, 1), n: n(A.n, 2), lost: n(A.lost, 0), far: n(A.far, 0), ran: n(A.ran, 0), took: list(A.took), hur: !!A.hur, war: !!A.war, seen: n(A.seen, 0), ...(typeof A.cap === 'number' ? { cap: A.cap } : {}) };
+        const st = ([0, 1, 2, 3] as const).find(q => q === A.st) ?? 3; this.act = { k: A.k === 1 ? 1 : 0, st, who: n(A.who, 0), x: n(A.x, 0), z: n(A.z, 0), t: Math.max(n(A.t, 0), now - 20), end: st === 1 ? Math.max(n(A.end, 0), now + 20) : n(A.end, 0), p: list(A.p), hag: !!A.hag, by: n(A.by, 1), n: n(A.n, 2), lost: n(A.lost, 0), far: n(A.far, 0), ran: n(A.ran, 0), took: list(A.took), hur: !!A.hur, war: !!A.war, seen: n(A.seen, 0), ...(typeof A.car === 'boolean' ? { car: A.car } : {}), ...(typeof A.cap === 'number' ? { cap: A.cap } : {}) };
       } this.filled = this.men.some(b => b.home); if (d.alarm && this.filled) this.alarm = this.g.time;
     } catch (e) { console.error('อ่านข้อมูลกลุ่มโจรไม่ได้ เริ่มใหม่', e); this.men = []; this.act = null; this.box = []; this.up = Array.from({ length: MEN }, (_, i) => i); }
   }

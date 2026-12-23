@@ -43,14 +43,14 @@ export class GangUi {
     if (!d) return; const t = Math.max(0, (d.e - s.server) / 1000); ($('u', this.box)).style.transform = `scaleX(${Math.min(1, t / (d.r ? KNOCK : WAIT)).toFixed(3)})`; cls(this.box, 'late', t < 8); this.t -= dt; if (this.t > 0) return; this.t = .2;
     const q = side(s, d.n), c = cow(q), who = d.to === s.id || d.r ? '' : s.pubs.get(d.to)?.name ?? '', more = d.n - 1;
     put($('.dh', this.box), `${ui('mask')}<p><b>${esc(boss(d.by, s))}</b>${more > 0 ? `<span>กับอีก ${more} คน</span> ` : ''}<span>${d.r ? 'ขอของในฐาน' : who ? `ขอจาก${esc(who)}` : 'ขอค่าผ่าน'}</span></p><ul>${d.p.map(([i, n]) => `<li><p>${item(i)}<b>×${n}</b></p><small>${esc(def(i).n)}</small></li>`).join('') || '<li><small>กำลังดูของ…</small></li>'}</ul><time>${Math.ceil(t)}</time>`);
-    put($('.dc3', this.box), `<button class="go" data-a="deal:pay">${ui('give')}<b>จ่าย<small>${d.r ? 'จากลังที่ฐาน' : who ? `ออกให้${esc(who)}` : 'แล้วต่างคนต่างไป'}</small></b></button><button class="${d.h ? '' : 'no'}" data-a="${d.h ? 'deal:haggle' : ''}">${ui('chat')}<b>ต่อรอง<small>${d.h ? ODDS(sway(q)) : 'ต่อไปแล้ว'}</small></b></button><button class="bad" data-a="deal:fight">${ui('push')}<b>${c > 0 ? 'ขู่กลับ' : 'ไม่จ่าย'}<small>${c > 0 ? ODDS(c) : 'ต้องสู้กัน'}</small></b></button>`);
+    put($('.dc3', this.box), `<button class="go" data-a="deal:pay">${ui('give')}<b>จ่าย<small>${d.r ? 'จากลังที่ฐาน' : who ? `ออกให้${esc(who)}` : 'แล้วผ่านไปได้'}</small></b></button><button class="${d.h ? '' : 'no'}" data-a="${d.h ? 'deal:haggle' : ''}">${ui('chat')}<b>ต่อรอง<small>${d.h ? ODDS(sway(q)) : 'ต่อไปแล้ว'}</small></b></button><button class="bad" data-a="deal:fight">${ui('push')}<b>${c > 0 ? 'ขู่กลับ' : 'ไม่จ่าย'}<small>${c > 0 ? ODDS(c) : 'ต้องสู้กัน'}</small></b></button>`);
   }
   /** มุมกล้องเดิมก่อนโดนเรียก มุมที่หันไป และค่าที่เราตั้งไว้ล่าสุด (ผู้เล่นหมุนเองเมื่อไรก็เลิกยุ่ง) */
   private eye: { was: number; to: number; last: number } | null = null; private rest = 0;
-  /** จอสัมผัสเห็นแคบ: หมุนให้คนที่เรียกอยู่ด้านข้างบนจอนอน หรือด้านบนบนจอตั้ง กล่องจะได้ไม่บังใคร */
+  /** จอสัมผัสเห็นแคบ: หมุนให้คนที่เรียกอยู่ด้านข้างบนจอนอน หรือด้านบนค่อนซ้ายบนจอตั้ง กล่องกับนาฬิกาจะได้ไม่บังใคร */
   private spin(d: DealS): void {
-    const { app } = this, s = app.sim, v = app.view; if (!v || !app.input.touch) return; const a = angTo(d.x - s.x, d.z - s.z), Q = Math.PI / 4; let b = 9; for (const o of innerHeight > innerWidth ? [a + Math.PI] : [a - Q * 2, a + Q * 2]) { const q = angDiff(v.yawTo, Math.round(o / Q) * Q); if (Math.abs(q) < Math.abs(b)) b = q; }
-    if (Math.abs(b) > .5) this.eye = { was: this.eye?.was ?? v.yawTo, to: v.yawTo + b, last: v.yawTo };
+    const { app } = this, s = app.sim, v = app.view; if (!v || !app.input.touch) return; const a = angTo(d.x - s.x, d.z - s.z), Q = Math.PI / 2; let b = 9; for (const o of innerHeight > innerWidth ? [a + Math.PI - .2] : [a - Q - .16, a + Q + .16]) { const q = angDiff(v.yawTo, o); if (Math.abs(q) < Math.abs(b)) b = q; }
+    if (Math.abs(b) > .3) this.eye = { was: this.eye?.was ?? v.yawTo, to: v.yawTo + b, last: v.yawTo };
   }
   /** ระหว่างเจรจากล้องขยับและถอยให้เห็นทั้งเราและเขา จบเรื่องแล้วกลับมุมเดิม */
   private look(d: DealS | undefined, dt: number): void {

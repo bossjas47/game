@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/server/game';
 import { lane, type Gang } from '../src/server/gang';
 import { B, type Bad } from '../src/server/thug';
-import type { Conn, Pl } from '../src/server/types';
+import type { Conn, Pl, Veh } from '../src/server/types';
 import { angTo } from '../src/shared/const';
 import { OT } from '../src/shared/defs';
 import { BAND0, GA, bill, gangOps, isBand, pcs, total, type GangS } from '../src/shared/gang';
 import { count } from '../src/shared/inv';
 import { T, def, type Item } from '../src/shared/items';
-import type { S2C } from '../src/shared/net';
+import { VF, type S2C } from '../src/shared/net';
 import { inCore, inYard } from '../src/shared/outer';
 import { PS } from '../src/shared/story';
 import { Bot } from './bots';
@@ -70,6 +70,19 @@ test('ระดับสบาย: ไม่ทำอะไรเลยก็ไ
 test('วิ่งหนีได้: เขายิงไล่แป๊บเดียวแล้วเลิก ไม่ตามเข้าเมือง', () => {
   let hurt = 0; for (let k = 0; k < 5; k++) { const { g, p } = solo(0, 100 + k); stop(g, p, ['cannedfish', 6]); const m = gang(g).men[0].p, a = angTo(p.x - m.x, p.z - m.z); let t = 0; for (; t < 600 && gang(g).act && gang(g).act!.st !== 3; t++) { [p.x, p.z] = g.w.move(p.x, p.z, Math.sin(a) * .21, Math.cos(a) * .21, .27); p.spd = 4.2; secs(g, .05); } assert.ok(!p.dead); assert.ok(t < 520, 'ต้องเลิกตามเองในครึ่งนาที'); hurt += 100 - p.s.hp; assert.equal(count(p.inv, 'cannedfish'), 6); }
   assert.ok(hurt / 5 < 45, `หนีแล้วเจ็บเฉลี่ย ${hurt / 5}`);
+});
+
+/** ขับรถบนถนนนอกเมืองไปหาคนที่ดัก จอดตรงที่โดนเรียกพอดี */
+function ride(g: Game, p: Pl): Veh {
+  still(g); kit(g, p, ['cannedfish', 8], ['ammo9', 40]); p.prot = 0; const w = g.w, v = [...g.vehs.values()].find(q => g.vd(q).seats.length >= 4)!; v.fl |= VF.engine; v.fuel = 30; v.seats[0] = p.id; p.veh = v.id; p.seat = 0; let ok = false;
+  for (let z = 150; z < 430 && !ok; z += 7) for (let x = 54; x < 74 && !ok; x++) { const r = lane(w, x, z + .5); if (!r?.v || r.w > 5 || inCore(x, z)) continue; for (const a of [0, Math.PI]) { v.x = p.x = r.c; v.z = p.z = z + .5; v.a = p.a = a; v.v = 6; if ((ok = g.gang.toll(p))) break; } } assert.ok(ok, 'หาถนนที่ดักรถได้ไม่เจอ');
+  for (let i = 0; i < 400 && gang(g).act?.st === 0; i++) { const s = Math.sign(gang(g).men[0].p.z - v.z); v.z += s * .3; p.z = v.z; v.v = 6; secs(g, .05); } v.v = 0; secs(g, .1); assert.equal(gang(g).act?.st, 1, 'ไม่มีใครเรียกรถให้หยุด'); return v;
+}
+const away = (g: Game, p: Pl): number => Math.min(...gang(g).men.map(m => Math.hypot(m.p.x - p.x, m.p.z - p.z)));
+
+test('ขับรถมาเจอด่าน: เรียกแต่ไกล จ่ายจากในรถได้ ลงจากรถไม่ถือว่าหนี ขับหนีได้ และโหลดเซฟแล้วไม่โดนหาว่าหนี', () => {
+  const { g, p, b } = solo(); ride(g, p); const d0 = away(g, p); assert.ok(d0 > 20 && d0 < 28, `เรียกที่ ${d0.toFixed(1)} เมตร`); secs(g, 1); g.exitVeh(p); assert.equal(p.veh, 0); secs(g, 2); assert.equal(gang(g).act?.st, 1, 'ลงจากรถแล้วต้องยังคุยกันอยู่'); const { h } = again(g, p); secs(h, 2); assert.equal(gang(h).act?.st, 1, 'โหลดแล้วต้องยังคุยกันอยู่'); const n = count(p.inv, 'cannedfish'); b.cmd({ k: 'deal', o: 'pay' }); secs(g, .2); assert.equal(view(b).a, GA.paid); assert.ok(count(p.inv, 'cannedfish') < n);
+  const c = solo(0, 78), v = ride(c.g, c.p), m = gang(c.g).men[0].p, s = Math.sign(v.z - m.z), was = v.hp; let t = 0; for (; t < 900 && gang(c.g).act && gang(c.g).act!.st !== 3; t++) { v.z += s * .45; v.v = 9; c.p.z = v.z; secs(c.g, .05); } assert.ok(gang(c.g).hate > c.g.hour, 'ขับหนีแล้วเขาต้องโกรธ'); assert.ok(t < 600, 'ต้องเลิกตามเอง'); assert.ok(!c.p.dead && c.p.s.hp > 40, `ขับหนีแล้วเหลือ ${c.p.s.hp}`); assert.ok(was >= v.hp); assert.equal(count(c.p.inv, 'cannedfish'), 8);
 });
 
 // ───────── ปล้นฐาน ─────────
