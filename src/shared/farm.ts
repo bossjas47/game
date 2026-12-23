@@ -120,8 +120,8 @@ export function herdOps(me: Actor, k: number, v: number): Op[] | undefined {
   const f = feedOf(me.inv), food = O('feed', tame ? 'ให้อาหารควาย' : 'ป้อนอาหารควาย', 2, !!f, 'ต้องมีข้าวเปลือก ข้าวโพด หรือเศษผัก'); if (!tame) return [food];
   return [O('pack', 'เปิดตะกร้าบนหลัง'), v & VB.led ? O('tie', 'ผูกไว้ตรงนี้') : O('lead', 'จูงไปด้วยกัน', .6, has(me, 'rope'), 'ต้องมีเชือก'), food];
 }
-/** ไก่ในเล้าเดินวนอยู่ทั้งวัน ให้ปุ่มของเล้าและของอื่นรอบตัวขึ้นก่อน */
-export const herdBias = (k: number, v: number): number => (!(v & VB.tame) ? .15 : BEAST[k] === 'buffalo' ? .5 : 1.5);
+/** ไก่ในเล้าเดินวนอยู่ทั้งวัน ให้ปุ่มของเล้าและของอื่นรอบตัวขึ้นก่อน ส่วนควายตัวใหญ่ วัดจากกลางตัวจึงต้องหักระยะออก */
+export const herdBias = (k: number, v: number): number => (BEAST[k] === 'buffalo' ? -.3 : v & VB.tame ? 1.5 : .15);
 export const herdName = (k: number, v: number): string => (v & VB.young && BEAST[k] !== 'buffalo' ? (BEAST[k] === 'duck' ? 'ลูกเป็ด' : 'ลูกไก่') : BEAST[k] === 'buffalo' && v & VB.tame ? 'ควายของเรา' : BEAST_N[k]);
 /** ที่วางของพวกนี้: คืนเหตุผลที่วางไม่ได้ '' = วางได้ undefined = ใช้กติกากลางต่อ */
 export function farmWhy(s: State, b: Build, x: number, z: number, r: number, px: number, pz: number): string | undefined {
