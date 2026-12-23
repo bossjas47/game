@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/server/game';
 import type { Conn } from '../src/server/types';
+import { encodeMove } from '../src/shared/net';
+import { ACT, HOLD } from '../src/shared/const';
 import { Rng } from '../src/shared/rng';
 import { Bot } from './bots';
 
@@ -29,4 +31,10 @@ test('บันทึกแล้วโหลดได้โลกเดิม',
 });
 test('หน้าเว็บรุ่นเก่าที่เปิดค้างไว้เข้าเมืองไม่ได้ และได้ข้อความบอกให้เปิดใหม่', () => {
   const g = new Game('OLD', 5); let b: Bot; const c: Conn = { send: d => b.recv(d), close: () => { /* จำลอง */ } }; b = new Bot('หน้าเก่า', 0, d => g.message(c, d)); g.connect(c); const r = b.msgs.find(m => m.k === 'room'); assert.ok(r && r.k === 'room' && typeof r.v === 'number'); b.join({ v: undefined }); g.tick(); assert.equal(g.pls.size, 0); assert.match(b.errs[0], /อัปเดต/); b.join({ v: 123 }); assert.equal(g.pls.size, 0); b.join(); g.tick(); assert.equal(g.pls.size, 1);
+});
+test('ท่าค้างตอนถ่ายรูปอยู่จนกว่าจะขยับหรือสั่งเลิก เพื่อนเห็นท่าเดียวกัน', () => {
+  const g = new Game('SNAP', 77), { bots } = party(g, 2), [a, b] = bots; for (let i = 0; i < 40; i++) g.tick(); const p = [...g.pls.values()].find(q => q.name === 'บอท1')!, run = (s: number): void => { for (let i = 0; i < s * 20; i++) g.tick(); };
+  a.cmd({ k: 'emote', n: ACT.sit, h: 1 }); run(20); assert.equal(p.anim, ACT.sit + HOLD, 'นั่งค้างเกินเวลาปกติ'); const s = b.snap!.ps.find(q => q.id === p.id)!; assert.equal(s.act & 63, ACT.sit + HOLD, 'เพื่อนเห็นท่าค้าง');
+  a.cmd({ k: 'emote', n: 0 }); assert.equal(p.anim, 0); a.cmd({ k: 'emote', n: ACT.wai, h: 1 }); assert.equal(p.anim, ACT.wai + HOLD); g.tick(); a.send(encodeMove(p.x + .12, p.z, p.a, 0)); assert.equal(p.anim, 0, 'ขยับแล้วเลิกท่า');
+  a.cmd({ k: 'emote', n: ACT.wai }); assert.equal(p.anim, ACT.wai); run(3); assert.equal(p.anim, 0, 'ท่าปกติจบเอง'); a.cmd({ k: 'emote', n: 99, h: 1 }); assert.equal(p.anim, 0);
 });

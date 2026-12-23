@@ -1,5 +1,5 @@
 /** โลกของเกม: เดินเวลา รับคำสั่ง ส่งสถานะ ใช้ได้ทั้ง Node, Cloudflare และในเบราว์เซอร์ */
-import { E, ES, FL, MAP, MAX_PLAYERS, SNAP_EVERY, SPEED, TICK_MS, VIEW_R, angDiff, angTo, clamp, metalOf, planksOf } from '../shared/const';
+import { ACT, E, ES, FL, HOLD, MAP, MAX_PLAYERS, SNAP_EVERY, SPEED, TICK_MS, VIEW_R, angDiff, angTo, clamp, metalOf, planksOf } from '../shared/const';
 import { OBJS, OT, VEHS, type VehDef } from '../shared/defs';
 import { generate } from '../shared/outer';
 import { capOf, fresh, moveSpeed, put, totalW } from '../shared/inv';
@@ -302,7 +302,7 @@ export class Game {
   private move(p: Pl, x: number, z: number, a: number, fl: number): void {
     if (p.veh) { p.a = a; return; } if (p.up) { p.a = a; p.fl = fl & (PF.aim | PF.sneak); return; } if (!Number.isFinite(x + z)) return; const d = Math.hypot(x - p.x, z - p.z); p.a = a; p.fl = fl & (PF.aim | PF.sneak | PF.run); if (p.sleep) { if (d > .25) this.wake(p); else return; } if (d < .004) return;
     if (d > p.budget + .3 || this.w.ray(p.x, p.z, x, z, edgeSolid) >= 0) { p.budget = Math.max(p.budget, 1); this.to(p, { k: 'tp', x: p.x, z: p.z }); return; }
-    p.budget -= d; p.mv += d; p.x = x; p.z = z; if (p.job) { if (this.time < p.job.t0 + .5) { p.job.x = x; p.job.z = z; } else if (Math.hypot(x - p.job.x, z - p.job.z) > .6) this.stop(p); } if (p.cont) { const i = this.contInfo(p.cont); if (!i || i.d(x, z) > 2.6) { this.to(p, { k: 'cont', c: p.cont, n: '', cap: 0, items: null }); p.cont = ''; } }
+    if (d > .03 && p.anim >= ACT.wai + HOLD) p.anim = 0; p.budget -= d; p.mv += d; p.x = x; p.z = z; if (p.job) { if (this.time < p.job.t0 + .5) { p.job.x = x; p.job.z = z; } else if (Math.hypot(x - p.job.x, z - p.job.z) > .6) this.stop(p); } if (p.cont) { const i = this.contInfo(p.cont); if (!i || i.d(x, z) > 2.6) { this.to(p, { k: 'cont', c: p.cont, n: '', cap: 0, items: null }); p.cont = ''; } }
   }
 
   // ───────── เดินเวลา ─────────

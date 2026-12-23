@@ -1,5 +1,5 @@
 /** ท่าทางทั้งหมดของผู้เล่นและซอมบี้ คำนวณมุมข้อต่อแล้วแปลงเป็นเมทริกซ์กระดูก */
-import { ACT, clamp, lerp } from '../../shared/const';
+import { ACT, HOLD, clamp, lerp } from '../../shared/const';
 import type { Bone } from './models';
 import { B } from './skin';
 
@@ -83,8 +83,8 @@ export function posePlayer(p: Pose, a: PAnim): void {
   else if (ho === 4) { e[18] = lerp(-.45, -.95, am); e[20] = lerp(-.05, -.28, am); e[21] = lerp(-1.05, -1.2, am); e[22] = lerp(0, .25, am); e[9] = lerp(-.75, -1.32, am); e[11] = lerp(-.4, -.42, am); e[12] = lerp(-.75, -.38, am); e[4] += lerp(-.1, -.35, am); e[7] += .35 * am; e[8] = -.12 * am; }
   if (a.recoil > 0) { const k = a.recoil; e[18] -= .28 * k; e[9] -= .2 * k; e[3] -= .12 * k; e[21] -= .2 * k; r[4] -= .03 * k; }
   // การกระทำ
-  const q = a.at, up = v > .4 ? UP : undefined;
-  switch (a.act) {
+  const held = a.act >= ACT.wai + HOLD, q = held ? .5 : a.at, up = v > .4 ? UP : undefined;
+  switch (held ? a.act - HOLD : a.act) {
     case ACT.swing: play(p, T1.swing, q, env(q), up); break; case ACT.swing2: play(p, T1.swing2, q, env(q), up); break; case ACT.stab: play(p, T1.stab, q, env(q), up); break;
     case ACT.shove: play(p, T1.shove, q, env(q), up); break; case ACT.stomp: play(p, T1.stomp, q, env(q)); break; case ACT.throw: play(p, T1.throw, q, env(q), up); break; case ACT.punch: play(p, T1.punch, q, env(q), up); break;
     case ACT.climb: play(p, T1.climb, q); break; case ACT.hit: play(p, T1.hit, q, 1, up); break; case ACT.muay: play(p, T1.muay, q, env(q)); break; case ACT.puke: play(p, T1.puke, q, env(q)); break; case ACT.cough: play(p, T1.cough, q, env(q), up); break;

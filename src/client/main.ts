@@ -27,6 +27,7 @@ import { GangUi, nearest } from './ui/gang';
 import { Hud } from './ui/hud';
 import { Menu, code } from './ui/menu';
 import { Panels } from './ui/panels';
+import { Photo } from './ui/photo';
 import { Zones } from './ui/zone';
 import { Sim, type RZ } from './world';
 
@@ -41,10 +42,11 @@ export class App {
   cont: Cont | null = null; placing: Placing | null = null; lastCool = 1; watch = false; private art?: Art; private artP?: Promise<Art>; private artK = 0; private canvas = $<HTMLCanvasElement>('#c'); private aim = { on: false, a: 0, gun: false }; private stay = 0; private stayT = 0; private free = true; private pushT = 0; private was: Sim['job'] = null; private chase = 0; private snap = true; private grow = 0; private last = 0; private tries = 0; private retry = 0; private pingT = 0; private info?: Extract<S2C, { k: 'room' }>; private icons = false; private serial = 0; private dry = 0; private wake?: { release(): Promise<void> };
   /** สมุดสถิติ */ book = new BookUi(this);
   /** กลุ่มโจร */ gang = new GangUi(this);
+  /** ถ่ายรูป */ photo: Photo;
   constructor() {
     const d: Settings = { gfx: 'auto', fps: 0, vol: .8, sens: 1, ui: 1, lum: 1, swap: false, vib: true, talk: 1, hear: true }; this.set = { ...d, ...store.get<Partial<Settings>>('set', {}) }; if (params.get('q')) this.set.gfx = params.get('q')!;
     this.sim = new Sim(q => this.link?.send(q), { msg: m => this.msg(m), ready: f => this.ready(f), world: () => { if (this.view) { this.view.setWorld(this.sim.w); this.scene!.reset(); } }, item: () => { if (this.scene) this.scene.itemsDirty = true; }, obj: (x, z) => this.view?.terrain.dirtyObj(x, z), crop: id => this.crop(id), edge: (e, from, to, k) => { const o = this.view?.terrain; if (!o) return; const kind = this.sim.w.getK(e); o.dirtyEdge(e, Sim.open(kind, from), Sim.open(kind, to)); if (k !== kind) { const i = e >> 1; o.dirtyObj(i % MAP, Math.floor(i / MAP)); } } });
-    this.voice = new Voice(this); const h = $('#ui'); this.hud = new Hud(this, h); this.panels = new Panels(this, h); this.menu = new Menu(this, h); this.input = new Input(this.hud.pad, { active: () => this.state === 'play' && !this.menu.page, down: k => this.key(k), up: k => { if (k === 'KeyH') this.input.horn = false; }, fire: a => this.release(a), tap: (x, y) => this.tap(x, y), hold: (x, y) => this.mark(x, y) }, () => this.view); this.input.bindAttack(this.hud.atk); this.apply();
+    this.voice = new Voice(this); const h = $('#ui'); this.hud = new Hud(this, h); this.panels = new Panels(this, h); this.menu = new Menu(this, h); this.input = new Input(this.hud.pad, { active: () => this.state === 'play' && !this.menu.page, down: k => this.key(k), up: k => { if (k === 'KeyH') this.input.horn = false; }, fire: a => this.release(a), tap: (x, y) => { if (!this.photo.on) this.tap(x, y); }, hold: (x, y) => { if (!this.photo.on) this.mark(x, y); } }, () => this.view); this.input.bindAttack(this.hud.atk); this.photo = new Photo(this, h); this.apply();
     addEventListener('resize', () => this.size()); visualViewport?.addEventListener('resize', () => this.size()); document.addEventListener('visibilitychange', () => this.visible()); for (const n of ['pointerdown', 'touchend', 'click']) addEventListener(n, () => this.snd.unlock(), { passive: true }); addEventListener('pageshow', () => this.size()); addEventListener('focusout', () => setTimeout(() => { scrollTo(0, 0); h.scrollTop = 0; }, 80)); // แป้นพิมพ์บนจอดันหน้าเลื่อน ปิดแล้วต้องกลับที่เดิม
     this.menu.go('title'); this.load().catch(() => undefined); const c = code(params.get('room') ?? ''); if (c && !this.demo) void this.enter(c); else if (params.has('solo')) void this.solo(); requestAnimationFrame(this.loop);
   }
@@ -87,7 +89,7 @@ export class App {
     this.link = undefined; if (this.state === 'title') return; if (!this.info && this.tries > 1) { this.tries = 0; this.drop(); this.state = 'title'; this.menu.go('title', 'ต่อเซิร์ฟเวอร์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'); return; }
     this.hud.net('สัญญาณหลุด กำลังต่อใหม่…'); this.input.clear(); const w = Math.min(8000, 500 * 2 ** this.tries++); clearTimeout(this.retry); this.retry = window.setTimeout(() => this.connect(), w);
   }
-  private drop(): void { this.serial++; clearTimeout(this.retry); this.link?.close(); this.link = undefined; this.tries = 0; this.info = undefined; this.cont = null; this.placing = null; this.watch = false; this.sim.on = false; this.sim.dead = false; this.sim.pls.clear(); this.sim.zeds.clear(); this.sim.job = null; this.panels.close(); this.panels.chat = []; this.hud.clear(); this.hud.net(''); this.hud.show(false); emptied.clear(); this.snd.quiet(); this.scene?.ghost(null); this.scene?.guide(null); this.voice.leave(); }
+  private drop(): void { this.photo.close(); this.serial++; clearTimeout(this.retry); this.link?.close(); this.link = undefined; this.tries = 0; this.info = undefined; this.cont = null; this.placing = null; this.watch = false; this.sim.on = false; this.sim.dead = false; this.sim.pls.clear(); this.sim.zeds.clear(); this.sim.job = null; this.panels.close(); this.panels.chat = []; this.hud.clear(); this.hud.net(''); this.hud.show(false); emptied.clear(); this.snd.quiet(); this.scene?.ghost(null); this.scene?.guide(null); this.voice.leave(); }
   home(): void { this.drop(); this.state = 'title'; try { history.replaceState(null, '', location.pathname); } catch { /* */ } this.menu.go('title'); void this.wake?.release().catch(() => undefined); }
   join(take = 0): void { const t = this.token(), m = this.menu; this.full(); this.link?.send(JSON.stringify({ k: 'join', v: SIG, token: take ? undefined : t?.token, take, name: m.me.name, prof: m.me.prof, look: m.me.look, opts: m.opts })); this.snd.play('ok', .5); }
   /** openExternalBrowser ทำให้ลิงก์ที่ส่งในไลน์เปิดในเบราว์เซอร์จริง (เต็มจอได้ และจำตัวละครเดิม) แอปอื่นไม่สนใจค่านี้ */
@@ -133,7 +135,7 @@ export class App {
   press(a: string): void {
     const { sim: s, panels: p, snd } = this; switch (a) {
       case 'map': case 'team': case 'set': case 'bag': case 'craft': case 'body': case 'build': case 'quest': case 'more': p.toggle(a); return; case 'cancel': s.cmd({ k: 'cancel' }); s.job = null; return; case 'wake': s.cmd({ k: 'wake' }); return; case 'swap': this.hud.swap(); return; case 'respawn': this.menu.go('dead'); return; case 'next': this.next(); return;
-      case 'book': this.book.open(); return;
+      case 'book': this.book.open(); return; case 'photo': this.photo.open(); return;
       case 'mic': void this.voice.toggle(); return; case 'air': void this.voice.air(); return;
       case 'kick': this.shove(); return; case 'reload': this.reload(); return; case 'sneak': this.input.sneak = !this.input.sneak; snd.play('switch', .2); return; case 'light': s.cmd({ k: 'light' }); return; case 'exit': s.cmd({ k: 'leave' }); return; case 'engine': s.cmd({ k: 'engine' }); return; case 'lights': { const c = s.car; if (c) c.s.fl ^= VF.lights; snd.play('switch', .4); return; }
       case 'deal:pay': case 'deal:haggle': case 'deal:fight': this.gang.answer(a.slice(5)); return;
@@ -142,7 +144,7 @@ export class App {
   }
   held(k: string, on: boolean): void { if (k === 'horn') this.input.horn = on; else if (k === 'brake') this.input.brake = on; }
   private key(k: string): void {
-    const { sim: s, panels: p } = this; if (this.state !== 'play') return; if (k === 'Escape') { if (this.placing) this.press('unplace'); else if (p.cur) p.close(); else if (s.job) this.press('cancel'); else if (!this.menu.page) p.open('set'); return; } if (this.menu.page) return;
+    const { sim: s, panels: p } = this; if (this.state !== 'play') return; if (this.photo.on) { if (k === 'Escape' || k === 'KeyP') this.photo.close(); return; } if (k === 'KeyP') { this.photo.open(); return; } if (k === 'Escape') { if (this.placing) this.press('unplace'); else if (p.cur) p.close(); else if (s.job) this.press('cancel'); else if (!this.menu.page) p.open('set'); return; } if (this.menu.page) return;
     const c = s.car, drive = c && s.seat === 0; switch (k) {
       case 'Tab': case 'KeyI': p.toggle('bag'); return; case 'KeyB': p.toggle('build'); return; case 'KeyK': p.toggle('craft'); return; case 'KeyM': p.toggle('map'); return; case 'KeyL': p.toggle('quest'); return; case 'KeyT': case 'Enter': p.toggle('team'); if (p.cur) setTimeout(() => $<HTMLInputElement>('.cht input', p.root)?.focus(), 60); return;
       case 'KeyH': if (drive) this.input.horn = true; else p.toggle('body'); return; case 'KeyE': if (s.me.sl) this.press('wake'); else if (this.placing) this.build(); else if (c) this.press('exit'); else { this.hud.refresh(); const t = this.hud.best; if (t) this.interact(t, primary(t).op); } return; case 'KeyG': p.toggle('more'); return; case 'KeyN': this.press('mic'); return; case 'KeyJ': this.press('air'); return;
@@ -222,14 +224,14 @@ export class App {
 
   // ───────── หนึ่งเฟรม ─────────
   private play(dt: number): void {
-    const s = this.sim, I = this.input, v = this.view!; I.read(); s.frame(dt); const car = s.car, busy = !!this.menu.page; if (busy) { I.mx = I.mz = 0; I.gas = I.steer = 0; }
+    const s = this.sim, I = this.input, v = this.view!; I.read(); s.frame(dt); const car = s.car, pic = this.photo.on, busy = !!this.menu.page || pic; if (busy) { I.mx = I.mz = 0; I.gas = I.steer = 0; }
     if (s.dead) { if (this.watch) { const r = s.pls.get(this.who) ?? [...s.pls.values()].find(p => p.id !== s.id && p.id < NPC0); if (r) { if (this.who !== r.id) { this.who = r.id; s.cmd({ k: 'watch', id: r.id }); } s.x = r.x; s.z = r.z; } } }
     else if (car && s.seat === 0) {
-      let g = I.gas, st = -I.steer; if (I.touch) { const m = Math.hypot(I.mx, I.mz); g = 0; st = 0; if (m > .12) { const q = angDiff(car.a, angTo(I.mx, I.mz)), rev = Math.abs(q) > 2.35 && car.s.v < 2.5; if (rev) { g = -m; st = clamp(-angDiff(car.a, angTo(-I.mx, -I.mz)) * 1.8, -1, 1); } else { g = m * (Math.abs(q) > 1.2 && car.s.v > 5 ? .35 : 1); st = clamp(q * 1.7, -1, 1); } } } this.combat(dt); s.drive(dt, busy ? 0 : g, st, { brake: I.brake || I.keys.has('Space'), horn: I.horn });
+      let g = I.gas, st = -I.steer; if (I.touch) { const m = Math.hypot(I.mx, I.mz); g = 0; st = 0; if (m > .12) { const q = angDiff(car.a, angTo(I.mx, I.mz)), rev = Math.abs(q) > 2.35 && car.s.v < 2.5; if (rev) { g = -m; st = clamp(-angDiff(car.a, angTo(-I.mx, -I.mz)) * 1.8, -1, 1); } else { g = m * (Math.abs(q) > 1.2 && car.s.v > 5 ? .35 : 1); st = clamp(q * 1.7, -1, 1); } } } if (!pic) this.combat(dt); s.drive(dt, busy ? 0 : g, busy ? 0 : st, { brake: pic || I.brake || I.keys.has('Space'), horn: I.horn });
     } else {
-      const c = this.combat(dt); if (car) { s.x = car.x; s.z = car.z; if (c.face !== null) s.a = c.face; else s.a = car.a; } else { let mx = I.mx, mz = I.mz; if (c.dir && !(Math.hypot(mx, mz) > .1)) [mx, mz] = c.dir; if (this.still(dt, Math.hypot(I.mx, I.mz))) s.walk(dt, 0, 0, { run: false, sneak: I.sneak, aim: false, face: null }); else s.walk(dt, mx, mz, { run: I.run && !c.aim, sneak: I.sneak, aim: c.aim, face: c.face }); }
+      const c: ReturnType<App['combat']> = pic ? { face: null, aim: false } : this.combat(dt); if (car) { s.x = car.x; s.z = car.z; if (c.face !== null) s.a = c.face; else s.a = car.a; } else { let mx = I.mx, mz = I.mz; if (c.dir && !(Math.hypot(mx, mz) > .1)) [mx, mz] = c.dir; if (this.still(dt, Math.hypot(I.mx, I.mz))) s.walk(dt, 0, 0, { run: false, sneak: I.sneak, aim: false, face: null }); else s.walk(dt, mx, mz, { run: I.run && !c.aim, sneak: I.sneak, aim: c.aim, face: c.face }); }
     }
-    this.ghost(); this.snd.x = s.x; this.snd.z = s.z; this.snd.yaw = v.yaw; this.scene!.draw(dt, this.snap, this.aim); this.snap = false; this.hud.frame(dt); this.panels.frame(dt); const w = s.w; this.snd.tick(dt, { title: false, night: v.isNight, rain: s.rain, indoor: w.indoor(s.x, s.z) > 0, hour: s.hour, panic: s.me.pa, hp: s.me.hp, threat: this.hud.threat(), play: s.on && !s.dead });
+    this.ghost(); this.snd.x = s.x; this.snd.z = s.z; this.snd.yaw = v.yaw; this.photo.before(); this.scene!.draw(dt, this.snap, this.aim); if (this.photo.on) { this.photo.after(); if (this.settle < 1) this.settle = 1; } this.snap = false; this.hud.frame(dt); this.panels.frame(dt); const w = s.w; this.snd.tick(dt, { title: false, night: v.isNight, rain: s.rain, indoor: w.indoor(s.x, s.z) > 0, hour: s.hour, panic: s.me.pa, hp: s.me.hp, threat: this.hud.threat(), play: s.on && !s.dead });
     this.book.frame(dt);
     this.gang.frame(dt);
     // ชื่อเขตตอนเข้าพื้นที่ใหม่

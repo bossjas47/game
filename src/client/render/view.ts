@@ -36,6 +36,8 @@ export class View {
   yaw = Math.PI / 4; yawTo = Math.PI / 4; zoom = 27; zoomTo = 27; tx = 0; tz = 0; /** ความสูงของจุดที่กล้องมอง และระยะถอยเพิ่ม (หอคอย) */ lift = 0; wide = 1; private ly = 0; private wd = 1; shake = 0; pitch = .93; time = 0; private night = 0; private cutB = 0; width = 1; height = 1; expo = 1; /** ความสว่างที่ผู้เล่นตั้ง */ bright = 1; dark = 0;
   /** ลดความละเอียดเองเมื่อเครื่องวาดไม่ทัน 1 = เต็ม */
   adapt = 1; private shKey = ''; lost = false;
+  /** โหมดถ่ายรูป: ไม่ทำมืดส่วนที่ตัวละครมองไม่เห็น และเห็นสีท้องฟ้า */ bare = false; private force = 0;
+  /** บังคับความละเอียดชั่วคราวตอนเก็บภาพ 0 = กลับตามปกติ */ sharp(k: number): void { if (k === this.force) return; this.force = k; this.resize(); }
   /** เลื่อนจุดกลางภาพหลบแผงเมนู (สัดส่วนของจอ) */
   offX = 0; offY = 0; private ox = 0; private oy = 0; private okey = '';
   constructor(public canvas: HTMLCanvasElement, public w: World, public q: Quality, public art: Art) {
@@ -59,7 +61,7 @@ export class View {
     if (o.samples !== q.samples) { const b = this.post.fin.uniforms; this.post.dispose(); this.post = new Post(4, 4, q.samples); for (const k of ['hurt', 'panic', 'sick', 'dead', 'bri']) this.post.fin.uniforms[k].value = b[k].value; } this.shadows(); this.resize();
   }
   resize(): void {
-    const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, k = Math.max(this.q.min, Math.min(devicePixelRatio || 1, this.q.dpr) * this.adapt);
+    const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, k = this.force || Math.max(this.q.min, Math.min(devicePixelRatio || 1, this.q.dpr) * this.adapt);
     this.width = w; this.height = h; this.r.setPixelRatio(k); this.r.setSize(w, h, false); const W = Math.max(2, Math.floor(w * k)), H = Math.max(2, Math.floor(h * k)); this.post.setSize(W, H); if (this.fx) this.fx.px = 2 * Math.tan(this.cam.fov * Math.PI / 360) / H; this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
   }
   /** สภาพแสงตามเวลาและอากาศ */
@@ -70,11 +72,11 @@ export class View {
     const isDay = h > 5.4 && h < 18.9, u = isDay ? (h - 5.4) / 13.5 : ((h < 12 ? h + 24 : h) - 18.9) / 10.5, el = isDay ? lerp(.3, 1.08, Math.sin(u * Math.PI)) : .95, az = (u - .5) * -2.3; v3.set(Math.sin(-az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el) * .62 + .16).normalize();
     this.sun.position.copy(v3).multiplyScalar(62); U.uNight.value = this.night > .35 ? 1 : 0; U.uPower.value = e.power ? 1 : 0; U.uWet.value += (Math.min(1, wet * 1.6) - U.uWet.value) * .01; U.uWind.value = 1 + wet * 1.6;
     U.uSky.value.copy(this.hemi.color).multiplyScalar(this.hemi.intensity / Math.PI); this.fx.amb.value.copy(this.hemi.color).multiplyScalar(this.hemi.intensity / Math.PI * .9).add(c2.copy(this.sun.color).multiplyScalar(this.sun.intensity * .13)); this.expo = lerp(1.38, 1.2, this.night);
-    U.uUnseen.value.setRGB(lerp(.56, .5, this.night), lerp(.6, .56, this.night), lerp(.68, .68, this.night)); (this.scene.background as THREE.Color).copy(U.uSky.value).multiplyScalar(.12);
+    U.uUnseen.value.setRGB(lerp(.56, .5, this.night), lerp(.6, .56, this.night), lerp(.68, .68, this.night)); (this.scene.background as THREE.Color).copy(U.uSky.value).multiplyScalar(this.bare ? 1.05 : .12);
   }
   get isNight(): number { return this.night; }
   render(dt: number, env: Env, focus: { x: number; y: number; z: number }, eye: Eye | null, lights: Light[], bld: number, snap = false): void {
-    this.time += dt; U.uTime.value = this.time; this.env(env); const k = snap ? 1 : 1 - Math.exp(-dt * 9); this.tx += (focus.x - this.tx) * k; this.tz += (focus.z - this.tz) * k; let dy = this.yawTo - this.yaw; this.yaw += dy * (snap ? 1 : 1 - Math.exp(-dt * 8)); this.zoom += (this.zoomTo - this.zoom) * (snap ? 1 : 1 - Math.exp(-dt * 8)); void dy; const kl = snap ? 1 : 1 - Math.exp(-dt * 4); this.ly += (this.lift - this.ly) * kl; this.wd += (this.wide - this.wd) * kl; const ey = .9 + this.ly;
+    if (this.bare) eye = null; this.time += dt; U.uTime.value = this.time; this.env(env); const k = snap ? 1 : 1 - Math.exp(-dt * 9); this.tx += (focus.x - this.tx) * k; this.tz += (focus.z - this.tz) * k; let dy = this.yawTo - this.yaw; this.yaw += dy * (snap ? 1 : 1 - Math.exp(-dt * 8)); this.zoom += (this.zoomTo - this.zoom) * (snap ? 1 : 1 - Math.exp(-dt * 8)); void dy; const kl = snap ? 1 : 1 - Math.exp(-dt * 4); this.ly += (this.lift - this.ly) * kl; this.wd += (this.wide - this.wd) * kl; const ey = .9 + this.ly;
     const d = this.zoom * this.wd * (this.cam.aspect < 1 ? 1 + (1 - this.cam.aspect) * 1.4 : 1), cp = Math.cos(this.pitch), sh = this.shake * .25; this.shake *= Math.exp(-dt * 7); const jx = (Math.random() - .5) * sh, jz = (Math.random() - .5) * sh;
     this.cam.position.set(this.tx + Math.sin(this.yaw) * cp * d + jx, Math.sin(this.pitch) * d + ey, this.tz + Math.cos(this.yaw) * cp * d + jz); this.cam.lookAt(this.tx + jx, ey, this.tz + jz); this.cam.updateMatrixWorld();
     const oe = snap ? 1 : 1 - Math.exp(-dt * 10); this.ox += (this.offX - this.ox) * oe; this.oy += (this.offY - this.oy) * oe; const ok = `${this.width},${this.height},${this.ox.toFixed(3)},${this.oy.toFixed(3)}`; if (ok !== this.okey) { this.okey = ok; if (Math.abs(this.ox) + Math.abs(this.oy) < .002) this.cam.clearViewOffset(); else this.cam.setViewOffset(this.width, this.height, this.ox * this.width, this.oy * this.height, this.width, this.height); }

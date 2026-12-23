@@ -1,6 +1,6 @@
 /** สิ่งที่ผู้เล่นทำกับโลก: ค้น เปิด งัด ปีน สร้าง ทำอาหาร รักษา ใช้ของ */
 import { NEED_N, WK, armBad, bleeding, needOf, urgency } from '../shared/body';
-import { ACT, E, ES, FL, MAP, angTo, clamp, metalOf, planksOf } from '../shared/const';
+import { ACT, E, ES, FL, HOLD, MAP, angTo, clamp, metalOf, planksOf } from '../shared/const';
 import { OBJS, OT, VEHS, footprint } from '../shared/defs';
 import { BAND0 } from '../shared/gang';
 import { KEEP, count, craftWhy, fresh, needsMet, put, take, totalW } from '../shared/inv';
@@ -55,7 +55,7 @@ export function act(g: Game, p: Pl, m: C2S): void {
     case 'seat': { const v = g.vehs.get(p.veh), n = Math.floor(num(m.n, -1)); if (!v || n < 0 || n >= v.seats.length || v.seats[n]) return; if (p.seat === 0) { v.fl &= ~VF.horn; v.v = 0; } v.seats[p.seat] = 0; v.seats[n] = p.id; p.seat = n; g.vehMsg(v); return; }
     case 'engine': engine(g, p); return;
     case 'crash': { const v = g.vehs.get(p.veh), s = clamp(num(m.v), 0, 22); if (!v || p.seat !== 0 || s < 3.5 || g.time < v.smoke) return; v.smoke = g.time + .3; g.hurtVeh(v, (s - 2.5) ** 2 * 1.5); g.fx('crash', v.x, v.z, { b: Math.round(s) }); g.noise(v.x, v.z, 14 + s); if (s > 11 && R() < .22) burst(g, v); if (s > 8) { const D = VEHS[v.k]; for (const [n, q] of [...v.seats].entries()) { const o = g.body(q); if (!o) continue; const bare = D.open || (D.id === 'pickup' && n > 1); if (bare && s > 10) { g.exitVeh(o); g.tell(o, 'กระเด็นตกจากรถ!', 'bad'); } g.hurt(o, (s - 8) * (bare ? 3.1 : 2.4), 'veh', 'รถชน', v.x, v.z); } } return; }
-    case 'emote': { const e = Math.floor(num(m.n)); if (e < 30 || e > 37 || p.veh || p.job) return; g.animate(p, e, e === ACT.dance || e === ACT.sit || e === ACT.ram ? 8 : e === ACT.wai ? 1.6 : 2.4); return; }
+    case 'emote': { const e = Math.floor(num(m.n)); if (!e && p.anim >= ACT.wai + HOLD) p.anim = 0; if (e >= 30 && e <= 37 && m.h && !p.veh && !p.job) { g.animate(p, e + HOLD, 90); return; } if (e < 30 || e > 37 || p.veh || p.job) return; g.animate(p, e, e === ACT.dance || e === ACT.sit || e === ACT.ram ? 8 : e === ACT.wai ? 1.6 : 2.4); return; }
   }
 }
 

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { spreadOf } from '../shared/aim';
 import { rotten } from '../shared/body';
-import { ACT, FL, MAP, SPOT_HALF, SPOT_R, TAU, TOWER_H, angDiff, angTo, clamp, lerp } from '../shared/const';
+import { ACT, FL, HOLD, MAP, SPOT_HALF, SPOT_R, TAU, TOWER_H, angDiff, angTo, clamp, lerp } from '../shared/const';
 import { OBJS, OT, VEHS } from '../shared/defs';
 import { T as OTI, def } from '../shared/items';
 import { FIRE_GROW, PF, VF, type GItem, type Look3, type S2C } from '../shared/net';
@@ -81,7 +81,7 @@ export class Scene {
     if (fl & PF.sleep) { y = .02; const at2 = v.w.at[idx(Math.floor(x), Math.floor(z))] ?? []; for (const q of at2) { const d = OBJS[v.w.objs.get(q)!.t]; if (d.sleep) y = Math.max(y, d.h - (d.id === 'mat' ? 0 : .12)); } }
     // ลากศพ: หันหน้าเข้าหาศพแล้วเดินถอยหลัง
     let drag = 0; if ((r.s.ail & 2 || (me && s.me.dg)) && !seat) { let q = 2.4; for (const o of s.corpses.values()) { const d = Math.hypot(o.c.x - x, o.c.z - z); if (d < q && d > .05) { q = d; ang = angTo(o.c.x - x, o.c.z - z); drag = 1; } } }
-    const showItem = held > 0 && !seat && !drag && !EMPTY.has(act) && !(fl & (PF.down | PF.sleep)); Object.assign(pa, { speed: seat ? 0 : sp, ph: me ? s.ph : r.ph, sneak: r.sn, aim: r.aim, hold: showItem ? holdStyle(held) : 0, act: seat ? 0 : act, at, down: fl & PF.down ? 1 : 0, dead: 0, seat: seat?.k ?? 0, sleep: fl & PF.sleep ? 1 : 0, time: now, seed: r.id * 1.7, limp: r.s.ail & 8 ? .8 : 0, back: drag || fw < -.25 ? 1 : 0, drag, chill: r.s.ail & 4 ? 1 : 0, strafe: sp > .3 ? clamp(sd / sp, -1, 1) : 0, recoil: r.rec });
+    const showItem = held > 0 && !seat && !drag && !EMPTY.has(act >= ACT.wai + HOLD ? act - HOLD : act) && !(fl & (PF.down | PF.sleep)); Object.assign(pa, { speed: seat ? 0 : sp, ph: me ? s.ph : r.ph, sneak: r.sn, aim: r.aim, hold: showItem ? holdStyle(held) : 0, act: seat ? 0 : act, at, down: fl & PF.down ? 1 : 0, dead: 0, seat: seat?.k ?? 0, sleep: fl & PF.sleep ? 1 : 0, time: now, seed: r.id * 1.7, limp: r.s.ail & 8 ? .8 : 0, back: drag || fw < -.25 ? 1 : 0, drag, chill: r.s.ail & 4 ? 1 : 0, strafe: sp > .3 ? clamp(sd / sp, -1, 1) : 0, recoil: r.rec });
     posePlayer(c.pose, pa); c.add(r.look!, x, y, z, ang, { alpha: 1, flash: r.fl2, zombie: 0, dirt: .12, blood: clamp(.75 - r.s.hp / 130, 0, .6), seed: r.id }, lod, [[B.handR, this.hand]]); r.fl2 = Math.max(0, r.fl2 - dt * 6); if (showItem) this.grip(held);
     if (!seat) c.shadows.put(x, y, z, fl & (PF.down | PF.sleep) ? .7 : .44); this.label(r, p.name, x, y + (fl & (PF.down | PF.sleep) ? .9 : seat ? 1.6 : 1.95 - r.sn * .4), z, fl);
     // ไฟฉาย คบไฟ
