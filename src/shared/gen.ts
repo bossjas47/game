@@ -23,6 +23,8 @@ const WARM = ['shack', 'fisher', 'kuti', 'hut', 'ranger', 'eatery', 'salab', 'bu
 export class Gen {
   r: Rng;
   occ: Uint8Array; // 1 = จองแล้ว
+  /** ความกว้างประตูรั้วหน้าบ้าน */
+  protected gw = 2;
   /** ช่องที่ (x,z) และอยู่ในตารางไหม */
   readonly i = (x: number, z: number): number => z * this.S + x;
   readonly has = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < this.S && z < this.S;
@@ -193,7 +195,7 @@ export class Gen {
         const e = f.dir % 2 === 0 ? this.i(bx + k, line) * 2 : this.i(f.dir === 3 ? bx + b.w : bx, bz + k) * 2 + 1;
         if (w.getK(e) === E.door) { ga = (f.dir % 2 === 0 ? bx : bz) + k; break; }
       }
-      this.fence(x0, z0, x1, z1, fence, { side: f.dir, at: ga, w: 2 });
+      this.fence(x0, z0, x1, z1, fence, { side: f.dir, at: ga, w: this.gw });
       const [px0, pz0, px1, pz1] = rect(f, ga, ga + 2, 0, fm);
       this.fill(px0, pz0, px1, pz1, FL.concrete);
     }
