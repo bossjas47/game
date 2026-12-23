@@ -6,9 +6,10 @@ import type { Pl } from '../src/server/types';
 import { FL, MAP } from '../src/shared/const';
 import { OBJS, OT } from '../src/shared/defs';
 import { FARM_CROPS, FARM_TREES } from '../src/shared/farmdata';
+import { shoreOf } from '../src/shared/farm';
 import { count } from '../src/shared/inv';
 import { ITEMS, T } from '../src/shared/items';
-import { BUILDS, CROPS } from '../src/shared/recipes';
+import { BUILDS, CROPS, PROFS } from '../src/shared/recipes';
 import { buildWhy, objOps } from '../src/shared/state';
 import type { Obj } from '../src/shared/world';
 import type { Bot } from './bots';
@@ -18,6 +19,7 @@ import { heal, kit, open, secs, solo } from './kit';
 const calm = (g: Game): void => { const P = g.plan; P.horde = P.ghost = P.supply = P.siege = P.rainAt = P.powerOff = P.waterOff = P.wander = 1e9; g.flood.s.want = 1e9; g.s.rain = 0; g['rainTo'] = 0; };
 /** ข้ามเวลาไปทีละชั่วโมงเกม */
 const hrs = (g: Game, n: number, each?: () => void): void => { for (let i = 0; i < n; i++) { g.s.hour += 1; for (const p of g.live) heal(p); g.zeds.list.length = 0; g.zeds.by.clear(); g.tick(); each?.(); } };
+const FARMER = PROFS.findIndex(q => q.id === 'farmer');
 const by = (g: Game, id: string): Obj[] => [...g.w.objs.values()].filter(o => OBJS[o.t].id === id);
 const ops = (g: Game, p: Pl, o: Obj): ReturnType<typeof objOps> => objOps(g.s, g.actor(p), o);
 const act = (g: Game, b: Bot, id: number, op: string, s = 6): void => { b.cmd({ k: 'op', o: 'obj', id, op }); secs(g, s); };
@@ -90,4 +92,20 @@ test('ควายป้อนสามครั้งแล้วเชื่�
   beastOp(g, b, o.id, 'tie', .5); assert.ok(!o.lead); near(); beastOp(g, b, o.id, 'pack', .5); assert.equal(p.cont, 'b' + o.id); b.cmd({ k: 'put', u: p.inv.find(i => i.t === T('plank'))!.u, n: 5 }); secs(g, .5); assert.equal(n(p, 'plank'), 0); assert.equal(count(g.conts.get('b' + o.id)!, 'plank'), 5);
   const h = reload(g), q = h.beasts.by.get(o.id)!; assert.ok(q.v & 4); assert.equal(count(h.conts.get('b' + o.id)!, 'plank'), 5); assert.ok(q.cd > 1e8); hrs(g, 24 * 12); assert.ok(o.x && Math.hypot(o.x - o.hx, o.z - o.hz) < 6); const dung = [...g.items.values()].filter(i => i.t === T('manure')).length; assert.ok(dung >= 1 && dung <= 5, `ปุ๋ย ${dung} กอง`);
   g.beasts.hurt(o, 999, null); secs(g, .2); assert.ok(!g.conts.has('b' + o.id)); assert.ok([...g.items.values()].some(i => i.t === T('plank')), 'ของในตะกร้าต้องหล่นลงพื้น');
+});
+
+/** ยืนริมน้ำแบบที่ต้องการ คืนช่องน้ำข้างตัว */
+const shore = (g: Game, p: Pl, k: string): [number, number] => {
+  const w = g.w; for (let t = 0; t < 400000; t++) { const x = 6 + Math.floor(Math.random() * (MAP - 12)), z = 6 + Math.floor(Math.random() * (MAP - 12)), i = z * MAP + x, wet = k === 'paddy' ? FL.paddy : FL.water; if (w.floor[i] !== wet || w.at[i] || w.floor[i - 1] === FL.water || w.block[i - 1] || w.bld[i - 1] || w.kW[i] || (k !== 'paddy' && w.floor[i - 1] === FL.paddy)) continue; if (shoreOf(w, x - .5, z + .5) !== k) continue; p.x = x - .5; p.z = z + .5; return [x, z]; } throw new Error('หาริมน้ำไม่เจอ ' + k);
+};
+const water = (g: Game, b: Bot, op: string, s = 15): void => { b.cmd({ k: 'op', o: 'water', id: 0, op }); secs(g, s); };
+test('ตกปลาได้หลายชนิดตามที่และเวลา เหยื่อช่วยให้ติดบ่อยขึ้น งมปูในนาไม่ต้องใช้คันเบ็ด', () => {
+  const { g, p, b } = solo(FARMER); calm(g); const NEW = ['fish', 'catfish', 'snakehead', 'prawn', 'crab'], seen: Record<string, Set<string>> = {}; let bare = 0, bait = 0;
+  for (const k of ['river', 'canal', 'paddy']) for (const h of [10, 22]) { g.s.hour = 24 + h; g['hourN'] = g.s.hour; const [x, z] = shore(g, p, k), ax = x - .5, az = z + .5, S = (seen[k + h] = new Set<string>()); for (let i = 0; i < 26; i++) { heal(p); p.x = ax; p.z = az; g.s.hour = 24 + h; g['hourN'] = g.s.hour; const w = i & 1; kit(g, p, ['rod', 1], ...(w ? [['worm', 1] as [string, number]] : [])); water(g, b, 'fish', 10.5); const got = NEW.filter(q => n(p, q)); got.forEach(q => S.add(q)); if (got.length) { if (w) bait++; else bare++; } if (w) assert.equal(n(p, 'worm'), 0, 'เหยื่อต้องถูกใช้'); } }
+  assert.ok(seen.river22.has('prawn') || seen.river10.has('prawn')); assert.ok(!seen.river10.has('crab') && !seen.canal22.has('crab')); assert.ok(new Set(Object.values(seen).flatMap(q => [...q])).size >= 4); assert.ok(bait > bare, `ไม่มีเหยื่อ ${bare} มีเหยื่อ ${bait} จาก 78`);
+  const [x, z] = shore(g, p, 'paddy'); kit(g, p, ['shovel', 1]); for (let i = 0; i < 14; i++) { p.x = x - .5; p.z = z + .5; heal(p); water(g, b, 'crabs', 6); } assert.ok(n(p, 'crab') >= 2); for (let i = 0; i < 8; i++) water(g, b, 'worm', 4); assert.ok(n(p, 'worm') >= 3); console.log(JSON.stringify(Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, [...v]]))), bare, bait);
+});
+test('ลอบวางได้เฉพาะในน้ำ ดักเองข้ามคืน เต็มแล้วหยุด เก็บคืนได้', () => {
+  const { g, p, b } = solo(); calm(g); const [x, z] = shore(g, p, 'canal'); kit(g, p, ['bamboo', 4], ['rope', 1], ['knife', 1], ['worm', 4]); const B = BUILDS.find(q => q.id === 'fishtrap')!; assert.match(buildWhy(g.s, g.actor(p), B, x - 1, z, 0, -1, p.x, p.z), /น้ำ/); const o = build(g, p, b, 'fishtrap', x, z, 12)!; assert.ok(o, 'วางลอบไม่ได้'); const at: [number, number] = [x - .5, z + .5], T0 = (): { c: string[]; b: number } => g.s.os.get(o.id)!.trap!; for (let i = 0; i < 4; i++) act(g, b, o.id, 'trapbait', 2); assert.equal(T0().b, 4);
+  let h = 0; while (T0().c.length < 5 && h < 200) { hrs(g, 1); h++; } assert.ok(h > 6 && h < 120, `เต็มใน ${h} ชั่วโมง`); hrs(g, 60); assert.equal(T0().c.length, 5, 'ต้องไม่เกินห้าตัว'); const r = reload(g); assert.equal(r.s.os.get(o.id)!.trap!.c.length, 5); [p.x, p.z] = at; kit(g, p); act(g, b, o.id, 'trapget', 3); assert.equal(['fish', 'catfish', 'snakehead', 'prawn', 'crab'].reduce((a, q) => a + n(p, q), 0), 5); assert.equal(T0().c.length, 0); act(g, b, o.id, 'dis', 3); assert.ok(!g.w.objs.has(o.id)); assert.equal(n(p, 'rope'), 1);
 });

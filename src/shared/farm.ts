@@ -7,7 +7,7 @@ import { TOOL_N, count } from './inv';
 import { hasTool } from './items';
 import { CROPS, levelOf, type Build, type Skill } from './recipes';
 import type { Actor, ObjState, Op, State } from './state';
-import { edgeSolid, idx, inMap, type Obj } from './world';
+import { edgeSolid, idx, inMap, type Obj, type World } from './world';
 import { BEAST, BEAST_N } from './zombies';
 
 declare module './state' {
@@ -16,6 +16,7 @@ declare module './state' {
     /** ต้นอ่อน: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ tree?: { k: string; g: number; w: number };
     /** ชั่วโมงเกมที่ขุดหน่อหรือตอนกิ่งได้อีกครั้ง */ sk?: number;
     /** เล้า: n จำนวนตัว, f อาหารในราง, e ไข่, m ปุ๋ย */ coop?: { n: number; f: number; e: number; m: number };
+    /** ลอบ: c ปลาที่เข้าแล้ว, b เหยื่อที่เหลือ */ trap?: { c: string[]; b: number };
   }
 }
 const lv = (me: Actor, s: Skill): number => levelOf(me.xp[s] ?? 0);
@@ -33,6 +34,20 @@ export const COOP_N = 8, COOP_R = 8, COOP_F = 24, COOP_E = 24, COOP_M = 8;
 /** อาหารสัตว์ หนึ่งชิ้นได้กี่ส่วน (ไก่หนึ่งตัวกินครึ่งวันต่อส่วน) */
 export const FEED: readonly [string, number][] = [['paddy', 2], ['corn', 4], ['morning', 2], ['pumpkin', 8], ['longbean', 2], ['eggplant', 2], ['banana', 3], ['papaya', 6], ['rice', 8]];
 export const feedOf = (inv: Actor['inv']): [string, number] | undefined => FEED.find(f => count(inv, f[0]) > 0);
+/** ลอบหนึ่งลูกจุกี่ตัว และเหยื่อที่ใส่ไว้ได้ */
+export const TRAP_N = 5, TRAP_B = 4;
+export type Shore = 'river' | 'canal' | 'paddy';
+export const SHORE_N: Record<Shore, string> = { river: 'แม่น้ำ', canal: 'คลอง', paddy: 'นาน้ำขัง' };
+/** อะไรอยู่ตรงไหน: [กลางวัน, กลางคืน] ยิ่งมากยิ่งเจอบ่อย */
+export const SHOAL: Record<Shore, Record<string, [number, number]>> = { river: { fish: [10, 6], prawn: [3, 9], catfish: [1, 4], snakehead: [2, 1] }, canal: { fish: [8, 4], snakehead: [5, 3], catfish: [3, 8], prawn: [1, 2] }, paddy: { crab: [7, 7], snakehead: [6, 2], catfish: [2, 7], fish: [2, 1] } };
+/** ยืนอยู่ริมน้ำแบบไหน */
+export function shoreOf(w: World, x: number, z: number): Shore | '' {
+  let r: Shore | '' = ''; for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI * 2, d = i < 8 ? 1.1 : 0, tx = Math.floor(x + Math.sin(a) * d), tz = Math.floor(z + Math.cos(a) * d); if (!inMap(tx, tz)) continue; const f = w.floor[idx(tx, tz)]; if (f === FL.water) { const q = w.river.a[tz]; return tx >= q && tx < q + w.river.w[tz] ? 'river' : 'canal'; } if (f === FL.paddy) r = 'paddy'; } return r;
+}
+/** ปุ่มริมน้ำ: base = ปุ่มเดิมของคลอง (ตกปลา ตักน้ำ) */
+export function shoreOps(me: Actor, k: Shore, base: Op[]): Op[] {
+  const n = count(me.inv, 'worm'), fish = { ...base[0], n: (k === 'paddy' ? 'ตกปลาในนา' : 'ตกปลา') + (n ? ` (เหยื่อ ${n})` : '') }, dig = O('worm', 'ขุดไส้เดือน', 3.5, tool(me, 'dig'), need('dig')); return k === 'paddy' ? [...(fish.ok ? [fish] : []), O('crabs', 'งมปูในนา', 5), dig] : [fish, ...base.slice(1), dig];
+}
 /** บิตใน v ของสัตว์: 4 = อยู่ประจำหรือเชื่องแล้ว, 8 = ลูกสัตว์ (ควาย = กำลังจูงอยู่) */
 export const VB = { tame: 4, young: 8, led: 8 } as const;
 const FED = new Set(['papayat', 'limet', 'banana', 'mango', 'coconut']);
@@ -64,6 +79,9 @@ export function farmOps(s: State, me: Actor, o: Obj, st: ObjState | undefined, r
     r.push(O('feedc', `ให้อาหาร (มี ${c.n}/${COOP_N} ตัว อาหาร${c.f > 0 ? `เหลือ ${Math.ceil(c.f)}` : 'หมด'})`, 1.2, !full && !!feedOf(me.inv), full ? 'อาหารเต็มรางแล้ว' : 'ต้องมีข้าวเปลือก ข้าวโพด หรือเศษผัก'));
     r.push(O('dis', 'รื้อเล้าไก่', fast(me, 'build', 5), tool(me, 'hammer') || tool(me, 'pry') || tool(me, 'saw'), 'ต้องมีค้อน เลื่อย หรือชะแลง', 8)); return true;
   }
+  if (d.id === 'fishtrap') {
+    const t = st?.trap ?? { c: [], b: 0 }, k = t.c.length, bait = has(me, 'worm') || has(me, 'rice'); r.push(k ? O('trapget', `กู้ลอบ (ได้ ${k} ตัว)`, 2) : O('look', 'ลอบยังว่าง ทิ้งไว้ก่อน')); r.push(O('trapbait', `ใส่เหยื่อ (${t.b}/${TRAP_B})`, 1.2, t.b < TRAP_B && bait, t.b >= TRAP_B ? 'ใส่เหยื่อเต็มแล้ว' : 'ต้องมีไส้เดือนหรือข้าวสาร')); r.push(O('dis', 'เก็บลอบ', 2)); return true;
+  }
   return false;
 }
 /** ปุ่มของสัตว์ที่เลี้ยงไว้ undefined = ใช้ปุ่มเดิมของสัตว์ป่า (v = ค่าที่เซิร์ฟเวอร์ส่งมากับตำแหน่ง) */
@@ -79,6 +97,7 @@ export function farmWhy(s: State, b: Build, x: number, z: number, r: number, px:
   if (b.cat !== 'farm') return undefined; const w = s.w, [fw, fd] = footprint(OBJS.find(d => d.id === b.out)!, r), all = (f: (i: number, x: number, z: number) => boolean): boolean => { for (let q = z; q < z + fd; q++) for (let c = x; c < x + fw; c++) if (!inMap(c, q) || !f(idx(c, q), c, q)) return false; return true; }, free = all(i => !w.at[i]), way = (): string => (w.ray(px, pz, x + fw / 2, z + fd / 2, edgeSolid) >= 0 ? 'มีกำแพงกั้น' : '');
   const soil = all(i => (w.floor[i] === FL.grass || w.floor[i] === FL.dirt) && !w.bld[i]);
   if (b.id === 'riceplot') return !all(i => w.floor[i] === FL.paddy) ? 'ต้องปลูกในนาที่มีน้ำขัง' : !free ? 'มีของวางอยู่แล้ว' : way();
+  if (b.id === 'fishtrap') { const wet = (q: number, c: number): boolean => inMap(c, q) && (w.floor[idx(c, q)] === FL.water || w.floor[idx(c, q)] === FL.paddy); return !wet(z, x) ? 'ต้องวางในน้ำริมตลิ่งหรือในนา' : !free ? 'มีของวางอยู่แล้ว' : way(); }
   if (b.out === 'sapling' && !soil) return 'ต้องเป็นพื้นดินหรือหญ้า'; if (b.id === 'coop' && !all(i => !w.bld[i])) return 'ต้องสร้างกลางแจ้ง';
   return undefined;
 }
@@ -87,6 +106,7 @@ export function lookOf(st: ObjState | undefined): { k: string; g: number } | und
   if (!st) return undefined; const step = (g: number): number => (g >= 1 ? 1 : Math.floor(g * 5) / 5);
   if (st.crop) return { k: st.crop.k, g: step(st.crop.g) }; if (st.tree) return { k: 't:' + st.tree.k, g: step(st.tree.g) };
   if (st.coop) return { k: 'c' + (st.coop.e >= 1 ? 1 : 0) + (st.coop.f > 0 ? 1 : 0), g: 0 };
+  if (st.trap) return { k: 'f' + Math.min(3, st.trap.c.length), g: 0 };
   return undefined;
 }
 void CROPS;

@@ -3,11 +3,11 @@
 import { ACT, FL, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { OBJS, OT } from '../shared/defs';
 import { FARM_BUILDS, FARM_TREES } from '../shared/farmdata';
-import { COOP_E, COOP_F, COOP_M, COOP_N, COOP_R, FERT_H, FERT_UP, SUCKER, VB, feedOf, herdOps } from '../shared/farm';
+import { COOP_E, COOP_F, COOP_M, COOP_N, COOP_R, FERT_H, FERT_UP, SHOAL, SUCKER, TRAP_B, TRAP_N, VB, feedOf, herdOps, shoreOf, shoreOps, type Shore } from '../shared/farm';
 import { take } from '../shared/inv';
 import { T, def, type Item } from '../shared/items';
 import { CROPS, PROFS } from '../shared/recipes';
-import { beastOps, fruitOf, type ObjState, type Op } from '../shared/state';
+import { beastOps, fruitOf, waterOps, type ObjState, type Op } from '../shared/state';
 import { edgeSolid, idx, inMap, type Obj } from '../shared/world';
 import { BA, BEAST, BEAST_N } from '../shared/zombies';
 import type { Game } from './game';
@@ -38,6 +38,7 @@ export class Farm {
     const { g } = this, k = TREE_OF[bid];
     if (k) { g.setOs(id, { tree: { k, g: this.isFarmer(p) ? .1 : 0, w: .6 } }); g.xp(p, 'farm', 6); g.tell(p, `ปลูก${FARM_TREES[k].n}แล้ว รดน้ำบ้างจะโตไวขึ้น`, 'good'); }
     else if (bid === 'coop') { g.setOs(id, { coop: { n: 0, f: 0, e: 0, m: 0 } }); this.settle(id); g.tell(p, 'เล้าไก่เสร็จแล้ว จับไก่หรือเป็ดมาปล่อยแถวนี้ได้เลย', 'good'); }
+    else if (bid === 'fishtrap') { g.setOs(id, { trap: { c: [], b: 0 } }); g.tell(p, 'วางลอบแล้ว ทิ้งไว้สักพักค่อยกลับมากู้', 'good'); }
     else if (bid === 'riceplot') { g.setOs(id, { crop: { k: 'rice', g: this.isFarmer(p) ? .12 : 0, w: 1 } }); g.xp(p, 'farm', 6); }
   }
   /** ปุ่มของวัตถุ คืน true ถ้าจัดการแล้ว */
@@ -53,10 +54,27 @@ export class Farm {
       case 'eggs': return go(ACT.search, () => { const c = os().coop, n = Math.floor(c?.e ?? 0); if (!c || !n) return; g.setOs(o.id, { ...os(), coop: { ...c, e: c.e - n } }); g.give(p, g.item('egg', n)); g.xp(p, 'farm', 3 + n); });
       case 'dung': return go(ACT.dig, () => { const c = os().coop, n = Math.floor(c?.m ?? 0); if (!c || !n) return; g.setOs(o.id, { ...os(), coop: { ...c, m: c.m - n } }); g.give(p, g.item('manure', n)); g.xp(p, 'farm', 3); }, 'dig');
       case 'feedc': return go(ACT.search, () => { const c = os().coop; if (!c) return; let f = c.f, n = 0; while (f <= COOP_F - 4) { const q = feedOf(p.inv); if (!q || !take(p.inv, q[0], 1)) break; f = Math.min(COOP_F, f + q[1]); n++; } if (!n) return; p.dInv = true; g.setOs(o.id, { ...os(), coop: { ...c, f } }); g.xp(p, 'farm', 4); g.fx('cluck', cx, cz, { r: 18 }); g.tell(p, c.n ? 'เทอาหารลงรางแล้ว ไก่กรูกันมากิน' : 'เทอาหารลงรางแล้ว แต่ยังไม่มีไก่สักตัว', 'good'); });
-      case 'dis': if (d.id === 'sapling') return go(ACT.dig, () => { const t = os().tree, T = t && FARM_TREES[t.k]; g.delObj(o.id); if (T) g.give(p, g.item(T.seed)); }, 'dig');
+      case 'trapget': return go(ACT.search, () => { const t = os().trap; if (!t?.c.length) return; for (const k of new Set(t.c)) g.give(p, g.item(k, t.c.filter(q => q === k).length)); g.setOs(o.id, { ...os(), trap: { ...t, c: [] } }); g.fx('splash', cx, cz, { r: 16 }); g.book.add(p, 'fish'); g.xp(p, 'farm', 4 + t.c.length * 2); });
+      case 'trapbait': return go(ACT.search, () => { const t = os().trap; if (!t) return; const k = take(p.inv, 'worm', 1) ? 1 : take(p.inv, 'rice', 1) ? 3 : 0; if (!k) return; p.dInv = true; g.setOs(o.id, { ...os(), trap: { ...t, b: Math.min(TRAP_B, t.b + k) } }); g.xp(p, 'farm', 2); });
+      case 'dis': if (d.id === 'fishtrap') return go(ACT.search, () => { const t = os().trap; g.delObj(o.id); for (const k of t?.c ?? []) g.give(p, g.item(k)); g.give(p, g.item('bamboo', 3)); g.give(p, g.item('rope')); }, 'splash');
+        if (d.id === 'sapling') return go(ACT.dig, () => { const t = os().tree, T = t && FARM_TREES[t.k]; g.delObj(o.id); if (T) g.give(p, g.item(T.seed)); }, 'dig');
     }
     return false;
   }
+
+  // ───────── ริมน้ำ ─────────
+  /** สุ่มว่าเจอตัวอะไร ตามที่และเวลา */
+  private haul(k: Shore): string { const t = Object.entries(SHOAL[k]), i = this.g.isNight ? 1 : 0; let q = R() * t.reduce((a, b) => a + b[1][i], 0); for (const [id, w] of t) if ((q -= w[i]) <= 0) return id; return 'fish'; }
+  /** ปุ่มริมน้ำ คืน true ถ้าจัดการแล้ว */
+  water(p: Pl, name: string): boolean {
+    if (name === 'fillc') return false; const { g } = this, k = shoreOf(g.w, p.x, p.z); if (!k) return true; const me = g.actor(p), f = shoreOps(me, k, waterOps(me)).find(q => q.op === name); if (!f) return true; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return true; } const lv = g.lv(p, 'farm') * .02 + (g.s.rain > .2 ? .08 : 0);
+    if (name === 'worm') g.job(p, f.n, f.t, ACT.dig, () => { if (R() < .8) { g.give(p, g.item('worm', int(1, 3))); g.fx('dig', p.x, p.z); } else g.tell(p, 'ขุดแล้วไม่เจอสักตัว', 'info'); });
+    else if (name === 'crabs') g.job(p, f.n, f.t, ACT.search, () => { g.fx('splash', p.x, p.z, { r: 14 }); if (R() < .5 + lv) { g.give(p, g.item('crab', int(1, 2))); g.xp(p, 'farm', 3); } else g.tell(p, 'ปูมุดรูหนีไปแล้ว', 'info'); });
+    else if (name === 'fish') g.job(p, f.n, f.t * (this.isFarmer(p) ? .7 : 1), ACT.fish, () => { g.xp(p, 'farm', 6); const bait = take(p.inv, 'worm', 1); if (bait) p.dInv = true; if (R() > (bait ? .86 : .56) + lv) { g.tell(p, bait ? 'โดนตอดเหยื่อไปเปล่า ๆ' : 'ปลาไม่กินเบ็ด ลองขุดไส้เดือนมาเกี่ยวดู', 'warn'); return; } const id = this.haul(k); g.give(p, g.item(id)); g.book.add(p, 'fish'); g.tell(p, `ได้${def(T(id)).n}แล้ว!`, 'good'); g.fx('splash', p.x, p.z); });
+    return true;
+  }
+  /** ลอบที่วางทิ้งไว้ */
+  private traps(): void { const { g } = this; for (const [id, s] of g.s.os) { const t = s.trap; if (!t || t.c.length >= TRAP_N || R() > (t.b > 0 ? .26 : .12) * g.opt.grow) continue; const o = g.w.objs.get(id); if (!o) continue; const k = shoreOf(g.w, o.x + .5, o.z + .5) || 'canal'; g.setOs(id, { ...s, trap: { c: [...t.c, this.haul(k)], b: Math.max(0, t.b - 1) } }); } }
 
   // ───────── ไก่ เป็ด ควาย ─────────
   /** จำนวนตัวในเล้า ส่งให้ทุกคนเห็นเมื่อเปลี่ยน */
@@ -158,7 +176,7 @@ export class Farm {
       if (st.fert! > 0) { if (st.pick! > s.hour) st.pick! -= FERT_UP; st.fert!--; if (st.fert! <= 0) { delete st.fert; ch = true; } }
       if (ch) g.setOs(id, st);
     }
-    this.herd();
+    this.herd(); this.traps();
     // ต้นที่โตเต็มที่กลายเป็นไม้ผลจริง ออกลูกชุดแรกในราวครึ่งวันถึงหนึ่งวัน
     for (const [o, k] of done) { g.delObj(o.id); const n = g.addObj(OT(k), o.x, o.z, o.r, o.v); g.setOs(n.id, { pick: s.hour + rnd(10, 22) / grow }); }
   }
