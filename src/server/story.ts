@@ -3,6 +3,7 @@ import { FL } from '../shared/const';
 import { OT } from '../shared/defs';
 import { put } from '../shared/inv';
 import { T, def, type Item } from '../shared/items';
+import { inYard } from '../shared/outer';
 import { Rng, hash } from '../shared/rng';
 import { DOCS, MK, PAGES, docAt, pages, proofs, type StoryS } from '../shared/story';
 import { idx, inMap, type Building, type Obj } from '../shared/world';
@@ -34,7 +35,7 @@ export class Story {
   /** อาคารแบบนี้ทั้งหมด หลังที่ยังไม่ได้ใช้มาก่อน */
   houses(kinds: readonly string[], r: Rng, used?: Set<number>): number[] {
     const { w } = this.g, home = w.bld[idx(Math.floor(w.spawn.x), Math.floor(w.spawn.z))] - 1, out: number[] = [];
-    for (const a of kinds) { if (a === 'spawn') { if (home >= 0) out.push(home); continue; } const l = r.shuffle(w.buildings.flatMap((b: Building, i) => (isKind(b.kind, a) && i !== home && !out.includes(i) ? [i] : []))); out.push(...l.filter(i => !used?.has(i)), ...l.filter(i => used?.has(i))); } return out;
+    for (const a of kinds) { if (a === 'spawn') { if (home >= 0) out.push(home); continue; } const l = r.shuffle(w.buildings.flatMap((b: Building, i) => (isKind(b.kind, a) && i !== home && !out.includes(i) && !inYard(b) ? [i] : []))); out.push(...l.filter(i => !used?.has(i)), ...l.filter(i => used?.has(i))); } return out;
   }
   /** วางจดหมายทุกฉบับ เมืองเดียวกันได้ที่เดิมทุกครั้ง */
   place(): void {
