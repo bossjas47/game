@@ -22,7 +22,7 @@ export const TURFS: readonly TurfDef[] = [
 const KNOWN: [string, string][] = [['market', 'ตลาดสด'], ['clinic', 'โรงพยาบาล'], ['school', 'โรงเรียน'], ['office', 'ที่ว่าการ'], ['police', 'โรงพัก'], ['temple', 'วัด'], ['mart', '24 มาร์ท'], ['hardware', 'ร้านวัสดุ'], ['workshop', 'อู่ลุงดำ'], ['warehouse', 'โรงสี'], ['gas', 'ปั๊มน้ำมัน']];
 const inR = (r: Rect, x: number, z: number): boolean => x >= r[0] && z >= r[1] && x < r[2] && z < r[3];
 export function turfName(w: World, i: number): string {
-  const t = TURFS[i]; if (t.n) return t.n; for (const [k, n] of KNOWN) if (w.places.some(p => p.k === k && inR(t.r, p.x, p.z))) return 'ย่าน' + n; return 'ย่านตะวัน' + (t.r[0] < 200 ? 'ตก' : 'ออก');
+  const t = TURFS[i]; if (t.n) return t.n; for (const [k, n] of KNOWN) if (w.places.some(p => p.k === k && inR(t.r, p.x, p.z))) return 'ย่าน' + (n[0] < 'ก' ? ' ' : '') + n; return 'ย่านตะวัน' + (t.r[0] < 200 ? 'ตก' : 'ออก');
 }
 /** ย่านนี้อยู่ในผืนที่เปิดให้เข้าแล้ว */
 export const openTurf = (i: number): boolean => !!TURFS[i] && TURFS[i].l < OPEN;

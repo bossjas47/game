@@ -59,6 +59,7 @@ export class Sim implements State {
   inv: Item[] = []; eq: Eq = { main: 0, head: 0, body: 0, bag: 0 }; xp = Object.fromEntries(SKILL_KEYS.map(k => [k, 0])) as Record<Skill, number>; me: MeS = { hp: 100, hu: 80, th: 80, re: 90, st: 100, pa: 0, pn: 0, si: 0, w: [], ...BODY0 };
   /** น้ำหลาก */ tide?: Tide;
   /** เป้าหมายของทีมและหมุดบนแผนที่ */ board: BoardS = NO_BOARD;
+  /** สภาพของแต่ละย่าน และฝูงเร่ร่อนที่มีคนเห็น */ turf: import('../shared/turf').TurfRow[] = []; roam: import('../shared/roam').HerdS[] = [];
   /** ตัวเรา (คำนวณเองทันที ไม่รอเซิร์ฟเวอร์) */
   x = 0; z = 0; a = 0; vx = 0; vz = 0; ph = 0; fl = 0; dead = false; act = 0; actT = -9; actD = 1; cool = 0; stam = 100; /** ความนิ่งของมือตอนเล็ง */ steady = newSteady(); /** เซจนถึงเวลานี้เพราะเพิ่งโดนตี */ slowT = 0;
   private off = -Infinity; private jit = 40; private sent = { t: 0, x: 0, z: 0, a: 0, fl: 0 }; private carHit = 0; now = 0; job: { n: string; t: number; d: number } | null = null; ping = 0;
@@ -94,7 +95,7 @@ export class Sim implements State {
   build(seed: number, fresh = false): void { if (this.seed === seed && !fresh) return; this.seed = seed; this.w = generate(seed); this.h.world(); }
   msg(m: S2C): void {
     switch (m.k) {
-      case 'room': this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.opt = m.opt; if (!this.on || m.again) { this.build(m.seed, !!m.again); if (!this.on) this.hour = m.hour; } if (m.again) { this.on = false; this.story = NO_STORY; this.board = NO_BOARD; } break;
+      case 'room': this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.opt = m.opt; if (!this.on || m.again) { this.build(m.seed, !!m.again); if (!this.on) this.hour = m.hour; } if (m.again) { this.on = false; this.story = NO_STORY; this.board = NO_BOARD; this.turf = []; this.roam = []; } break;
       case 'hi': {
         const back = this.on && this.seed === m.seed; if (back || this.w.rev > this.w0) this.build(m.seed, true); else this.build(m.seed); const w = this.w; this.id = m.id; this.token = m.token; this.opt = m.opt; startAt(w, m.opt.home, m.seed); this.hour = m.hour; this.q = m.q; this.story = m.story; this.power = m.power; this.water = m.water; this.rain = m.rain; this.off = -Infinity;
         for (const id of m.del) w.removeObj(id); for (const o of m.add) w.addObj({ id: o[0], t: o[1], x: o[2], z: o[3], r: o[4], v: o[5] }); for (const [e, k, s] of m.edges) w.setEdge(e, k, s); this.os = new Map(m.os); this.eh = new Map(m.eh); this.siege = m.siege; this.up = m.up; this.lit = new Set(m.lit); this.items = new Map(m.items.map(i => [i.u, i])); this.fires = new Map(m.fires.map(f => [f.id, f])); this.corpses.clear(); this.who.clear(); for (const c of m.corpses) this.corpse(c, true);
@@ -121,6 +122,7 @@ export class Sim implements State {
       case 'tide': this.tide = m.s; break;
       case 'opt': this.opt = m.opt; break; case 'board': this.board = m.s; break;
       case 'shop': this.shop = m.s; break;
+      case 'turf': this.turf = m.s; break; case 'roam': this.roam = m.s; break;
       case 'fun': this.fun = m.s; break;
       case 'gang': this.gang = m.s; BAND[0].name = m.s.b; break;
       case 'q': this.q = m.q; break; case 'st': this.story = m.s; break; case 'dead': this.dead = true; this.job = null; break; case 'pong': this.ping = Math.round(performance.now() - m.t); break;

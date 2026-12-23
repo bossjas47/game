@@ -15,9 +15,10 @@ const TABLE: [string, Col[]][] = [
   ['เดินทาง', [KM('เดิน', 'walk'), KM('วิ่ง', 'run'), KM('ขับรถ', 'drive'), KM('นั่งรถ', 'ride'), HR('นอกเมือง', 'away')]],
   ['กินอยู่', [N('ค้นของ', 'อย่าง', 'loot'), N('กิน', 'ครั้ง', 'eat'), N('ดื่ม', 'ครั้ง', 'drink'), HR('นอน', 'sleep'), { n: 'คุยไมค์', u: 'นาที', v: c => (c.talk ?? 0) / 60, t: one }]],
   ['ฐาน', [HR('เฝ้าฐาน', 'home'), N('สร้าง', 'ชิ้น', 'build'), N('ตอกไม้', 'แผ่น', 'plank'), N('จดหมาย', 'ฉบับ', 'letter'), N('พาคนกลับ', 'คน', 'saved')]],
+  ['ยึดย่าน', [N('เผารัง', 'รัง', 'nest'), N('ตั้งด่าน', 'ทาง', 'gate'), N('ล้มฝูง', 'ฝูง', 'herd')]],
 ];
 /** หัวข้อในหน้าของแต่ละคน เริ่มที่ตัวเลขนี้ */
-const PART: Partial<Record<Stat, string>> = { kill: 'สู้', death: 'เอาตัวรอด', walk: 'เดินทาง', loot: 'กินอยู่', home: 'ฐานและเมือง', thug: 'โจรและหน้าน้ำ' };
+const PART: Partial<Record<Stat, string>> = { kill: 'สู้', death: 'เอาตัวรอด', walk: 'เดินทาง', loot: 'กินอยู่', home: 'ฐานและเมือง', thug: 'โจรและหน้าน้ำ', nest: 'ยึดเมืองคืน' };
 const sum = (m: MornS): number => add(m.g, 'kill', 'fire', 'trap'), amount = (k: Stat, n: number): string => (k === 'kill' ? `${nice(n)} ตัว` : k === 'loot' ? `${nice(n)} อย่าง` : show(k, n));
 
 export class BookUi {

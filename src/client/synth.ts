@@ -88,3 +88,9 @@ export const SOUNDS: Record<string, () => B> = {
 };
 SOUNDS.coin = () => norm(sum(.32, [env(tone(.3, [2350]), .001, .07), .7], [env(tone(.3, [3140]), .001, .09), .6, .055], [env(filt(noise(.05), 2, [3000]), .001, .012), .5]), .7);
 SOUNDS.stepi0 = SOUNDS.stepc0;
+/** รัง: เสียงครางต่ำในลำคอหลายตัวซ้อนกัน มีเสียงชื้น ๆ */
+SOUNDS.nest = () => norm(sum(2.6, [groan([58, 70, 52, 46], 2.2, { rough: .95, breath: .7 })(), .9], [groan([84, 66, 76], 1.6, { rough: .8, breath: .6 })(), .5, .7], [crackle(2.2, 9, 420, .022), .5, .2]), .8);
+/** เท้าติดตะแกรงเหล็ก */
+SOUNDS.grid = () => norm(sum(.9, [metal(340, .8), 1], [metal(505, .6), .7, .05], [env(tone(.2, [96, 48]), .001, .05), .9, .02], [metal(720, .4), .35, .19]));
+/** ฝูงใหญ่ในระยะไกล: ครางซ้อนกันกับเสียงลากเท้า */
+SOUNDS.mob = () => { const s = 4.2, P: [B, number, number?][] = [[shape(filt(noise(s), 1, [320, 520, 380, 460, 300], 1.1), [0, .7, 1, .8, 0]), .3]]; for (let i = 0; i < 9; i++) P.push([groan([74 + rnd() * 90, 96 + rnd() * 110, 70 + rnd() * 60], 1.3 + rnd() * .9, { rough: .75, breath: .5 })(), .34 + rnd() * .3, rnd() * 2.3]); for (let i = 0; i < 26; i++) P.push([step([700, 420], .02, .3), .12 + rnd() * .12, rnd() * 3.9]); return norm(sum(s, ...P), .85); };

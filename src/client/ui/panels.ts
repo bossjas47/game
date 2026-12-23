@@ -25,6 +25,7 @@ import { boatMarks, damp, legend, sheet } from './flood';
 import { spotName } from './zone';
 import { shopMarks } from './shop';
 import { funMarks } from './play';
+import { foldPart, turfMarks, turfPaint } from './turf';
 import { PACKS } from '../../shared/packs';
 
 export type Tab = 'bag' | 'craft' | 'cook' | 'build' | 'body' | 'quest' | 'map' | 'team' | 'set' | 'more' | 'book' | 'rule' | 'shop' | 'play';
@@ -126,9 +127,10 @@ export class Panels {
     const c = this.body.querySelector('canvas'); if (!c) return; const { W, H, s, x0, z0 } = this.view(), r = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(W * r) || c.height !== Math.round(H * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); } const x = c.getContext('2d')!, S = this.app.sim; x.setTransform(r, 0, 0, r, 0, 0); x.fillStyle = '#26302a'; x.fillRect(0, 0, W, H); x.imageSmoothingEnabled = s < 5; x.drawImage(this.base(), -x0 * s, -z0 * s, MAP * s, MAP * s);
     const p = (wx: number, wz: number): [number, number] => [(wx - x0) * s, (wz - z0) * s], m = $('.mk', this.body), h: string[] = [], L = (wx: number, wz: number, k: string, n: string): void => { const [a, b] = p(wx, wz); if (a > -60 && b > -30 && a < W + 60 && b < H + 30) h.push(`<span class="${k}" style="left:${a.toFixed(0)}px;top:${b.toFixed(0)}px">${n}</span>`); };
     const wet = sheet(S); if (wet) { x.imageSmoothingEnabled = true; x.drawImage(wet, -x0 * s, -z0 * s, MAP * s, MAP * s); h.push(legend(S)); }
+    turfPaint(S, x, p); const used = turfMarks(S, L, [x0, z0, x0 + W / s, z0 + H / s], s);
     // เขตฐาน และทิศที่ฝูงใหญ่จะมา
     const fl = S.flag, sg = S.siege; if (fl) { const [a, b] = p(fl.x + .5, fl.z + .5); x.beginPath(); x.arc(a, b, BASE_R * s, 0, 6.29); x.fillStyle = 'rgba(240,120,70,.13)'; x.fill(); x.lineWidth = 2; x.setLineDash([6, 5]); x.strokeStyle = 'rgba(255,150,90,.85)'; x.stroke(); x.setLineDash([]); if (sg.d >= 0 && (sg.w || sg.own || (sg.at && sg.at - S.hour < 14))) { const w = sg.d * Math.PI / 4; x.beginPath(); x.moveTo(a, b); x.arc(a, b, 58 * s, Math.PI / 2 - w - .36, Math.PI / 2 - w + .36); x.closePath(); x.fillStyle = 'rgba(214,50,42,.24)'; x.fill(); L(fl.x + Math.sin(w) * 46, fl.z + Math.cos(w) * 46, 'pl sg', `${ui('skull')}ฝูงใหญ่`); } L(fl.x + .5, fl.z + .5, 'pl bs', `${ui('flag')}ฐาน`); }
-    const q = S.q, tale = S.opt.story; this.names(x, p, L); const rad = tale ? S.w.objs.get(S.w.quest.radio) : undefined; if (rad) L(rad.x, rad.z, 'pl hot', `${ui('radio')}เครื่องส่งวิทยุ`); if (q.eta) L(S.w.quest.helix, S.w.quest.heliz, 'pl hot', `${ui('heli')}จุดรับ ฮ.`); for (const g of this.app.hud.pings) L(g.x, g.z, 'pin' + (g.t === 9 ? ' drop' : g.t === 10 ? ' sg' : ''), ui(g.t === 9 ? 'bag' : g.t === 10 ? 'skull' : 'target')); for (const v of S.vehs.values()) if (v.d.key) L(v.x, v.z, 'vh', ui('key'));
+    const q = S.q, tale = S.opt.story; this.names(x, p, L, used); const rad = tale ? S.w.objs.get(S.w.quest.radio) : undefined; if (rad) L(rad.x, rad.z, 'pl hot', `${ui('radio')}เครื่องส่งวิทยุ`); if (q.eta) L(S.w.quest.helix, S.w.quest.heliz, 'pl hot', `${ui('heli')}จุดรับ ฮ.`); for (const g of this.app.hud.pings) L(g.x, g.z, 'pin' + (g.t === 9 ? ' drop' : g.t === 10 ? ' sg' : ''), ui(g.t === 9 ? 'bag' : g.t === 10 ? 'skull' : 'target')); for (const v of S.vehs.values()) if (v.d.key) L(v.x, v.z, 'vh', ui('key'));
     boatMarks(S, L);
     // จดหมายที่มีคนพูดถึง กล่องที่ซ่อนไว้ และคนในเรื่อง
     if (tale) for (const [k, mx, mz, i] of S.story.marks) L(mx, mz, k === MK.box ? 'pl gb' : 'pl gc', `${ui(k === MK.box ? 'box' : 'paper')}${esc(k === MK.box ? DOCS[i].box!.n : DOCS[i].hint)}`);
@@ -140,10 +142,11 @@ export class Panels {
     for (const g of S.pubs.values()) { const o = S.pls.get(g.id); if (g.id === S.id) continue; if (o) L(o.x, o.z, 'pp', `<i></i>${esc(g.name)}`); } L(S.x, S.z, 'me', `<i style="transform:rotate(${(Math.PI - S.a).toFixed(2)}rad)">${ui('up')}</i>`); put(m, h.join(''));
   }
   /** ชื่อสถานที่: ย่อจนซ้อนกันเมื่อไรเหลือที่สำคัญกว่า ซูมเข้าไปแล้วเห็นครบ */
-  private names(x: CanvasRenderingContext2D, p: (x: number, z: number) => [number, number], L: (x: number, z: number, k: string, n: string) => void): void {
-    const { w, q, opt } = this.app.sim, kept: [number, number, number][] = [], rad = opt.story ? w.objs.get(w.quest.radio) : undefined, hot = (n: string): boolean => opt.story && !!q.at?.includes(n), rank = (l: { k: string; n: string }): number => (hot(l.n) ? 9 : l.k === 'home' ? 8 : RANK[l.k] ?? 3);
+  private names(x: CanvasRenderingContext2D, p: (x: number, z: number) => [number, number], L: (x: number, z: number, k: string, n: string) => void, used: [number, number, number, string][]): void {
+    const { w, q, opt } = this.app.sim, kept: [number, number, number][] = used.map(([a, b, h]) => { const [c, d] = p(a, b); return [c, d, h]; }), rad = opt.story ? w.objs.get(w.quest.radio) : undefined, hot = (n: string): boolean => opt.story && !!q.at?.includes(n), rank = (l: { k: string; n: string }): number => (hot(l.n) ? 9 : l.k === 'home' ? 8 : RANK[l.k] ?? 3);
     x.font = '12px "IBM Plex Sans Thai", sans-serif'; if (rad) { const [a, b] = p(rad.x, rad.z); kept.push([a, b, 54]); }
     for (const l of [...w.places].sort((a, b) => rank(b) - rank(a))) {
+      if (used.some(q => q[3] === l.n)) continue;
       const hit = hot(l.n), [a, b] = p(l.x, l.z), hw = x.measureText(l.n).width / 2 + (hit ? 38 : 4), y = hit ? b : b - 17; if (!hit && kept.some(k => Math.abs(k[0] - a) < k[2] + hw && Math.abs(k[1] - y) < 17)) continue;
       kept.push([a, y, hw]); L(l.x, l.z, 'pl' + (hit ? ' hot' : '') + (l.k === 'home' ? ' hm' : ''), esc(l.n) + (hit ? '<b>มีชิ้นส่วน</b>' : ''));
     }
@@ -181,6 +184,7 @@ export class Panels {
 
   // ───────── กดปุ่ม ─────────
   private click(e: Event): void {
+    if (foldPart(e.target as HTMLElement)) return;
     if (this.cur === 'shop' && this.app.shop.click(e.target as HTMLElement)) { this.t = 0; this.render(); return; }
     if (this.cur === 'play' && this.app.fun.click(e.target as HTMLElement)) { this.t = 0; this.render(); return; }
     if (this.cur === 'book' && this.app.book.click(e.target as HTMLElement)) { this.t = 0; this.render(); return; }

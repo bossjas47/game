@@ -26,7 +26,7 @@ const CARE = ['bandage', 'rag', 'firstaid', 'betadine', 'suture', 'splint', 'sal
 export const emptied = new Set<string>();
 
 /** การรื้อทิ้ง ต้องกดเลือกเองจากรายการ ไม่ขึ้นเป็นปุ่มหลักถ้ายังมีอย่างอื่นให้ทำ */
-const LAST = new Set(['dis', 'chop', 'undo', 'unmetal', 'unplank', 'mv', 'lift']);
+const LAST = new Set(['dis', 'chop', 'undo', 'unmetal', 'unplank', 'mv', 'lift', 'gundo']);
 const pick = (ops: Op[]): Op => ops.find(o => o.ok && !LAST.has(o.op)) ?? ops.find(o => o.ok && o.op === 'unplank') ?? ops.find(o => !LAST.has(o.op)) ?? ops[0];
 
 export function targets(s: Sim): Target[] {
@@ -38,7 +38,7 @@ export function targets(s: Sim): Target[] {
   // คนเฝ้าประตูค่ายโจร: แลกของ จ่ายค่าคุ้มครอง คุย
   const gm = s.gang.g ? s.pls.get(s.gang.g) : undefined; if (gm) { const d = Math.hypot(gm.x - x, gm.z - z); if (d < 2.5 && w.reach(x, z, gm.x, gm.z)) add('npc', gm.id, s.pubOf(gm.id)?.name ?? '', gm.x, 1.35, gm.z, d, gangOps(s.gang, s.seed, s.day, s.inv), -2.6); }
   for (const i of s.items.values()) { const d = Math.hypot(i.x - x, i.z - z); if (d < 1.85 && w.reach(x, z, i.x, i.z)) add('item', i.u, def(i.t).n + (i.n > 1 ? ` ×${i.n}` : ''), i.x, .25, i.z, d, [op('grab', 'หยิบ' + def(i.t).n)], -.35); }
-  w.near(x, z, 3, o => { const d = w.objDist(o, x, z); if (d > 1.65 || !w.reachObj(o, x, z)) return; const D = OBJS[o.t], ops = objOps(s, me, o); if (!ops.length) return; const [cx, cz] = w.objCenter(o), key = 'o' + o.id, main = ops.find(q => !LAST.has(q.op)); add('obj', o.id, D.n, cx, Math.min(1.7, D.h + .25), cz, d, ops, D.id === 'note' ? -1.6 : D.id === 'stash' && !emptied.has(key) ? -1.2 : main ? (emptied.has(key) ? .8 : D.cont ? 0 : .12) : 2.4); });
+  w.near(x, z, 3, o => { const d = w.objDist(o, x, z); if (d > 1.65 || !w.reachObj(o, x, z)) return; const D = OBJS[o.t], ops = objOps(s, me, o); if (!ops.length) return; const [cx, cz] = w.objCenter(o), key = 'o' + o.id, main = ops.find(q => !LAST.has(q.op)); add('obj', o.id, D.n, cx, Math.min(1.7, D.h + .25), cz, d, ops, D.id === 'note' ? -1.6 : D.id === 'nest' ? -1.4 : D.id === 'stash' && !emptied.has(key) ? -1.2 : main ? (emptied.has(key) ? .8 : D.cont ? 0 : .12) : 2.4); });
   const tx = Math.floor(x), tz = Math.floor(z); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { if (!inMap(tx + i, tz + j)) continue; for (const west of [false, true]) { const e = edgeKey(tx + i, tz + j, west), k = w.getK(e); if (!k || k === 1) continue; const [mx, mz] = w.edgeMid(e), d = Math.hypot(mx - x, mz - z); if (d > 1.7 || !w.reachEdge(e, x, z)) continue; const ops = edgeOps(s, me, e); if (!ops.length) continue;
     // ซ่อมขึ้นเป็นปุ่มแรกเมื่อกำลังโดนบุกหรือใกล้พัง ไม่อย่างนั้นปุ่มแรกคือเปิดประตูตามเดิม
     if (ops[0].op === 'mend' && !s.siege.w && (s.eh.get(e) ?? 100) > 60) ops.push(ops.shift()!); const o = pick(ops), c = o.op; add('edge', e, EDGE_N[k] ?? '', mx, 1.35, mz, Math.max(0, d - .5), ops, LAST.has(c) && c !== 'unplank' ? 2.3 : c === 'mend' ? .05 : c === 'metal' || c === 'rehang' || c === 'plank' || c === 'climb' ? .55 : c === 'close' || c === 'unplank' ? .3 : .05); } }

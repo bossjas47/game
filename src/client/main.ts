@@ -260,7 +260,7 @@ export class App {
     this.shop.frame();
     this.fun.frame(dt);
     // ชื่อเขตตอนเข้าพื้นที่ใหม่
-    if (s.on && !s.dead) { const a = this.zones.tick(w, s.x, s.z, performance.now(), () => !!document.querySelector('.big.on,.morn.on')); if (a) this.hud.big(a[0], a[1], 'zone'); }
+    if (s.on && !s.dead) { const a = this.zones.tick(w, s.x, s.z, performance.now(), () => !!document.querySelector('.big.on,.morn.on'), s.turf); if (a) this.hud.big(a[0], a[1], 'zone'); }
     this.pingT -= dt; if (this.pingT < 0) { this.pingT = 5; s.cmd({ k: 'ping0', t: Math.round(performance.now()) }); const l = this.link; if (l && !l.local && performance.now() - l.last > 8500) { l.close(); this.lost(); } }
   }
   private loop = (t: number): void => {

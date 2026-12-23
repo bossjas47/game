@@ -79,7 +79,7 @@ export class Game {
   reset(seed: number, opt: Options = this.opt): void {
     this.seed = seed >>> 0 || 1; this.opt = { ...opt }; this.time = 0; this.hourN = START_HOUR; this.rainTo = 0; this.heliLanded = false; this.waveT = this.leaveT = 0; this.nid = 100000; this.uid = 1;
     for (const m of [this.pls, this.who, this.vehs, this.corpses, this.items, this.fires, this.conts, this.edges, this.added, this.edgeHp, this.questAt]) m.clear(); this.gone.clear(); this.lit.clear(); this.later = []; this.live = this.tg = [];
-    this.news.clear();
+    this.news.clear(); this.turf = this.roam = undefined!;
     this.world(); const r = new Rng(hash(this.seed ^ 0x51ed));
     this.w.vehs.forEach((v, i) => { const d = VEHS[v.k], id = i + 1; this.vehs.set(id, { id, k: v.k, c: v.c, x: v.x, z: v.z, a: v.a, hp: Math.round(d.hp * r.range(.45, 1)), fuel: r.range(.08, .5) * d.tank, key: r.chance(.5), seats: d.seats.map(() => 0), fl: 0, bat: Math.round(r.chance(.3) ? r.range(0, 11) : r.range(30, 100)), flat: r.chance(.14), v: 0, steer: 0, budget: 0, noise: 0, smoke: 0 }); });
     this.w.lamps.forEach((l, i) => { if (l.kind === 'room' && r.chance(.3)) this.lit.add(i); });

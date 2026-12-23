@@ -24,7 +24,7 @@ const NOT = new Set(['temple', 'gas', 'eatery', 'checkpoint', 'shack']);
 /** ย่านที่ติดกันใช้ทางเข้าและด่านเดียวกัน ปิดครั้งเดียวได้ทั้งสองย่าน */
 interface Gate { l: Line; hp: number; /** เลขวัตถุของเสา */ post: number; /** ของที่ประกอบเป็นด่าน */ objs: number[]; /** เป็นทางเข้าของย่านไหนบ้าง */ of: Row[] }
 interface Row { i: number; /** 0 ยังมีรัง 1 เผาแล้ว 2 สงบ */ s: number; nest: number; burn: number; wave: number; seen: boolean; g: Gate[] }
-export type TurfSave = [i: number, s: number, nest: number, burn: number, seen: number, g: [hp: number, post: number, objs: number[]][]][];
+export type TurfSave = [i: number, s: number, nest: number, burn: number, seen: number, g: [hp: number, post: number, objs: number[], x: number, z: number][]][];
 
 export class Turf {
   rows: Row[] = []; gates: Gate[] = []; private of = new Map<number, Row | Gate>(); private sent = ''; private t = 0; private hum = 0;
@@ -32,7 +32,7 @@ export class Turf {
   constructor(private g: Game, d?: TurfSave) {
     const share = (l: Line, r: Row): Gate => { let q = this.gates.find(k => k.l.v === l.v && Math.abs(k.l.x - l.x) < 3 && Math.abs(k.l.z - l.z) < 3); if (!q) this.gates.push(q = { l, hp: 0, post: 0, objs: [], of: [] }); q.of.push(r); return q; };
     this.rows = TURFS.flatMap((t, i): Row[] => { if (!openTurf(i)) return []; const r: Row = { i, s: 0, nest: 0, burn: 0, wave: 0, seen: false, g: [] }; r.g = gatesOf(g.w, t.r).map(l => share(l, r)); return [r]; });
-    if (Array.isArray(d)) for (const [i, s, nest, burn, seen, G] of d) { const r = this.rows.find(q => q.i === i); if (!r) continue; r.s = s; r.nest = nest; r.burn = burn; r.seen = !!seen; r.wave = WAVES.filter(v => v <= burn).length; G.forEach(([hp, post, objs], k) => { const q = r.g[k]; if (q) { q.hp = hp; q.post = post; q.objs = objs; } }); }
+    if (Array.isArray(d)) for (const [i, s, nest, burn, seen, G] of d) { const r = this.rows.find(q => q.i === i); if (!r) continue; r.s = s; r.nest = nest; r.burn = burn; r.seen = !!seen; r.wave = WAVES.filter(v => v <= burn).length; for (const [hp, post, objs, x, z] of G) { const q = r.g.find(k => Math.abs(k.l.x - x) < 3 && Math.abs(k.l.z - z) < 3); if (q) { q.hp = hp; q.post = post; q.objs = objs; } } }
     this.shares(); if (g.opt.turf) this.setup(); this.publish();
   }
   get on(): boolean { return this.g.opt.turf; }
@@ -102,7 +102,9 @@ export class Turf {
   rests(): { id: number; x: number; z: number }[] { return [...this.g.added.values()].filter(o => o.t === REST).map(o => ({ id: o.id, x: o.x + 1, z: o.z + 1 })); }
   private publish(): void { const s = this.state(), k = JSON.stringify(s); this.g.s.turf = s; if (k === this.sent) return; const first = !this.sent; this.sent = k; if (!first) { this.g.all({ k: 'turf', s }); this.g.dirty = true; } }
   hello(p: Pl): void { this.g.to(p, { k: 'turf', s: this.g.s.turf ?? [] }); }
-  save(): TurfSave { return this.rows.map(r => [r.i, r.s, r.nest, Math.round(r.burn), r.seen ? 1 : 0, r.g.map(q => [Math.round(q.hp), q.post, q.objs])]); }
+  save(): TurfSave { return this.rows.map(r => [r.i, r.s, r.nest, Math.round(r.burn), r.seen ? 1 : 0, r.g.map(q => [Math.round(q.hp), q.post, q.objs, q.l.x, q.l.z])]); }
+  /** ของที่เซิร์ฟเวอร์วางเอง ไม่นับรวมกับของที่ผู้เล่นสร้าง */
+  get props(): number { return this.of.size; }
   /** ห้องเปลี่ยนกติกา */
   shift(): void {
     if (this.on) this.setup(); else { for (const id of [...this.rows.map(r => r.nest), ...this.gates.flatMap(q => [q.post, ...q.objs])]) if (id && this.g.w.objs.has(id)) this.g.delObj(id); for (const r of this.rows) r.nest = r.burn = r.wave = 0; for (const q of this.gates) { q.post = 0; q.objs = []; } } this.publish();
