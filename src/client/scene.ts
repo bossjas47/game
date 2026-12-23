@@ -26,6 +26,8 @@ import { CAR_COLORS, HEADLIGHTS, TAILLIGHTS, heliBody, heliRotor, vehicleBody } 
 import type { Eye, View } from './render/view';
 import type { Sound } from './sound';
 import type { RA, RP, RV, RZ, Sim } from './world';
+import { Water } from './render/flood';
+import { depthAt } from '../shared/flood';
 
 /** ท่าที่เล่นครั้งเดียวจบ (ของตัวเราเล่นทันทีในเครื่อง ไม่รอเซิร์ฟเวอร์) */
 export const LOCAL = new Set<number>([ACT.swing, ACT.swing2, ACT.stab, ACT.shove, ACT.stomp, ACT.throw, ACT.shoot, ACT.punch, ACT.muay]);
@@ -209,6 +211,18 @@ export class Scene {
   /** ล้างสิ่งที่ค้างจากโลกเดิม */
   reset(): void { for (const q of this.cars.values()) q.m.removeFromParent(); this.cars.clear(); for (const f of this.flies) f.mesh.removeFromParent(); this.flies = []; this.flashes = []; this.smokes = []; this.birds = []; if (this.heli) { this.heli.m.removeFromParent(); this.heli = undefined; } for (const m of this.heads.values()) m.removeFromParent(); this.heads.clear(); this.spotL = []; this.itemsDirty = true; this.lampL = []; this.hot = []; this.slow = 0; this.v.fx.clear(); this.snd.quiet(); }
 
+  // ───────── น้ำหลาก ─────────
+  private sea?: Water; private wadeT = new Map<object, number>();
+  /** ผิวน้ำ วงคลื่นและหยดน้ำรอบตัวที่กำลังลุยน้ำ */
+  private flood(dt: number, snap: boolean): void {
+    const { s, v } = this, sea = (this.sea ??= new Water(v.scene, v.fx.amb)), L = sea.lv; if (L > -12) {
+      const wet = (k: object, x: number, z: number, sp: number, r: number): void => {
+        if (Math.abs(x - this.focus.x) > 22 || Math.abs(z - this.focus.z) > 22) return; const d = depthAt(s, x, z); if (d < 6 || d > 200) return; sea.ripple(x, z, r + Math.min(1, sp * .25), Math.min(1, .25 + sp * .4)); if (sp < .4) return;
+        const t = (this.wadeT.get(k) ?? 0) + sp * dt; if (t < .75) { this.wadeT.set(k, t); return; } this.wadeT.set(k, 0); const y = v.w.groundY(x, z) + d / 100; for (let i = 0; i < 3; i++) v.fx.spawn({ x: x + (Math.random() - .5) * .5, y: y + .03, z: z + (Math.random() - .5) * .5, vx: (Math.random() - .5) * 1.2, vy: .7 + Math.random() * 1.1, vz: (Math.random() - .5) * 1.2, g: 9.8, s0: .035, s1: .02, life: .35, r: .5, gg: .47, b: .4, a: .75, type: 1 });
+      }; for (const r of s.pls.values()) if (!r.s.veh && !r.s.up) { const me = r.id === s.id; wet(r, me ? s.x : r.x, me ? s.z : r.z, me ? Math.hypot(s.vx, s.vz) : r.v, .9); } for (const z of s.zeds.values()) if (z.alpha > .3 && !isGhost(z.s.kind)) wet(z, z.x, z.z, z.v, .8);
+    } sea.update(v.w, s.tide, this.focus.x, this.focus.z, s.rain, dt, snap);
+  }
+
   // ───────── หนึ่งเฟรม ─────────
   draw(dt: number, snap: boolean, aim: { on: boolean; a: number; gun: boolean }): void {
     const { s, v } = this, c = v.chars, q = v.q; this.now += dt; this.nHeld = 0; this.lights.length = 0; this.labels.length = 0; c.begin(); v.beasts.begin(); this.slow -= dt; const my = s.pls.get(s.id), car = s.car;
@@ -222,6 +236,7 @@ export class Scene {
     // ตัวละครบังลำแสงไฟฉาย
     const bl = v.fields.blockers; bl.length = 0; if (this.lights.some(l => l.half !== undefined)) { for (const [d, z] of seen) { if (d > 260 || bl.length > (q.lite ? 24 : 70)) break; if (z.st !== ZT.down) bl.push(z.x, z.z); } if (!q.lite) for (const r of s.pls.values()) if (r !== my) bl.push(r.x, r.z); }
     this.bolt = Math.max(0, this.bolt - dt * 4.5);
+    this.flood(dt, snap);
     c.end(); v.beasts.end(); c.shadows.flush(!q.dyn); v.render(dt, { hour: s.hour, rain: s.rain, power: s.power, flash: this.bolt * (.6 + .4 * Math.sin(this.now * 60)) }, this.focus, eye, this.lights, v.w.indoor(s.x, s.z), snap);
   }
   // ───────── เส้นเล็งและเงาสิ่งก่อสร้าง ─────────
@@ -250,6 +265,7 @@ export class Scene {
     return (this.stg = best);
   }
   lobby(dt: number, snap: boolean, me: { prof: number; look: Look3 } | null, ps: { prof: number; look: Look3 }[]): void {
+    this.sea?.hide();
     this.v.lift = 0; this.v.wide = 1; const { v } = this, c = v.chars, g = this.stage(), tall = v.cam.aspect < 1; this.now += dt; this.nHeld = 0; this.lights.length = 0; this.labels.length = 0; c.begin(); v.beasts.begin(); v.yaw = v.yawTo = g.yaw + Math.sin(this.now * .11) * .07; v.pitch = .16; v.zoom = v.zoomTo = tall ? 7.2 : 7.4; const cy = Math.cos(g.yaw), sy = Math.sin(g.yaw), all = me ? [me, ...ps.slice(0, 6)] : ps.slice(0, 7);
     all.forEach((p, i) => { const k = i ? Math.ceil(i / 2) * (i & 1 ? -1 : 1) : 0, ox = k * .95, oz = -Math.abs(k) * .75 - (i ? .25 : 0), x = g.x + cy * ox + sy * oz, z = g.z - sy * ox + cy * oz; Object.assign(pa, { speed: 0, ph: 0, sneak: 0, aim: 0, hold: 0, act: 0, at: 0, down: 0, dead: 0, seat: 0, sleep: 0, time: this.now + i * 2.1, seed: i * 1.7 + 1, limp: 0, back: 0, strafe: 0, recoil: 0, drag: 0, chill: 0 }); const start = PROFS[p.prof].items.map(q => q[0]), wear = { head: start.find(q => def(OTI(q)).armor?.slot === 'head'), body: start.find(q => def(OTI(q)).armor?.slot === 'body'), bag: start.find(q => def(OTI(q)).bag) }; posePlayer(c.pose, pa); c.add(playerLook(p.prof, p.look, wear), x, v.w.groundY(x, z), z, g.yaw + .28 - k * .12, { alpha: 1, flash: 0, zombie: 0, dirt: .06, blood: 0, seed: i }, 0); c.shadows.put(x, v.w.groundY(x, z), z, .44); });
     this.focus.x = g.x; this.focus.z = g.z; this.focus.y = 0; for (let i = 0; i < this.held.length; i++) this.held[i].m.visible = false; c.end(); v.beasts.end(); c.shadows.flush(true); v.render(dt, { hour: 7.4, rain: 0, power: true, flash: 0 }, this.focus, null, this.lights, 0, snap);
