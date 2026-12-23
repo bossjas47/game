@@ -59,7 +59,7 @@ test('ทุกเมือง: สถานที่ครบ ร้อยห�
     const got = new Set<number>(); for (let i = 0; i < all.length; i++) if (all[i] && w.room[i]) got.add(w.room[i]); for (const r of w.rooms) if (r.b > A.b && r.b <= B.b && r.n) assert.ok(got.has(r.i), `${n} ห้อง ${r.kind} ใน ${w.buildings[r.b - 1].kind} ที่ ${w.buildings[r.b - 1].x},${w.buildings[r.b - 1].z} เข้าไม่ได้`);
     let bags = 0; for (const o of w.objs.values()) {
       if (o.id < 50000 || o.id >= 70000) { const d = OBJS[o.t]; if (mine(o.x, o.z) && o.id >= 70000 && o.id < 90000) assert.fail(`${n} ${d.id} ของผืนอื่นอยู่ในเขตนี้`); continue; } assert.ok(mine(o.x, o.z), `${n} ${OBJS[o.t].id} ออกนอกเขต`);
-      const d = OBJS[o.t]; if (!d.cont && !d.sleep) continue; bags++; const [a, b] = footprint(d, o.r); let ok = false; for (let z = o.z - 1; z <= o.z + b && !ok; z++) for (let x = o.x - 1; x <= o.x + a; x++) if (inMap(x, z) && all[idx(x, z)] && w.reachObj(o, x + .5, z + .5)) { ok = true; break; } assert.ok(ok, `${n} ${d.id} ที่ ${o.x},${o.z} เอื้อมไม่ถึง`);
+      const d = OBJS[o.t]; if (!d.cont && !d.sleep && !d.tap && !d.heat) continue; bags++; const [a, b] = footprint(d, o.r); let ok = false; for (let z = o.z - 1; z <= o.z + b && !ok; z++) for (let x = o.x - 1; x <= o.x + a; x++) if (inMap(x, z) && all[idx(x, z)] && w.reachObj(o, x + .5, z + .5)) { ok = true; break; } assert.ok(ok, `${n} ${d.id} ที่ ${o.x},${o.z} เอื้อมไม่ถึง`);
     } assert.ok(bags > 900, `${n} ของให้ค้น ${bags}`);
     // ทางน้ำ: ท่าเรือเดิม → ใต้สะพาน → ปากน้ำ → ทุกท่า และทุกเกาะขึ้นฝั่งได้มากกว่าสองด้าน
     const c = cruise(w, ...river(w)); for (const k of PIERS) { const p = at(w, k); assert.ok(route(c, p.x, p.z, 16).length > 1, `${n} เรือไป ${k} ไม่ได้`); }
