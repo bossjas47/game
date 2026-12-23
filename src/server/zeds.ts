@@ -36,7 +36,8 @@ export class Zeds {
     this.list.push(z_); this.by.set(z_.id, z_); this.onN = -1; return z_;
   }
   open(x: number, z: number): boolean { if (!inMap(x, z)) return false; const i = idx(x, z), f = this.g.w.floor[i]; return !this.g.w.block[i] && f !== FL.water && f !== FL.paddy; }
-  safe(x: number, z: number, r: number): boolean { if (this.g.turf?.bar(x, z)) return false; for (const p of this.g.pls.values()) if (!p.dead && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return false; const s = this.g.w.spawn; return this.g.hour > 30 || (s.x - x) ** 2 + (s.z - z) ** 2 > r * r; }
+  /** เกิดตรงนี้ได้: ไกลทุกคน ไม่ใช่ย่านที่สงบ และไม่ใช่ในฐานหรือบ้านที่มีคนใช้เป็นที่นอน */
+  safe(x: number, z: number, r: number): boolean { if (this.g.turf?.bar(x, z)) return false; const f = this.g.base?.at(); if (f && (f[0] - x) ** 2 + (f[1] - z) ** 2 < 576) return false; for (const p of this.g.pls.values()) if ((!p.dead && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r) || (p.home && (p.home[0] - x) ** 2 + (p.home[1] - z) ** 2 < 144)) return false; const s = this.g.w.spawn; return this.g.hour > 30 || (s.x - x) ** 2 + (s.z - z) ** 2 > r * r; }
   /** เอาออกเงียบ ๆ n ตัว ไกลผู้เล่นที่สุดก่อน ตัวที่กำลังบุกฐานไม่นับ ตัวที่มีของติดอยู่กลายเป็นศพให้ค้นต่อได้ */
   thin(n: number, ok: (z: Zed) => boolean = () => true): void {
     const ps = this.g.alive(), d = (z: Zed): number => { let m = 1e9; for (const p of ps) m = Math.min(m, (p.x - z.x) ** 2 + (p.z - z.z) ** 2); return m; }, out = this.list.filter(z => !z.sg && !z.hd && !isGhost(z.kind) && ok(z)).map(z => [d(z), z] as const).sort((a, b) => b[0] - a[0]).slice(0, n), gone = new Set(out.map(q => q[1]));
