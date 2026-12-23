@@ -5,6 +5,7 @@ import { CORE, CX, PLAYER_R, TAU } from '../shared/const';
 import { OBJS, VEHS, footprint } from '../shared/defs';
 import { Rng, hash } from '../shared/rng';
 import { idx, inMap, type Obj, type World } from '../shared/world';
+import { WILD, animals, fill } from './spread';
 import type { Game } from './game';
 
 interface XZ { x: number; z: number }
@@ -15,6 +16,8 @@ interface Old {
   edges: [e: number, ...rest: unknown[]][]; edgeHp: [e: number, hp: number][]; story?: { marks?: [kind: number, x: number, z: number, i: number][] }; folk?: { call?: XZ | null; bx?: number; bz?: number; men?: XZ[] };
 }
 
+/** ข้อความที่ตัวละครเดิมทุกคนได้อ่านครั้งเดียว */
+export const NEWS = 'แผนที่กว้างขึ้น 4 เท่าแล้ว เมืองเดิมอยู่ตรงกลาง เปิดหน้าแผนที่ดูที่ใหม่รอบเมืองได้เลย';
 /** เซฟแบบเก่าไม่มีขนาดแผนที่กำกับ */
 export const isOld = (s: string): boolean => !s.includes('"map":');
 /** รหัสขอบของเมืองกว้าง 256 ช่อง → รหัสขอบบนแผนที่ใหม่ */
@@ -50,12 +53,13 @@ export function unstick(g: Game, men: XZ[] = []): void {
   for (const v of g.vehs.values()) for (let z = Math.floor(v.z) - 3; z <= v.z + 3; z++) for (let x = Math.floor(v.x) - 3; x <= v.x + 3; x++) if (g.vehDist(v, x + .5, z + .5) < .5) cut(x, z);
 }
 
-/** เติมสิ่งที่ห้องใหม่มีให้พื้นที่รอบนอก: รถกับไฟในห้อง สุ่มแบบเดียวกับตอนเริ่มเมือง พลาดตรงไหนก็ยังเล่นห้องเดิมต่อได้ */
+/** เติมสิ่งที่ห้องใหม่มีให้พื้นที่รอบนอก: รถ ไฟในห้อง ซอมบี้ และสัตว์ สุ่มแบบเดียวกับตอนเริ่มเมือง พลาดตรงไหนก็ยังเล่นห้องเดิมต่อได้ */
 export function settle(g: Game, d: Old): void {
-  g.dirty = true; try {
+  g.dirty = true; g.news = new Set(g.pls.keys()); try {
     unstick(g, (d.folk?.men ?? []).filter(m => m.x > 1 || m.z > 1)); // ก่อนเติมรถรอบนอก เพราะดูเฉพาะรถที่จอดอยู่เดิม
     const { w } = g, r = new Rng(hash(g.seed ^ 0x6d617));
     w.vehs.slice(w.core.v).forEach((v, i) => { const q = VEHS[v.k]; let id = w.core.v + i + 1; while (g.vehs.has(id)) id = id % 255 + 1; g.vehs.set(id, { id, k: v.k, c: v.c, x: v.x, z: v.z, a: v.a, hp: Math.round(q.hp * r.range(.45, 1)), fuel: r.range(.08, .5) * q.tank, key: r.chance(.5), seats: q.seats.map(() => 0), fl: 0, bat: Math.round(r.chance(.3) ? r.range(0, 11) : r.range(30, 100)), flat: r.chance(.14), v: 0, steer: 0, budget: 0, noise: 0, smoke: 0 }); });
     w.lamps.forEach((l, i) => { if (i >= w.core.l && l.kind === 'room' && r.chance(.3)) g.lit.add(i); });
+    fill(g, Math.round(g.zeds.town(Math.max(1, [...g.pls.values()].filter(p => !p.dead).length)) * WILD)); animals(g);
   } catch (e) { console.error('เติมพื้นที่รอบนอกไม่ครบ', e); }
 }
