@@ -59,4 +59,4 @@ export function craftWhy(r: Recipe, c: CraftCtx): string {
   return needsMet(c.inv, r.need) ? '' : 'วัตถุดิบไม่ครบ';
 }
 export const cleanWater = (inv: readonly Item[]): number => count(inv, 'water');
-export const TOOL_N: Record<string, string> = { knife: 'มีด', chop: 'ขวานหรือพร้า', saw: 'เลื่อย', hammer: 'ค้อน', dig: 'จอบหรือพลั่ว', fire: 'ไฟแช็ก', cook: 'กระทะหรือหม้อ', boil: 'หม้อ', wrench: 'ประแจ', screw: 'ไขควง', pry: 'ชะแลง', gas: 'แกลลอนน้ำมัน', fishing: 'คันเบ็ด', harvest: 'เคียว' };
+export const TOOL_N: Record<string, string> = { knife: 'มีด', chop: 'ขวานหรือพร้า', saw: 'เลื่อย', hammer: 'ค้อน', dig: 'จอบหรือพลั่ว', fire: 'ไฟแช็ก', cook: 'กระทะหรือหม้อ', boil: 'หม้อ', wrench: 'ประแจ', screw: 'ไขควง', pry: 'ชะแลง', gas: 'แกลลอนน้ำมัน', fishing: 'คันเบ็ด', harvest: 'เคียว', keys: 'พวงกุญแจ', hear: 'หูฟังแพทย์' };

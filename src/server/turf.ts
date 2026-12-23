@@ -7,6 +7,7 @@ import { hasTool, type Item } from '../shared/items';
 import { inCore } from '../shared/outer';
 import { PLANS } from '../shared/plans';
 import { Rng, hash } from '../shared/rng';
+import { SAFE } from '../shared/haul';
 import type { Op } from '../shared/state';
 import { BURN_GAS, GATE_MEND, GATE_NEED, TURFS, gateCells, gatesOf, openTurf, turfAt, turfName, type Line, type TurfRow } from '../shared/turf';
 import { idx, inMap, type Building, type Obj, type World } from '../shared/world';
@@ -22,7 +23,7 @@ export const NEST = OT('nest'), POST = OT('gpost'), BLK = OT('gblk'), GRID = OT(
 /** รังไหม้หมดในกี่วินาที เสียงไฟดังไกลกี่เมตร และตัวที่แห่มาแต่ละระลอกเริ่มตอนไหม้ไปแล้วกี่ % */
 const BURN = 40, LOUD = 58, WAVES = [4, 34, 64];
 /** อาคารที่ไม่ทำรัง: วัด ปั๊มน้ำมัน ร้านริมทาง */
-const NOT = new Set(['temple', 'gas', 'eatery', 'checkpoint', 'shack']);
+const NOT = new Set(['temple', 'citywat', 'gas', 'citygas', 'eatery', 'checkpoint', 'shack', 'platform', 'traincar', 'sleepcar', 'bandstand']);
 /** ย่านที่ติดกันใช้ทางเข้าและด่านเดียวกัน ปิดครั้งเดียวได้ทั้งสองย่าน */
 interface Gate { l: Line; hp: number; /** เลขวัตถุของเสา */ post: number; /** ของที่ประกอบเป็นด่าน */ objs: number[]; /** เป็นทางเข้าของย่านไหนบ้าง */ of: Row[] }
 interface Row { i: number; /** 0 ยังมีรัง 1 เผาแล้ว 2 สงบ */ s: number; nest: number; burn: number; wave: number; seen: boolean; g: Gate[] }
@@ -60,7 +61,7 @@ export class Turf {
   }
   /** ที่ทำรัง: ในอาคารหลังใหญ่ของย่าน เดินเข้าไปถึงได้ ไม่ใกล้ฐาน ของที่ผู้เล่นสร้าง หรือบ้านเริ่มต้น */
   private lair(r: Row): number {
-    const { g } = this, w = g.w, [x0, z0, x1, z1] = TURFS[r.i].r, mine = [...g.added.values()].filter(o => o.id >= 100000 && ![POST, BLK, GRID, NEST].includes(o.t)), flag = g.base?.at(), who = [...g.pls.values()];
+    const { g } = this, w = g.w, [x0, z0, x1, z1] = TURFS[r.i].r, mine = [...g.added.values()].filter(o => o.id >= 100000 && ![POST, BLK, GRID, NEST, SAFE].includes(o.t)), flag = g.base?.at(), who = [...g.pls.values()];
     const far = (x: number, z: number): boolean => Math.hypot(w.spawn.x - x, w.spawn.z - z) > 42 && (!flag || Math.hypot(flag[0] - x, flag[1] - z) > 48) && who.every(p => Math.hypot(p.x - x, p.z - z) > 32 && (!p.home || Math.hypot(p.home[0] - x, p.home[1] - z) > 32)) && mine.every(o => Math.hypot(o.x - x, o.z - z) > 13);
     const L = w.buildings.filter(b => { const x = b.x + b.w / 2, z = b.z + b.d / 2; return x > x0 + 6 && x < x1 - 6 && z > z0 + 6 && z < z1 - 6 && !NOT.has(b.kind) && b.w * b.d >= 42; }).map(b => [Math.sqrt(b.w * b.d) * rnd(.5, 1.5), b] as const).sort((a, b) => b[0] - a[0]);
     for (const [, b] of L) { const at = this.den(b, far); if (!at) continue; const o = g.addObj(NEST, at[0], at[1], 0), n = 3 + TURFS[r.i].lv * 2; for (let k = 0, t = 0; k < n * g.opt.zed && t < 80; t++) { const x = Math.floor(rnd(b.x, b.x + b.w)), z = Math.floor(rnd(b.z, b.z + b.d)); if (w.bld[idx(x, z)] !== b.i || !g.zeds.open(x, z)) continue; g.zeds.add(g.zeds.pickKind(placeOf(b.kind)), x + .5, z + .5); k++; } return o.id; } return 0;

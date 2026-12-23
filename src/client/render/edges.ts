@@ -1,5 +1,5 @@
 /** ส่วนของกำแพงที่เปลี่ยนสถานะได้: บานประตู หน้าต่าง ประตูม้วน รั้ว ไม้กั้น */
-import { CHUNK, E, ES, metalOf, planksOf } from '../../shared/const';
+import { CHUNK, E, ES, STEEL, metalOf, planksOf } from '../../shared/const';
 import { World, idx, inMap } from '../../shared/world';
 import { hash, hash01 } from '../../shared/rng';
 import { PLANS, isHome } from '../../shared/plans';
@@ -33,12 +33,18 @@ export function edgeMeshes(w: World, X: number, Z: number, anim: Map<number, num
       const glassy = (kind === 'mart' || kind === 'clinic' || PLANS[kind]?.glass) && (!bf || !bb), c = k === E.pdoor ? paintOf(w, e, 0xb08a56) : LEAF[(num * 7 + (bf && bb ? 3 : 0)) % LEAF.length];
       for (const m of [g, q]) { m.push().move(.1, 0, 0).rotY(op * 1.75 * dir); }
       if (glassy) { g.mat = M.metal; g.box(.02, .06, 0, .05, 2, .05, 0xaab2b6, { lo: 1 }); g.box(.78, .06, 0, .05, 2, .05, 0xaab2b6, { lo: 1 }); g.box(.4, .06, 0, .76, .1, .05, 0xaab2b6, { lo: 1 }); g.box(.4, 1.98, 0, .76, .08, .05, 0xaab2b6, { lo: 1 }); g.box(.68, .9, .05, .03, .3, .03, 0xe0e4e6); g.box(.68, .9, -.05, .03, .3, .03, 0xe0e4e6); q.mat = M.glass; q.quad([.04, .16, 0], [.76, .16, 0], [.76, 1.98, 0], [.04, 1.98, 0], 0xa8c8d0, [1, 1, 1, 1], true); }
+      else if (mt === STEEL) {
+        const t = [0x6a7680, 0x5f6b5c, 0x7a7468][num % 3]; g.mat = M.metal; g.box(.4, .04, 0, .8, 2.05, .075, t, { lo: .78 }); for (const zz of [-1, 1]) {
+          for (const y of [.12, 1.02, 1.94]) g.box(.4, y, zz * .042, .74, .07, .012, shade(t, 1.18)); for (const xx of [.05, .75]) g.box(xx, .12, zz * .042, .05, 1.89, .012, shade(t, 1.18)); for (let n = 0; n < 6; n++) for (const xx of [.05, .75]) g.ball(xx, .22 + n * .34, zz * .05, .013, shade(t, .7), 1, 5, 3);
+          g.box(.66, 1.14, zz * .058, .13, .24, .035, 0x2a2e32); g.box(.66, 1.2, zz * .078, .022, .07, .006, 0xc9a24a); g.cyl(.66, 1.31, zz * .062, .016, .03, 0xc9a24a, 7); g.box(.4, 1.6, zz * .046, .2, .07, .016, 0x1c2024);
+        }
+      }
       else if (k === E.pdoor) { g.mat = M.plank; g.box(.4, .05, 0, .8, 2, .05, c); g.mat = M.wood; for (const y of [.4, 1.55]) for (const zz of [-.045, .045]) g.box(.4, y, zz, .76, .12, .04, shade(c, .75)); g.mat = M.metal; g.box(.72, 1, .05, .04, .12, .03, 0x3a3a3a); }
       else {
         g.mat = M.wood; g.box(.4, .05, 0, .8, 2.02, .045, c, { lo: .85 });
         for (const zz of [-1, 1]) { const t = shade(c, 1.18); g.box(.4, .2, zz * .027, .56, .62, .012, t, { lo: 1 }); g.box(.4, 1, zz * .027, .56, .84, .012, t, { lo: 1 }); g.mat = M.metal; g.ball(.72, .98, zz * .05, .032, 0xc9a24a, 1, 6, 4); g.mat = M.wood; }
       }
-      if (mt) plates(g, e, mt, .02, .78, .08, 2.02, .042, 0); for (const m of [g, q]) m.pop();
+      if (mt && mt !== STEEL) plates(g, e, mt, .02, .78, .08, 2.02, .042, 0); for (const m of [g, q]) m.pop();
     } else if (k === E.window) {
       const broken = (s & ES.broken) !== 0, c = [0xe8e4d8, 0x7a4a2a, 0x4a5a5a][num % 3];
       g.mat = M.wood; g.cut = cut;

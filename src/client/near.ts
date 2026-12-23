@@ -1,5 +1,5 @@
 /** สิ่งรอบตัวที่ทำอะไรด้วยได้ เรียงจากน่าสนใจที่สุด */
-import { angDiff, angTo } from '../shared/const';
+import { angDiff, angTo, isSteel } from '../shared/const';
 import { ACT2, isHeld } from '../shared/combat';
 import { OBJS, VEHS } from '../shared/defs';
 import { gangOps } from '../shared/gang';
@@ -22,7 +22,7 @@ export interface Target { kind: TKind; id: number; n: string; x: number; y: numb
 export const vehDist = (v: { x: number; z: number; a: number }, k: number, x: number, z: number): number => { const d = VEHS[k], dx = x - v.x, dz = z - v.z, c = Math.cos(v.a), s = Math.sin(v.a), lx = Math.abs(dx * c - dz * s) - d.hw, lz = Math.abs(dx * s + dz * c) - d.hl; return Math.hypot(Math.max(0, lx), Math.max(0, lz)); };
 const op = (o: string, n: string, ok = true, why = ''): Op => ({ op: o, n, t: 0, ok, why });
 /** ของที่ใช้ทำแผลหรือรักษาเพื่อนได้ */
-const CARE = ['bandage', 'rag', 'firstaid', 'betadine', 'suture', 'splint', 'saline'], CURE = ['ors', 'coldmed'];
+const CARE = ['bandage', 'rag', 'firstaid', 'fieldkit', 'betadine', 'suture', 'splint', 'saline'], CURE = ['ors', 'coldmed'];
 /** ศพที่ค้นแล้วว่างเปล่า ไม่ต้องชวนให้ค้นอีก */
 export const emptied = new Set<string>();
 
@@ -43,7 +43,7 @@ export function targets(s: Sim): Target[] {
   w.near(x, z, 3, o => { const d = w.objDist(o, x, z); if (d > 1.65 || !w.reachObj(o, x, z)) return; const D = OBJS[o.t], ops = objOps(s, me, o); if (!ops.length) return; const [cx, cz] = w.objCenter(o), key = 'o' + o.id, main = ops.find(q => !LAST.has(q.op)); add('obj', o.id, D.n, cx, Math.min(1.7, D.h + .25), cz, d, ops, D.id === 'note' ? -1.6 : D.id === 'nest' ? -1.4 : D.id === 'stash' && !emptied.has(key) ? -1.2 : main ? (emptied.has(key) ? .8 : D.cont ? 0 : .12) : 2.4); });
   const tx = Math.floor(x), tz = Math.floor(z); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { if (!inMap(tx + i, tz + j)) continue; for (const west of [false, true]) { const e = edgeKey(tx + i, tz + j, west), k = w.getK(e); if (!k || k === 1) continue; const [mx, mz] = w.edgeMid(e), d = Math.hypot(mx - x, mz - z); if (d > 1.7 || !w.reachEdge(e, x, z)) continue; const ops = edgeOps(s, me, e); if (!ops.length) continue;
     // ซ่อมขึ้นเป็นปุ่มแรกเมื่อกำลังโดนบุกหรือใกล้พัง ไม่อย่างนั้นปุ่มแรกคือเปิดประตูตามเดิม
-    if (ops[0].op === 'mend' && !s.siege.w && (s.eh.get(e) ?? 100) > 60) ops.push(ops.shift()!); const o = pick(ops), c = o.op; add('edge', e, EDGE_N[k] ?? '', mx, 1.35, mz, Math.max(0, d - .5), ops, LAST.has(c) && c !== 'unplank' ? 2.3 : c === 'mend' ? .05 : c === 'metal' || c === 'rehang' || c === 'plank' || c === 'climb' ? .55 : c === 'close' || c === 'unplank' ? .3 : .05); } }
+    if (ops[0].op === 'mend' && !s.siege.w && (s.eh.get(e) ?? 100) > 60) ops.push(ops.shift()!); const o = pick(ops), c = o.op; add('edge', e, isSteel(k, w.getS(e)) ? 'ประตูเหล็ก' : EDGE_N[k] ?? '', mx, 1.35, mz, Math.max(0, d - .5), ops, LAST.has(c) && c !== 'unplank' ? 2.3 : c === 'mend' ? .05 : c === 'metal' || c === 'rehang' || c === 'plank' || c === 'climb' ? .55 : c === 'close' || c === 'unplank' ? .3 : .05); } }
   for (const v of s.vehs.values()) { const d = vehDist(v, v.d.k, x, z); if (d > 1.6 || !w.reach(x, z, v.x, v.z)) continue; const free = v.d.seats.indexOf(0), dn = v.d.bat < 25 && donorFor({ id: v.id, k: v.d.k, x: v.x, z: v.z }, [...s.vehs.values()].map(r => ({ id: r.id, k: r.d.k, x: r.x, z: r.z, bat: r.d.hp > 0 ? r.d.bat : 0 }))); add('veh', v.id, VEHS[v.d.k].n, v.x, 1.7, v.z, d, vehOps(me, v.d as VehS, free, !!dn), .1); }
   for (const v of s.vehs.values()) if (isBoat(v.d.k)) { const d = vehDist(v, v.d.k, x, z); if (d <= 1.6 && w.reach(x, z, v.x, v.z)) add('veh', v.id, VEHS[v.d.k].n, v.x, .8, v.z, d, boatOps(s, me, v.d, v.x, v.z), 0); }
   if (s.me.dg) { let c = [x, z, 0], q = 9; for (const r of s.corpses.values()) { const d = Math.hypot(r.c.x - x, r.c.z - z); if (d < q) { q = d; c = [r.c.x, r.c.z, r.c.id]; } } add('corpse', c[2], 'ศพที่ลากอยู่', c[0], .5, c[1], .1, [op('dropc', 'วางศพลง')], -6); }

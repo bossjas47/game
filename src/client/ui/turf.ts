@@ -1,5 +1,6 @@
 /** ย่านบนหน้าจอ: สีและป้ายของแต่ละย่านบนแผนที่ ทางเข้า รัง จุดพัก ฝูงเร่ร่อน รายการย่าน และที่เกิดใหม่ */
 import { DIR_N } from '../../shared/const';
+import { TIER_N } from '../../shared/haul';
 import type { HerdS } from '../../shared/roam';
 import { PART, TURFS, turfAt, turfName, type TurfRow } from '../../shared/turf';
 import { ui } from '../icons';
@@ -36,7 +37,7 @@ export function foldPart(e: HTMLElement): boolean { const d = e.closest('.tfl > 
 /** รายการย่านในแท็บเป้าหมาย: หมวดที่เรายืนอยู่กางไว้ */
 export function turfList(s: Sim, way: (s: Sim, x: number, z: number) => string): string {
   const R = s.turf; if (!R.length) return ''; const here = turfAt(s.x, s.z), near = here < 0 ? 0 : TURFS[here].p, H = s.roam.map(h => herdRow(s, h, way)).join('');
-  return `<h4>ยึดเมืองคืน สงบแล้ว ${R.filter(r => r.s > 1).length} จาก ${R.length} ย่าน</h4>${H}${PART.map((n, p) => { const L = R.filter(r => TURFS[r.i].p === p); return L.length ? `<details class="tfl" data-p="${p}"${folds.get(p) ?? p === near ? ' open' : ''}><summary>${n}<span>${L.filter(r => r.s > 1).length}/${L.length}</span></summary>${L.map(r => { const [x0, z0, x1, z1] = TURFS[r.i].r, [x, z] = r.n ?? [(x0 + x1) / 2, (z0 + z1) / 2]; return `<button class="dc tf s${r.s}" data-m="${x},${z}">${ui(ICON[r.s])}<span><b>${turfName(s.w, r.i)}</b><small>${turfSay(r)}</small></span><em>${r.i === here ? 'อยู่ที่นี่' : way(s, x, z)}</em></button>`; }).join('')}</details>` : ''; }).join('')}`;
+  return `<h4>ยึดเมืองคืน สงบแล้ว ${R.filter(r => r.s > 1).length} จาก ${R.length} ย่าน</h4>${H}${PART.map((n, p) => { const L = R.filter(r => TURFS[r.i].p === p); return L.length ? `<details class="tfl" data-p="${p}"${folds.get(p) ?? p === near ? ' open' : ''}><summary>${n}<span>${L.filter(r => r.s > 1).length}/${L.length}</span></summary>${L.map(r => { const [x0, z0, x1, z1] = TURFS[r.i].r, [x, z] = r.n ?? [(x0 + x1) / 2, (z0 + z1) / 2]; return `<button class="dc tf s${r.s}" data-m="${x},${z}">${ui(ICON[r.s])}<span><b>${turfName(s.w, r.i)}</b><small>${turfSay(r)}</small>${TIER_N[TURFS[r.i].lv] ? `<small class="gd g${TURFS[r.i].lv}">${TIER_N[TURFS[r.i].lv]}</small>` : ''}</span><em>${r.i === here ? 'อยู่ที่นี่' : way(s, x, z)}</em></button>`; }).join('')}</details>` : ''; }).join('')}`;
 }
 const herdRow = (s: Sim, h: HerdS, way: (s: Sim, x: number, z: number) => string): string => `<button class="dc tf s0" data-m="${h.x},${h.z}">${ui('skull')}<span><b>ฝูงเร่ร่อนราว ${h.n} ตัว</b><small>${ago(Math.max(0, s.hour - h.t))} กำลังไปทางทิศ${DIR_N[h.d]}</small></span><em>${way(s, h.x, h.z)}</em></button>`;
 /** จุดพักที่เลือกเกิดใหม่ได้ [เลขวัตถุ, ชื่อย่าน] */

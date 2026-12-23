@@ -2,7 +2,8 @@
 import { BASE_R, CORE, CX, DIR_N, FL, OLD } from '../../shared/const';
 import { inCore } from '../../shared/outer';
 import { PACKS } from '../../shared/packs';
-import { turfAt, turfName, type TurfRow } from '../../shared/turf';
+import { TIER_N } from '../../shared/haul';
+import { TURFS, turfAt, turfName, type TurfRow } from '../../shared/turf';
 import { idx, inMap, type World } from '../../shared/world';
 import { turfSay } from './turf';
 
@@ -39,7 +40,7 @@ export class Zones {
   /** คืนชื่อเขตกับคำบอกเมื่อเพิ่งเข้าเขตใหม่ ไม่บอกซ้ำถี่ */
   tick(w: World, x: number, z: number, now: number, busy: () => boolean, rows: readonly TurfRow[] = []): [string, string] | null {
     if (now < this.t || busy()) return null; this.t = now + 700; let n = '', d = ''; const own = turfAt(x, z), row = own < 0 ? undefined : rows.find(r => r.i === own);
-    if (inCore(x, z)) { n = TOWN; d = 'กลับเข้าเมืองแล้ว'; if (row) { n = turfName(w, own); d = turfSay(row); } } else for (const p of w.places) { const a = AREA[p.k]; if (a && !inCore(p.x, p.z) && Math.abs(x - p.x) < a[0] && Math.abs(z - p.z) < a[1]) { n = p.n; d = row?.s ? turfSay(row) : a[2]; break; } } if (!n && row) { n = turfName(w, own); d = turfSay(row); }
+    if (inCore(x, z)) { n = TOWN; d = 'กลับเข้าเมืองแล้ว'; if (row) { n = turfName(w, own); d = turfSay(row); } } else for (const p of w.places) { const a = AREA[p.k]; if (a && !inCore(p.x, p.z) && Math.abs(x - p.x) < a[0] && Math.abs(z - p.z) < a[1]) { n = p.n; d = row?.s ? turfSay(row) : a[2]; break; } } if (!n && row) { n = turfName(w, own); d = !row.s && TURFS[own].lv > 2 ? TIER_N[3] : turfSay(row); }
     const l = n ? -1 : landAt(w, x, z); if (l >= 0) [n, d] = LANDS[l]; const key = n + (row ? row.s : ''); if (!n || key === this.cur) return null; const same = this.cur.startsWith(n); this.cur = key; const t = this.seen.get(key); if (t !== undefined && now - t < (row ? CALLED : AGAIN)) return null; this.seen.set(key, now); return same ? null : [n, d];
   }
 }

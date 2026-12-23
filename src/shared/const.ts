@@ -42,6 +42,9 @@ export const isWin = (k: number): boolean => k === 2 || k === 14;
 export const ES = { open: 1, broken: 2, locked: 4, plankShift: 3, plankMask: 7 << 3, metalShift: 6, metalMask: 3 << 6 } as const;
 export const planksOf = (s: number): number => (s & ES.plankMask) >> ES.plankShift;
 export const metalOf = (s: number): number => (s & ES.metalMask) >> ES.metalShift;
+/** ค่าแผ่นเหล็กที่ผู้เล่นเสริมเองไม่ได้ = ประตูบานนี้เป็นประตูเหล็กทั้งบาน */
+export const STEEL = 3;
+export const isSteel = (k: number, s: number): boolean => k === E.door && metalOf(s) === STEEL;
 
 export const TAU = Math.PI * 2;
 export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);

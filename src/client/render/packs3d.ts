@@ -5,6 +5,7 @@ import { COAST_PROPS, COAST_SHAPES, COAST_SHELLS } from './coast3d';
 import type { Building } from '../../shared/world';
 import type { Geo } from './geo';
 import { HILL_PROPS, HILL_SHAPES, HILL_SHELLS } from './hills3d';
+import { HAUL_SHAPES } from './haul3d';
 import { TURF_PROPS } from './turf3d';
 
 export type Props = Record<string, (g: Geo, r: Rng, v: number) => void>;
@@ -15,4 +16,4 @@ export type Sign = (text: string, color: number, w: number, h: number, x: number
 export type Shells = Record<string, (g: Geo, b: Building, W: number, D: number, T: number, r: Rng, sign: Sign) => void>;
 export const PACK_SHELLS: Shells = { ...CITY_SHELLS, ...COAST_SHELLS, ...HILL_SHELLS };
 export const PACK_PROPS: Props = { ...CITY_PROPS, ...COAST_PROPS, ...HILL_PROPS, ...TURF_PROPS };
-export const PACK_SHAPES: Shapes = { ...CITY_SHAPES, ...COAST_SHAPES, ...HILL_SHAPES };
+export const PACK_SHAPES: Shapes = { ...CITY_SHAPES, ...HAUL_SHAPES, ...COAST_SHAPES, ...HILL_SHAPES };

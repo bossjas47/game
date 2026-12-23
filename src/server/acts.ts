@@ -109,7 +109,7 @@ function use(g: Game, p: Pl, u: number): void {
   if (d.id === 'tape') { const w = own(p, p.eq.main), M = w && maxC(def(w.t)); if (!w || !M || def(w.t).gun || (w.c ?? 0) >= M) { g.tell(p, 'ถืออาวุธที่ชำรุดก่อน', 'warn'); return; } g.job(p, 'ซ่อม' + def(w.t).n, 3, ACT.craft, () => { if (one()) { w.c = Math.min(M, (w.c ?? 0) + Math.ceil(M * .35)); g.xp(p, 'build', 4); } }); return; }
   if (d.id === 'dogfood') { g.tell(p, 'ยืนใกล้ ๆ หมาแล้วกด “ให้อาหารหมา”', 'info'); return; } if (d.id === 'takrut') { g.tell(p, 'พกติดตัวไว้ก็พอ ท่านคุ้มครองเอง', 'info'); return; } if (d.light && d.id === 'flashlight') { act(g, p, { k: 'light' }); return; } equip(g, p, 'main', u);
 }
-const KITS: Record<string, string[]> = { bandage: ['bandage', 'rag', 'firstaid'], stitch: ['suture'], splint: ['splint'], clean: ['betadine', 'liquor', 'firstaid'], change: ['bandage', 'rag'] };
+const KITS: Record<string, string[]> = { bandage: ['bandage', 'rag', 'firstaid', 'fieldkit'], stitch: ['suture'], splint: ['splint'], clean: ['betadine', 'liquor', 'firstaid', 'fieldkit'], change: ['bandage', 'rag'] };
 const canIv = (g: Game, p: Pl): boolean => g.lv(p, 'aid') >= 2 || ['nurse', 'rescue'].includes(PROFS[p.prof].id);
 /** ทำแผล: ไม่ระบุแผล/ของ ระบบเลือกสิ่งเร่งด่วนที่สุดที่มีของทำได้ */
 function heal(g: Game, p: Pl, to: number, part: number, u: number): void {
@@ -118,7 +118,7 @@ function heal(g: Game, p: Pl, to: number, part: number, u: number): void {
   if (it) {
     const k = def(it.t).med?.kind ?? ''; tgt = k === 'bandage' ? by('bandage', 'change') : k === 'clean' ? W.find(w => !w.c && w.k !== WK.frac) : k === 'kit' ? by('bandage', 'clean', 'change') : k === 'splint' ? by('splint') : k === 'stitch' ? W.find(w => w.k === WK.deep && !w.s) : undefined; if (KITS[k === 'kit' ? 'clean' : k] && !tgt) { g.tell(p, 'ไม่มีแผลที่ต้องใช้สิ่งนี้', 'warn'); return; }
   } else {
-    for (const w of W) { const n = needOf(w); if (!n) continue; it = (n === 'bandage' && !w.c && w.k !== WK.scratch ? find('firstaid') : undefined) ?? find(...KITS[n]); if (it) { tgt = w; break; } lack ||= NEED_N[n]; }
+    for (const w of W) { const n = needOf(w); if (!n) continue; it = (n === 'bandage' && !w.c && w.k !== WK.scratch ? find('firstaid', 'fieldkit') : undefined) ?? find(...KITS[n]); if (it) { tgt = w; break; } lack ||= NEED_N[n]; }
     if (!it && s.po > 15 && count(p.inv, 'water')) it = find('ors'); if (!it && s.pn > 20 && !(q.buff.para > g.hour)) it = find('para'); if (!it && s.co >= 30) it = find('coldmed'); if (!it && s.bl < 75 && canIv(g, p)) it = find('saline'); if (!it && s.si > 20) it = find('antibio');
   }
   if (!it) { g.tell(p, lack ? `${lack} แต่ไม่มีอุปกรณ์` : W.length ? 'แผลดูแลครบแล้ว รอเวลาหาย' : 'ไม่มีแผลให้รักษา', 'warn'); return; } const d = def(it.t), M = d.med; if (!M) return; const item = it, was = tgt ? needOf(tgt) : '', self = q === p;
@@ -195,6 +195,7 @@ function objDo(g: Game, p: Pl, o: Obj, f: Op): void {
   const d = OBJS[o.t], st: ObjState = g.s.os.get(o.id) ?? {}, [k, arg] = f.op.split(':'), snd = f.snd ?? 0, alive = (): boolean => g.w.objs.has(o.id), farmer = PROFS[p.prof].id === 'farmer'; const go = (n: string, anim: number, fn: () => void, fx = ''): void => { if (fx) for (let t = .3; t < f.t; t += .9) g.after(t, () => { if (p.job) g.fx(fx, o.x + .5, o.z + .5); }); g.job(p, n, f.t, anim, () => { if (!alive()) return; if (snd) g.zeds.noise(o.x + .5, o.z + .5, snd); fn(); }); };
   if (g.farm.obj(p, o, f)) return;
   if (g.turf.op(p, o, f)) return;
+  if (g.haul?.safe(p, o, f)) return;
   if (k === 'dis' && ((o.t === FLAG && g.base.on) || (o.t === TOWER && g.live.some(q => q.up === o.id)))) { g.tell(p, o.t === FLAG ? 'กำลังโดนบุก ถอนธงไม่ได้' : 'มีคนอยู่บนหอคอย', 'warn'); return; }
   switch (k) {
     case 'climbt': g.base.climb(p, o, f.t); return;
@@ -203,7 +204,7 @@ function objDo(g: Game, p: Pl, o: Obj, f: Op): void {
     case 'spotr': go('หมุนไฟ', ACT.search, () => { const q = g.s.os.get(o.id)?.spot ?? { on: false, a: 0 }; g.setOs(o.id, { ...g.s.os.get(o.id), spot: { ...q, a: (q.a + 1) & 7 } }); g.base.lamps(); g.fx('click', o.x + .5, o.z + .5, { r: 10 }); }); return;
     case 'ofix': nailing(g, p, ...g.w.objCenter(o), f.t); go(f.n, ACT.craft, () => { if (!pay(g, p, MEND.wood)) return; g.objHp(o, -d.hp! * (can(p, 'mend') ? 1 : .34 + g.lv(p, 'build') * .03)); g.xp(p, 'build', 6); }); return;
     case 'read': go('อ่าน' + d.n, ACT.search, () => g.story.read(p, o)); return;
-    case 'cont': { const key = 'o' + o.id, open = (): void => { g.story.opened(o); p.cont = key; g.showCont(key, p); g.fx('open', o.x + .5, o.z + .5, { r: 16 }); }; if (g.conts.has(key)) open(); else g.job(p, 'ค้น' + d.n, .8 * mul(p, 'fingers', .5), ACT.search, open); return; }
+    case 'cont': { const key = 'o' + o.id, open = (): void => { g.story.opened(o); g.haul?.looked(p, o.id); p.cont = key; g.showCont(key, p); g.fx('open', o.x + .5, o.z + .5, { r: 16 }); }; if (g.conts.has(key)) open(); else g.job(p, 'ค้น' + d.n, .8 * mul(p, 'fingers', .5), ACT.search, open); return; }
     case 'cook': return;
     case 'plant': go(f.n, ACT.dig, () => { const c = CROPS[arg]; if (c && !st.crop && take(p.inv, c.seed, 1)) { p.dInv = true; g.setOs(o.id, { ...st, crop: { k: arg, g: farmer ? .12 : 0, w: .55, ...(can(p, 'green') ? { b: 1 } : {}) } }); g.xp(p, 'farm', 6); } }); return;
     case 'harvest': go(f.n, ACT.search, () => { if (!st.crop) return; const c = CROPS[st.crop.k]; g.give(p, g.item(c.out, int(c.yield[0], c.yield[1]) + (farmer ? 2 : 0) + (can(p, 'crop') ? 2 : 0) + Math.floor(g.lv(p, 'farm') / 3))); g.give(p, g.item(c.seed, int(1, 3) + (can(p, 'crop') ? 1 : 0))); g.setOs(o.id, {}); g.book.add(p, 'crop'); g.xp(p, 'farm', 18); }); return;
@@ -242,6 +243,7 @@ export function linked(g: Game, e: number): number[] {
 }
 function edgeDo(g: Game, p: Pl, e: number, f: Op): void {
   const w = g.w, k = w.getK(e), [mx, mz] = w.edgeMid(e), S = (): number => w.getS(e), same = (): boolean => w.getK(e) === k, snd = (): void => { if (f.snd) g.zeds.noise(mx, mz, f.snd); }, metal = k === E.shutter || k === E.gate;
+  if (g.haul?.door(p, e, f)) return;
   switch (f.op) {
     case 'open': case 'close': { if (f.op === 'close' && !isWin(k) && [...g.live, ...g.folk.around.map(o => o.p), ...g.zeds.list].some(q => Math.hypot(q.x - mx, q.z - mz) < .3)) { g.tell(p, 'มีอะไรขวางประตูอยู่', 'warn'); return; } for (const q of linked(g, e)) { const s = w.getS(q); if (s & (ES.locked | ES.broken) || planksOf(s)) continue; g.setEdge(q, k, f.op === 'open' ? s | ES.open : s & ~ES.open, p.id); } g.fx((f.op === 'open' ? 'open' : 'close') + (k === E.window ? 'w' : metal ? 'm' : 'd'), mx, mz, { r: 30 }); snd(); return; }
     case 'pry': g.job(p, f.n, f.t / (1 + g.lv(p, 'build') * .06), ACT.craft, () => { if (!same()) return; for (const q of linked(g, e)) g.setEdge(q, k, (w.getS(q) & ~ES.locked) | ES.open, p.id); g.fx(metal ? 'openm' : 'crack', mx, mz); snd(); g.xp(p, 'build', 5); }); return;

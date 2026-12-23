@@ -21,6 +21,7 @@ export const RULES: { n: string; l: Rule[] }[] = [
   { n: 'การใช้ชีวิต', l: [
     { k: 'need', n: 'หิว กระหาย ง่วง', o: [[0, 'ไม่ต้องกิน'], [.5, 'ช้า'], [1, 'ปกติ']] },
     { k: 'loot', n: 'ของในเมือง', d: 'มีผลกับตู้ที่ยังไม่มีใครเปิด', o: [[.6, 'หายาก'], [1, 'ปกติ'], [1.6, 'เยอะ']] },
+    { k: 'refill', n: 'ของในตู้กลับมาเอง', d: 'ที่ที่ไม่มีใครผ่านไปนาน ๆ มีของกลับมาบ้าง', o: [[0, 'ไม่กลับมา'], [1, 'ช้า ๆ'], [2, 'เร็ว']] },
     { k: 'util', n: 'ไฟฟ้าและน้ำประปา', o: [[0, 'ไม่มี'], [1, 'ดับในไม่กี่วัน'], [2, 'ใช้ได้ตลอด']] },
     { k: 'grow', n: 'ผักและสัตว์โต', o: [[1, 'ปกติ'], [2, 'เร็ว'], [4, 'เร็วมาก']] },
     { k: 'xp', n: 'เรียนรู้ฝีมือ', o: [[1, 'ปกติ'], [2, 'เร็ว'], [4, 'เร็วมาก']] },
@@ -43,7 +44,7 @@ export const PRESETS: Preset[] = [
   { id: 'free', n: 'อิสระ', ic: 'sun', d: 'ไม่มีภารกิจ ไม่มีตอนจบ อยากอยู่ตรงไหน ทำอะไร เลือกเองทั้งหมด', o: { ...CALM, wave: 1 } },
   { id: 'farm', n: 'บ้านไร่', ic: 'food', d: 'ซอมบี้น้อย ไม่มีโจร ไม่มีฝูงมาบุก หิวช้า ผักโตเร็ว', o: { ...CALM, diff: 0, zed: .35, spec: false, grab: false, ghost: false, wave: 0, gang: false, turf: false, roam: false, need: .5, grow: 2, xp: 2 } },
   { id: 'hard', n: 'เอาชีวิตรอด', ic: 'skull', d: 'ไม่มีเนื้อเรื่อง แต่ภัยมาครบ ทั้งคืนบุกใหญ่ โจร ผี และน้ำหลาก', o: { ...CALM } },
-  { id: 'toy', n: 'สนามเล่น', ic: 'build', d: 'ไม่มีซอมบี้ ไม่หิว สร้างได้ฟรีและเสร็จไว เอาไว้สร้างบ้านหรือเล่นกันเฉย ๆ', o: { ...CALM, diff: 0, infect: false, zed: 0, spec: false, grab: false, ghost: false, wave: 0, gang: false, turf: false, roam: false, flood: false, util: 2, need: 0, grow: 4, xp: 4, keep: true, free: true } },
+  { id: 'toy', n: 'สนามเล่น', ic: 'build', d: 'ไม่มีซอมบี้ ไม่หิว สร้างได้ฟรีและเสร็จไว เอาไว้สร้างบ้านหรือเล่นกันเฉย ๆ', o: { ...CALM, diff: 0, infect: false, zed: 0, spec: false, grab: false, ghost: false, wave: 0, gang: false, turf: false, roam: false, flood: false, util: 2, need: 0, grow: 4, xp: 4, keep: true, free: true, refill: 2 } },
   { id: 'tale', n: 'ตามเนื้อเรื่อง', ic: 'paper', d: 'จดหมาย ภารกิจ คนขอความช่วยเหลือ และหนีไปกับเฮลิคอปเตอร์', o: {} },
 ];
 export const presetOpt = (p: Preset, dayMin = DEFAULTS.dayMin): Options => ({ ...DEFAULTS, ...p.o, dayMin });
@@ -51,15 +52,15 @@ export const presetOpt = (p: Preset, dayMin = DEFAULTS.dayMin): Options => ({ ..
 export const presetOf = (o: Options): Preset | undefined => PRESETS.find(p => { const q = presetOpt(p, o.dayMin); return [...RULE.keys()].every(k => q[k] === o[k]); });
 
 /** ข้อที่เพิ่มหลังจากมีแบบเมืองให้เลือกแล้ว */
-const LATER = ['grab', 'turf', 'roam'] as const;
+const LATER = ['grab', 'turf', 'roam', 'refill'] as const;
 /** กติกาในเซฟเก่า: ข้อที่ขาดใช้ค่าตั้งต้น (ห้องรุ่นแรกเล่นตามเนื้อเรื่อง) ส่วนข้อที่เพิ่มทีหลังใช้ค่าของแบบเมืองที่ตรงกับข้ออื่นทั้งหมด */
 export function oldOpt(d: Partial<Options>): Options {
   const r: Options = { ...DEFAULTS, ...d }, miss = LATER.filter(k => d[k] === undefined), late = new Set<keyof Options>(miss), p = miss.length ? PRESETS.find(q => { const o = presetOpt(q); return [...RULE.keys()].every(k => k === 'dayMin' || late.has(k) || r[k] === o[k]); }) : undefined;
-  if (p) { const o = presetOpt(p); for (const k of miss) r[k] = o[k]; } return r;
+  if (p) { const o = presetOpt(p); for (const k of miss) Object.assign(r, { [k]: o[k] }); } return r;
 }
 
 /** ช่วงที่ยอมรับของค่าตัวเลข */
-const SPAN: Partial<Record<keyof Options, [number, number]>> = { diff: [0, 2], dayMin: [10, 120], loot: [.4, 2], zed: [0, 1.6], wave: [0, 2], util: [0, 2], need: [0, 2], xp: [1, 4], grow: [1, 4], home: [0, 3] }, WHOLE = new Set<keyof Options>(['diff', 'wave', 'util', 'home']);
+const SPAN: Partial<Record<keyof Options, [number, number]>> = { diff: [0, 2], dayMin: [10, 120], loot: [.4, 2], zed: [0, 1.6], wave: [0, 2], util: [0, 2], need: [0, 2], xp: [1, 4], grow: [1, 4], home: [0, 3], refill: [0, 2] }, WHOLE = new Set<keyof Options>(['diff', 'wave', 'util', 'home', 'refill']);
 /** ค่าที่ส่งมาจากหน้าเว็บ: รับเฉพาะช่องที่รู้จักและอยู่ในช่วง ที่เหลือใช้ของเดิม */
 export function fixOpt(v: unknown, base: Options = DEFAULTS): Options {
   const o = { ...base } as Record<string, number | boolean>, q = (v ?? {}) as Record<string, unknown>;

@@ -18,7 +18,7 @@ const TABLE: [string, Col[]][] = [
   ['ยึดย่าน', [N('เผารัง', 'รัง', 'nest'), N('ตั้งด่าน', 'ทาง', 'gate'), N('ล้มฝูง', 'ฝูง', 'herd')]],
 ];
 /** หัวข้อในหน้าของแต่ละคน เริ่มที่ตัวเลขนี้ */
-const PART: Partial<Record<Stat, string>> = { kill: 'สู้', death: 'เอาตัวรอด', walk: 'เดินทาง', loot: 'กินอยู่', home: 'ฐานและเมือง', thug: 'โจรและหน้าน้ำ', nest: 'ยึดเมืองคืน' };
+const PART: Partial<Record<Stat, string>> = { kill: 'สู้', death: 'เอาตัวรอด', walk: 'เดินทาง', loot: 'กินอยู่', home: 'ฐานและเมือง', thug: 'โจรและหน้าน้ำ', nest: 'ยึดเมืองคืน', safe: 'ของดีในที่อันตราย' };
 const sum = (m: MornS): number => add(m.g, 'kill', 'fire', 'trap'), amount = (k: Stat, n: number): string => (k === 'kill' ? `${nice(n)} ตัว` : k === 'loot' ? `${nice(n)} อย่าง` : show(k, n));
 
 export class BookUi {
