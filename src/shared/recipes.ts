@@ -1,4 +1,5 @@
 import { T } from './items';
+import { FARM_BUILDS, FARM_CROPS, FARM_RECIPES } from './farmdata';
 
 export interface Recipe {
   id: string; out: string; n: number; time: number; need: [string, number][]; tools?: string[];
@@ -114,6 +115,7 @@ export const PROFS: Prof[] = [
   { id: 'boxer', n: 'นักมวย', d: 'ถีบซอมบี้ล้มง่าย ตีแรง แรงเหลือเฟือ', skills: { melee: 3, fit: 3 }, items: [['bandage', 2], ['inhaler', 1], ['energy', 2], ['stick', 1], ['water', 1]], shirt: 0xc99a72, pants: 0xc42222, acc: 0xf0c23a, hat: 'band' },
 ];
 
+RECIPES.push(...FARM_RECIPES); BUILDS.push(...FARM_BUILDS); Object.assign(CROPS, FARM_CROPS);
 for (const r of RECIPES) { T(r.out); r.need.forEach(n => T(n[0])); }
 for (const b of BUILDS) b.need.forEach(n => T(n[0]));
 for (const p of PROFS) p.items.forEach(n => T(n[0]));

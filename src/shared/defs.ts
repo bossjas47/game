@@ -1,4 +1,5 @@
 /** นิยามวัตถุที่วางในโลก (เฟอร์นิเจอร์ ต้นไม้ เสาไฟ ของที่ผู้เล่นสร้าง) */
+import { FARM_OBJS } from './farmdata';
 export interface ObjDef {
   id: string; n: string; w: number; d: number; h: number;
   /** 0 เดินผ่านได้, 1 เต็มพื้นที่ (เว้นขอบ m), 2 เสา/ลำต้นรัศมี m */
@@ -143,6 +144,7 @@ O('bollard', 'เสาผูกเรือ', 1, 1, .8, 2, .16, 'free');
 // หน้าน้ำหลาก
 O('hishelf', 'ชั้นยกของหนีน้ำ', 2, 1, 1.75, 1, .1, 'free', { cont: 'none', cap: 60, hp: 260, dis: wood(3, 4) });
 
+L.push(...FARM_OBJS);
 export const OBJS: readonly ObjDef[] = L;
 const idx = new Map(L.map((d, i) => [d.id, i]));
 export const OT = (id: string): number => {

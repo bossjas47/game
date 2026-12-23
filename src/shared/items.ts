@@ -1,4 +1,5 @@
 /** นิยามไอเท็มทั้งหมด — ลำดับในอาร์เรย์คือหมายเลขชนิดที่ใช้ส่งผ่านเครือข่าย (เพิ่มของใหม่ให้ต่อท้าย) */
+import { FARM_ITEMS, FARM_LOOT } from './farmdata';
 export type Cat = 'weapon' | 'gun' | 'ammo' | 'food' | 'drink' | 'med' | 'tool' | 'mat' | 'wear' | 'seed' | 'quest';
 
 export interface Melee {
@@ -188,6 +189,7 @@ I('carbatt', 'แบตเตอรี่รถยนต์', 9, 'tool', ['carba
 I('tire', 'ยางรถ', 7, 'tool', ['tire', 0x1c1d1f], { d: 'เปลี่ยนยางที่แบน ต้องใช้ประแจ' });
 I('walkie', 'วิทยุสื่อสาร', 0.35, 'tool', ['walkie', 0x23282b, 0xd8a02a], { uses: 100, unit: '%', d: 'เปิดเครื่องไว้แล้วคุยกับเพื่อนที่มีวิทยุได้ทั้งเมือง ใส่ถ่านไฟฉาย เสียงจากวิทยุเรียกซอมบี้ใกล้ ๆ ได้' });
 
+L.push(...FARM_ITEMS);
 export const ITEMS: readonly ItemDef[] = L;
 const byId = new Map(L.map((d, i) => [d.id, i]));
 /** หมายเลขชนิดจาก id */
@@ -259,4 +261,5 @@ export const LOOT: Record<string, Loot> = {
   camp: { rolls: [1, 3], none: .25, t: [['cannedfish', 7, 1, 3], ['noodle', 6, 1, 3], ['water', 6], ['lighter', 5], ['flashlight', 5], ['battery', 4, 1, 2], ['rope', 5], ['knife', 4], ['machete', 2.5], ['bandage', 4, 1, 2], ['hikingbag', 1.4], ['raincoat', 4], ['torch', 3], ['pot', 2], ['axe', 1.2], ['stone', 3, 2, 5], ['ors', 3, 1, 2]] },
   c_soldier: { rolls: [1, 2], none: .2, t: [['ammo9', 9, 3, 12], ['ammo308', 4, 2, 6], ['shell', 3, 2, 6], ['cannedfish', 5], ['knife', 3], ['bandage', 4], ['helmet', 2.5], ['vest', 1.3], ['pistol', 1], ['gunkit', 1], ['walkie', .8], ['lighter', 4], ['takrut', .5]] },
 };
+for (const k in FARM_LOOT) LOOT[k].t.push(...FARM_LOOT[k]);
 for (const k in LOOT) for (const r of LOOT[k].t) T(r[0]); // ตรวจ id ผิดตั้งแต่โหลด

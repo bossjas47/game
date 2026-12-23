@@ -1,0 +1,69 @@
+/** ทำมาหากิน: กติกาที่ใช้ร่วมกันทั้งเซิร์ฟเวอร์และปุ่มบนหน้าจอ (นาข้าว ไม้ผล ปุ๋ย)
+ *  สถานะทั้งหมดอยู่กับวัตถุแต่ละชิ้น จึงบันทึกและส่งไปกับระบบเดิม เซฟเก่าไม่มีก็คือยังไม่เคยทำ */
+import { FL } from './const';
+import { OBJS, footprint } from './defs';
+import { FARM_TREES } from './farmdata';
+import { TOOL_N, count } from './inv';
+import { hasTool } from './items';
+import { CROPS, levelOf, type Build, type Skill } from './recipes';
+import type { Actor, ObjState, Op, State } from './state';
+import { edgeSolid, idx, inMap, type Obj } from './world';
+
+declare module './state' {
+  interface ObjState {
+    /** ปุ๋ยคอกยังออกฤทธิ์อีกกี่ชั่วโมงเกม */ fert?: number;
+    /** ต้นอ่อน: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ tree?: { k: string; g: number; w: number };
+    /** ชั่วโมงเกมที่ขุดหน่อหรือตอนกิ่งได้อีกครั้ง */ sk?: number;
+  }
+}
+const lv = (me: Actor, s: Skill): number => levelOf(me.xp[s] ?? 0);
+const fast = (me: Actor, s: Skill, t: number): number => t / (1 + lv(me, s) * .09);
+const has = (me: Actor, id: string): boolean => count(me.inv, id) > 0;
+const tool = (me: Actor, t: string): boolean => !!hasTool(me.inv, t);
+const O = (op: string, n: string, t = 0, ok = true, why = '', snd = 0): Op => ({ op, n, t, ok, why, snd });
+const need = (t: string): string => 'ต้องมี' + TOOL_N[t];
+/** ปุ๋ยหนึ่งกองอยู่ได้กี่ชั่วโมงเกม และเร่งให้โตขึ้นอีกกี่เท่าของปกติ */
+export const FERT_H = 48, FERT_UP = .6;
+/** ต้นที่ขุดหน่อหรือตอนกิ่งไปปลูกต่อได้: ของที่ได้ ชื่อปุ่ม เครื่องมือ ชั่วโมงกว่าจะทำได้อีก */
+export const SUCKER: Record<string, { out: string; n: string; tool: string; hours: number }> = { banana: { out: 's_banana', n: 'ขุดหน่อกล้วย', tool: 'dig', hours: 60 }, limet: { out: 's_lime', n: 'ตอนกิ่งมะนาว', tool: 'knife', hours: 72 } };
+const FED = new Set(['papayat', 'limet', 'banana', 'mango', 'coconut']);
+
+const manure = (me: Actor, st: ObjState | undefined, r: Op[], n: string): void => { if (!(st?.fert! > 0) && has(me, 'manure')) r.push(O('fert', n, 1.6)); };
+/** แปลงผักและต้นไม้เดิม: เติมปุ่มที่เกี่ยวกับปุ๋ย เคียว และหน่อ */
+export function plotOps(me: Actor, st: ObjState | undefined, r: Op[]): void {
+  const c = st?.crop; if (!c) return; if (c.g < 1) { manure(me, st, r, 'ใส่ปุ๋ยคอก'); return; }
+  const h = r.find(q => q.op === 'harvest'); if (h && c.k === 'rice' && !tool(me, 'harvest')) { h.ok = false; h.why = 'ต้องใช้เคียวเกี่ยว'; }
+}
+export function treeOps(s: State, me: Actor, o: Obj, r: Op[]): void {
+  const id = OBJS[o.t].id, st = s.os.get(o.id), k = SUCKER[id]; if (k) { const w = (st?.sk ?? 0) - s.hour; r.push(O('sucker', k.n, fast(me, 'farm', 4), tool(me, k.tool) && w <= 0, w > 0 ? 'เพิ่งเอาไป รออีกสองสามวัน' : need(k.tool), 4)); }
+  if (FED.has(id) && (st?.pick ?? 0) > s.hour + 6) manure(me, st, r, 'ใส่ปุ๋ยคอกที่โคนต้น');
+}
+/** ของทำมาหากินทั้งหมด คืน true ถ้าจัดปุ่มครบแล้ว */
+export function farmOps(s: State, me: Actor, o: Obj, st: ObjState | undefined, r: Op[]): boolean {
+  void s; const d = OBJS[o.t];
+  if (d.id === 'ricefield') {
+    const c = st?.crop; if (!c) r.push(O('plant:rice', 'ดำข้าว', fast(me, 'farm', 2.5), has(me, 'paddy'), 'ไม่มีข้าวเปลือก'));
+    else if (c.g >= 1) { r.push(O('harvest', 'เกี่ยวข้าว', fast(me, 'farm', 2.5))); plotOps(me, st, r); } else { r.push(O('look', `ข้าวโตแล้ว ${Math.floor(c.g * 100)}%`)); plotOps(me, st, r); }
+    r.push(O('dis', 'ถอนต้นข้าวทิ้ง', 2)); return true;
+  }
+  if (d.id === 'sapling') {
+    const t = st?.tree, T = t && FARM_TREES[t.k]; if (t && T) { r.push(O('twater', `รดน้ำต้น${T.n} (โต ${Math.floor(t.g * 100)}%)`, 1.4, t.w < .9 && has(me, 'water'), t.w >= .9 ? 'ดินยังชุ่มอยู่' : 'ไม่มีน้ำ')); manure(me, st, r, 'ใส่ปุ๋ยคอก'); }
+    r.push(O('dis', 'ขุดต้นอ่อนคืน', 2, tool(me, 'dig'), need('dig'))); return true;
+  }
+  return false;
+}
+/** ที่วางของพวกนี้: คืนเหตุผลที่วางไม่ได้ '' = วางได้ undefined = ใช้กติกากลางต่อ */
+export function farmWhy(s: State, b: Build, x: number, z: number, r: number, px: number, pz: number): string | undefined {
+  if (b.cat !== 'farm') return undefined; const w = s.w, [fw, fd] = footprint(OBJS.find(d => d.id === b.out)!, r), all = (f: (i: number, x: number, z: number) => boolean): boolean => { for (let q = z; q < z + fd; q++) for (let c = x; c < x + fw; c++) if (!inMap(c, q) || !f(idx(c, q), c, q)) return false; return true; }, free = all(i => !w.at[i]), way = (): string => (w.ray(px, pz, x + fw / 2, z + fd / 2, edgeSolid) >= 0 ? 'มีกำแพงกั้น' : '');
+  const soil = all(i => (w.floor[i] === FL.grass || w.floor[i] === FL.dirt) && !w.bld[i]);
+  if (b.id === 'riceplot') return !all(i => w.floor[i] === FL.paddy) ? 'ต้องปลูกในนาที่มีน้ำขัง' : !free ? 'มีของวางอยู่แล้ว' : way();
+  if (b.out === 'sapling' && !soil) return 'ต้องเป็นพื้นดินหรือหญ้า';
+  return undefined;
+}
+/** หน้าตาของวัตถุที่เปลี่ยนไปตามสถานะ: k แบบ, g ขั้น 0–1 (หน้าจอวาดใหม่เฉพาะตอนขั้นเปลี่ยน) */
+export function lookOf(st: ObjState | undefined): { k: string; g: number } | undefined {
+  if (!st) return undefined; const step = (g: number): number => (g >= 1 ? 1 : Math.floor(g * 5) / 5);
+  if (st.crop) return { k: st.crop.k, g: step(st.crop.g) }; if (st.tree) return { k: 't:' + st.tree.k, g: step(st.tree.g) };
+  return undefined;
+}
+void CROPS;

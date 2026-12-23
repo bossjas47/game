@@ -1,6 +1,7 @@
 /** โมเดลไอเท็ม: ด้ามจับอยู่ที่จุดกำเนิด ปลายชี้ +y (ปืน: ลำกล้องชี้ +y ศูนย์เล็งหัน +z) */
 import { ITEMS, def } from '../../shared/items';
 import { Geo, M, GLOW, shade } from './geo';
+import { FARM_SHAPES } from './farm3d';
 
 type C = number;
 type F = (g: Geo, a: C, b: C, c: C) => void;
@@ -87,6 +88,7 @@ const S: Record<string, F> = {
   tire: (g, a) => { g.mat = M.plain; g.lathe(0, 0, 0, [[.17, .02, .6], [.25, 0, .8], [.305, .03], [.315, .09], [.305, .15], [.25, .18, 1.2], [.175, .165], [.165, .09, .5], [.17, .02, .5]], a, 16); for (let i = 0; i < 16; i++) { const t = i / 16 * PI * 2; g.push().move(Math.cos(t) * .312, .03, Math.sin(t) * .312).rotY(-t).box(0, 0, 0, .012, .12, .05, shade(a, 1.5)).pop(); } },
   carbat: (g, a, b) => { g.mat = M.plain; g.box(0, 0, 0, .3, .17, .17, a, { lo: .85 }); g.box(0, .17, 0, .3, .02, .17, shade(a, 1.8)); g.cyl(-.1, .19, 0, .015, .03, b, 7); g.cyl(.1, .19, 0, .015, .03, 0x2f5fd0, 7); g.box(0, .05, .086, .2, .07, .002, 0xf0c23a, { lo: 1 }); },
 };
+Object.assign(S, FARM_SHAPES);
 for (const d of ITEMS) if (!S[d.m[0] as string]) throw new Error('no item model ' + d.m[0]);
 
 const cache = new Map<number, Geo>();

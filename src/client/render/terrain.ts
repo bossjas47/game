@@ -4,6 +4,7 @@ import { MAP, CHUNK, FL, FLOOR_Y } from '../../shared/const';
 import { World, idx, N as TILES } from '../../shared/world';
 import { OBJS, OT } from '../../shared/defs';
 import { prop, crop } from './props';
+import { LOOKS, farmLook } from './farm3d';
 import { Merge } from './pack';
 import { ground, shell, tufts, walls, wires, type SignQuad } from './structure';
 import { edgeMeshes } from './edges';
@@ -52,6 +53,7 @@ export class Terrain {
       const [cx, cz] = w.objCenter(o), d = OBJS[o.t], f = w.floor[idx(x, z)], y = f === FL.water ? -.55 : f === FL.paddy ? FLOOR_Y[f] : FLOOR_Y[f];
       m.add(prop(d.id, o.v), cx, y, cz, -o.r * Math.PI / 2, 1, -1, d.h > .9 ? 254 : 0);
       if (d.id === 'plot') { const s = this.crops.get(id); if (s) m.add(crop(s.k, s.g, id), cx, y, cz); }
+      else if (LOOKS.has(d.id)) { const s = this.crops.get(id); if (s) m.add(farmLook(d.id, s.k, s.g, id), cx, y, cz, -o.r * Math.PI / 2, 1, -1, d.h > .9 ? 254 : 0); }
     }
     c.props = this.mesh(c, this.geo(m), this.mMain, c.props, true); c.dP = false;
     c.road = this.mesh(c, this.atlas.mesh(this.boards(c)), this.mSign, c.road, false);
