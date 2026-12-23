@@ -28,7 +28,7 @@ export function seaTexture(w: World): THREE.DataTexture {
   const seen = new Uint8Array(MAP * H); for (let i = 0; i < seen.length; i++) {
     if (seen[i] || m[i] || w.floor[o + i] !== FL.water) continue; const st = [i], all: number[] = []; seen[i] = 1; let deck = true;
     while (st.length) { const j = st.pop()!, x = j % MAP; all.push(j); for (const k of [x ? j - 1 : -1, x < MAP - 1 ? j + 1 : -1, j - MAP, j + MAP]) { if (k < 0 || k >= seen.length) continue; if (w.floor[o + k] !== FL.water) { if (w.floor[o + k] !== FL.tile) deck = false; continue; } if (!seen[k]) { seen[k] = 1; st.push(k); } } }
-    if (deck && all.length < 700) for (const j of all) { const x = (j % MAP) >> 1, z = Math.floor(j / MAP) >> 1; for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) { const X = x + c, Z = z + b; if (X >= 0 && Z >= 0 && X < W2 && Z < H2) D[(Z * W2 + X) * 4 + 2] = 255; } }
+    const pool = deck && all.length < 700; for (const j of all) { const x = (j % MAP) >> 1, z = Math.floor(j / MAP) >> 1; for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) { const X = x + c, Z = z + b; if (X >= 0 && Z >= 0 && X < W2 && Z < H2) D[(Z * W2 + X) * 4 + (pool ? 2 : 1)] = pool ? 255 : 0; } } // บ่อดินใช้น้ำแบบคลองเดิม
   }
   img = D; const t = new THREE.DataTexture(D, W2, H2, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }

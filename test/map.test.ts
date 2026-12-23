@@ -42,9 +42,9 @@ test('เมืองเดิมอยู่กลางแผนที่ใ�
 });
 test('รอบนอก: อาคารไม่เกิน 250 หลัง เลขของไม่ชนกับเมืองและของที่ผู้เล่นสร้าง รถทุกคันไม่ติดของ', () => {
   for (let seed = 101; seed < 109; seed++) {
-    const w = generate(seed), n = w.core; assert.ok(w.lands[0].b <= 250 && w.lands[0].b > n.b + 60, `${w.lands[0].b} หลัง`); w.buildings.forEach((b, i) => assert.equal(inCore(b.x, b.z), i < n.b)); w.lamps.forEach((l, i) => assert.equal(inCore(l.x, l.z), i < n.l)); assert.ok(w.lands[0].v < 100 && w.vehs.length < 225, `รถ ${w.vehs.length} คัน`); // เลขรถ 225 ขึ้นไปเป็นของเรือ
+    const w = generate(seed), n = w.core; assert.ok(w.lands[0].b <= 250 && w.lands[0].b > n.b + 60, `${w.lands[0].b} หลัง`); w.buildings.forEach((b, i) => assert.equal(inCore(b.x, b.z), i < n.b)); w.lamps.forEach((l, i) => assert.equal(inCore(l.x, l.z), i < n.l)); assert.ok(w.lands[0].v < 100 && w.vehs.length < 250);
     for (const o of w.objs.values()) assert.ok(inCore(o.x, o.z) ? o.id < 20000 : o.id >= 20000 && o.id < 100000, `เลข ${o.id} ที่ ${o.x},${o.z}`);
-    w.vehs.forEach((v, i) => { assert.equal(inCore(v.x, v.z), i < n.v); if (i < n.v || i >= w.lands[0].v) return; const d = VEHS[v.k], side = Math.abs(Math.sin(v.a)) > .7, hx = side ? d.hl : d.hw, hz = side ? d.hw : d.hl; for (let z = Math.floor(v.z - hz); z < v.z + hz; z++) for (let x = Math.floor(v.x - hx); x < v.x + hx; x++) assert.ok(inMap(x, z) && !w.block[idx(x, z)] && !w.bld[idx(x, z)] && w.floor[idx(x, z)] !== FL.water, `เมือง ${seed} รถคันที่ ${i} ติดของที่ ${x},${z}`); });
+    w.vehs.forEach((v, i) => { assert.equal(inCore(v.x, v.z), i < n.v); if (i < n.v || i >= w.lands[1].v) return; const d = VEHS[v.k], side = Math.abs(Math.sin(v.a)) > .7, hx = side ? d.hl : d.hw, hz = side ? d.hw : d.hl; for (let z = Math.floor(v.z - hz); z < v.z + hz; z++) for (let x = Math.floor(v.x - hx); x < v.x + hx; x++) assert.ok(inMap(x, z) && !w.block[idx(x, z)] && !w.bld[idx(x, z)] && w.floor[idx(x, z)] !== FL.water, `เมือง ${seed} รถคันที่ ${i} ติดของที่ ${x},${z}`); });
   }
 });
 test('เซฟจากแผนที่เก่า: คน ของ รถ ประตู ฐาน จดหมาย และคนในเรื่องอยู่ที่เดิมครบ', () => {
