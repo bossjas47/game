@@ -86,7 +86,7 @@ export class MovesUi {
   // ───────── ทุกเฟรม ─────────
   frame(): void {
     const { app, box } = this, s = app.sim, D = s.dodge, root = app.hud.root, n = D.held; if (!box.isConnected) { root.append(box, this.cur); $('.btns', root).append(this.dge); app.hud.atk.append(this.ring); }
-    if (n && !this.was) { this.drop(false); this.soon = 0; if (app.panels.cur) app.panels.close(); if (app.placing) app.press('unplace'); } this.was = n; cls(root, 'hug', n > 0);
+    if (n && !this.was) { this.drop(false); this.soon = 0; if (app.photo.on) app.photo.close(); if (app.menu.page === 'how') app.menu.go(''); if (app.panels.cur) app.panels.close(); if (app.placing) app.press('unplace'); } this.was = n; cls(root, 'hug', n > 0);
     if (n) { put($('.gm b', box), D.leg ? 'โดนดึงขา!' : n > 1 ? 'โดนรุมจับ!' : 'โดนจับ!'); put($('em', box), app.input.touch ? 'แตะรัว ๆ' : 'กด Space รัว ๆ'); box.style.setProperty('--g', (D.grip / 100).toFixed(2)); }
     const c = s.now < D.next ? Math.min(1, (D.next - s.now) / Math.max(.2, D.rest)) : 0; this.dge.style.setProperty('--c', c.toFixed(2)); cls(this.dge, 'hide', s.up > 0 || !!s.car);
     const w = this.wound, show = this.w > 0 ? w : 0; this.ring.style.setProperty('--w', show.toFixed(3)); cls(this.ring, 'on', show > 0); cls(this.ring, 'full', show >= 1); const cu = show > 0 && !app.input.touch; cls(this.cur, 'on', cu); if (cu) { this.cur.style.setProperty('--w', show.toFixed(3)); cls(this.cur, 'full', show >= 1); this.cur.style.transform = `translate(${app.input.mouse.x}px,${app.input.mouse.y}px)`; } this.mates();

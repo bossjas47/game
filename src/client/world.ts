@@ -19,7 +19,7 @@ import { edgeSolid, idx, inMap, World, type Obj } from '../shared/world';
 import { ZT, isGhost } from '../shared/zombies';
 import { depthAt, wade, type Tide } from '../shared/flood';
 import { boatDrive } from './boat';
-import { ACT2 } from '../shared/combat';
+import { ACT2, WIND } from '../shared/combat';
 import { Dash } from './dash';
 import { applyHome, type HomeMsg, type Redraw } from '../shared/home';
 import type { Keep, Look } from './render/chars';
@@ -49,7 +49,7 @@ const BAND: PubP[] = THUGS.map((w, i) => ({ id: BAND0 + i, name: w.n, prof: 0, l
 export interface Handlers { msg(m: S2C): void; ready(first: boolean): void; edge(e: number, from: number, to: number, k: number): void; obj(x: number, z: number): void; item(): void; crop(id: number): void; world(): void }
 /** ระยะเวลาของท่าที่เล่นครั้งเดียวจบ */
 const DUR: Record<number, number> = { [ACT.swing]: .62, [ACT.swing2]: .85, [ACT.stab]: .5, [ACT.shove]: .55, [ACT.stomp]: .7, [ACT.throw]: .7, [ACT.shoot]: .22, [ACT.reload]: 1.9, [ACT.climb]: 1.1, [ACT.hit]: .35, [ACT.punch]: .46, [ACT.muay]: .55, [ACT.drink]: 1.4, [ACT.wai]: 1.6, [ACT.wave]: 2.4, [ACT.point]: 2.4, [ACT.puke]: 1.8, [ACT.cough]: .8 };
-Object.assign(DUR, { [ACT2.dodge]: .42, [ACT2.wind]: 4, [ACT2.heavy]: .8, [ACT2.held]: 9, [ACT2.pull]: .65, [ACT2.trip]: 9 });
+Object.assign(DUR, { [ACT2.dodge]: .42, [ACT2.wind]: WIND.keep, [ACT2.heavy]: .9, [ACT2.low]: .7, [ACT2.held]: 9, [ACT2.pull]: .65, [ACT2.trip]: 9 });
 export const actDur = (a: number): number => DUR[a] ?? 1;
 
 export class Sim implements State {
