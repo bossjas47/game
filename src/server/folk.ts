@@ -88,9 +88,10 @@ export class Folk {
   }
 
   // ───────── เดิน ─────────
+  get ways(): Flows { return this.flows; }
   private free(x: number, z: number): boolean { const { w } = this.g; if (!inMap(x, z)) return false; const i = idx(x, z); return !w.block[i] && w.floor[i] !== FL.water; }
   /** เดินไปที่ (x,z) คืน true เมื่อถึงแล้ว */
-  private go(f: Man, x: number, z: number, sp: number, dt: number, near = .4): boolean {
+  go(f: Man, x: number, z: number, sp: number, dt: number, near = .4): boolean {
     const { g } = this, w = g.w, p = f.p, D = Math.hypot(x - p.x, z - p.z); if (D < near && w.clear(p.x, p.z, x, z)) { f.stuck = 0; return true; }
     f.nav -= dt; if (f.nav <= 0) { f.nav = .22 + R() * .06; f.ex = -1; if (D < 12 && w.clear(p.x, p.z, x, z)) { f.wx = x; f.wz = z; } else if (this.flows.to(x, z, g.time).step(p.x, p.z, x, z)) { f.wx = WAY.x; f.wz = WAY.z; f.ex = WAY.e; } else { f.wx = p.x; f.wz = p.z; } }
     if (f.ex >= 0) { const [mx, mz] = w.edgeMid(f.ex); if (!edgeSolid(w.getK(f.ex), w.getS(f.ex))) { f.ex = -1; f.nav = 0; } else if (Math.hypot(mx - p.x, mz - p.z) < .85) { this.pass(f, f.ex, mx, mz); return false; } }
@@ -165,6 +166,7 @@ export class Folk {
 
   // ───────── ต่อสู้ ─────────
   private guard(f: Man): void {
+    if (this.g.gang.aid(f)) return;
     const { g } = this, w = g.w, p = f.p; if (g.time < f.cool || (g.tickN + f.w) % 3) return; const gun = f.w === COP, L = f.s === PS.follow ? g.pls.get(f.l) : undefined, quiet = !!L && (L.fl & PF.sneak) > 0; let a: Zed | undefined, ad = 1.45, b: Zed | undefined, bd = p.up ? 17 : g.base.on ? 13 : 9.5;
     for (const z of g.zeds.list) { if (isGhost(z.kind) || z.st === ZT.down) continue; const dx = z.x - p.x, dz = z.z - p.z; if (dx > 17 || dx < -17 || dz > 17 || dz < -17) continue; const d = Math.hypot(dx, dz); if (!p.up && d < ad && (z.tgt || z.mem > 0 || d < .8) && w.ray(p.x, p.z, z.x, z.z, edgeReach) < 0) { a = z; ad = d; } if (gun && d < bd && (z.tgt || z.sg) && !(quiet && d > 3.5) && w.ray(p.x, p.z, z.x, z.z, p.up ? w.high : BULLET) < 0) { b = z; bd = d; } }
     if (a) { const z = a, ax = z.x - p.x, az = z.z - p.z; p.a = angTo(ax, az); f.cool = g.time + rnd(1.1, 1.4); f.hold = g.time + .4; g.animate(p, gun ? ACT.shove : def(p.inv[0].t).melee?.kind === 'stab' ? ACT.stab : ACT.swing, .6); g.fx('swing', p.x, p.z, { p: p.id, b: 0, r: 24 }); g.after(.24, () => { if (p.dead || p.down > 0 || !g.zeds.by.has(z.id) || Math.hypot(z.x - p.x, z.z - p.z) > 1.9) return; g.zeds.damage(z, gun ? 6 : rnd(16, 26), p, { kd: gun ? .5 : .28, push: 3.4, ax, az }); g.fx(gun ? 'thud' : 'hitb', z.x, z.z, { a: +angTo(ax, az).toFixed(2) }); }); return; }

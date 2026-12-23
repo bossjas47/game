@@ -2,6 +2,7 @@
 import { NEED_N, WK, armBad, bleeding, needOf, urgency } from '../shared/body';
 import { ACT, E, ES, FL, MAP, angTo, clamp, metalOf, planksOf } from '../shared/const';
 import { OBJS, OT, VEHS, footprint } from '../shared/defs';
+import { BAND0 } from '../shared/gang';
 import { KEEP, count, craftWhy, fresh, needsMet, put, take, totalW } from '../shared/inv';
 import { T, def, freshness, hasTool, maxC, type Item } from '../shared/items';
 import { VF, type C2S, type Wound } from '../shared/net';
@@ -156,6 +157,7 @@ function op(g: Game, p: Pl, kind: string, id: number, name: string): void {
     else if (name === 'bury') { for (let t = .4; t < f.t; t += 1.1) g.after(t, () => { if (p.job) { g.fx('dig', c.x, c.z); g.zeds.noise(c.x, c.z, 6); } }); g.job(p, f.n, f.t, ACT.dig, () => { if (!has()) return; const x = Math.floor(c.x), z = Math.floor(c.z), ok = (a: number, b: number): boolean => { const i = idx(a, b); return inMap(a, b) && !g.w.bld[i] && !g.w.at[i] && !g.w.block[i] && g.w.floor[i] !== FL.water; }; bodyGone(g, id); if (ok(x, z) && ok(x, z + 1)) g.addObj(OT('grave'), x, z, 0); else if (ok(x, z) && ok(x, z - 1)) g.addObj(OT('grave'), x, z - 1, 0); p.s.st = Math.max(0, p.s.st - 25); for (const q of g.live) if (Math.hypot(q.x - p.x, q.z - p.z) < 9) { q.s.pa = Math.max(0, q.s.pa - (c.p ? 40 : 12)); q.meKey = ''; } g.xp(p, 'fit', 6); g.tell(p, c.p ? `ฝังร่างของ${c.p.name}แล้ว ขอให้ไปสู่สุคติ` : 'ฝังศพเรียบร้อยแล้ว', 'good'); }); }
     else if (name === 'burn') g.job(p, f.n, f.t, ACT.craft, () => { const l = hasTool(p.inv, 'fire'); if (!has() || !l || !(take(p.inv, 'gascan', 1) || take(p.inv, wood(p) ?? 'stick', 1))) return; l.c = (l.c ?? 1) - 1; p.dInv = true; g.fire(c.x, c.z, .85, 16, true); g.fx('ignite', c.x, c.z); g.noise(c.x, c.z, 8); const pile = [...g.corpses.values()].filter(q => Math.hypot(q.x - c.x, q.z - c.z) < 1.4).map(q => q.id); g.after(9, () => { for (const q of pile) bodyGone(g, q); g.fx('scorch', c.x, c.z); }); }); return;
   }
+  if (kind === 'npc' && id >= BAND0) { g.gang.op(p, id, name); return; }
   if (kind === 'npc') { g.folk.op(p, id, name); return; }
   if (kind === 'beast') { const b = g.beasts.by.get(id); if (!b || b.dead) return; if (Math.hypot(b.x - p.x, b.z - p.z) > 2.6 || !g.w.reach(p.x, p.z, b.x, b.z)) { far(g, p); return; } const f = beastOps(me, b.k, b.own, p.id, b.stay).find(q => q.op === name); if (!f) return; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return; } facing(p, b.x, b.z);
     if (name === 'feed') { b.wx = b.x; b.wz = b.z; b.cd = 2; g.job(p, f.n, f.t, ACT.search, () => { const i = DOG_FOOD.find(q => count(p.inv, q)); if (!i || b.dead) return; take(p.inv, i, 1); p.dInv = true; g.beasts.feed(b, p, i); }); } else if (name === 'catch') g.job(p, f.n, f.t, ACT.search, () => g.beasts.grab(b, p)); else if (name === 'pet') { b.st = BA.sit; b.t = 0; b.cd = 3; g.job(p, f.n, f.t, ACT.search, () => { p.s.pa = Math.max(0, p.s.pa - 25); p.meKey = ''; g.fx('love', b.x, b.z, { i: b.k }); }); } else { b.stay = name === 'stay'; b.hx = b.x; b.hz = b.z; g.fx('whistle', p.x, p.z, { r: 24 }); g.tell(p, b.stay ? 'หมานั่งเฝ้าตรงนี้แล้ว' : 'หมาจะตามคุณไป', 'good'); } }

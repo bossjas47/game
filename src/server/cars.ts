@@ -25,6 +25,7 @@ export function cars(g: Game, dt: number): void {
       const heavy = z.kind === ZS.brute, dmg = sp * sp * 2.4 * d.mass, dead = g.zeds.damage(z, dmg, driver, { kd: 1, push: sp * .8, ax: dx + s * ahead * 2, az: dz + c * ahead * 2 }); g.fx('carhit', z.x, z.z, { a: +angTo(dx, dz).toFixed(2), b: Math.round(sp) }); g.hurtVeh(v, (heavy ? 26 : 5) * (d.mass < .4 ? 1.6 : 1)); if (dead) g.xp(driver, 'mech', 2); if (heavy || d.mass < .3) { v.v *= .4; g.vehMsg(v); if (d.mass < .3 && sp > 7 && R() < .35) { g.exitVeh(driver); g.hurt(driver, 9, 'fall', 'ตกมอเตอร์ไซค์', v.x, v.z); } }
     }
     for (const b of g.beasts.list) if (!b.dead) { const dx = b.x - v.x, dz = b.z - v.z, lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < d.hw + .25 && Math.abs(lz) < d.hl + .3 && b.cd < 40) g.beasts.hurt(b, sp * 9, null); }
+    g.gang.ram(v, driver, sp, s, c, ahead, d.hw, d.hl, d.mass);
     for (const p of g.live) if (!p.veh) { const dx = p.x - v.x, dz = p.z - v.z, lx = dx * c - dz * s, lz = (dx * s + dz * c) * ahead; if (Math.abs(lx) < d.hw + .2 && lz > 0 && lz < d.hl + .3 && sp > 5 && g.time > p.prot) { g.hurt(p, (sp - 4) * 2, 'veh', 'โดนรถชน', v.x, v.z); p.prot = g.time + 1; } }
   }
 }

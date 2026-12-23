@@ -6,6 +6,7 @@ import { count, take } from '../shared/inv';
 import { T, def, hasTool, type Gun, type Item, type Melee } from '../shared/items';
 import { FIRE_GROW, PF, type C2S } from '../shared/net';
 import { PROFS } from '../shared/recipes';
+import { BAND0 } from '../shared/gang';
 import { NPC0 } from '../shared/story';
 import { edgeOpaque, edgeReach } from '../shared/world';
 import { BEAST, ZS, ZT, isGhost } from '../shared/zombies';
@@ -19,6 +20,7 @@ const num = (v: unknown, d: number): number => { const n = Number(v); return Num
 /** ส่วนของร่างกายที่โดนบ่อยตามชนิดการโจมตี */
 const HIT: Record<string, [number, number][]> = {
   zed: [[0, 8], [1, 22], [2, 22], [3, 22], [4, 10], [5, 8], [6, 8]], legs: [[5, 45], [6, 45], [4, 10]], brute: [[1, 40], [2, 20], [3, 20], [0, 8], [5, 6], [6, 6]], ghost: [[0, 25], [1, 55], [2, 10], [3, 10]], pret: [[0, 15], [1, 45], [2, 20], [3, 20]], fall: [[2, 25], [3, 25], [5, 25], [6, 25]], burn: [[1, 30], [2, 20], [3, 20], [5, 15], [6, 15]], glass: [[4, 100]], veh: [[1, 40], [5, 30], [6, 30]],
+  gun: [[1, 34], [2, 14], [3, 14], [5, 17], [6, 17], [4, 4]], blade: [[2, 26], [3, 26], [1, 26], [4, 10], [5, 6], [6, 6]], club: [[1, 30], [2, 24], [3, 24], [5, 10], [6, 10], [0, 2]],
 };
 const pick = (t: [number, number][]): number => { let s = t.reduce((a, b) => a + b[1], 0) * R(); for (const [k, w] of t) if ((s -= w) < 0) return k; return t[0][0]; };
 export function wound(p: Pl, part: number, k: number): void { const o = p.s.w.find(w => w.p === part && w.k === k); if (o) { o.h = Math.max(0, o.h - .6); o.q = 0; o.c = 0; o.d = 0; o.s = 0; } else if (p.s.w.length < 9) p.s.w.push({ p: part, k, q: 0, c: 0, h: 0, i: 0 }); }
@@ -27,12 +29,14 @@ const armor = (p: Pl, part: number): { def: number; bite: number } => { const u 
 /** สุ่มชนิดแผลจากการโจมตีแต่ละแบบ (0 = แค่ช้ำ) */
 function injury(src: string, dmg: number): number {
   const r = R(); switch (src) {
+    case 'gun': return r < .26 ? WK.deep : r < .74 ? WK.cut : WK.scratch; case 'blade': return r < .22 ? WK.scratch : r < .74 ? WK.cut : r < .86 ? WK.deep : 0; case 'club': return r < .1 ? WK.frac : r < .3 ? WK.scratch : 0;
     case 'zed': case 'legs': return r < .58 ? WK.scratch : r < .79 ? WK.cut : r < .85 ? WK.deep : WK.bite; case 'brute': return r < .34 ? 0 : r < .56 ? WK.frac : r < .8 ? WK.cut : r < .9 ? WK.deep : WK.bite;
     case 'pret': return r < .4 ? 0 : r < .62 ? WK.frac : WK.cut; case 'ghost': return r < .3 ? WK.scratch : 0; case 'burn': return r < .35 ? WK.burn : 0; case 'glass': return r < .5 ? WK.scratch : r < .86 ? WK.cut : WK.deep;
     case 'veh': return dmg > 14 ? (r < .45 ? WK.frac : r < .7 ? WK.deep : WK.cut) : dmg > 6 ? (r < .16 ? WK.frac : r < .6 ? WK.cut : 0) : 0; case 'fall': return r < .5 ? WK.frac : r < .8 ? WK.cut : 0;
   } return 0;
 }
 export function hurt(g: Game, p: Pl, dmg: number, src: string, why: string, x: number, z: number): void {
+  if (p.id >= BAND0) { g.gang.hurt(p, dmg, why, x, z); return; }
   if (p.id >= NPC0) { g.folk.hurt(p, dmg, why, x, z); return; }
   if (p.dead || p.down > 0 || p.saved || g.time < p.prot || g.s.q.done) return; let part = pick(HIT[src] ?? HIT.zed); const A = armor(p, part), s = p.s, zed = src === 'zed' || src === 'legs' || src === 'brute'; if (p.sleep) g.wake(p); g.stop(p); letGo(g, p); s.hp = Math.max(0, s.hp - dmg * (1 - A.def)); s.pa = Math.min(100, s.pa + 10); p.gunS.t = 0; p.meKey = '';
   let k = injury(src, dmg); if (k && R() < A.bite * (zed || src === 'glass' ? 1 : .5)) { k = 0; g.fx('armor', p.x, p.z, { p: p.id }); }
@@ -66,6 +70,7 @@ export function fight(g: Game, p: Pl, m: C2S): void {
   if (k === 'reload') { if (it && d?.gun && g.time >= p.cool) reload(g, p, it, d.gun); return; } if (g.time < p.cool || p.veh && p.seat === 0) return; g.stop(p); letGo(g, p); if (!p.veh) p.a = a; const ab = armBad(p.s);
   if (p.up && k !== 'throw' && k !== 'shoot') { p.cool = g.time + .8; g.tell(p, 'อยู่บนหอคอย ตีไม่ถึง ใช้ปืนหรือขว้างของแทน', 'warn'); return; }
   if (k === 'throw') { toss(g, p, m); return; } if (k === 'shoot') { if (it && d?.gun) shoot(g, p, it, d.gun, a); return; } if (p.veh) return; const fit = g.lv(p, 'fit'), ml = g.lv(p, 'melee'), boxer = PROFS[p.prof].id === 'boxer';
+  if (k === 'shove') g.after(.2, () => { if (g.gang.shoved(p, boxer ? 14 : 2)) g.to(p, { k: 'mk', b: 1 }); });
   if (k === 'shove') {
     p.cool = g.time + .62; const weak = p.s.st < 6; p.s.st = Math.max(0, p.s.st - 6 * (1 - fit * .04)); g.animate(p, boxer ? ACT.muay : ACT.shove, .55); g.after(.2, () => { if (p.dead || p.down > 0) return; let n = 0; for (const z of near(g, p, 1.35, .95)) { if (n++ >= (boxer ? 4 : 3)) break; g.zeds.damage(z, boxer ? 14 : 2, p, { kd: ((weak ? .1 : .3) + fit * .03 + (boxer ? .35 : 0)) * (1 - ab * .7), push: weak || ab > .4 ? 2 : 4.2, ax: z.x - p.x, az: z.z - p.z }); g.fx('thud', z.x, z.z); } if (n) { g.xp(p, 'melee', 1); g.to(p, { k: 'mk', b: 1 }); } g.zeds.noise(p.x, p.z, 5); }); return;
   }
@@ -83,6 +88,7 @@ function strike(g: Game, p: Pl, M: Melee, it: Item | undefined, tired: boolean, 
     const dead = g.zeds.damage(z, dmg, p, { kd: M.kd * (1 + ml * .04) * (crit ? 1.5 : 1), push: M.kind === 'stab' ? 1.2 : 2.6, ax: z.x - p.x, az: z.z - p.z, st: ((M === FIST ? .45 : M.kind === 'blunt' ? .72 : .6) + (M.two ? .1 : 0) + ml * .02) * (tired ? .6 : 1) * (n ? .6 : 1) + (crit ? .3 : 0) }); g.fx(z.kind === ZS.pret ? 'ghosthit' : M.kind === 'blunt' || stomp ? 'hitb' : 'hitc', z.x, z.z, { a: +angTo(z.x - p.x, z.z - p.z).toFixed(2) }); g.xp(p, 'melee', dead ? 9 : 2); if (back) g.xp(p, 'sneak', 8); best = Math.max(best, dead ? 2 : crit ? 3 : 1);
   }
   if (!hits.length) for (const b of g.beasts.list) if (!b.dead && ['hen', 'rooster', 'duck'].includes(BEAST[b.k]) && Math.hypot(b.x - p.x, b.z - p.z) < M.range + .25 && Math.abs(angDiff(p.a, angTo(b.x - p.x, b.z - p.z))) < .8) { g.beasts.hurt(b, M.dmg, p); best = 1; break; }
+  best = Math.max(best, g.gang.struck(p, M, (1 + ml * .06) * (M === FIST && boxer ? 1.9 : boxer ? 1.15 : 1) * (tired ? .6 : 1) * ab, M.crit + ml * .012, hits.length, M.multi + (ml >= 5 ? 1 : 0)));
   if (best) { g.to(p, { k: 'mk', b: best }); if (it && def(it.t).melee?.cond && R() < .6 - ml * .035) { it.c = (it.c ?? 1) - 1; p.dInv = true; if (it.c <= 0) { p.inv.splice(p.inv.indexOf(it), 1); p.eq.main = 0; p.dPub = true; g.tell(p, `${def(it.t).n}พังแล้ว!`, 'bad'); g.fx('snap', p.x, p.z); } } }
 }
 function reload(g: Game, p: Pl, it: Item, G: Gun): void {
@@ -102,6 +108,7 @@ function shoot(g: Game, p: Pl, it: Item, G: Gun, a: number): void {
     const e = w.ray(p.x, p.z, p.x + dx * max, p.z + dz * max, (k, s) => (k === E.window || k === E.glass) && !(s & 3) && !edgeOpaque(k, s)); if (e >= 0 && !p.up) g.breakEdge(e); lines.push(+(p.x + dx * max).toFixed(1), +(p.z + dz * max).toFixed(1));
   }
   for (const [z, dmg] of hit) { const dead = g.zeds.damage(z, dmg, p, { kd: T0 ? .1 : G.pellets ? .7 : .35, push: G.pellets ? 4.5 : 2, ax: z.x - p.x, az: z.z - p.z, how: 'gun' }); g.fx(z.kind === ZS.pret ? 'ghosthit' : 'hitg', z.x, z.z, { a: +a.toFixed(2) }); g.xp(p, 'guns', dead ? 12 : 4); mark = Math.max(mark, dead ? 2 : heads.has(z) ? 3 : 1); }
+  mark = Math.max(mark, g.gang.shot(p, lines, G.dmg * (1 + lv * .05), G.range, T0, hit.size > 0));
   p.gunS.kick = Math.min(1.6, p.gunS.kick + (T0 ? .1 : kickOf(G.two) * (1 + armBad(p.s)))); p.gunS.t *= .55;
   if (mark) g.to(p, { k: 'mk', b: mark }); g.fx('shot', p.x, p.z, { a: +a.toFixed(2), i: it.t, p: p.id, l: lines, r: Math.max(30, G.noise * 1.3) }); g.noise(p.x, p.z, G.noise); if (it.c === 0) g.tell(p, 'กระสุนหมดแม็ก', 'warn');
 }
@@ -123,5 +130,6 @@ export function fires(g: Game, dt: number): void {
   for (const [id, f] of g.fires) {
     if (f.t < now || g.rain > .8 && !g.w.indoor(f.x, f.z) && R() < dt * .4) { g.fires.delete(id); g.all({ k: 'fire-', id }); continue; } if (g.tickN % 6) continue; const rr = f.b ? f.r * Math.min(1, (now - f.b) / FIRE_GROW) : f.r; if (rr < .25) continue;
     for (const z of g.zeds.list) if (!isGhost(z.kind) && (z.x - f.x) ** 2 + (z.z - f.z) ** 2 < rr * rr) z.fire = Math.max(z.fire, 4); for (const p of g.live) if (!p.up && (p.x - f.x) ** 2 + (p.z - f.z) ** 2 < (rr + PLAYER_R * .3) ** 2) hurt(g, p, 3.5, 'burn', 'ไฟคลอก', f.x, f.z); for (const b of g.beasts.list) if (!b.dead && (b.x - f.x) ** 2 + (b.z - f.z) ** 2 < rr * rr) g.beasts.hurt(b, 8, null);
+    g.gang.burn(f.x, f.z, rr);
   }
 }

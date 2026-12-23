@@ -2,30 +2,30 @@
 import { clamp } from './const';
 import { T, def, type Item } from './items';
 import type { Look3 } from './net';
+import { YARD } from './outer';
 import { Rng, hash } from './rng';
 import type { FolkOp } from './story';
 
 /** เลขประจำตัวในโลก 200–207 ไม่ชนกับผู้เล่น (1–7) และคนในเรื่อง (100 ขึ้นไป) และยังเป็นเลขไบต์เดียว */
 export const BAND0 = 200, MEN = 8;
 export const isBand = (id: number): boolean => id >= BAND0 && id < BAND0 + MEN;
-/** รั้วค่าย (ตรงกับที่วางไว้ใน outer.ts) และจุดหน้าประตูฝั่งตะวันออก */
-export const YARD = { x0: 20, z0: 22, x1: 58, z1: 68, gx: 58, gz: 45.5 };
-export const inYard = (x: number, z: number): boolean => x > YARD.x0 && x < YARD.x1 && z > YARD.z0 && z < YARD.z1;
+/** กลางประตูค่ายฝั่งตะวันออก */
+export const GATE = { x: YARD.x1, z: 45.5 };
 
 export interface Thug { n: string; held: string; hp: number; look: Look3 }
 /** คนแรกคือหัวหน้า มีลูกซองกระบอกเดียวของกลุ่ม */
 export const THUGS: readonly Thug[] = [
   { n: 'เสือคง', held: 'shotgun', hp: 150, look: { skin: 3, hair: 0, style: 1 } },
-  { n: 'เข้ม', held: 'pistol', hp: 100, look: { skin: 1, hair: 0, style: 0 } },
+  { n: 'คล้าว', held: 'pistol', hp: 100, look: { skin: 1, hair: 0, style: 0 } },
   { n: 'จ่อย', held: 'machete', hp: 92, look: { skin: 3, hair: 1, style: 2 } },
-  { n: 'โต', held: 'stick', hp: 118, look: { skin: 1, hair: 0, style: 3 } },
+  { n: 'ยักษ์', held: 'stick', hp: 118, look: { skin: 1, hair: 0, style: 3 } },
   { n: 'มืด', held: 'pistol', hp: 95, look: { skin: 3, hair: 0, style: 2 } },
   { n: 'แหลม', held: 'machete', hp: 90, look: { skin: 0, hair: 1, style: 0 } },
   { n: 'หนวด', held: 'bat', hp: 100, look: { skin: 1, hair: 3, style: 1 } },
   { n: 'เปี๊ยก', held: 'stick', hp: 80, look: { skin: 0, hair: 0, style: 2 } },
 ];
 /** หัวหน้าของกลุ่มที่ย้ายเข้ามาใหม่หลังกลุ่มเดิมแตก */
-export const BOSS = ['เสือคง', 'เสือหาญ', 'เสือเดช', 'เสือมิ่ง'];
+export const BOSS = ['เสือคง', 'เสือหาญ', 'เสือหมึก', 'เสือมิ่ง'];
 
 /** ท่าทีต่อผู้เล่น: ยังไม่มีเรื่อง เป็นศัตรู จ่ายแล้ว กลุ่มแตกไปแล้ว */
 export const GA = { calm: 0, hate: 1, paid: 2, out: 3 } as const;
@@ -52,6 +52,8 @@ export function pcs(inv: readonly Item[], t: number): number { const u = def(t).
 export function draw(inv: Item[], t: number, n: number, uid: () => number): Item[] {
   const out: Item[] = [], u = def(t).uses; for (let k = inv.length - 1; k >= 0 && n > 0; k--) { const i = inv[k]; if (i.t !== t || (u && (i.c ?? 1) <= 0)) continue; if (i.n <= n) { n -= i.n; inv.splice(k, 1); out.push(i); } else { i.n -= n; out.push({ ...i, u: uid(), n }); n = 0; } } return out;
 }
+/** เขียนรายการเป็นข้อความ */
+export const bill = (p: Price): string => p.map(([t, n]) => def(t).n + (n > 1 ? ' ×' + n : '')).join(', ');
 export const total = (p: Price): number => p.reduce((a, [t, n]) => a + worth(t) * n, 0);
 /** รวมของหลายกองเป็นรายการเดียว มูลค่ามากก่อน */
 export function sum(piles: readonly (readonly Item[])[]): Price {

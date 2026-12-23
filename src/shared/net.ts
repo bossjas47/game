@@ -2,6 +2,7 @@
 import type { Item } from './items';
 import type { Skill } from './recipes';
 import type { ObjState, Quest } from './state';
+import type { GangS } from './gang';
 import type { StoryS } from './story';
 
 /** คืนบุกใหญ่: at ชั่วโมงเกมที่ฝูงแรกมาถึง, w มาแล้วกี่ฝูง 0–3 (0 = ยังไม่เริ่ม), d ทิศที่มา 0–7 (-1 ยังไม่รู้), left เหลือกี่ตัว, n รอดมาแล้วกี่คืน */
@@ -101,6 +102,7 @@ export type S2C =
   | { k: 'heli'; x0: number; z0: number; x1: number; z1: number; d: number; land?: boolean; t: number }
   | { k: 'q'; q: Quest } | { k: 'dead'; why: string; day: number; kills: number } | { k: 'end'; day: number; hours: number; ps: { name: string; prof: number; kills: number; saved: boolean }[]; /** คนในเรื่องที่รอดมาด้วยกัน หลักฐานกี่ชิ้น สูตรเซรั่มกี่หน้า */ ppl: number[]; ev: number; pg: number }
   | { k: 'st'; s: StoryS } | /** เปิดอ่านเอกสารนี้ */ { k: 'doc'; i: number }
+  | /** กลุ่มโจร */ { k: 'gang'; s: GangS }
   | { k: 'rtc'; from: number; d: unknown } | { k: 'ice'; s: Ice[] }
   | { k: 'mk'; b: number } | { k: 'pong'; t: number } | { k: 'err'; m: string } | /** ตัวละครนี้ไปเล่นที่อีกหน้าแล้ว หน้านี้ต้องหยุดต่อกลับ */ { k: 'out' };
 /** คำสั่งจากผู้เล่น */
