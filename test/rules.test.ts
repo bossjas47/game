@@ -135,13 +135,17 @@ test('เรียกฝูงมาเอง: ต้องอยู่ที่
   b.cmd({ k: 'horde', n: 1 }); secs(g, 27, true); assert.ok(g.plan.sz.length > 0); g.base.fall(g.base.flag!); secs(g, 1, true); assert.equal(g.base.on, false); assert.equal(g.zeds.list.length, 0, 'เมืองไม่มีซอมบี้ แพ้แล้วฝูงต้องหายไป'); assert.ok(bigs(b).includes('ฐานแตกแล้ว!'));
 });
 
+test('จุดเริ่มของห้องที่เปิดไว้ก่อนแผนที่ใหญ่ขึ้นอยู่ที่เดิม', () => {
+  const was: Record<number, [number, number][]> = { 77: [[245.5, 453.5], [443.5, 427.5], [78.5, 176.5]], 901: [[269.5, 430.5], [450.5, 493.5], [86.5, 177.5]], 1234: [[303.5, 449.5], [447.5, 482.5], [80.5, 178.5]], 42: [[190.5, 449.5], [444.5, 460.5], [85.5, 179.5]], 3: [[284.5, 446.5], [442.5, 413.5], [87.5, 177.5]] };
+  for (const [seed, L] of Object.entries(was)) L.forEach(([x, z], i) => { const w = generate(+seed); startAt(w, i + 1, +seed); assert.deepEqual([w.spawn.x, w.spawn.z], [x, z], `เมือง ${seed} จุดเริ่ม ${STARTS[i + 1].n}`); });
+});
 test('เลือกจุดเริ่มต้นได้: อยู่ในบ้านของพื้นที่นั้น เดินออกไปถึงถนนได้ ไม่มีซอมบี้ใกล้ตัว และจำได้หลังโหลด', () => {
   for (const seed of [3, 77, 901, 20260]) for (let k = 0; k < STARTS.length; k++) {
     const { g, p, b } = room({ home: k }, seed), w = g.w, s = w.spawn, B = w.buildings[s.b - 1]; assert.ok(Math.hypot(p.x - s.x, p.z - s.z) < 3, `${seed}/${k} คนแรกต้องอยู่ที่จุดเริ่ม`); assert.equal(w.bld[idx(Math.floor(p.x), Math.floor(p.z))], s.b, 'ต้องอยู่ในบ้าน');
-    if (!k) { const o = generate(seed); assert.deepEqual(s, o.spawn, 'ตัวอำเภอต้องเริ่มที่เดิม'); } else assert.ok([/./, /^farm/, /^fisher$/, /^ranger$/][k].test(B.kind), `${seed}/${k} ${B.kind}`);
+    if (!k) { const o = generate(seed); assert.deepEqual(s, o.spawn, 'ตัวอำเภอต้องเริ่มที่เดิม'); } else assert.ok([/./, /^farm/, /^fisher$/, /^ranger$/, /^house/][k].test(B.kind), `${seed}/${k} ${B.kind}`);
     const c = generate(seed); startAt(c, k, seed); startAt(c, k, seed); assert.deepEqual(c.spawn, s, 'หน้าเว็บต้องได้จุดเดียวกัน'); const l = c.places.filter(q => q.k === 'home'); assert.equal(l.length, 1); assert.deepEqual([l[0].x, l[0].z], [s.x, s.z]);
     assert.ok(g.zeds.list.every(z => Math.hypot(z.x - s.x, z.z - s.z) > 12), `${seed}/${k} มีซอมบี้ใกล้จุดเริ่ม`); const f = g.zeds.flows.big(p.x, p.z, g.time); let road = 0; for (let z = -70; z <= 70; z++) for (let x = -70; x <= 70; x++) { const X = Math.floor(s.x) + x, Z = Math.floor(s.z) + z; if (X > 0 && Z > 0 && X < MAP && Z < MAP && w.floor[idx(X, Z)] === FL.asphalt && f.at(X, Z) < 60000) road++; } assert.ok(road > 0, `${seed}/${k} เดินไปถนนไม่ได้`);
-    const { p: q } = join(g, 'เพื่อน'); assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < 6, 'เพื่อนต้องเกิดข้างกัน'); rule(g, b, { home: (k + 1) % 4 }); assert.equal(g.opt.home, k, 'เปลี่ยนกลางเกมไม่ได้'); const h = new Game('RULE', 1, g.save()); assert.deepEqual(h.w.spawn, s);
+    const { p: q } = join(g, 'เพื่อน'); assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < 6, 'เพื่อนต้องเกิดข้างกัน'); rule(g, b, { home: (k + 1) % STARTS.length }); assert.equal(g.opt.home, k, 'เปลี่ยนกลางเกมไม่ได้'); const h = new Game('RULE', 1, g.save()); assert.deepEqual(h.w.spawn, s);
   }
 });
 test('กติกาในเซฟทุกรุ่น: ห้องรุ่นแรกยังมีเนื้อเรื่อง ข้อที่เพิ่มทีหลังตามแบบเมืองเดิม และข้อที่ปรับเองไม่โดนแก้', () => {

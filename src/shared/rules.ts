@@ -60,7 +60,7 @@ export function oldOpt(d: Partial<Options>): Options {
 }
 
 /** ช่วงที่ยอมรับของค่าตัวเลข */
-const SPAN: Partial<Record<keyof Options, [number, number]>> = { diff: [0, 2], dayMin: [10, 120], loot: [.4, 2], zed: [0, 1.6], wave: [0, 2], util: [0, 2], need: [0, 2], xp: [1, 4], grow: [1, 4], home: [0, 3], refill: [0, 2] }, WHOLE = new Set<keyof Options>(['diff', 'wave', 'util', 'home', 'refill']);
+const SPAN: Partial<Record<keyof Options, [number, number]>> = { diff: [0, 2], dayMin: [10, 120], loot: [.4, 2], zed: [0, 1.6], wave: [0, 2], util: [0, 2], need: [0, 2], xp: [1, 4], grow: [1, 4], home: [0, 4], refill: [0, 2] }, WHOLE = new Set<keyof Options>(['diff', 'wave', 'util', 'home', 'refill']);
 /** ค่าที่ส่งมาจากหน้าเว็บ: รับเฉพาะช่องที่รู้จักและอยู่ในช่วง ที่เหลือใช้ของเดิม */
 export function fixOpt(v: unknown, base: Options = DEFAULTS): Options {
   const o = { ...base } as Record<string, number | boolean>, q = (v ?? {}) as Record<string, unknown>;
