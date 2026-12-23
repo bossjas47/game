@@ -2,7 +2,8 @@
 import { ACT, E, MAP, angTo } from '../shared/const';
 import { OBJS, OT, footprint } from '../shared/defs';
 import { COLORS, HOLD, MAX_NOTE, MAX_OBJ, NOTE_LEN, WRITES, applyHome, asBuild, backEdge, furnItem, heavy, isFurn, isMine, layerOf, liftAs, moveTime, paintAt, propped, tileOf, tileWhy, type HomeMsg, type HomeS } from '../shared/home';
-import { take } from '../shared/inv';
+import { take, totalW } from '../shared/inv';
+import { T, def } from '../shared/items';
 import type { C2S } from '../shared/net';
 import { BUILDS, type Build } from '../shared/recipes';
 import { buildWhy, gasOf } from '../shared/state';
@@ -82,7 +83,7 @@ export class Home {
     if (o.t === SPOT) { const s = g.s.os.get(o.id); if (s?.spot) g.setOs(o.id, { ...s, spot: { ...s.spot, a: (s.spot.a - 2 * (r - was.r)) & 7 } }); g.base.lamps(); } if (o.t === HPOST) this.sag(was.x, was.z);
   }
   private lift(p: Pl, o: Obj): void {
-    const { g } = this, w = g.w, d = OBJS[o.t], a = liftAs(o.t), why = (): string => (!a ? 'หนักเกินกว่าจะยกไปได้' : w.objDist(o, p.x, p.z) > 2.4 || !w.reachObj(o, p.x, p.z) ? 'ไกลไปนิด เข้าใกล้อีกหน่อย' : this.busy(p, o) || (d.cont && g.open('o' + o.id)?.length ? 'ต้องเอาของข้างในออกให้หมดก่อน' : '')), t = why(); if (t) { g.tell(p, t, 'warn'); return; }
+    const { g } = this, w = g.w, d = OBJS[o.t], a = liftAs(o.t), why = (): string => (!a ? 'หนักเกินกว่าจะยกไปได้' : w.objDist(o, p.x, p.z) > 2.4 || !w.reachObj(o, p.x, p.z) ? 'ไกลไปนิด เข้าใกล้อีกหน่อย' : this.busy(p, o) || (d.cont && g.open('o' + o.id)?.length ? 'ต้องเอาของข้างในออกให้หมดก่อน' : totalW(p.inv, p.eq) + def(T(a)).w > g.cap(p) * 1.5 ? 'แบกไม่ไหว เอาของในกระเป๋าออกบ้างก่อน' : '')), t = why(); if (t) { g.tell(p, t, 'warn'); return; }
     const [cx, cz] = w.objCenter(o); face(p, cx, cz); if (p.job) g.stop(p);
     g.job(p, 'ยก' + d.n, (.8 + heavy(o.t) * .05) / (1 + g.lv(p, 'fit') * .06), ACT.search, () => { if (w.objs.get(o.id) !== o) return; const q = why(); if (q) { g.tell(p, q, 'warn'); return; } const it = furnItem(o, g.uid++, d.heat ? gasOf(g.s, o) : undefined); if (!it) return; g.delObj(o.id); g.give(p, it); g.fx('pick', p.x, p.z, { p: p.id, r: 16 }); g.tell(p, `ยก${d.n}มาแล้ว เปิดกระเป๋าแล้วกดวางลงเมื่อถึงที่`, 'good'); });
   }
