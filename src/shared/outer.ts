@@ -174,7 +174,7 @@ class Outer extends Gen {
     for (let a = 0; a < 6; a++) for (let c = 0; c < 3; c++) if (!r.chance(.2)) this.obj('box20', X + a * 5 - 2, S1 + 19 + c * 8, 0); for (const z of [Z0 + 8, S1 + 30]) this.obj('crane', q0 + 2, z);
     // สะพานท่าเทียบเรือ
     const piers = [Z0 + 14, S1 + 14, S1 + 34, S1 + 52]; piers.forEach((z, k) => { const e = bank[z] + wide[z], n = k % 2 ? 13 : 9; if (z + 3 >= MAP - 3) return; this.fill(e - n, z, e, z + 3, FL.wood, 1); for (let x = e - n; x < e; x += 4) this.obj('bollard', x, z + 2 * (((x - e) / 4 | 0) & 1)); this.obj(k % 2 ? 'nets' : 'crate', e + 1, z + 4, 0); });
-    for (let z = Z0 + 2; z < Z1 - 2; z += 7) this.obj('bollard', bank[z] + wide[z], z); for (const z of [Z0 + 28, S1 + 24, S1 + 44]) this.obj('hulk', q0 + 4 + r.int(0, 2), z, r.int(0, 1) * 2);
+    for (let z = Z0 + 2; z < Z1 - 2; z += 7) if (z < S1 - 2 || z > S1 + 6) this.obj('bollard', bank[z] + wide[z], z); for (const z of [Z0 + 28, S1 + 24, S1 + 44]) this.obj('hulk', q0 + 4 + r.int(0, 2), z, r.int(0, 1) * 2);
     for (let k = 0; k < 40; k++) { const x = r.int(q0, v - 3), z = r.int(Z0, Z1 - 2); if (z > S1 - 3 && z < S1 + 7) continue; if (!W.at[idx(x, z)] && !W.bld[idx(x, z)]) this.obj(r.pick(['crate', 'crate', 'barrel', 'boxes', 'nets', 'trash', 'tires', 'cone', 'lumber']), x, z, r.int(0, 1), undefined, r.chance(.4) ? 'cargo' : undefined); }
     for (let z = Z0 + 6; z < Z1 - 4; z += 16) this.lampAt(q0 + 10, z, 3, 1.1, 0); this.veh(0, E2 + 8.5, Z0 + 26, 0); this.veh(0, X + 14, S1 + 44.5, Math.PI / 2); this.veh(2, E2 - 4, S1 - 4, Math.PI / 2); this.name(q0 + 14, S1 - 2, 'ท่าเรือดงใต้', 'port');
     // บ้านชาวประมงฝั่งตรงข้ามถนน
@@ -193,7 +193,7 @@ class Outer extends Gen {
       n++; k++; this.yard(...q.lot, r.int(6, 10), ['mango', 'banana', 'coconut', 'bush', 'bush', 'jar', 'jar', 'bike', 'trash', 'bamboo', 'plant']); if (r.chance(.5)) { const [x, z] = rect(f, a, a + 1, 0, 1); this.obj('spirit', x, z, f.dir); } if (r.chance(.3)) { const [x, z, x1, z1] = rect(f, a, a + 4, 0, 3); this.veh(r.pick([0, 3, 3, 1]), (x + x1) / 2, (z + z1) / 2, f.dir % 2 ? Math.PI / 2 : 0); } a += q.w + r.int(2, 9);
     }
     for (let k = 0; k < 3; k++) one('barn', all, r.int(4, 7), 1, 2, FL.dirt, 0, ['hay', 'hay', 'jar', 'cart', 'crate'], 5); this.obj('buoy', v2 - 2, S1 - 3, 0, 2);
-    for (let a = 160; a < east; a += 26) { this.lampAt(a, S1 - 1, 0); if (a + 13 < east) this.obj('pole', a + 13, S1 + 4, 0, a); }
+    for (let a = 160; a < east; a += 26) { this.lampAt(a, S1 - 1, 0); if (a + 13 < east && this.W.floor[idx(a + 13, S1 + 4)] !== FL.asphalt) this.obj('pole', a + 13, S1 + 4, 0, a); }
   }
 
   // ───── ป่าเขาดง (ตะวันตก) ─────
