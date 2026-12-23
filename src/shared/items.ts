@@ -221,7 +221,7 @@ export const hasTool = (inv: readonly Item[], tool: string): Item | undefined =>
 /** ความสด 1 = ใหม่, 0 = เน่า */
 export const freshness = (it: Item, hour: number): number => {
   const s = L[it.t].spoil;
-  return s ? Math.max(0, 1 - (hour - (it.f ?? hour)) / s) : 1;
+  return s ? Math.min(1, Math.max(0, 1 - (hour - (it.f ?? hour)) / s)) : 1;
 };
 
 // ───────────── ตารางของที่พบในที่เก็บของ: [id, น้ำหนักสุ่ม, ต่ำสุด, สูงสุด] ─────────────

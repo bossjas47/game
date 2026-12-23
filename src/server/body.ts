@@ -10,6 +10,7 @@ import { powered } from '../shared/state';
 import { idx } from '../shared/world';
 import { ZS, ZT, isGhost } from '../shared/zombies';
 import { die, down } from './fight';
+import { nursed } from './perks';
 import type { Game } from './game';
 import type { Pl } from './types';
 
@@ -69,7 +70,7 @@ export function survive(g: Game, dt: number): void {
     s.pn += (Math.min(100, (pain + (s.bt > 39 ? 18 : 0) + (s.po > 45 ? 14 : 0)) * (p.buff.para > hour ? .4 : 1)) - s.pn) * .25;
     // ── เลือดบนหลอด
     if (s.hu <= 0) s.hp -= 4 * hr; if (s.th <= 0) s.hp -= 8 * hr; if (s.si > 70) s.hp -= (s.si - 70) * .06 * hr; if (s.po > 70) s.hp -= 3 * hr; if (s.bt > 40) s.hp -= (s.bt - 40) * 16 * hr; if (s.bt < 35.1) s.hp -= (35.1 - s.bt) * 9 * hr;
-    if (loss < .02 && s.hu > 20 && s.th > 20 && s.si < 55 && s.po < 55 && s.bt > 35.2 && s.bt < 39.6) s.hp += (5 + (s.hu > 70 ? 3 : 0)) * hr * (p.sleep ? 1.8 : 1); s.hp = Math.min(s.hp, hpCap(s));
+    if (loss < .02 && s.hu > 20 && s.th > 20 && s.si < 55 && s.po < 55 && s.bt > 35.2 && s.bt < 39.6) s.hp += (5 + (s.hu > 70 ? 3 : 0)) * hr * (p.sleep ? 1.8 : 1) * (s.hp < 100 && nursed(g, p) ? 2 : 1); s.hp = Math.min(s.hp, hpCap(s));
     if (s.bl <= 42) down(g, p, 'เสียเลือดมาก'); else if (s.hp <= 0) down(g, p, s.bl < 60 || bleeding(s) ? 'เสียเลือดมาก' : s.bt > 40 ? 'ฮีตสโตรก' : s.bt < 35.1 ? 'ตัวเย็นเกินไป' : s.th <= 0 ? 'ขาดน้ำ' : s.hu <= 0 ? 'อดอาหาร' : s.po > 60 ? 'ท้องร่วงจนช็อก' : 'ป่วยหนัก');
     // ── มองเห็นยากง่ายแค่ไหนในสายตาซอมบี้
     p.hide = false; if (!p.veh) for (let j = -1; j <= 1 && !p.hide; j++) for (let i = -1; i <= 1; i++) if (g.w.at[f0 + j * MAP + i]?.some(q => cover.has(OBJS[g.w.objs.get(q)!.t].id))) { p.hide = true; break; } const rm = g.w.room[f0]; p.lit = rm > 0 && g.night > .3 && [...g.lit].some(i => g.w.lamps[i].room === rm) && powered(g.s, p.x, p.z) || g.base.beam(p.x, p.z);

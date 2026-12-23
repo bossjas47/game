@@ -10,6 +10,7 @@ import { CROPS, PROFS } from '../shared/recipes';
 import { beastOps, fruitOf, waterOps, type ObjState, type Op } from '../shared/state';
 import { edgeSolid, idx, inMap, type Obj } from '../shared/world';
 import { BA, BEAST, BEAST_N } from '../shared/zombies';
+import { can, mul } from '../shared/perks';
 import type { Game } from './game';
 import type { Beast, Pl } from './types';
 
@@ -41,7 +42,7 @@ export class Farm {
     else if (bid === 'fishtrap') { g.setOs(id, { trap: { c: [], b: 0 } }); g.tell(p, 'วางลอบแล้ว ทิ้งไว้สักพักค่อยกลับมากู้', 'good'); }
     else if (bid === 'well') { g.setOs(id, { jar: 12 }); g.big('ขุดเจอน้ำใต้ดินแล้ว', 'น้ำใส ดื่มได้เลยไม่ต้องต้ม และซึมขึ้นมาใหม่เรื่อย ๆ', 'good'); }
     else if (bid === 'solar' || bid === 'batbox') { g.setOs(id, { sun: { on: false, q: 0 } }); this.power(true); g.tell(p, bid === 'solar' ? 'ตั้งแผงแล้ว กลางวันแดดดีจะมีไฟใช้รอบแผง' : 'ต่อกล่องแบตแล้ว ถ้ามีแผงโซลาร์ใกล้ ๆ กลางวันจะชาร์จเอง', 'good'); }
-    else if (bid === 'riceplot') { g.setOs(id, { crop: { k: 'rice', g: this.isFarmer(p) ? .12 : 0, w: 1 } }); g.xp(p, 'farm', 6); }
+    else if (bid === 'riceplot') { g.setOs(id, { crop: { k: 'rice', g: this.isFarmer(p) ? .12 : 0, w: 1, ...(can(p, 'green') ? { b: 1 } : {}) } }); g.xp(p, 'farm', 6); }
   }
   /** ปุ่มของวัตถุ คืน true ถ้าจัดการแล้ว */
   obj(p: Pl, o: Obj, f: Op): boolean {
@@ -53,16 +54,16 @@ export class Farm {
       case 'sunsw': { const q = os().sun; if (!q) return true; g.setOs(o.id, { ...os(), sun: { ...q, off: !q.off } }); this.power(true); g.fx('switch', cx, cz, { r: 12 }); return true; }
       case 'unhang': return go(ACT.search, () => { this.unhang(p, os()); const { rack, ...rest } = os(); void rack; g.setOs(o.id, rest); });
       case 'unbrew': return go(ACT.search, () => { const { crock: q, ...rest } = os(), B = q && BREW[q.k]; if (!q || !B || q.h < B.hours) return; g.give(p, g.item(q.k, B.out)); g.setOs(o.id, rest); g.xp(p, 'cook', 14); g.tell(p, `ได้${def(T(q.k)).n}แล้ว`, 'good'); });
-      case 'wild': return go(d.id === 'shoots' ? ACT.dig : ACT.search, () => { const W = WILDS[d.id]; g.delObj(o.id); g.give(p, g.item(W.out, int(...W.n) + (g.lv(p, 'farm') > 2 ? 1 : 0))); g.xp(p, 'farm', 5); if (d.id === 'antnest') { p.s.pn = Math.min(100, p.s.pn + 6); p.meKey = ''; g.tell(p, 'มดกัดยุบยับ แต่ได้ไข่มดแดงมาแล้ว', 'good'); } else if (R() < .25) g.give(p, g.item('worm', int(1, 2))); }, 'rustle');
+      case 'wild': return go(d.id === 'shoots' ? ACT.dig : ACT.search, () => { const W = WILDS[d.id]; g.delObj(o.id); g.give(p, g.item(W.out, (int(...W.n) + (g.lv(p, 'farm') > 2 ? 1 : 0)) * mul(p, 'keen', 2))); g.xp(p, 'farm', 5); if (d.id === 'antnest') { p.s.pn = Math.min(100, p.s.pn + 6); p.meKey = ''; g.tell(p, 'มดกัดยุบยับ แต่ได้ไข่มดแดงมาแล้ว', 'good'); } else if (R() < .25) g.give(p, g.item('worm', int(1, 2))); }, 'rustle');
       case 'fert': return go(ACT.dig, () => { const s = os(); if (s.fert! > 0 || !take(p.inv, 'manure', 1)) return; p.dInv = true; g.setOs(o.id, { ...s, fert: FERT_H }); g.xp(p, 'farm', 4); g.tell(p, 'ใส่ปุ๋ยแล้ว อีกสองวันนี้จะโตเร็วขึ้น', 'good'); }, 'dig');
       case 'twater': return go(ACT.drink, () => { const s = os(); if (!s.tree || !take(p.inv, 'water', 1)) return; p.dInv = true; g.setOs(o.id, { ...s, tree: { ...s.tree, w: 1 } }); g.xp(p, 'farm', 2); g.fx('splash', cx, cz, { r: 16 }); });
       case 'sucker': return go(ACT.dig, () => { const s = os(), k = SUCKER[d.id]; if (!k || (s.sk ?? 0) > g.hour) return; g.give(p, g.item(k.out, d.id === 'banana' ? int(1, 2) : 1)); g.setOs(o.id, { ...s, sk: g.hour + k.hours / g.opt.grow }); g.xp(p, 'farm', 5); }, d.id === 'banana' ? 'dig' : 'rustle');
-      case 'fruit': if (d.id !== 'papayat') return false; return go(ACT.search, () => { const q = fruitOf(d.id)!; g.give(p, g.item(q[0], int(q[1], q[2]))); g.give(p, g.item('s_papaya', int(1, 2))); g.setOs(o.id, { ...os(), pick: g.hour + q[3] / g.opt.grow }); g.book.add(p, 'fruit'); g.xp(p, 'farm', 3); }, 'rustle');
+      case 'fruit': if (d.id !== 'papayat') return false; return go(ACT.search, () => { const q = fruitOf(d.id)!; g.give(p, g.item(q[0], int(q[1], q[2]))); g.give(p, g.item('s_papaya', int(1, 2))); g.setOs(o.id, { ...os(), pick: g.hour + q[3] / g.opt.grow * mul(p, 'orchard', .5) }); g.book.add(p, 'fruit'); g.xp(p, 'farm', 3); }, 'rustle');
       case 'chop': if (d.id !== 'papayat' && d.id !== 'limet') return false; return go(ACT.swing2, () => { if (d.id === 'limet') g.give(p, g.item('stick', 2)); g.book.add(p, 'chop'); g.xp(p, 'fit', 6); g.fx('treefall', cx, cz); g.delObj(o.id, true); }, 'chop');
       case 'eggs': return go(ACT.search, () => { const c = os().coop, n = Math.floor(c?.e ?? 0); if (!c || !n) return; g.setOs(o.id, { ...os(), coop: { ...c, e: c.e - n } }); g.give(p, g.item('egg', n)); g.xp(p, 'farm', 3 + n); });
       case 'dung': return go(ACT.dig, () => { const c = os().coop, n = Math.floor(c?.m ?? 0); if (!c || !n) return; g.setOs(o.id, { ...os(), coop: { ...c, m: c.m - n } }); g.give(p, g.item('manure', n)); g.xp(p, 'farm', 3); }, 'dig');
       case 'feedc': return go(ACT.search, () => { const c = os().coop; if (!c) return; let f = c.f, n = 0; while (f <= COOP_F - 4) { const q = feedOf(p.inv); if (!q || !take(p.inv, q[0], 1)) break; f = Math.min(COOP_F, f + q[1]); n++; } if (!n) return; p.dInv = true; g.setOs(o.id, { ...os(), coop: { ...c, f } }); g.xp(p, 'farm', 4); g.fx('cluck', cx, cz, { r: 18 }); g.tell(p, c.n ? 'เทอาหารลงรางแล้ว ไก่กรูกันมากิน' : 'เทอาหารลงรางแล้ว แต่ยังไม่มีไก่สักตัว', 'good'); });
-      case 'trapget': return go(ACT.search, () => { const t = os().trap; if (!t?.c.length) return; for (const k of new Set(t.c)) g.give(p, g.item(k, t.c.filter(q => q === k).length)); g.setOs(o.id, { ...os(), trap: { ...t, c: [] } }); g.fx('splash', cx, cz, { r: 16 }); g.book.add(p, 'fish'); g.xp(p, 'farm', 4 + t.c.length * 2); });
+      case 'trapget': return go(ACT.search, () => { const t = os().trap; if (!t?.c.length) return; for (const k of new Set(t.c)) g.give(p, g.item(k, t.c.filter(q => q === k).length * mul(p, 'keen', 2))); g.setOs(o.id, { ...os(), trap: { ...t, c: [] } }); g.fx('splash', cx, cz, { r: 16 }); g.book.add(p, 'fish'); g.xp(p, 'farm', 4 + t.c.length * 2); });
       case 'trapbait': return go(ACT.search, () => { const t = os().trap; if (!t) return; const k = take(p.inv, 'worm', 1) ? 1 : take(p.inv, 'rice', 1) ? 3 : 0; if (!k) return; p.dInv = true; g.setOs(o.id, { ...os(), trap: { ...t, b: Math.min(TRAP_B, t.b + k) } }); g.xp(p, 'farm', 2); });
       case 'dis': if (d.id === 'dryrack') return go(ACT.search, () => { this.unhang(p, os()); g.delObj(o.id); back(['bamboo', 3], ['rope', 1]); });
         if (d.id === 'solar' || d.id === 'batbox') return go(ACT.saw, () => { g.delObj(o.id); g.base.lamps(); back(...(d.id === 'solar' ? [['elec', 6], ['wire', 3], ['scrap', 4]] : [['carbatt', 1], ['wire', 2], ['elec', 2], ['plank', 1]]) as [string, number][]); g.xp(p, 'build', 5); }, 'saw');
@@ -108,10 +109,10 @@ export class Farm {
   /** ชั่วโมงที่ฝนตกล่าสุด */ private wetAt = -99;
   private spot(k: string): [number, number] | null {
     const { g } = this, w = g.w, by = WILDS[k].by; if (!this.near) { this.near = {}; for (const q in WILDS) this.near[q] = []; const of = new Map<number, string[]>(); for (const q in WILDS) for (const t of WILDS[q].by) { const i = OT(t); of.set(i, [...(of.get(i) ?? []), q]); } for (const o of w.objs.values()) for (const q of of.get(o.t) ?? []) this.near[q].push(o.id); }
-    // หกในสิบอยู่ในระยะที่เดินไปหาได้จากใครสักคน ที่เหลือกระจายทั่วแผนที่ ไม่โผล่ต่อหน้า
-    const p = R() < .6 && g.live.length ? g.live[Math.floor(R() * g.live.length)] : undefined, L = this.near[k], ok = (x: number, z: number): boolean => { if (!inMap(x, z)) return false; const i = idx(x, z), f = w.floor[i]; return (f === FL.grass || f === FL.dirt) && !w.bld[i] && !w.at[i]?.length && !w.block[i] && g.live.every(q => Math.hypot(q.x - x, q.z - z) > 13); };
-    for (let t = 0; t < 60; t++) {
-      let x: number, z: number; if (by.length) { const o = L.length ? w.objs.get(L[Math.floor(R() * L.length)]) : undefined; if (!o) continue; if (p && Math.hypot(o.x - p.x, o.z - p.z) > 75) continue; x = o.x + int(-1, 1); z = o.z + int(-1, 1); } else { x = Math.floor(p ? p.x + rnd(-70, 70) : rnd(4, MAP - 4)); z = Math.floor(p ? p.z + rnd(-70, 70) : rnd(4, MAP - 4)); if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => inMap(x + a, z + b) && (w.floor[idx(x + a, z + b)] === FL.water || w.floor[idx(x + a, z + b)] === FL.paddy))) continue; }
+    // หกในสิบอยู่ในระยะที่เดินไปหาได้จากใครสักคน ที่เหลือไกลออกไปอีกหน่อย แผนที่กว้างเท่าไรของป่ารอบตัวก็ไม่บางลง ไม่โผล่ต่อหน้า
+    const p = g.live[Math.floor(R() * g.live.length)], far = R() < .6 ? 75 : 210, L = this.near[k], ok = (x: number, z: number): boolean => { if (!inMap(x, z)) return false; const i = idx(x, z), f = w.floor[i]; return (f === FL.grass || f === FL.dirt) && !w.bld[i] && !w.at[i]?.length && !w.block[i] && g.live.every(q => Math.hypot(q.x - x, q.z - z) > 13); };
+    for (let t = 0; t < 120; t++) {
+      let x: number, z: number; if (by.length) { const o = L.length ? w.objs.get(L[Math.floor(R() * L.length)]) : undefined; if (!o) continue; if (p && Math.hypot(o.x - p.x, o.z - p.z) > far) continue; x = o.x + int(-1, 1); z = o.z + int(-1, 1); } else { x = Math.floor(p ? p.x + rnd(-far, far) : rnd(4, MAP - 4)); z = Math.floor(p ? p.z + rnd(-far, far) : rnd(4, MAP - 4)); if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => inMap(x + a, z + b) && (w.floor[idx(x + a, z + b)] === FL.water || w.floor[idx(x + a, z + b)] === FL.paddy))) continue; }
       if (ok(x, z)) return [x, z];
     } return null;
   }
@@ -214,10 +215,10 @@ export class Farm {
   }
   /** ทุกชั่วโมงเกม: กินอาหาร ออกไข่ ฟักลูก ลูกโต และปุ๋ย */
   private herd(): void {
-    const { g } = this, grow = g.opt.grow, l = g.beasts.list, flock = l.filter(b => b.coop && !b.dead).length; let spare = FLOCK_MAX - flock;
+    const { g } = this, grow = g.opt.grow, l = g.beasts.list, flock = l.filter(b => b.coop && !b.dead).length; let spare = FLOCK_MAX - flock; const lay = g.live.some(q => can(q, 'barn')) ? 1.5 : 1;
     for (const [id, s] of g.s.os) {
       if (!s.coop) continue; const o = g.w.objs.get(id); if (!o) continue; this.settle(id); const c = g.s.os.get(id)!.coop!, was = JSON.stringify([Math.floor(c.e), Math.floor(c.m), Math.ceil(c.f)]), mine = l.filter(b => b.coop === id && !b.dead), big = mine.filter(b => !b.young), fed = c.f > 0; c.n = mine.length; if (!mine.length) continue; c.f = +Math.max(0, c.f - mine.length / 12).toFixed(3);
-      c.e = +Math.min(COOP_E, c.e + big.filter(b => b.k !== ROOSTER).length * grow / (fed ? 10 : 32)).toFixed(3); c.m = +Math.min(COOP_M, c.m + mine.length * grow / 30).toFixed(3); const pair = big.some(b => b.k === HEN) && big.some(b => b.k === ROOSTER), ducks = big.filter(b => b.k === DUCK).length > 1;
+      c.e = +Math.min(COOP_E, c.e + big.filter(b => b.k !== ROOSTER).length * grow * lay / (fed ? 10 : 32)).toFixed(3); c.m = +Math.min(COOP_M, c.m + mine.length * grow / 30).toFixed(3); const pair = big.some(b => b.k === HEN) && big.some(b => b.k === ROOSTER), ducks = big.filter(b => b.k === DUCK).length > 1;
       if (fed && (pair || ducks) && mine.length < COOP_N && spare > 0 && R() < grow / 48 && this.room()) { const k = pair && (!ducks || R() < .6) ? (R() < .65 ? HEN : ROOSTER) : DUCK, m = big.find(b => b.k === (k === DUCK ? DUCK : HEN))!, y = g.beasts.add(k, m.x, m.z); if (y) { y.coop = id; y.v |= VB.tame | VB.young; y.young = 72; y.hx = m.hx; y.hz = m.hz; spare--; c.n++; const [x, z] = g.w.objCenter(o); for (const p of g.live) if (Math.hypot(p.x - x, p.z - z) < 40) g.tell(p, k === DUCK ? 'ลูกเป็ดฟักออกมาตัวหนึ่งที่เล้า' : 'ลูกไก่ฟักออกมาตัวหนึ่งที่เล้า', 'good'); } }
       if (JSON.stringify([Math.floor(c.e), Math.floor(c.m), Math.ceil(c.f)]) !== was || c.n !== mine.length) g.setOs(id, g.s.os.get(id)!);
     }

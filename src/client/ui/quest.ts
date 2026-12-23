@@ -8,6 +8,7 @@ import type { Sim } from '../world';
 import { clock, esc } from './dom';
 import { gangBlock } from './gang';
 import { goalList, pinList, topGoal } from './goals';
+import { turfList } from './turf';
 
 /** ไอคอนตามชนิดเอกสาร */
 const KI: Record<number, string> = { [DK.letter]: 'letter', [DK.diary]: 'book', [DK.memo]: 'paper', [DK.notice]: 'notice' };
@@ -32,6 +33,7 @@ export function questList(app: App, seen: ReadonlySet<number>): string {
   const tale = s.opt.story, docsOn = tale || S.docs.length > 0; const ours = `<h4>เป้าหมายของเรา</h4>${goalList(s, 3)}`, top = tale && !!topGoal(s); if (!tale) L.push(goalList(s)); else if (top) L.push(ours);
   if (tale) L.push(`<h4>เรื่องราว</h4><ol class="chap">${C.map((c, i) => `<li class="${c.done ? 'done' : i === now ? 'now' : ''}"><i>${c.done ? ui('check') : i + 1}</i><p><b>${c.n}</b>${c.done ? '' : `<span>${esc(c.d)}</span>`}</p>${c.k && !c.done ? `<em>${c.k[0]}/${c.k[1]}</em>` : ''}</li>`).join('')}</ol>`);
   if (gb && !hurry) L.push(gb);
+  L.push(turfList(s, way));
   const home = by(PS.home), ask = home.filter(f => f.q !== undefined && WHO[f.w].want[f.q]);
   if (ask.length) L.push(`<h4>ของที่ฝากหา</h4>${ask.map(f => { const W = WHO[f.w], q = W.want[f.q!], n = have(s.inv, q.i), d = def(T(q.i)); return `<div class="ask${n >= q.n ? ' ok' : ''}">${item(T(q.i))}<p><b>${esc(d.n)} <em>${Math.min(n, q.n)}/${q.n}</em></b><span>${W.n}: “${esc(q.ask)}”</span></p></div>`; }).join('')}`);
   if (home.length) L.push(`<h4>คนที่ฐาน ${home.length} คน</h4><ul class="ppl">${home.map(f => `<li><b>${WHO[f.w].n}</b><span>${esc(WHO[f.w].job)}</span>${f.h ? '<em>หิวอยู่ ใส่ของกินในลังของฐาน</em>' : ''}</li>`).join('')}</ul>`);

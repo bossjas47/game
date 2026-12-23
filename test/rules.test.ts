@@ -11,7 +11,7 @@ import { LOW } from '../src/shared/flood';
 import { count } from '../src/shared/inv';
 import { T } from '../src/shared/items';
 import { DEFAULTS, type Options, type S2C } from '../src/shared/net';
-import { PRESETS, RULE, RULES, fixOpt, presetOf, presetOpt, ruleText } from '../src/shared/rules';
+import { PRESETS, RULE, RULES, fixOpt, oldOpt, presetOf, presetOpt, ruleText } from '../src/shared/rules';
 import { objOps } from '../src/shared/state';
 import { STARTS, startAt } from '../src/shared/start';
 import { DOCS, MK, PS } from '../src/shared/story';
@@ -143,4 +143,9 @@ test('เลือกจุดเริ่มต้นได้: อยู่ใ
     assert.ok(g.zeds.list.every(z => Math.hypot(z.x - s.x, z.z - s.z) > 12), `${seed}/${k} มีซอมบี้ใกล้จุดเริ่ม`); const f = g.zeds.flows.big(p.x, p.z, g.time); let road = 0; for (let z = -70; z <= 70; z++) for (let x = -70; x <= 70; x++) { const X = Math.floor(s.x) + x, Z = Math.floor(s.z) + z; if (X > 0 && Z > 0 && X < MAP && Z < MAP && w.floor[idx(X, Z)] === FL.asphalt && f.at(X, Z) < 60000) road++; } assert.ok(road > 0, `${seed}/${k} เดินไปถนนไม่ได้`);
     const { p: q } = join(g, 'เพื่อน'); assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < 6, 'เพื่อนต้องเกิดข้างกัน'); rule(g, b, { home: (k + 1) % 4 }); assert.equal(g.opt.home, k, 'เปลี่ยนกลางเกมไม่ได้'); const h = new Game('RULE', 1, g.save()); assert.deepEqual(h.w.spawn, s);
   }
+});
+test('กติกาในเซฟทุกรุ่น: ห้องรุ่นแรกยังมีเนื้อเรื่อง ข้อที่เพิ่มทีหลังตามแบบเมืองเดิม และข้อที่ปรับเองไม่โดนแก้', () => {
+  assert.deepEqual(oldOpt({ diff: 1, infect: true, dayMin: 30, loot: 1 }), DEFAULTS, 'ห้องก่อนมีกติกาเมืองต้องเล่นตามเนื้อเรื่องต่อ'); assert.equal(oldOpt({}).story, true); assert.equal(oldOpt({ diff: 0, infect: false, dayMin: 60, loot: 1.6 }).story, true);
+  for (const p of PRESETS) { const now = presetOpt(p, 45), { grab, turf, roam, ...was } = now; assert.deepEqual(oldOpt(was), now, `แบบ${p.n}ก่อนมีสามข้อใหม่`); assert.deepEqual(oldOpt(now), now); void [grab, turf, roam]; }
+  const farm = presetOpt(PRESETS.find(p => p.id === 'farm')!), { grab: _g, turf: _t, roam: _r, ...mine } = { ...farm, zed: .5 }; const o = oldOpt(mine); assert.equal(o.zed, .5); assert.deepEqual([o.grab, o.turf, o.roam], [true, true, true], 'ปรับเองจนไม่ตรงแบบไหน ใช้ค่าตั้งต้น'); assert.equal(oldOpt({ ...farm, turf: true }).turf, true); void [_g, _t, _r];
 });
