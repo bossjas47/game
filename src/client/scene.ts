@@ -1,5 +1,6 @@
 /** แปลงสถานะของโลกเป็นภาพในแต่ละเฟรม: คน ซอมบี้ สัตว์ ศพ รถ ของบนพื้น แสงไฟ และเอฟเฟกต์ */
 import * as THREE from 'three';
+import { mul } from '../shared/perks';
 import { spreadOf } from '../shared/aim';
 import { rotten } from '../shared/body';
 import { ACT, FL, HOLD, MAP, SPOT_HALF, SPOT_R, TAU, TOWER_H, angDiff, angTo, clamp, lerp } from '../shared/const';
@@ -282,7 +283,7 @@ export class Scene {
   /** เส้นเล็งปืน (r=0) พร้อมกรวยที่แคบลงเมื่อเล็งนิ่ง หรือจุดตกของที่จะโยน (r=รัศมี) */
   guide(o: { a: number; d: number; r: number; bad?: boolean } | null): void {
     if (this.line) this.line.visible = false; if (this.ring) this.ring.visible = false; if (this.cone) this.cone.visible = false; if (!o) return; const { s, v } = this, y = v.w.groundY(s.x, s.z) + .06, l = (this.line ??= this.flat(0)), lu = (l.material as THREE.ShaderMaterial).uniforms, dx = Math.sin(o.a), dz = Math.cos(o.a), len = Math.max(.2, o.d - .5); l.visible = true; l.position.set(s.x + dx * (.5 + len / 2), y, s.z + dz * (.5 + len / 2)); l.rotation.y = o.a + Math.PI; l.scale.set(.13, 1, len); lu.len.value = len; lu.t.value = s.now; (lu.c.value as THREE.Color).setRGB(o.bad ? 1.6 : 1.5, o.bad ? .2 : 1.3, o.bad ? .15 : .7);
-    const G = !o.r && s.held && def(s.held.t).gun; if (G) { const h = Math.min(.7, spreadOf(G.spread, s.steady, true, s.lv('guns'), s.me, !!s.car, !!s.me.buff?.includes('drunk')) * 1.35), g = (this.cone ??= this.flat(2)), u = (g.material as THREE.ShaderMaterial).uniforms; g.visible = true; g.position.set(s.x + dx * o.d / 2, y, s.z + dz * o.d / 2); g.rotation.y = o.a + Math.PI; g.scale.set(Math.max(.1, 2 * o.d * Math.tan(h)), 1, o.d); u.len.value = o.d; const k = 1 - s.steady.t; (u.c.value as THREE.Color).setRGB(o.bad ? 1.6 : 1.1 + k * .5, o.bad ? .2 : 1.35 - k * .35, o.bad ? .15 : .75 - k * .4); }
+    const G = !o.r && s.held && def(s.held.t).gun; if (G) { const h = Math.min(.7, spreadOf(G.spread, s.steady, true, s.lv('guns'), s.me, !!s.car, !!s.me.buff?.includes('drunk')) * mul(s, 'calm', .75) * 1.35), g = (this.cone ??= this.flat(2)), u = (g.material as THREE.ShaderMaterial).uniforms; g.visible = true; g.position.set(s.x + dx * o.d / 2, y, s.z + dz * o.d / 2); g.rotation.y = o.a + Math.PI; g.scale.set(Math.max(.1, 2 * o.d * Math.tan(h)), 1, o.d); u.len.value = o.d; const k = 1 - s.steady.t; (u.c.value as THREE.Color).setRGB(o.bad ? 1.6 : 1.1 + k * .5, o.bad ? .2 : 1.35 - k * .35, o.bad ? .15 : .75 - k * .4); }
     if (o.r) { const g = (this.ring ??= this.flat(1)), u = (g.material as THREE.ShaderMaterial).uniforms; g.visible = true; g.position.set(s.x + dx * o.d, y, s.z + dz * o.d); g.scale.set(o.r * 2, 1, o.r * 2); (u.c.value as THREE.Color).copy(lu.c.value as THREE.Color); }
   }
   /** สิ่งก่อสร้างที่กำลังจะวาง: เขียว = วางได้ แดง = วางไม่ได้ */

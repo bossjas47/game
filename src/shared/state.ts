@@ -13,10 +13,11 @@ import { BASE_R, isWin } from './const';
 import { homeOps, layWhy, taken } from './home';
 import { FARM_FRUIT } from './farmdata';
 import { farmOps, farmWhy, plotOps, sunny, treeOps } from './farm';
+import { can, mul } from './perks';
 import { restWhy, turfOps, type TurfRow } from './turf';
 
 export interface ObjState {
-  /** แปลงผัก: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ crop?: { k: string; g: number; w: number };
+  /** แปลงผัก: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ crop?: { k: string; g: number; w: number; /** บิต 1 = คนมือเย็นปลูก โตไว, 2 = คนรดน้ำคุ้มรดไว้ แห้งช้า */ b?: number };
   gen?: { f: number; on: boolean }; /** ชั่วโมงไฟที่เหลือ */ fire?: number; /** น้ำในโอ่ง */ jar?: number; hp?: number; /** ชั่วโมงเกมที่เก็บผลได้อีกครั้ง */ pick?: number; /** แก๊สในถังเหลือทำอาหารได้กี่ครั้ง */ gas?: number;
   /** สปอตไลต์: เปิดอยู่ไหม หันไปทิศไหน 0–7 ทีละ 45 องศา */ spot?: { on: boolean; a: number };
   /** ลำโพง: เพลงที่เปิดอยู่ 1 ขึ้นไป */ tune?: number;
@@ -24,20 +25,21 @@ export interface ObjState {
 }
 export interface Quest { /** บิตชิ้นส่วนที่ติดตั้งแล้ว */ parts: number; /** ชั่วโมงเกมที่ ฮ. มาถึง (0 = ยังไม่เรียก) */ eta: number; done: boolean; /** ชื่อสถานที่ที่มีชิ้นส่วน รู้หลังตรวจดูวิทยุ */ at?: string[]; /** เลือกอยู่ต่อแล้ว เรียก ฮ. ได้อีกเมื่อ */ next?: number }
 export interface State { w: World; os: Map<number, ObjState>; /** ชั้นนอกสุดของประตูหน้าต่างผนังที่เสียหาย เหลือกี่ % */ eh: Map<number, number>; hour: number; rain: number; power: boolean; water: boolean; q: Quest; /** กติกาเมือง */ opt: Options; /** สภาพของแต่ละย่าน */ turf?: TurfRow[] }
-export interface Actor { inv: readonly Item[]; prof: Prof; xp: Record<Skill, number> }
+export interface Actor { inv: readonly Item[]; prof: Prof; xp: Record<Skill, number>; /** ความสามารถพิเศษที่เลือกไว้ */ pk?: readonly number[] }
 /** สิ่งที่ทำได้หนึ่งอย่าง: t = วินาทีที่ใช้, snd = รัศมีเสียง */
 export interface Op { op: string; n: string; t: number; ok: boolean; why?: string; snd?: number }
 export const QPARTS = ['q_coil', 'q_amp', 'q_mic', 'q_battery'];
 export const HOLD_HELI = 3;      // ชั่วโมงเกมที่ต้องรอ ฮ. หลังเรียก
 const lv = (me: Actor, s: Skill): number => levelOf(me.xp[s] ?? 0);
-const fast = (me: Actor, s: Skill, t: number): number => t / (1 + lv(me, s) * .09);
+const fast = (me: Actor, s: Skill, t: number): number => t / (1 + lv(me, s) * .09) / (s === 'build' ? mul(me, 'hands', 1.5) : 1);
 const has = (me: Actor, id: string): boolean => count(me.inv, id) > 0;
 const tool = (me: Actor, t: string): boolean => !!hasTool(me.inv, t);
 const O = (op: string, n: string, t = 0, ok = true, why = '', snd = 0): Op => ({ op, n, t, ok, why, snd });
 /** เมืองที่สร้างฟรี งานช่างเสร็จในไม่เกิน 1 วินาที จะได้ลองแบบบ้านไปเรื่อย ๆ โดยไม่ต้องยืนรอ */
 export const haste = (t: number): number => Math.min(1, t * .25);
 const CRAFTY = new Set(['dis', 'mend', 'ofix', 'rehang', 'plank', 'unplank', 'metal', 'unmetal', 'undo', 'lift', 'gate', 'gmend']);
-const quick = (s: State, r: Op[]): Op[] => { if (s.opt?.free) for (const o of r) if (CRAFTY.has(o.op)) o.t = haste(o.t); return r; };
+/** งานรื้อ */ const STRIP = new Set(['dis', 'undo', 'unplank', 'unmetal', 'gundo']);
+const quick = (s: State, me: Actor, r: Op[]): Op[] => { if (can(me, 'strip')) for (const o of r) if (STRIP.has(o.op)) o.t *= .5; if (s.opt?.free) for (const o of r) if (CRAFTY.has(o.op)) o.t = haste(o.t); return r; };
 
 /** มีไฟฟ้าใช้ตรงนี้ไหม (ไฟหลวง หรือเครื่องปั่นไฟใกล้ ๆ) */
 export function powered(s: State, x: number, z: number): boolean {
@@ -64,7 +66,7 @@ const METAL = new Set(['fridge', 'stove', 'sink', 'washer', 'cooler', 'vending',
 
 /** สิ่งก่อสร้างของป้อมฐาน */
 const BASE = new Set(['baseflag', 'spot', 'tower']);
-export const objOps = (s: State, me: Actor, o: Obj): Op[] => quick(s, homeOps(s, me, o, baseOps(s, me, o)));
+export const objOps = (s: State, me: Actor, o: Obj): Op[] => quick(s, me, homeOps(s, me, o, baseOps(s, me, o)));
 function baseOps(s: State, me: Actor, o: Obj): Op[] {
   const d = OBJS[o.t], st = s.os.get(o.id), r: Op[] = [];
   if (farmOps(s, me, o, st, r)) return r;
@@ -139,7 +141,7 @@ export function mendOf(k: number, s: number): { n: string; m: 'wood' | 'iron' } 
   return isWin(k) || k === E.glass || (k === E.lowfence && !(s & ES.locked)) ? null : { n: EDGE_N[k], m: k === E.shutter || k === E.gate ? 'iron' : 'wood' };
 }
 const NEEDS = { plank: 'ต้องมีไม้กระดาน 1 ตะปู 2', plate: 'ต้องมีเศษเหล็ก 2 ตะปู 4', wood: 'ต้องมีไม้กระดาน 1 ตะปู 2', iron: 'ต้องมีเศษเหล็ก 1 ตะปู 2', wood2: 'ต้องมีไม้กระดาน 2 ตะปู 4', iron2: 'ต้องมีเศษเหล็ก 2 ตะปู 4' };
-export const edgeOps = (s: State, me: Actor, e: number): Op[] => quick(s, sideOps(s, me, e));
+export const edgeOps = (s: State, me: Actor, e: number): Op[] => quick(s, me, sideOps(s, me, e));
 function sideOps(s: State, me: Actor, e: number): Op[] {
   const k = s.w.getK(e), t = s.w.getS(e), p = planksOf(t), mt = metalOf(t), r: Op[] = []; if (!k || k === E.wall || k === E.opening) return r; const n = EDGE_N[k] ?? '', free = s.opt.free, ham = free || tool(me, 'hammer'), pry = tool(me, 'pry'), mat = (q: [string, number][]): boolean => free || needsMet(me.inv, q);
   // ชำรุดและมีของซ่อมครบ ให้ซ่อมเป็นปุ่มแรก ไม่อย่างนั้นปุ่มแรกคือเปิดประตูซึ่งอันตรายตอนโดนบุก

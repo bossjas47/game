@@ -50,8 +50,13 @@ export const presetOpt = (p: Preset, dayMin = DEFAULTS.dayMin): Options => ({ ..
 /** กติกาชุดนี้ตรงกับแบบเมืองไหน ปรับเองแล้วได้ undefined */
 export const presetOf = (o: Options): Preset | undefined => PRESETS.find(p => { const q = presetOpt(p, o.dayMin); return [...RULE.keys()].every(k => q[k] === o[k]); });
 
-/** กติกาในเซฟเก่าที่ยังไม่มีข้อใหม่ ๆ: ข้อที่ขาดใช้ค่าของแบบเมืองที่ตรงกับข้ออื่นทั้งหมด ไม่ตรงแบบไหนก็ใช้ค่าตั้งต้น */
-export function oldOpt(d: Partial<Options>): Options { const p = PRESETS.find(q => { const o = presetOpt(q); return [...RULE.keys()].every(k => k === 'dayMin' || d[k] === undefined || d[k] === o[k]); }); return { ...DEFAULTS, ...p?.o, ...d }; }
+/** ข้อที่เพิ่มหลังจากมีแบบเมืองให้เลือกแล้ว */
+const LATER = ['grab', 'turf', 'roam'] as const;
+/** กติกาในเซฟเก่า: ข้อที่ขาดใช้ค่าตั้งต้น (ห้องรุ่นแรกเล่นตามเนื้อเรื่อง) ส่วนข้อที่เพิ่มทีหลังใช้ค่าของแบบเมืองที่ตรงกับข้ออื่นทั้งหมด */
+export function oldOpt(d: Partial<Options>): Options {
+  const r: Options = { ...DEFAULTS, ...d }, miss = LATER.filter(k => d[k] === undefined), late = new Set<keyof Options>(miss), p = miss.length ? PRESETS.find(q => { const o = presetOpt(q); return [...RULE.keys()].every(k => k === 'dayMin' || late.has(k) || r[k] === o[k]); }) : undefined;
+  if (p) { const o = presetOpt(p); for (const k of miss) r[k] = o[k]; } return r;
+}
 
 /** ช่วงที่ยอมรับของค่าตัวเลข */
 const SPAN: Partial<Record<keyof Options, [number, number]>> = { diff: [0, 2], dayMin: [10, 120], loot: [.4, 2], zed: [0, 1.6], wave: [0, 2], util: [0, 2], need: [0, 2], xp: [1, 4], grow: [1, 4], home: [0, 3] }, WHOLE = new Set<keyof Options>(['diff', 'wave', 'util', 'home']);

@@ -11,7 +11,7 @@ export class Dash {
   /** หลบไปทาง a (มุมในโลก) คืน false = ตอนนี้หลบไม่ได้ */
   go(a: number): boolean {
     const s = this.s; if (this.on || this.held || s.now < this.next || !s.ghostOk() || s.car || s.up || (s.act === ACT.climb && s.now - s.actT < s.actD)) return false;
-    const D = dodgeOf({ ...s.me, st: Math.min(s.me.st, s.stam) }, s.load, s.cap, s.lv('fit')); s.job = null; s.cmd({ k: 'dodge', a: +a.toFixed(3) }); this.on = { a, t: 0, T: D.t, d: D.d }; this.next = s.now + D.rest; this.rest = D.rest; s.stam = Math.max(0, s.stam - D.st); s.cool = Math.max(s.cool, s.now + D.t * .8); s.slowT = 0; s.play(ACT2.dodge, D.t + .1); return true;
+    const D = dodgeOf({ ...s.me, st: Math.min(s.me.st, s.stam) }, s.load, s.cap, s.lv('fit'), s); s.job = null; s.cmd({ k: 'dodge', a: +a.toFixed(3) }); this.on = { a, t: 0, T: D.t, d: D.d }; this.next = s.now + D.rest; this.rest = D.rest; s.stam = Math.max(0, s.stam - D.st); s.cool = Math.max(s.cool, s.now + D.t * .8); s.slowT = 0; s.play(ACT2.dodge, D.t + .1); return true;
   }
   /** ข่าวจากเซิร์ฟเวอร์: โดนจับ แรงดิ้นขยับ หรือหลุดแล้ว */
   hold(n: number, g = 0, leg = false): void {

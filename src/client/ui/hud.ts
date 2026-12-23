@@ -11,6 +11,7 @@ import { NPC0, PS, WHO } from '../../shared/story';
 import { ZT } from '../../shared/zombies';
 import { item, ui } from '../icons';
 import { perform, primary, second, targets, type Target } from '../near';
+import { waiting } from './perks';
 import type { App } from '../main';
 import { $, clock, cls, el, esc, put, wear } from './dom';
 import { boatHud, tideChip } from './flood';
@@ -143,7 +144,7 @@ export class Hud {
     const V = this.app.voice, b = $('.mic', this.root), k = this.app.local ? 'no' : V.busy ? 'busy' : !V.on ? 'off' : V.tx && V.radio ? 'air' : 'on', t = k + (k === 'on' || k === 'air' ? Math.round(V.ring * 12) + (V.level === 3 ? '!' : '') : ''); if (t === this.micK) return; this.micK = t; b.className = 'mic ' + k + (V.level === 3 ? ' loud' : ''); (b.children[0] as HTMLElement).style.transform = `scale(${(1 + V.ring * .42).toFixed(2)})`; (b.children[0] as HTMLElement).style.opacity = V.ring > 0 ? '1' : '0'; put(b.children[1], ui(k === 'on' || k === 'air' ? 'mic' : 'micoff'));
   }
   private mates(): void {
-    const s = this.app.sim, V = this.app.voice; put($('.mates', this.root), s.mates().filter(p => p.on || p.dead).map(p => { const r = s.pls.get(p.id), hp = p.dead ? 0 : r?.s.hp ?? -1, dn = r && r.s.fl & PF.down; return `<div class="${p.dead ? 'dead' : dn ? 'dn' : ''}">${p.dead ? ui('skull') : dn ? ui('body') : V.talking(p.id) ? ui(V.talking(p.id) === 2 ? 'radio' : 'spk', 'sp') : r && r.s.fl & PF.sleep ? ui('sleep') : r && r.s.ail & 1 ? ui('blood') : r && r.s.ail & 4 ? ui('sick') : ''}<b>${esc(p.name)}</b>${hp >= 0 ? `<i style="--v:${(hp / 100).toFixed(2)}"></i>` : '<i class="far"></i>'}</div>`; }).join(''));
+    const s = this.app.sim, V = this.app.voice; cls($('.bar [data-a=body]', this.root), 'pkn', waiting(s) > 0); put($('.mates', this.root), s.mates().filter(p => p.on || p.dead).map(p => { const r = s.pls.get(p.id), hp = p.dead ? 0 : r?.s.hp ?? -1, dn = r && r.s.fl & PF.down; return `<div class="${p.dead ? 'dead' : dn ? 'dn' : ''}">${p.dead ? ui('skull') : dn ? ui('body') : V.talking(p.id) ? ui(V.talking(p.id) === 2 ? 'radio' : 'spk', 'sp') : r && r.s.fl & PF.sleep ? ui('sleep') : r && r.s.ail & 1 ? ui('blood') : r && r.s.ail & 4 ? ui('sick') : ''}<b>${esc(p.name)}</b>${hp >= 0 ? `<i style="--v:${(hp / 100).toFixed(2)}"></i>` : '<i class="far"></i>'}</div>`; }).join(''));
   }
   /** พลังของธงฐานเป็น % */
   private flagHp(): string { const s = this.app.sim, f = s.flag; if (!f) return ''; const p = Math.ceil((s.os.get(f.id)?.hp ?? 1e9) / OBJS[s.w.objs.get(f.id)!.t].hp! * 100); return p < 100 ? ` · ธง ${p}%` : ''; }

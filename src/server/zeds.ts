@@ -5,6 +5,7 @@ import { OBJS, carPush } from '../shared/defs';
 import { E, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { edgeClimb, edgeSolid, idx, inMap, type Building } from '../shared/world';
 import { VF } from '../shared/net';
+import { can } from '../shared/perks';
 import { ZKINDS, ZPLACE, ZS, ZT, placeOf, isGhost } from '../shared/zombies';
 import { FAR, Flows, WAY } from './flow';
 import { WILD, beyond, fill, inTown, share } from './spread';
@@ -142,7 +143,7 @@ export class Zeds {
   private look(z: Zed, ps: Pl[], night: number): void {
     const { g } = this, w = g.w, H = HARD.sight[g.opt.diff]; let best: Pl | undefined, bd = 1e9; z.dz = night > .3 && g.base.beam(z.x, z.z);
     for (const p of ps) {
-      const d = Math.hypot(p.x - z.x, p.z - z.z); if (d > 27) continue; let r = (13 - 5 * night) * H; if (night > .3) { if (p.light) r = Math.max(r, 14); if (p.lit) r = Math.max(r, 15); if (p.veh && g.vehs.get(p.veh)!.fl & VF.lights) r = Math.max(r, 19); } if (p.fl & 2) r *= p.hide ? .3 : .55; else if (p.run) r *= 1.3; if (p.veh) r *= 1.4; if (g.rain > .3) r *= .85;
+      const d = Math.hypot(p.x - z.x, p.z - z.z); if (d > 27) continue; let r = (13 - 5 * night) * H; if (night > .3) { if (p.light) r = Math.max(r, 14); if (p.lit) r = Math.max(r, 15); if (p.veh && g.vehs.get(p.veh)!.fl & VF.lights) r = Math.max(r, 19); } if (p.fl & 2) r *= p.hide ? .3 : .55; else if (p.run) r *= 1.3; if (p.veh) r *= 1.4; if (g.rain > .3) r *= .85; if (night > .3 && can(p, 'shade')) r *= .67;
       if (Math.abs(angDiff(z.a, angTo(p.x - z.x, p.z - z.z))) > 1.25) r *= .35; if (z.tgt === p.id) r = r * 1.6 + 2; if (d < (p.fl & 2 ? 1.1 : 2.3)) r = 99; if (d < r && d < bd && (p.up ? w.ray(z.x, z.z, p.x, p.z, w.high) < 0 : w.los(z.x, z.z, p.x, p.z))) { best = p; bd = d; }
     }
     if (best) {
@@ -150,7 +151,7 @@ export class Zeds {
       if (z.kind === ZS.screamer && fresh && z.cd <= 0 && bd > 3) { this.set(z, ZT.scream); z.cd = 11; z.a = angTo(best.x - z.x, best.z - z.z); g.fx('scream', z.x, z.z); this.noise(best.x, best.z, 46, 8); for (const p of ps) if (Math.hypot(p.x - z.x, p.z - z.z) < 14) p.s.pa = Math.min(100, p.s.pa + 22); return; }
       if (fresh) { if (R() < .3) g.fx('groan', z.x, z.z); for (const o of this.on) if (o !== z && !o.tgt && !isGhost(o.kind) && Math.abs(o.x - z.x) < 6 && Math.abs(o.z - z.z) < 6 && R() < .55) { o.gx = best.x; o.gz = best.z; o.mem = Math.max(o.mem, 6); } }
     } else {
-      if (z.tgt && z.mem < 8) z.tgt = 0;
+      if (z.tgt && z.mem < 8) { const q = g.pls.get(z.tgt); if (q && can(q, 'fade')) z.mem *= .5; z.tgt = 0; }
       if (!z.prey && z.mem <= 0 && R() < .3) { const b = g.beasts.nearest(z.x, z.z, 5); if (b && w.los(z.x, z.z, b.x, b.z)) { z.prey = b.id; z.mem = 4; z.gx = b.x; z.gz = b.z; } }
     }
   }

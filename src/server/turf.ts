@@ -11,6 +11,8 @@ import type { Op } from '../shared/state';
 import { BURN_GAS, GATE_MEND, GATE_NEED, TURFS, gateCells, gatesOf, openTurf, turfAt, turfName, type Line, type TurfRow } from '../shared/turf';
 import { idx, inMap, type Building, type Obj, type World } from '../shared/world';
 import { ZS, ZT, isGhost, placeOf } from '../shared/zombies';
+import { can, mul } from '../shared/perks';
+import { oneIn } from './perks';
 import type { Game } from './game';
 import { landOf, zoneOf } from './spread';
 import type { Pl, Zed } from './types';
@@ -172,11 +174,11 @@ export class Turf {
     }
     if (f.op !== 'gate' && f.op !== 'gmend' && f.op !== 'gundo') return false; if (!at || !('l' in at)) return true; const q = at, [x, z] = this.mid(q);
     const why = f.op === 'gate' ? this.blocked(q, p) : ''; if (why) { g.tell(p, why, 'warn'); return true; }
-    if (f.op !== 'gundo') for (let k = 0; k < Math.max(1, f.t / .8 - 1); k++) g.after(.4 + k * .8, () => { if (p.job) { g.fx('hammer', p.x, p.z); g.zeds.noise(p.x, p.z, 13); } });
+    if (f.op !== 'gundo') for (let k = 0; k < Math.max(1, f.t / .8 - 1); k++) g.after(.4 + k * .8, () => { if (p.job) { g.fx('hammer', p.x, p.z); g.zeds.noise(p.x, p.z, 13 * mul(p, 'hush', .5)); } });
     g.job(p, f.n, f.t, ACT.craft, () => {
       if (f.op === 'gundo') { if (q.hp <= 0) return; this.clear(q); q.hp = 0; g.setOs(q.post, { gate: 0 }); if (!g.opt.free) g.give(p, g.item('plank', 2)); for (const r of q.of) this.check(r); this.publish(); return; }
-      if (f.op === 'gate' ? q.hp > 0 || !!this.blocked(q, p) : q.hp <= 0) return; const need = f.op === 'gate' ? GATE_NEED : GATE_MEND; if (!g.opt.free) { if (!needsMet(p.inv, need)) return; for (const [i, n] of need) take(p.inv, i, n); } p.dInv = true;
-      if (f.op === 'gate') { q.hp = 100; this.raise(q); this.link(q); g.xp(p, 'build', 18); g.book.add(p, 'gate'); const L = q.of.flatMap(r => { const n = r.g.filter(k => k.hp <= 0).length; return n || !r.s ? [`${this.name(r)}เหลือ${[n ? `อีก ${n} ทาง` : '', r.s ? '' : 'รังที่ต้องเผา'].filter(Boolean).join('กับ')}`] : []; }); if (L.length) g.say(`${p.name} ตั้งด่านแล้ว · ${L.join(' · ')}`, 'good'); } else { q.hp = Math.min(100, q.hp + 40 + g.lv(p, 'build') * 4); g.xp(p, 'build', 6); }
+      if (f.op === 'gate' ? q.hp > 0 || !!this.blocked(q, p) : q.hp <= 0) return; const need = f.op === 'gate' ? GATE_NEED : GATE_MEND; if (!g.opt.free) { if (!needsMet(p.inv, need)) return; if (!can(p, 'thrift') || !oneIn(3)) for (const [i, n] of need) take(p.inv, i, n); } p.dInv = true;
+      if (f.op === 'gate') { q.hp = 100; this.raise(q); this.link(q); g.xp(p, 'build', 18); g.book.add(p, 'gate'); const L = q.of.flatMap(r => { const n = r.g.filter(k => k.hp <= 0).length; return n || !r.s ? [`${this.name(r)}เหลือ${[n ? `อีก ${n} ทาง` : '', r.s ? '' : 'รังที่ต้องเผา'].filter(Boolean).join('กับ')}`] : []; }); if (L.length) g.say(`${p.name} ตั้งด่านแล้ว · ${L.join(' · ')}`, 'good'); } else { q.hp = can(p, 'mend') ? 100 : Math.min(100, q.hp + 40 + g.lv(p, 'build') * 4); g.xp(p, 'build', 6); }
       g.setOs(q.post, { gate: Math.ceil(q.hp) }); g.fx('built', x, z); for (const r of q.of) this.check(r); this.publish();
     }); return true;
   }

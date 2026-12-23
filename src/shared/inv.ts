@@ -1,4 +1,5 @@
 /** ฟังก์ชันจัดการช่องเก็บของที่ใช้ทั้งเซิร์ฟเวอร์และหน้าจอ */
+import { can, mul, type Able } from './perks';
 import { pace, noRun } from './body';
 import { SPEED } from './const';
 import { T, def, hasTool, itemWeight, maxC, type Item } from './items';
@@ -36,16 +37,16 @@ export function put(inv: Item[], it: Item): void {
 }
 export const totalW = (inv: readonly Item[], eq?: Eq): number => { let w = 0; for (const i of inv) w += itemWeight(i) * (eq && (i.u === eq.head || i.u === eq.body || i.u === eq.bag) ? .3 : 1); return w; };
 export const bagOf = (inv: readonly Item[], eq: Eq): number => { const b = inv.find(i => i.u === eq.bag); return b ? def(b.t).bag ?? 0 : 0; };
-export const capOf = (inv: readonly Item[], eq: Eq, prof: Prof, fit: number): number => (prof.id === 'rescue' ? 18 : 13) + fit * .6 + bagOf(inv, eq);
+export const capOf = (inv: readonly Item[], eq: Eq, prof: Prof, fit: number, me?: Able): number => (prof.id === 'rescue' ? 18 : 13) + fit * .6 + bagOf(inv, eq) + (me && can(me, 'mule') ? 6 : 0);
 export function fresh(t: number, u: number, n: number, hour: number): Item {
   const d = def(t), i: Item = { u, t, n }; const c = d.gun ? 0 : maxC(d); if (c !== undefined) i.c = c; if (d.spoil) i.f = hour; return i;
 }
 
 export interface Mv { sneak: boolean; run: boolean; aim: boolean; down: boolean }
 /** ความเร็วเดินจริงหลังคิดน้ำหนัก แผล และสภาพร่างกาย */
-export function moveSpeed(m: Mv, s: MeS, load: number, cap: number, fit: number): number {
+export function moveSpeed(m: Mv, s: MeS, load: number, cap: number, fit: number, me?: Able): number {
   if (m.down) return SPEED.crawl;
-  let v = m.sneak ? SPEED.sneak + fit * .02 : m.aim ? SPEED.aim : m.run && s.st > 1 && !noRun(s) ? SPEED.run + fit * .05 : SPEED.walk;
+  let v = m.sneak ? (SPEED.sneak + fit * .02) * mul(me, 'creep', 1.4) : m.aim ? SPEED.aim : m.run && s.st > 1 && !noRun(s) ? SPEED.run + fit * .05 : SPEED.walk;
   if (load > cap) v *= Math.max(.45, 1 - (load / cap - 1) * 1.1);
   if (s.wd) v *= s.wd; // ลุยน้ำ
   return v * pace(s);

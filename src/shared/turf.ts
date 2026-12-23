@@ -4,6 +4,7 @@ import { E, FL, OPEN } from './const';
 import { OBJS } from './defs';
 import { needsMet } from './inv';
 import { hasTool } from './items';
+import { mul } from './perks';
 import { levelOf } from './recipes';
 import type { Actor, Op, State } from './state';
 import { idx, inMap, type Obj, type World } from './world';
@@ -76,8 +77,8 @@ export function turfOps(s: State, me: Actor, o: Obj, r: Op[]): boolean {
   const id = OBJS[o.t].id, st = s.os.get(o.id), free = s.opt.free, build = 1 + levelOf(me.xp.build ?? 0) * .09, ham = free || !!hasTool(me.inv, 'hammer');
   if (id === 'nest') { if (st?.nest !== undefined) r.push(O('nestb', `รังกำลังไหม้ ${st.nest}%`, 0, false, 'ยันไว้จนกว่าจะไหม้หมด')); else { const gas = needsMet(me.inv, [['gascan', BURN_GAS]]); r.push(O('nestf', 'ราดน้ำมันแล้วเผารัง', 3, gas && !!hasTool(me.inv, 'fire'), gas ? 'ต้องมีไฟแช็ก' : `ต้องมีน้ำมันอย่างน้อย ${BURN_GAS} ลิตร`)); } return true; }
   if (id === 'gpost') {
-    const hp = st?.gate ?? 0; if (!hp) r.push(O('gate', 'ตั้งด่านปิดทางเข้า', 8 / build, ham && (free || needsMet(me.inv, GATE_NEED)), ham ? 'ต้องมีไม้กระดาน 3 เศษเหล็ก 2 ตะปู 6' : 'ต้องมีค้อน', 13));
-    else if (hp < 100) r.push(O('gmend', `ซ่อมด่าน (${hp}%)`, 4 / build, ham && (free || needsMet(me.inv, GATE_MEND)), ham ? 'ต้องมีเศษเหล็ก 1 ตะปู 2' : 'ต้องมีค้อน', 12));
+    const hp = st?.gate ?? 0; if (!hp) r.push(O('gate', 'ตั้งด่านปิดทางเข้า', 8 / build / mul(me, 'hands', 1.5), ham && (free || needsMet(me.inv, GATE_NEED)), ham ? 'ต้องมีไม้กระดาน 3 เศษเหล็ก 2 ตะปู 6' : 'ต้องมีค้อน', 13));
+    else if (hp < 100) r.push(O('gmend', `ซ่อมด่าน (${hp}%)`, 4 / build / mul(me, 'hands', 1.5), ham && (free || needsMet(me.inv, GATE_MEND)), ham ? 'ต้องมีเศษเหล็ก 1 ตะปู 2' : 'ต้องมีค้อน', 12));
     if (hp) r.push(O('gundo', 'รื้อด่าน', 3)); return true;
   }
   if (id === 'gblk' || id === 'ggrid') return true;

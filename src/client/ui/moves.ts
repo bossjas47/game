@@ -1,6 +1,6 @@
 /** ท่าสู้แบบมีจังหวะฝั่งหน้าจอ: ปุ่มหลบ วงง้างรอบปุ่มโจมตี (แตะค้างหรือคลิกซ้ายค้าง) ปุ่มดิ้นตอนโดนจับ และเครื่องหมายบนหัวเพื่อนที่โดนจับ */
 import { armBad } from '../../shared/body';
-import { ACT2, GRAB, HEAVY, WIND, isHeld } from '../../shared/combat';
+import { ACT2, GRAB, HEAVY, WIND, isHeld, windOf } from '../../shared/combat';
 import { angTo } from '../../shared/const';
 import { def, type Gun, type Item, type Melee } from '../../shared/items';
 import type { S2C } from '../../shared/net';
@@ -22,7 +22,7 @@ export class MovesUi {
   private box = el('div', 'grip', `<div class="gm"><b></b><i><u></u></i></div><button data-a="free">${ui('grab')}<span>ดิ้น!</span><em></em></button>`); private dge = el('button', 'dge', `<i class="arc"></i>${ui('dodge')}<em>หลบ</em>`); private ring = el('u', 'ring'); private cur = el('div', 'curs'); private marks = new Map<number, HTMLElement>();
   constructor(private app: App, private h: Hands) { this.dge.dataset.d = 'dodge'; this.dge.setAttribute('aria-label', 'หลบ'); }
   /** ความเต็มของวงง้าง 0–1 */
-  get wound(): number { return this.w ? Math.min(1, (this.app.sim.now - this.w) / WIND.full) : 0; }
+  get wound(): number { return this.w ? Math.min(1, (this.app.sim.now - this.w) / windOf(this.app.sim)) : 0; }
 
   // ───────── ปุ่ม ─────────
   press(a: string): boolean { if (a === 'dodge') this.dodge(); else if (a === 'free' || (a === 'kick' && this.app.sim.dodge.held)) this.tug(); else return false; return true; }
@@ -44,7 +44,7 @@ export class MovesUi {
   /** เลิกง้าง */
   private drop(tell = true): void { const s = this.app.sim; this.t0 = -1; if (!this.w) return; this.w = 0; this.full = false; if (s.act === ACT2.wind) s.act = 0; if (tell) s.cmd({ k: 'wind', x: 1 }); }
   private heavy(a: number): void {
-    const { app } = this, s = app.sim, M = this.h.arm().m, t = M.time * (1 + armBad(s.me) * .7) / (1 + s.lv('melee') * .025); this.w = 0; this.full = false; this.t0 = -1; s.face(a); s.cmd({ k: 'atk', a: +a.toFixed(3), h: 1 }); this.h.busy(t * HEAVY.rest); s.play(ACT2.heavy, t * 1.1); this.h.chase(.45); app.snd.play(M.two ? 'swing1' : 'swing', .55, 0, t * .12, .78 + Math.random() * .06);
+    const { app } = this, s = app.sim, M = this.h.arm().m, t = M.time * (1 + armBad(s.me) * .7) / (1 + s.lv('melee') * .025) / s.pace; this.w = 0; this.full = false; this.t0 = -1; s.face(a); s.cmd({ k: 'atk', a: +a.toFixed(3), h: 1 }); this.h.busy(t * HEAVY.rest); s.play(ACT2.heavy, t * 1.1); this.h.chase(.45); app.snd.play(M.two ? 'swing1' : 'swing', .55, 0, t * .12, .78 + Math.random() * .06);
   }
   /** แตะสั้น: ตีธรรมดา ถ้ายังพักแขนอยู่อีกนิดเดียวจำไว้ตีต่อให้ */
   private hit(a: number, z?: RZ): void { const s = this.app.sim; if (s.now < s.cool) { if (s.cool - s.now < .34) this.soon = s.now + .4; return; } this.h.attack(a, z); }
