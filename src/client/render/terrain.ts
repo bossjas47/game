@@ -11,7 +11,7 @@ import { SignAtlas } from './signs';
 import { AO_W, U, leafTexture, noiseTexture, swayDepth, uber } from './mats';
 
 const CN = MAP / CHUNK;
-interface Chunk { x: number; z: number; g: THREE.Group; ground?: THREE.Mesh; stat?: THREE.Mesh; props?: THREE.Mesh; sign?: THREE.Mesh; tuft?: THREE.Mesh; edge?: THREE.Mesh; glass?: THREE.Mesh; dP: boolean; dE: boolean; ready: boolean }
+interface Chunk { x: number; z: number; g: THREE.Group; ground?: THREE.Mesh; stat?: THREE.Mesh; props?: THREE.Mesh; sign?: THREE.Mesh; tuft?: THREE.Mesh; edge?: THREE.Mesh; glass?: THREE.Mesh; road?: THREE.Mesh; dP: boolean; dE: boolean; ready: boolean }
 export interface CropState { k: string; g: number }
 
 export class Terrain {
@@ -54,6 +54,17 @@ export class Terrain {
       if (d.id === 'plot') { const s = this.crops.get(id); if (s) m.add(crop(s.k, s.g, id), cx, y, cz); }
     }
     c.props = this.mesh(c, this.geo(m), this.mMain, c.props, true); c.dP = false;
+    c.road = this.mesh(c, this.atlas.mesh(this.boards(c)), this.mSign, c.road, false);
+  }
+  /** ข้อความบนป้ายข้างทางของชิ้นนี้ */
+  private boards(c: Chunk): SignQuad[] {
+    const q: SignQuad[] = [];
+    for (const [id, b] of this.w.boards) {
+      const o = this.w.objs.get(id); if (!o || o.x < c.x || o.z < c.z || o.x >= c.x + CHUNK || o.z >= c.z + CHUNK) continue;
+      const gate = OBJS[o.t].id === 'buoy', w = gate ? .84 : 1.42, h = Math.min(w / 5.2, (gate ? .8 : .78) / b.t.length), rot = -o.r * Math.PI / 2, off = gate ? .056 : .052, mid = gate ? 1.95 : 1.775, [x, z] = this.w.objCenter(o);
+      b.t.forEach((text, i) => q.push({ text, color: b.c, w, h: h * .94, x: x + Math.sin(rot) * off, y: mid + ((b.t.length - 1) / 2 - i) * h, z: z + Math.cos(rot) * off, rot, cut: 255, glow: false }));
+    }
+    return q;
   }
   private edges(c: Chunk): void {
     const { solid, glass } = edgeMeshes(this.w, c.x, c.z, this.animV), a = new Merge(), b = new Merge(); a.add(solid); b.add(glass);
@@ -86,7 +97,7 @@ export class Terrain {
     }
     return left;
   }
-  private drop(c: Chunk): void { for (const k of ['ground', 'stat', 'props', 'sign', 'tuft', 'edge', 'glass'] as const) { const m = c[k]; if (m) { c.g.remove(m); m.geometry.dispose(); c[k] = undefined; } } c.ready = false; c.dP = c.dE = true; c.g.visible = false; }
+  private drop(c: Chunk): void { for (const k of ['ground', 'stat', 'props', 'sign', 'tuft', 'edge', 'glass', 'road'] as const) { const m = c[k]; if (m) { c.g.remove(m); m.geometry.dispose(); c[k] = undefined; } } c.ready = false; c.dP = c.dE = true; c.g.visible = false; }
   dispose(): void { for (const c of this.chunks) { this.drop(c); c.g.removeFromParent(); } for (const m of [this.mGround, this.mMain, this.mGlass, this.mSign, this.depth]) m.dispose(); this.atlas.tex.dispose(); U.uFloor.value?.dispose(); U.uAO.value?.dispose(); U.uNoise.value?.dispose(); }
   /** แผนที่เดิมแต่มีการแก้ไขสะสม: สร้างชิ้นใหม่โดยไม่ต้องคอมไพล์วัสดุซ้ำ */
   refresh(): void { this.anim.clear(); this.animV.clear(); this.rebuildAll(); }
@@ -114,7 +125,7 @@ function aoArea(w: World, x0: number, z0: number, x1: number, z1: number): void 
     const i = idx(x, z), kn = w.kN[i], kw = w.kW[i]; if (kn) box(x, z, x + 1, z, kn === 5 || kn === 12 ? .3 : .62, kn === 5 || kn === 12 ? .18 : .42); if (kw) box(x, z, x, z + 1, kw === 5 || kw === 12 ? .3 : .62, kw === 5 || kw === 12 ? .18 : .42);
     for (const id of w.at[i] ?? []) {
       const o = w.objs.get(id)!; if (o.x !== x || o.z !== z) continue; const d = OBJS[o.t], [cx, cz] = w.objCenter(o);
-      if (d.id === 'raintree') box(cx - 1, cz - 1, cx + 1, cz + 1, 2.2, .3); else if (d.id === 'mango') box(cx - .4, cz - .4, cx + .4, cz + .4, 1.4, .3); else if (d.id === 'bush' || d.id === 'banana' || d.id === 'bamboo') box(cx - .2, cz - .2, cx + .2, cz + .2, .7, .35);
+      if (d.id === 'raintree') box(cx - 1, cz - 1, cx + 1, cz + 1, 2.2, .3); else if (d.id === 'mango' || d.id === 'teak') box(cx - .4, cz - .4, cx + .4, cz + .4, 1.4, .3); else if (d.id === 'bush' || d.id === 'banana' || d.id === 'bamboo') box(cx - .2, cz - .2, cx + .2, cz + .2, .7, .35);
       else if (d.solid === 1) { const wx = (o.r & 1 ? d.d : d.w) / 2 - d.m, wz = (o.r & 1 ? d.w : d.d) / 2 - d.m; box(cx - wx, cz - wz, cx + wx, cz + wz, .34, .5); } else if (d.solid === 2) box(cx - d.m * .7, cz - d.m * .7, cx + d.m * .7, cz + d.m * .7, .34, .42);
     }
   }

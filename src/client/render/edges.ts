@@ -2,9 +2,12 @@
 import { CHUNK, E, ES, metalOf, planksOf } from '../../shared/const';
 import { World, idx, inMap } from '../../shared/world';
 import { hash, hash01 } from '../../shared/rng';
+import { isHome } from '../../shared/plans';
 import { Geo, M, shade, mixHex } from './geo';
 
 const LEAF = [0x8a5a34, 0x6f4528, 0xa87848, 0x4f6f62, 0xb9b4a6, 0x5a6f86];
+/** ที่พักคนที่ไม่ใช่บ้านแต่ก็มีผ้าม่าน */
+const CURTAIN = ['shack', 'fisher', 'kuti', 'hut', 'ranger', 'barrack', 'armyhq'];
 const IRON = [0x8d949a, 0x7b7f82, 0x93806c, 0x6f7a80];
 /** แผ่นสังกะสีและเหล็กที่ตอกทับ: ปะกันหลายแผ่น มีหมุด ชั้นเดียวเหลือช่องมองที่หน้าต่าง */
 function plates(g: Geo, e: number, n: number, x0: number, x1: number, y0: number, y1: number, z: number, slit: number): void {
@@ -46,7 +49,7 @@ export function edgeMeshes(w: World, X: number, Z: number, anim: Map<number, num
       } else { q.mat = M.glass; for (let n = 0; n < 5; n++) { const a = hash01(e * 5 + n), xx = .12 + n * .16; q.tri([xx, .96, 0], [xx + .13, .96, 0], [xx + a * .13, 1 + a * .34, 0], 0xb8d4da, [1, 1, 1], true); } }
       if (mt) plates(g, e, mt, .06, .94, .94, 2.02, .06, 1);
       // ผ้าม่านในบ้าน
-      if ((kind.startsWith('house') || kind === 'shack') && bf !== bb) { const zz = bf ? .1 : -.1, cc = [0xb8473a, 0x5a7f9a, 0x7a9a6a, 0xc9a86a, 0xd8cfc0][h % 5]; g.mat = M.fabric; g.box(.5, 2.0, zz, .96, .03, .03, 0x6a5030); for (const sd of [.16, .84]) for (let n = 0; n < 3; n++) g.box(sd + (n - 1) * .08, .95, zz, .075, 1.05, .035, n % 2 ? cc : shade(cc, .85)); }
+      if ((isHome(kind) || CURTAIN.includes(kind)) && bf !== bb) { const zz = bf ? .1 : -.1, cc = [0xb8473a, 0x5a7f9a, 0x7a9a6a, 0xc9a86a, 0xd8cfc0][h % 5]; g.mat = M.fabric; g.box(.5, 2.0, zz, .96, .03, .03, 0x6a5030); for (const sd of [.16, .84]) for (let n = 0; n < 3; n++) g.box(sd + (n - 1) * .08, .95, zz, .075, 1.05, .035, n % 2 ? cc : shade(cc, .85)); }
     } else if (k === E.glass) {
       q.mat = M.glass; if (!(s & ES.broken)) q.quad([.03, .14, 0], [1, .14, 0], [1, 2.35, 0], [.03, 2.35, 0], 0xa8c8d0, [1, 1, 1, 1], true); else for (let n = 0; n < 6; n++) { const a = hash01(e * 7 + n), xx = .04 + n * .16; q.tri([xx, .14, 0], [xx + .15, .14, 0], [xx + a * .15, .2 + a * .5, 0], 0xb8d4da, [1, 1, 1], true); if (n % 2) q.tri([xx, 2.35, 0], [xx + a * .2, 2.35, 0], [xx + .05, 2.2 - a * .4, 0], 0xb8d4da, [1, 1, 1], true); }
       if (mt) { g.cut = cut || 255; plates(g, e, mt, 0, 1, .12, 2.36, .04, 1); }

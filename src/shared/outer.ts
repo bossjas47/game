@@ -1,10 +1,10 @@
 /** แผนที่เต็ม: วางตัวเมืองไว้กลาง แล้วต่อพื้นที่รอบนอก ต้องให้ผลเหมือนกันทุกเครื่อง ห้ามใช้ Math.random/เวลา/ตรีโกณ */
 import { CORE, CX, E, ES, FL, MAP } from './const';
-import { OBJS, footprint } from './defs';
+import { OBJS, OT, VEHS, footprint } from './defs';
 import { Gen, finishRooms, rect, town, type Front, type Roads } from './gen';
 import { PLANS } from './plans';
 import { hash01 } from './rng';
-import { World, idx, inMap, type Building } from './world';
+import { World, idx, inMap, type Building, type VehSpawn } from './world';
 
 export function generate(seed: number): World {
   const c = town(seed), w = new World();
@@ -22,6 +22,11 @@ export function generate(seed: number): World {
 
 /** ช่องนี้อยู่ในตัวเมืองเดิมไหม */
 export const inCore = (x: number, z: number): boolean => x >= CX && z >= CX && x < CX + CORE && z < CX + CORE;
+/** ลานโรงเลื่อยเก่าของกลุ่มโจร ไม่เอาของในเรื่องไปซ่อนในนั้น */
+export const YARD = { x0: 20, z0: 22, x1: 58, z1: 68 };
+export const inYard = (q: { x: number; z: number }): boolean => q.x >= YARD.x0 && q.z >= YARD.z0 && q.x < YARD.x1 && q.z < YARD.z1;
+/** สีป้ายข้างทาง: เขียวบอกทาง น้ำเงินสถานที่ ไม้ และแดงห้ามเข้า */
+const BOARD = [0x1f6a42, 0x2a5a9a, 0x6b4a2c, 0x8a2a20];
 interface Way { v: boolean; p: number; w: number; a: number; b: number; f: number }
 
 /** เลขวัตถุของพื้นที่รอบนอกเริ่มที่นี่ (ในเมืองไม่ถึงหมื่น ของที่ผู้เล่นสร้างเริ่มที่แสน) */
@@ -31,7 +36,7 @@ class Outer extends Gen {
   /** ขอบตะวันตกของแม่น้ำและความกว้าง ทุกแถวของแผนที่ */
   private bank: number[] = []; private wide: number[] = [];
   constructor(private W: World, road: Roads, private seed: number) {
-    super(W, MAP, (seed ^ 0x3c6ef372) >>> 0, FIRST); this.h1 = road.h1 + CX; this.h2 = road.h2 + CX; this.v2 = road.v2 + CX; this.cx = road.cx;
+    super(W, MAP, (seed ^ 0x3c6ef372) >>> 0, FIRST); this.h1 = road.h1 + CX; this.h2 = road.h2 + CX; this.v2 = road.v2 + CX; this.cx = road.cx; this.gw = 3;
     for (let z = CX; z < CX + CORE; z++) this.occ.fill(1, idx(CX, z), idx(CX + CORE, z));
   }
   private j(n: number): number { return this.r.int(-n, n); }
@@ -39,6 +44,12 @@ class Outer extends Gen {
   private name(x: number, z: number, n: string, k: string): void { this.W.places.push({ x, z, n, k }); }
   private lampAt(x: number, z: number, r: number, dx = 0, dz = 1.1): void { if (this.obj('lamp', x, z, r) > 0) this.W.lamps.push({ x: x + .5 + dx, z: z + .5 + dz, r: 10, c: 0xffc070, kind: 'street', b: 0, room: 0 }); }
   private veh(k: number, x: number, z: number, a = 0): void { this.W.vehs.push({ k, x, z, a, c: this.r.int(0, 7) }); }
+  /** ของชิ้นยาวต้องไม่ทะลุผนังหรือรั้ว: ขอนไม้ในสนามเคยยื่นเข้าไปขวางประตูห้องในบ้าน */
+  override obj(id: string, x: number, z: number, r = 0, v = this.r.int(0, 255), loot?: string): number {
+    const { W } = this, [w, h] = footprint(OBJS[OT(id)], r); if (!inMap(x, z)) return -1; const b = W.bld[idx(x, z)];
+    for (let j = z; j < z + h; j++) for (let i = x; i < x + w; i++) { if (!inMap(i, j)) return -1; const c = idx(i, j); if (W.bld[c] !== b || (!b && ((i > x && W.kW[c]) || (j > z && W.kN[c])))) return -1; }
+    return super.obj(id, x, z, r, v, loot);
+  }
   /** วางอาคารตรงจุดที่กำหนด เว้นรอบ ๆ ไว้ไม่ให้มีของขวาง */
   private put(kind: string, x: number, z: number, front: number, pad = 1, floor = -1): Building {
     const p = PLANS[kind].rows, a = (p[0].length - 1) / 2, d = (p.length - 1) / 2, w = front & 1 ? d : a, h = front & 1 ? a : d;
@@ -64,14 +75,30 @@ class Outer extends Gen {
     }
     for (let k = 0; k < rx; k++) { const x = cx + this.j(rx - 2), z = cz + this.j(rz - 2); if (this.W.floor[idx(x, z)] === FL.water) this.obj('lotus', x, z); }
   }
+  private call(b: Building, n: string, c: number): Building { b.name = b.sign = n; b.signColor = c; return b; }
+  /** ป้ายข้างทาง หันหน้าไปทาง r (0 ใต้ 1 ตะวันตก 2 เหนือ 3 ตะวันออก) ถ้าที่ไม่ว่างให้ขยับตามแนวถนน */
+  private board(x: number, z: number, r: number, t: string[], k: 0 | 1 | 2 | 3 = 0): void {
+    for (const d of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) {
+      const a = r & 1 ? x + d : x, b = r & 1 ? z : z + d; if (!inMap(a, b) || inCore(a, b)) continue; const i = idx(a, b), f = this.W.floor[i]; if (this.W.at[i] || this.W.bld[i] || f === FL.asphalt || f === FL.water || f === FL.wood) continue;
+      const id = this.obj('sign', a, b, r, k); if (id < 0) continue; this.W.boards.set(id, { t, c: BOARD[k] }); this.occ[i] = 1; return;
+    }
+  }
   private empty(x0: number, z0: number, x1: number, z1: number): boolean { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (!inMap(x, z) || this.occ[idx(x, z)] || this.W.at[idx(x, z)]) return false; return true; }
   /** ปักของเรียงเป็นแถว เช่น สวนผลไม้ */
   private rows(x0: number, z0: number, x1: number, z1: number, step: number, id: string, miss = .08): void { for (let z = z0; z < z1; z += step) for (let x = x0; x < x1; x += step) { const X = x + this.r.int(0, 1), Z = z + this.r.int(0, 1), i = idx(X, Z); if (!this.r.chance(miss) && inMap(X, Z) && !this.occ[i] && !this.W.at[i]) this.obj(id, X, Z, this.r.int(0, 3)); } for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (inMap(x, z)) this.occ[idx(x, z)] = 1; }
 
   run(): void {
-    this.land(); this.river(); this.roads(); this.army(); this.factory(); this.port(); this.village(); this.forest(); this.gang(); this.west(); this.north(); this.east(); this.fields(); this.wild(); this.roadside();
-    // รถที่วางแล้วติดของต้องเอาออก จะได้ขับออกได้ทุกคัน
-    const { W } = this, keep = W.vehs.slice(0, W.core.v); W.vehs = [...keep, ...W.vehs.slice(W.core.v).filter(v => { for (let z = Math.floor(v.z - 1.3); z <= v.z + 1.3; z++) for (let x = Math.floor(v.x - 1.3); x <= v.x + 1.3; x++) { if (!inMap(x, z)) return false; const i = idx(x, z); if (W.bld[i] || W.floor[i] === FL.water || W.block[i] || W.post[i]) return false; } return true; })];
+    this.land(); this.river(); this.roads(); this.army(); this.factory(); this.port(); this.village(); this.forest(); this.gang(); this.west(); this.north(); this.east(); this.signs(); this.fields(); this.wild(); this.roadside();
+    // รถที่ทับรั้วหรือของให้ขยับไปที่โล่งใกล้ ๆ ไม่มีที่ก็เอาออก
+    const { W } = this, keep = W.vehs.slice(0, W.core.v), out: VehSpawn[] = [];
+    for (const v of W.vehs.slice(W.core.v)) for (let r = 0, ok = false; r < 5 && !ok; r++) for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const n = { ...v, x: v.x + i * r, z: v.z + j * r }; if (!this.parks(n) || out.some(o => Math.abs(o.x - n.x) < 3.4 && Math.abs(o.z - n.z) < 3.4)) continue; out.push(n); ok = true; break; }
+    W.vehs = [...keep, ...out];
+  }
+  /** จอดตรงนี้ได้ไหม: ไม่ทับรั้ว กำแพง ของ หรือน้ำ (รถนอกเมืองวางตรงแกนเสมอ) */
+  private parks(v: VehSpawn): boolean {
+    const { W } = this, d = VEHS[v.k], s = Math.abs(v.a) > .8 && Math.abs(v.a) < 2.4, hx = (s ? d.hl : d.hw) + .12, hz = (s ? d.hw : d.hl) + .12;
+    for (let z = Math.floor(v.z - hz); z < v.z + hz; z++) for (let x = Math.floor(v.x - hx); x < v.x + hx; x++) { if (!inMap(x, z)) return false; const i = idx(x, z); if (W.bld[i] || W.floor[i] === FL.water || W.block[i] || W.post[i] || (W.kN[i] && z > v.z - hz) || (W.kW[i] && x > v.x - hx)) return false; }
+    return true;
   }
 
   private land(): void {
@@ -120,7 +147,7 @@ class Outer extends Gen {
     for (const s of [-1, 1]) { const x = s < 0 ? v - 3 : v + 6; this.obj('booth', s < 0 ? v - 2 : v + 6, Z1 - 3, 0); for (let k = 0; k < 3; k++) this.obj('sandbag', x + s * k * 2 - (s < 0 ? 1 : 0), Z1 + 3, 0); this.obj('jersey', s < 0 ? v - 1 : v + 4, Z1 + 7 + s * 2, 0); }
     for (const [x, z] of [[X0 + 2, Z0 + 2], [X1 - 4, Z0 + 2], [X0 + 2, Z1 - 4], [X1 - 4, Z1 - 4]]) { this.obj('tower', x, z); this.obj('sandbag', x, z + 3, 0); }
     for (let z = 66; z < Z1 - 6; z += 18) { this.lampAt(v - 2, z, 3, 1.1, 0); this.lampAt(v + 6, z + 9, 1, -1.1, 0); } this.yard(X0 + 2, Z0 + 2, X1 - 2, 36, 40, ['teak', 'raintree', 'bush', 'bush', 'coconut', 'fern']); this.yard(X0 + 2, 50, X1 - 2, Z1 - 2, 46, ['bush', 'fern', 'trash', 'barrel', 'sandbag', 'cone', 'crate']);
-    for (let z = Z0; z < Z1; z++) this.occ.fill(1, idx(X0 - 1, z), idx(X1 + 1, z)); this.name(v + 2, 92, 'ค่ายทหารดงร้าง', 'army');
+    for (let z = Z0; z < Z1; z++) { for (let x = X0; x < X1; x++) { const i = idx(x, z), f = W.floor[i]; if ((f === FL.grass || f === FL.dirt) && hash01((x >> 2) * 911 ^ (z >> 2) * 613 ^ this.seed) < .24) W.floor[i] = FL.gravel; } this.occ.fill(1, idx(X0 - 1, z), idx(X1 + 1, z)); } this.name(v + 2, 92, 'ค่ายทหารดงร้าง', 'army');
   }
 
   // ───── โรงงานอาหารสัตว์ ต้นน้ำของคลองดง ─────
@@ -130,8 +157,8 @@ class Outer extends Gen {
     const b = this.put('mill', x + 18, 38, 0); this.put('lab', x + 2, 40, 0); this.put('store', x + 4, 78, 2); this.put('store', x + 18, 78, 2);
     for (let k = 0; k < 3; k++) this.obj('silo', X1 - 6, 36 + k * 5); for (let z = Z0 + 10; z < Z1 - 6; z += 14) this.lampAt(X0 + 2, z, 3, 1.1, 0);
     // ท่อที่ปล่อยของเสียลงคลอง กับถังเปล่ากองอยู่ข้าง ๆ
-    const pz = 58 + this.j(3); this.fill(X1, pz - 1, bank[pz], pz + 5, FL.dirt); for (let z = pz - 1; z < pz + 5; z++) W.setEdge(idx(X1, z) * 2 + 1, E.none, 0); this.obj('pipe', bank[pz] - 3, pz + 1, 1); for (let k = 0; k < 9; k++) this.obj('barrel', X1 - 4 + k % 3, pz - 2 + (k / 3 | 0));
-    this.obj('box20', x + 34, 66, 1); this.obj('box20', x + 34, 72, 1); this.obj('wreck', x + 10, 66, 1, 3); this.obj('booth', X0 + 2, N1 - 3, 3); this.veh(0, x + 24, 72, Math.PI / 2); this.veh(3, x + 6, 50.5); this.yard(X0 + 2, Z0 + 2, X1 - 2, Z1 - 2, 8, ['plant']); for (let k = 0; k < 16; k++) { const a = r.int(X0 + 2, X1 - 4), c = r.int(Z0 + 2, Z1 - 4); if (!W.at[idx(a, c)] && !W.bld[idx(a, c)]) this.obj(r.pick(['barrel', 'sacks', 'crate', 'trash', 'tires', 'boxes']), a, c, 0, undefined, r.chance(.5) ? 'rice' : undefined); }
+    const pz = 58 + this.j(3); this.fill(X1, pz - 1, bank[pz], pz + 5, FL.dirt); for (let z = pz - 1; z < pz + 5; z++) W.setEdge(idx(X1, z) * 2 + 1, E.none, 0); this.obj('pipe', bank[pz] - 3, pz + 1, 3); for (let k = 0; k < 9; k++) this.obj('barrel', X1 - 4 + k % 3, pz - 2 + (k / 3 | 0));
+    this.obj('box20', x + 34, 66, 1); this.obj('box20', x + 34, 72, 1); this.obj('wreck', x + 10, 66, 1, 3); this.obj('booth', X0 + 2, N1 - 3, 3); this.veh(0, x + 24, 72, Math.PI / 2); this.veh(3, x + 6, 50.5); this.yard(X0 + 2, Z0 + 2, X1 - 2, Z1 - 2, 8, ['plant']); for (let k = 0; k < 16; k++) { const a = r.int(X0 + 2, X1 - 4), c = r.int(Z0 + 2, Z1 - 4); if (!W.at[idx(a, c)] && !W.bld[idx(a, c)] && (a > X0 + 18 || c < N1 - 2 || c > N1 + 4)) this.obj(r.pick(['barrel', 'sacks', 'crate', 'trash', 'tires', 'boxes']), a, c, 0, undefined, r.chance(.5) ? 'rice' : undefined); }
     for (let z = Z0 - 1; z < Z1 + 1; z++) this.occ.fill(1, idx(X0 - 1, z), idx(bank[z], z)); this.name(b.x + 9, b.z + 5, 'โรงงานอาหารสัตว์', 'factory');
   }
 
@@ -147,7 +174,7 @@ class Outer extends Gen {
     for (let a = 0; a < 6; a++) for (let c = 0; c < 3; c++) if (!r.chance(.2)) this.obj('box20', X + a * 5 - 2, S1 + 19 + c * 8, 0); for (const z of [Z0 + 8, S1 + 30]) this.obj('crane', q0 + 2, z);
     // สะพานท่าเทียบเรือ
     const piers = [Z0 + 14, S1 + 14, S1 + 34, S1 + 52]; piers.forEach((z, k) => { const e = bank[z] + wide[z], n = k % 2 ? 13 : 9; if (z + 3 >= MAP - 3) return; this.fill(e - n, z, e, z + 3, FL.wood, 1); for (let x = e - n; x < e; x += 4) this.obj('bollard', x, z + 2 * (((x - e) / 4 | 0) & 1)); this.obj(k % 2 ? 'nets' : 'crate', e + 1, z + 4, 0); });
-    for (let z = Z0 + 2; z < Z1 - 2; z += 7) this.obj('bollard', bank[z] + wide[z], z); for (const z of [Z0 + 28, S1 + 24, S1 + 44]) this.obj('hulk', q0 + 4 + r.int(0, 2), z, r.int(0, 1) * 2);
+    for (let z = Z0 + 2; z < Z1 - 2; z += 7) if (z < S1 - 2 || z > S1 + 6) this.obj('bollard', bank[z] + wide[z], z); for (const z of [Z0 + 28, S1 + 24, S1 + 44]) this.obj('hulk', q0 + 4 + r.int(0, 2), z, r.int(0, 1) * 2);
     for (let k = 0; k < 40; k++) { const x = r.int(q0, v - 3), z = r.int(Z0, Z1 - 2); if (z > S1 - 3 && z < S1 + 7) continue; if (!W.at[idx(x, z)] && !W.bld[idx(x, z)]) this.obj(r.pick(['crate', 'crate', 'barrel', 'boxes', 'nets', 'trash', 'tires', 'cone', 'lumber']), x, z, r.int(0, 1), undefined, r.chance(.4) ? 'cargo' : undefined); }
     for (let z = Z0 + 6; z < Z1 - 4; z += 16) this.lampAt(q0 + 10, z, 3, 1.1, 0); this.veh(0, E2 + 8.5, Z0 + 26, 0); this.veh(0, X + 14, S1 + 44.5, Math.PI / 2); this.veh(2, E2 - 4, S1 - 4, Math.PI / 2); this.name(q0 + 14, S1 - 2, 'ท่าเรือดงใต้', 'port');
     // บ้านชาวประมงฝั่งตรงข้ามถนน
@@ -166,7 +193,7 @@ class Outer extends Gen {
       n++; k++; this.yard(...q.lot, r.int(6, 10), ['mango', 'banana', 'coconut', 'bush', 'bush', 'jar', 'jar', 'bike', 'trash', 'bamboo', 'plant']); if (r.chance(.5)) { const [x, z] = rect(f, a, a + 1, 0, 1); this.obj('spirit', x, z, f.dir); } if (r.chance(.3)) { const [x, z, x1, z1] = rect(f, a, a + 4, 0, 3); this.veh(r.pick([0, 3, 3, 1]), (x + x1) / 2, (z + z1) / 2, f.dir % 2 ? Math.PI / 2 : 0); } a += q.w + r.int(2, 9);
     }
     for (let k = 0; k < 3; k++) one('barn', all, r.int(4, 7), 1, 2, FL.dirt, 0, ['hay', 'hay', 'jar', 'cart', 'crate'], 5); this.obj('buoy', v2 - 2, S1 - 3, 0, 2);
-    for (let a = 160; a < east; a += 26) { this.lampAt(a, S1 - 1, 0); if (a + 13 < east) this.obj('pole', a + 13, S1 + 4, 0, a); }
+    for (let a = 160; a < east; a += 26) { this.lampAt(a, S1 - 1, 0); if (a + 13 < east && this.W.floor[idx(a + 13, S1 + 4)] !== FL.asphalt) this.obj('pole', a + 13, S1 + 4, 0, a); }
   }
 
   // ───── ป่าเขาดง (ตะวันตก) ─────
@@ -174,7 +201,7 @@ class Outer extends Gen {
   private crag(x: number, z: number, n: number): void { const { r } = this; for (let k = 0; k < n; k++) { const a = x + r.int(-5, 5), b = z + r.int(-5, 5); if (this.empty(a, b, a + 4, b + 4)) { this.obj('cliff', a, b, r.int(0, 3)); for (let q = 0; q < 3; q++) { const c = a + r.int(-3, 5), d = b + r.int(-3, 5); if (this.empty(c, d, c + 2, d + 2)) this.obj('rock', c, d, r.int(0, 3)); } } } }
   private forest(): void {
     const { h1, h2, V0, r } = this, P = FL.dirt;
-    const q = this.lot(this.F(0, h1 - 1, V0 + 7, V0 + 40, 26), V0 + 9 + r.int(0, 6), 'ranger', 7, 3, 3, FL.dirt, E.lowfence); if (q) { this.name(q.b.x + 6, q.b.z + 3, q.b.name, 'ranger'); this.yard(...q.lot, 7, ['bench', 'log', 'plant', 'jar', 'bush']); this.veh(0, q.lot[0] + 2, q.lot[3] - 3.5, 0); this.obj('sign', q.lot[2] + 1, h1 - 3, 0, 1); }
+    const q = this.lot(this.F(0, h1 - 1, V0 + 7, V0 + 40, 26), V0 + 9 + r.int(0, 6), 'ranger', 7, 3, 3, FL.dirt, E.lowfence); if (q) { this.name(q.b.x + 6, q.b.z + 3, q.b.name, 'ranger'); this.yard(...q.lot, 7, ['bench', 'log', 'plant', 'jar', 'bush']); this.veh(0, q.lot[0] - 2.4, q.lot[3] - 3, 0); this.board(q.lot[2] + 1, h1 - 3, 0, ['หน่วยพิทักษ์ป่า', 'เขาดง']); }
     // ลานกางเต็นท์ข้างสระ
     const cz = 100 + this.j(4), cx = 100; this.fill(V0 + 3, cz, cx - 6, cz + 2, P, 1); this.pond(cx + 14, cz - 6, 9, 8); for (let z = cz - 8; z < cz + 9; z++) for (let x = cx - 8; x < cx + 6; x++) if (((x - cx + 1) / 7) ** 2 + ((z - cz) / 8.5) ** 2 < 1 && !this.occ[idx(x, z)]) { this.W.floor[idx(x, z)] = P; }
     for (const [x, z, a] of [[-6, -6, 0], [-2, -8, 0], [2, -5, 0], [-6, 4, 2], [-1, 5, 2]]) this.obj('tent', cx + x, cz + z, a); this.obj('log', cx - 3, cz + 1, 0); this.obj('log', cx + 1, cz - 1, 1); this.obj('table2', cx + 3, cz + 4); this.obj('trash', cx - 7, cz - 2); this.obj('bench', cx + 3, cz + 1, 1); this.name(cx, cz, 'ลานกางเต็นท์เขาดง', 'camp'); for (let z = cz - 9; z < cz + 9; z++) this.occ.fill(1, idx(cx - 8, z), idx(cx + 6, z));
@@ -188,7 +215,7 @@ class Outer extends Gen {
 
   // ───── โรงเลื่อยเก่า ที่ซ่องสุมของกลุ่มโจร (มุมตะวันตกเฉียงเหนือ) ─────
   private gang(): void {
-    const { V0, r, W } = this, X0 = 20, X1 = 58, Z0 = 22, Z1 = 68, P = FL.dirt; this.fill(X0, Z0, X1, Z1, P); this.fill(X1, 44, V0, 47, P, 1); this.fence(X0, Z0, X1, Z1, E.pwall, { side: 3, at: 44, w: 3 }); for (let z = 44; z < 47; z++) W.sW[idx(X1, z)] = ES.open;
+    const { V0, r, W } = this, { x0: X0, x1: X1, z0: Z0, z1: Z1 } = YARD, P = FL.dirt; this.fill(X0, Z0, X1, Z1, P); this.fill(X1, 44, V0, 47, P, 1); this.fence(X0, Z0, X1, Z1, E.pwall, { side: 3, at: 44, w: 3 }); for (let z = 44; z < 47; z++) W.sW[idx(X1, z)] = ES.open;
     const b = this.put('sawmill', X0 + 4, Z0 + 5, 0); this.put('bunkb', X0 + 4, Z0 + 34, 2); this.put('bunkb', X0 + 18, Z0 + 36, 2); this.put('hut', X0 + 27, Z0 + 5, 0); this.obj('logs', X0 + 6, Z0 + 16, 0); this.obj('logs', X0 + 13, Z0 + 16, 0); this.obj('logs', X0 + 31, Z0 + 26, 1); this.obj('tower', X1 - 4, 38); this.obj('tower', X0 + 2, Z1 - 5);
     for (const [x, z, a] of [[X1 + 1, 41, 0], [X1 + 1, 49, 0], [X1 - 3, 48, 1], [X0 + 20, Z0 + 26, 0], [X0 + 25, Z0 + 26, 0]]) this.obj('sandbag', x, z, a); this.obj('log', X0 + 20, Z0 + 22, 0); this.obj('log', X0 + 24, Z0 + 20, 1); this.obj('watertank', X0 + 15, Z0 + 31); this.obj('gen', X0 + 21, Z0 + 5); this.veh(0, X0 + 34, Z0 + 17, 0); this.veh(3, X0 + 30, Z0 + 33, 0);
     for (let k = 0; k < 16; k++) { const a = r.int(X0 + 1, X1 - 4), c = r.int(Z0 + 1, Z1 - 2); if (!W.bld[idx(a, c)]) this.obj(r.pick(['stump', 'barrel', 'crate', 'trash', 'tires', 'boxes', 'lumber']), a, c); } this.name(b.x + 8, b.z + 4, 'โรงเลื่อยเก่า', 'gang'); for (let z = Z0 - 1; z < Z1 + 1; z++) this.occ.fill(1, idx(X0 - 1, z), idx(X1 + 1, z));
@@ -212,12 +239,24 @@ class Outer extends Gen {
   // ───── ริมทางหลวงตะวันออก ─────
   private east(): void {
     const { h1, V4: v, r } = this, C = FL.concrete, f = this.F(0, h1 - 1, 388, v - 4), a = 392 + r.int(0, 10), [x0, z0, x1, z1] = rect(f, a, a + 22, 0, 20);
-    if (this.free(x0, z0, x1, z1)) { this.fill(x0, z0, x1, z1, C, 1); const [bx, bz] = rect(f, a + 1, a + 9, 13, 19), b = this.build('gasshop', PLANS.gasshop, bx, bz, 0, false), [kx, kz] = rect(f, a + 6, a + 16, 3, 9); this.build('canopy', PLANS.canopy, kx, kz, 0, false); for (const d of [2, 5, 8]) this.obj('pump', kx + d - (d === 8 ? 1 : 0), kz + 2 + d % 2, 0); this.name(kx + 5, kz + 3, b.name || 'ปั๊มน้ำมันริมทาง', 'gas'); this.veh(1, x0 + 18.5, z0 + 5, 0); this.obj('barrel', bx + 9, bz + 1); this.obj('tires', bx + 9, bz + 3); }
+    if (this.free(x0, z0, x1, z1)) { this.fill(x0, z0, x1, z1, C, 1); const [bx, bz] = rect(f, a + 1, a + 9, 13, 19), b = this.call(this.build('gasshop', PLANS.gasshop, bx, bz, 0, false), 'ปั๊มน้ำมันริมทาง', 0xb8461e), [kx, kz] = rect(f, a + 6, a + 16, 3, 9); this.build('canopy', PLANS.canopy, kx, kz, 0, false); for (const d of [2, 5, 8]) this.obj('pump', kx + d - (d === 8 ? 1 : 0), kz + 2 + d % 2, 0); this.name(kx + 5, kz + 3, b.name, 'gas'); this.veh(1, x0 + 18.5, z0 + 5, 0); this.obj('barrel', bx + 9, bz + 1); this.obj('tires', bx + 9, bz + 3); }
     const lots: [string, Front, number][] = [['eatery', this.F(2, h1 + 9, 388, v - 4), 4], ['eatery', this.F(2, h1 + 9, v + 9, 480), 5], ['farmb', this.F(0, h1 - 1, v + 9, 474), 4], ['farma', this.F(2, h1 + 9, v + 9, 480), 5], ['farma', this.F(1, v + 6, h1 + 34, 380), 4], ['barn', this.F(1, v + 6, h1 + 60, 380), 4]];
-    for (const [k, q, fm] of lots) for (let t = q.a0 + r.int(0, 4); t < q.a1 - 6; t += 2) { const l = this.lot(q, t, k, fm, 2, 3, k === 'eatery' ? FL.gravel : FL.grass, 0); if (!l) continue; if (k === 'eatery') this.name(l.b.x + l.b.w / 2, l.b.z + l.b.d / 2, l.b.name, 'eatery'); this.yard(...l.lot, 6, ['coconut', 'jar', 'bush', 'banana', 'mango', 'trash']); if (r.chance(.6)) this.veh(r.pick([0, 1, 3]), l.lot[0] + 2, k === 'eatery' ? l.lot[1] + 2.2 : l.lot[3] - 2.2, 0); break; }
+    for (const [k, q, fm] of lots) for (let t = q.a0 + r.int(0, 4); t < q.a1 - 6; t += 2) { const l = this.lot(q, t, k, fm, 2, 3, k === 'eatery' ? FL.gravel : FL.grass, 0); if (!l) continue; if (k === 'eatery') { this.call(l.b, q.a0 < v ? 'ครัวลุงโต ริมทาง' : 'ข้าวแกงคนขับรถ', q.a0 < v ? 0xc8401e : 0x1f6f4a); this.name(l.b.x + l.b.w / 2, l.b.z + l.b.d / 2, l.b.name, 'eatery'); } this.yard(...l.lot, 6, ['coconut', 'jar', 'bush', 'banana', 'mango', 'trash']); if (r.chance(.6)) this.veh(r.pick([0, 1, 3]), l.lot[0] + 2, k === 'eatery' ? l.lot[1] + 2.2 : l.lot[3] - 2.2, 0); break; }
     // ด่านสุดท้ายก่อนออกจากอำเภอ
     const x = 486; for (let k = 0; k < 4; k++) { if (k !== 2) this.obj('jersey', x + (k & 1) * 3, h1 + k * 2, 1); this.obj('jersey', x + 12 + (k & 1), h1 + k * 2, 1); } this.obj('army6', x + 2, h1 - 6, 1); this.obj('coach', x - 14, h1 + 1, 1, 2); this.obj('booth', x - 1, h1 - 2, 1); for (let k = 0; k < 5; k++) { this.obj('sandbag', x - 2 + k * 2, h1 + 10, 0); if (k < 3) this.obj('tent', x + k * 4, h1 + 13, 0, 7 + k * 8); } this.obj('tower', x + 14, h1 - 5); this.obj('crate', x + 10, h1 + 11, 0, undefined, 'army'); this.obj('crate', x + 11, h1 + 11, 0, undefined, 'army'); this.name(x + 4, h1 + 4, 'ด่านตรวจตะวันออก', 'check');
     for (let z = h1 - 8; z < h1 + 18; z++) this.occ.fill(1, idx(x - 3, z), idx(MAP - 3, z));
+  }
+
+  // ───── ป้ายบอกทาง (ขับชิดซ้าย ป้ายอยู่ข้างซ้ายของรถ) ─────
+  private signs(): void {
+    const { h1, h2, v2, V0, V4, N1, S1, bank, wide, W } = this, far = CX + CORE;
+    for (const o of W.objs.values()) if (o.id < FIRST) { if (o.t === OT('sign')) W.boards.set(o.id, { t: ['สิ้นสุดเขตอำเภอ', 'ขอให้เดินทางปลอดภัย'], c: BOARD[0] }); else if (o.t === OT('buoy')) W.boards.set(o.id, { t: ['หมู่ที่ ๑', 'บ้านดงร้าง'], c: BOARD[0] }); } else if (o.t === OT('buoy')) W.boards.set(o.id, { t: ['หมู่ที่ ๔', 'บ้านดงใต้'], c: BOARD[0] });
+    this.board(CX - 14, h1 - 2, 1, ['ยินดีต้อนรับสู่', 'อำเภอดงร้าง']); this.board(far + 13, h1 + 9, 3, ['ยินดีต้อนรับสู่', 'อำเภอดงร้าง']); this.board(6, h1 - 2, 3, ['ทางขาดข้างหน้า', 'ห้ามผ่าน'], 3); this.board(MAP - 8, h1 + 9, 1, ['ปิดถนน', 'ห้ามผ่าน'], 3);
+    this.board(V0 - 7, h1 - 2, 1, ['↑ อำเภอดงร้าง', '← ลานกางเต็นท์เขาดง', '→ บึงดงตะวันตก']); this.board(V0 + 10, h1 + 9, 3, ['→ ลานกางเต็นท์เขาดง', '← บึงดงตะวันตก']);
+    this.board(V4 - 8, h1 - 2, 1, ['← ค่ายทหารดงร้าง', '→ ท่าเรือดงใต้']); this.board(V4 + 12, h1 + 9, 3, ['↑ อำเภอดงร้าง', '→ ค่ายทหารดงร้าง', '← ท่าเรือดงใต้']); this.board(392, h2 - 2, 1, ['← ทางหลวง', '→ ท่าเรือดงใต้']);
+    this.board(v2 + 7, far + 6, 2, ['↑ บ้านดงใต้', '← ท่าเรือดงใต้']); this.board(v2 + 7, S1 - 9, 2, ['← ท่าเรือดงใต้', '→ ทุ่งนาดงใต้']); this.board(v2 - 2, CX - 6, 0, ['↑ สวนผลไม้ดงเหนือ', '→ โรงงานอาหารสัตว์']); this.board(v2 - 2, N1 + 9, 0, ['← เขตป่าเขาดง', '→ โรงงานอาหารสัตว์']);
+    this.board(bank[S1] - 5, S1 - 1, 1, ['สะพานท่าดง', 'ห้ามรถบรรทุกผ่าน'], 1); this.board(bank[S1] + wide[S1] + 5, S1 + 4, 3, ['↑ บ้านดงใต้', '600 เมตร']); this.board(V4 + 6, S1 - 9, 2, ['→ ท่าเรือดงใต้'], 1); this.board(V4 - 2, h1 - 14, 0, ['↑ ค่ายทหารดงร้าง']); this.board(V4 - 6, 155, 0, ['เขตทหาร', 'ห้ามเข้าก่อนได้รับอนุญาต'], 3);
+    this.board(285, N1 - 1, 1, ['เขตโรงงาน', 'บุคคลภายนอกห้ามเข้า'], 1); this.board(V0 - 2, 74, 0, ['โรงเลื่อยเก่า', 'มีเจ้าของ ห้ามเข้า'], 3); this.board(V0 + 4, 112, 0, ['ลานกางเต็นท์เขาดง', 'ห้ามก่อไฟในป่า'], 2); this.board(V0 + 4, h1 + 20, 2, ['สำนักสงฆ์ป่าดง', 'เขตอภัยทาน'], 2); this.board(V0 + 4, 334, 2, ['บึงดงตะวันตก', 'ระวังน้ำลึก'], 1);
   }
 
   // ───── ทุ่งนา ─────
@@ -245,7 +284,7 @@ class Outer extends Gen {
       if (k < 34) this.obj(r.chance(.12) ? 'tuktuk' : 'wreck', x, z, q.v ? (r.chance(.5) ? 0 : 2) : r.chance(.5) ? 1 : 3); else if (W.vehs.length - W.core.v < 34) this.veh(r.pick([0, 0, 1, 1, 3, 3]), x + (q.v ? 1 : 2), z + (q.v ? 2 : 1), q.v ? (r.chance(.5) ? 0 : Math.PI) : r.chance(.5) ? Math.PI / 2 : -Math.PI / 2);
     }
     // ทางตะวันตกมีรถบัสจอดทิ้งไว้
-    for (let t = 0, a = 96; t < 12; t++, a -= 6) if (this.free9(a, h1 + 5)) { this.obj('coach', a, h1 + 5, 1, 1); break; } this.obj('sign', 6, h1 - 2, 3, 0); this.obj('sign', MAP - 8, h1 + 9, 1, 0);
+    for (let t = 0, a = 96; t < 12; t++, a -= 6) if (this.free9(a, h1 + 5)) { this.obj('coach', a, h1 + 5, 1, 1); break; }
   }
   private free9(x: number, z: number): boolean { const [w, d] = footprint(OBJS[OBJS.findIndex(o => o.id === 'coach')], 1); for (let b = z; b < z + d; b++) for (let a = x - 1; a < x + w + 1; a++) if (!inMap(a, b) || this.W.at[idx(a, b)]) return false; return true; }
 }
