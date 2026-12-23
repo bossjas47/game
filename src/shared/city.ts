@@ -16,6 +16,8 @@ const VX = [592, 646, 700, 757, 812, 866, 936], HZ = [104, 146, 191, 238, 284, 3
 type Box = [number, number, number, number];
 /** สีตึกแถวทั้งช่วง สีเดียวกันเป็นคูหาติด ๆ กัน */
 const TONE = [0xd9d2c2, 0xc9bda6, 0xbfc7c4, 0xd4c3b0, 0xd8cdb0, 0xcfd6c8, 0xd6c0a4, 0xe2d8b8, 0xb8c4cc, 0xdcc4bc, 0xc8d4c0, 0xe0dcd0];
+/** สีพื้นดาดฟ้า บางหลังทากันซึม */
+const DECK = [0x8f8f88, 0x9a968a, 0x84888a, 0xa39c8c, 0x8a8f84, 0x9a978c, 0x6f8a78, 0x9a7260, 0x7a8a98];
 /** ร้านหนึ่งคูหาและสองคูหาที่สับกองไว้หยิบ ของหนักเครื่องอย่างร้านชำมีน้อย */
 const SMALL = ['rowhome', 'rowhome', 'rowhome', 'coffee0', 'coffee1', 'phonefix0', 'phonefix1', 'bookstat0', 'bookstat1', 'tailor0', 'tailor1', 'washhouse0', 'washhouse1', 'dentist0', 'toyshop0', 'toyshop1', 'herbal0', 'herbal1', 'liquor0', 'liquor1', 'barber0', 'barber1', 'noodle0', 'noodle1', 'pharmacy0', 'netcafe1', 'clothes0', 'electronics1', 'coffin0', 'grocery1'];
 const BIG = ['furnit0', 'bigfood0', 'twenty0', 'autopart0', 'snooker0', 'sportshop0', 'cityclinic0'];
@@ -70,7 +72,7 @@ export class City extends Ground {
       if (!run) { run = r.int(3, 6); fl = r.int(2, 3) + hi + (r.chance(.25) ? 1 : 0); tone = r.pick(TONE); }
       let k = must.length && (a1 - a <= left + 6 || r.chance(.3)) ? must[0] : this.take(a + 10 <= a1 && r.chance(big)), w = wide(k); if (a + w > a1) { if (k === must[0]) must.shift(); k = 'rowhome'; w = 5; }
       const [x0, z0, x1, z1] = rect(f, a, a + w, 0, 10); if (!this.free(x0, z0, x1, z1)) { a++; continue; } if (k === must[0]) { must.shift(); left -= w; }
-      const b = this.build(k, PLANS[k], x0, z0, dir, r.chance(.5)); b.floors = fl; b.color = tone; const old = this.signs.get(k.slice(0, -1)); if (old) { const q = r.pick(old); this.call(b, q[0], q[1]); } a += w; run--;
+      const b = this.build(k, PLANS[k], x0, z0, dir, r.chance(.5)); b.floors = fl; b.color = tone; b.roofColor = r.pick(DECK); const old = this.signs.get(k.slice(0, -1)); if (old) { const q = r.pick(old); this.call(b, q[0], q[1]); } a += w; run--;
     }
   }
   /** ของชิ้นเล็กชิดผนังในซอย ไม่ขวางทางเดิน: ข้างหน้าต้องโล่งสองช่อง */
@@ -151,14 +153,13 @@ export class City extends Ground {
     { const [x0, z0, x1, z1] = this.box(0, 0); this.fill(x0, z0, x1, z1, FL.gravel); this.lm('flatblock', x0 + 1, z0, 2); this.lm('flatblock', x0 + 24, z0, 2); this.lm('flatblock', x0 + 24, z1 - 13); this.hold(x0, z0, x1, z0 + 14); this.hold(x0 + 23, z1 - 14, x1, z1); this.homes(this.F(0, z1, x0, x0 + 23), 9); this.lane([x0, z0 + 14, x1, z1 - 14]); }
     { const [x0, z0, x1, z1] = this.box(0, 4); this.homes(this.F(2, z0, x0, x1), 11); this.homes(this.F(0, z1, x0, x1), 11); this.lane([x0, z0 + 14, x1, z1 - 14]); }
     { const [x0, z0, x1, z1] = this.box(5, 4); this.fill(x0, z0, x1, z1, FL.gravel); this.lm('flatblock', x0 + 1, z0, 2); this.lm('flatblock', x0 + 24, z0, 2); this.hold(x0, z0, x0 + 46, z0 + 14); this.homes(this.F(2, z0, x0 + 46, x1), 10); this.homes(this.F(0, z1, x0, x1), 11); this.lane([x0, z0 + 15, x1, z1 - 14]); }
-    this.lm('muaygym', this.box(4, 3)[0] + 15, this.box(4, 3)[1] + 12);
   }
   /** บล็อกธรรมดา: ตึกแถวสี่ด้าน ปากซอยทุกด้าน ห้องพักและโกดังเล็กกลางบล็อก */
   private block(c: number, q: number, must: string[], hi: number): void {
     const { r } = this, [x0, z0, x1, z1] = this.box(c, q), D = z1 - z0, W = x1 - x0; this.fill(x0, z0, x1, z1, r.chance(.6) ? FL.concrete : FL.cement); const a = x0 + r.int(14, W - 18), b = x0 + r.int(12, W - 16); this.hold(a, z0, a + 3, z0 + 10); this.hold(b, z1 - 10, b + 3, z1);
-    const n = Math.max(1, Math.floor((D - 27) / 5)) * 5, m = z0 + 10 + ((D - 20 - n) >> 1), h = Math.ceil(must.length / 2); if (c === 4 && q === 3) this.hold(x0 + 14, z0 + 11, x0 + 30, z0 + 25);
+    const n = Math.max(1, Math.floor((D - 27) / 5)) * 5, m = z0 + 10 + ((D - 20 - n) >> 1), h = Math.ceil(must.length / 2); if (c === 4 && q === 3) this.lm('muaygym', x0 + 15, z0 + 12);
     this.row(0, z1, x0, x1, must.slice(0, h), hi); this.row(2, z0, x0, x1, must.slice(h), hi); this.row(3, x1, m, m + n, [], hi, .2); this.row(1, x0, m, m + n, [], hi, .2);
-    this.inner([x0 + 12, z0 + 12, x1 - 12, z1 - 12]); this.tuck([x0, z0 + 10, x1, z1 - 10], 10, ['dumpster', 'trash', 'boxes', 'crate', 'jar', 'watertank', 'plant', 'sacks']);
+    this.inner([x0 + 12, z0 + 12, x1 - 12, z1 - 12]); this.tuck([x0, z0 + 10, x1, z1 - 10], 14, ['dumpster', 'trash', 'boxes', 'crate', 'jar', 'watertank', 'plant', 'sacks', 'bench']); this.strew([x0, z0 + 10, x1, z1 - 10], 9, ['mbikes', 'washline', 'mbikes', 'stool', 'tires', 'flowerb', 'plant', 'cone', 'banana']);
   }
   /** อาคารเล็กชั้นเดียวกลางบล็อก เรียงหนึ่งหรือสองแถวตามที่ว่าง */
   private inner([x0, z0, x1, z1]: Box): void {
@@ -207,7 +208,7 @@ export class City extends Ground {
     { this.build('citygate', PLANS.citygate, 532, h - 5, 3, false); this.set([['flowerb', 531, h - 3, 1], ['flowerb', 531, h + 10, 1]]); this.fill(531, h - 6, 535, h - 1, FL.gravel); }
     // ฝั่งตะวันออก: โรงงานเล็ก โกดัง อู่ และลานซากรถ
     const E1: [string, number, number, number][] = [['smallfac', 982, 116 + d, 1], ['godown', 962, 120 + d, 3], ['godown', 982, 136 + d, 1], ['smallfac', 962, 156 + d, 3], ['godown', 982, 156 + d, 1], ['godown', 982, h + 14, 1], ['citygar', 963, h + 24, 3], ['smallfac', 982, h + 34, 1], ['godown', 963, h + 42, 3], ['godown', 963, hz[4] + 12, 3], ['smallfac', 982, hz[4] + 8, 1], ['godown', 982, hz[4] + 28, 1]];
-    E1.forEach(([k, x, z, f], i) => { const b = this.place(k, x, z, f, FL.concrete); if (!b) return; if (k === 'smallfac' && i > 3) { b.sign = ''; b.name = 'โรงงาน'; } this.strew([b.x - 5, b.z - 3, b.x + b.w + 5, b.z + b.d + 3], 5, ['pallet', 'crate', 'barrel', 'tires', 'boxes', 'trash']); this.hold(b.x - 5, b.z - 3, b.x + b.w + 5, b.z + b.d + 3); });
+    E1.forEach(([k, x, z, f], i) => { const b = this.place(k, x, z, f, FL.concrete); if (!b) return; if (k === 'smallfac' && i > 3) { b.sign = ''; b.name = 'โรงงาน'; } this.strew([b.x - 5, b.z - 3, b.x + b.w + 5, b.z + b.d + 3], 5, ['pallet', 'crate', 'barrel', 'tires', 'boxes', 'trash']); this.hold(b.x - 5, b.z - 3, b.x + b.w + 7, b.z + b.d + 5); });
     // ลานซากรถล้อมตาข่าย
     { const x0 = 948, z0 = h + 58, x1 = 972, z1 = hz[4] - 3; this.raze(x0 - 1, z0 - 1, x1 + 1, z1 + 1); this.fill(x0, z0, x1, z1, FL.dirt, 1); this.fence(x0, z0, x1, z1, E.mesh, { side: 3, at: z0 + 12, w: 4 }); this.put('store', x1 - 11, z1 - 8, 2); this.set([['tires', x1 - 3, z0 + 2], ['tires', x1 - 3, z0 + 3], ['tires', x1 - 2, z0 + 2], ['barrel', x1 - 2, z0 + 5]]); for (let z = z0 + 2; z < z1 - 5; z += 6) for (let x = x0 + 2; x < x1 - 6; x += 4) if (r.chance(.72) && (z < z1 - 16 || x < x1 - 15)) this.obj(r.pick(['burntcar', 'burntcar', 'oldcar', 'songth']), x, z, r.int(0, 1) * 2); }
     this.homes(this.F(3, 975, hz[4] + 30, 334), 13); this.homes(this.F(1, 943, 112 + d, hz[1] - 3), 12); this.homes(this.F(1, 943, hz[4] + 8, 334), 12); this.homes(this.F(1, 981, 300 + d, 336), 12);
