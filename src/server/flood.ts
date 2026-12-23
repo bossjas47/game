@@ -19,7 +19,7 @@ export class Flood {
   /** d: ค่าจากเซฟ, null = เซฟเก่าที่ยังไม่มีน้ำหลาก ให้เวลาเตรียมตัวก่อนน้ำมาครั้งแรก, ไม่ส่ง = เมืองใหม่ */
   constructor(private g: Game, d?: Partial<FloodSave> | null) {
     const h = g.s.hour; this.s = { want: d === undefined ? 101 + R() * 4 : h + 50 + PRE + R() * 20, t0: 0, pk: 88, n: 0, said: 0, ...d }; g.s.tide = this.tide; this.step();
-    if (!this.s.boats) this.s.boats = launch(g); if (d !== undefined) for (const p of g.pls.values()) ashore(g, p);
+    if (!this.s.boats) this.s.boats = launch(g); if (d !== undefined) ashore(g);
   }
   save(): FloodSave { return this.s; }
 

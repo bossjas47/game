@@ -32,10 +32,12 @@ const ribs = (k: number): { r: number; o: number[] } => { const D = VEHS[k], r =
 /** วางเรือลำนี้ตรงนี้ได้พอดีไหม */
 export function fits(s: Sea, k: number, x: number, z: number, a: number): boolean { if (!floats(s, x, z)) return false; const { r, o } = ribs(k), sn = Math.sin(a), cs = Math.cos(a); return o.every(d => { const X = x + sn * d, Z = z + cs * d, [px, pz] = shove(s, X, Z, r); return Math.hypot(px - X, pz - Z) < .03; }); }
 
+/** ความเร็วและแรงตอนใช้พายพาเรือหางยาวที่เครื่องดับหรือน้ำมันหมดเข้าฝั่ง */
+const HAND = 1.2, PULL = .9;
 /** ขยับเรือหนึ่งก้าว แก้ค่าใน b คืน true เมื่อครูดตลิ่งหรือชนของ · on = เครื่องติดอยู่ (เรือพายไม่ใช้) */
 export function sail(s: Sea, b: Hull, dt: number, gas: number, steer: number, brake: boolean, on: boolean): boolean {
-  const D = VEHS[b.k], go = (D.boat === 'oar' || on) && !brake ? gas : 0; if (!floats(s, b.x, b.z)) { b.v = 0; return false; } let v = b.v;
-  if (go > 0) v += go * D.acc * (1 - Math.max(0, v) / D.top) * dt; else if (go < 0) v += go * D.acc * .7 * (1 + Math.min(0, v) / (D.top * .4)) * dt; const drag = (brake ? 2.6 : go ? .08 : .5) * dt; v = Math.abs(v) < drag ? 0 : clamp(v - Math.sign(v) * drag, -D.top * .4, D.top);
+  const D = VEHS[b.k], hand = D.boat === 'motor' && !on, top = hand ? HAND : D.top, acc = hand ? PULL : D.acc, go = brake ? 0 : gas; if (!floats(s, b.x, b.z)) { b.v = 0; return false; } let v = b.v;
+  if (go > 0) v += go * acc * Math.max(-1, 1 - Math.max(0, v) / top) * dt; else if (go < 0) v += go * acc * .7 * Math.max(-1, 1 + Math.min(0, v) / (top * .4)) * dt; const drag = (brake ? 2.6 : go ? .08 : .5) * dt; v = Math.abs(v) < drag ? 0 : clamp(v - Math.sign(v) * drag, -D.top * .4, D.top);
   // หันได้แม้แทบไม่เคลื่อนที่ เพราะคัดท้ายด้วยพายหรือหางเรือ
   b.steer += clamp(steer - b.steer, -3.5 * dt, 3.5 * dt); const push = Math.max(Math.abs(go) * .5, Math.min(1, Math.abs(v) / (D.top * .4))); b.a += b.steer * D.turn * push * (v < -.15 ? -1 : 1) * dt;
   let x = b.x + Math.sin(b.a) * v * dt, z = b.z + Math.cos(b.a) * v * dt, a = b.a, hit = false; const { r, o } = ribs(b.k);
