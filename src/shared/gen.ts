@@ -556,7 +556,7 @@ export function finishRooms(w: Land, S: number, T = S, from = -1): void {
       : has('bed1', 'bed2') ? 'bed' : has('shelf', 'cashier', 'cooler', 'rack', 'hshelf') ? 'shop' : has('desk', 'filecab') ? 'office' : has('sdesk') ? 'class' : 'room';
     w.rooms.push({ i: n, b, kind, cx: sx / cnt, cz: sz / cnt, n: cnt });
     const bk = w.buildings[b - 1].kind;
-    if (cnt >= 3) w.lamps.push({ x: sx / cnt, z: sz / cnt, r: Math.min(11, 4.2 + Math.sqrt(cnt) * .8), c: isHome(bk) || WARM.includes(bk) || PLANS[bk]?.warm ? 0xffd9a0 : 0xe6f2ff, kind: 'room', b, room: n });
+    if (cnt >= 3 && !PLANS[bk]?.dark) w.lamps.push({ x: sx / cnt, z: sz / cnt, r: Math.min(11, 4.2 + Math.sqrt(cnt) * .8), c: isHome(bk) || WARM.includes(bk) || PLANS[bk]?.warm ? 0xffd9a0 : 0xe6f2ff, kind: 'room', b, room: n });
   };
   if (from < 0) for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) scan(z * T + x);
   else for (const b of w.buildings.slice(from)) for (let z = b.z; z < b.z + b.d; z++) for (let x = b.x; x < b.x + b.w; x++) scan(z * T + x);

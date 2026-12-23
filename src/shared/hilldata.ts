@@ -19,14 +19,62 @@ const cut = (rows: string[], ...q: ['h' | 'v', number, number, string][]): strin
 const WOODW = [0x9a7a56, 0x866848, 0xa88a62, 0x74583e, 0x8f8468], WOODI = [0xb8986c, 0xa8865c, 0xc0a478], RUST = [0x8d6a52, 0x7a6a5c, 0x6f7a80, 0x9a6248, 0x7d868b], ROOFS = [0xa8492e, 0x7a3b2c, 0x3f6e55, 0x4c5f73, 0x8a5a3a, 0x6f7a80];
 const WALLS = [0xe9dcc0, 0xcfe0d2, 0xd3dfe6, 0xe8cdb6, 0xe6d9a8, 0xc9d3c0], STEEL = [0x9aa4a6, 0x8f9a94, 0xa8a898], GREY = [0x6f7a80, 0x7d868b, 0x5f6a70], CEM = [0xb2b4ac, 0xa8aca4], AIR = [0xdfe4e2, 0xd4dcdc], ROCK = [0x7a766c];
 
+/** ถ้ำ: # คือเนื้อหิน ปูด้วยก้อน 2×2 กับ 1×1 เดินผ่านไม่ได้ ระหว่างหินกับพื้นมีผนังกั้นสายตา ขอบซ้าย l และขอบขวา r บอกแถวที่เป็นปากถ้ำ ขอบล่าง b */
+const rockPlan = (rows: string[], l: number[], r: number[], b: number[]): string[] => {
+  const n = rows[0].length, D = rows.length, c = rows.map(s => s.split('')), hard = (x: number, z: number): boolean => x < 0 || z < 0 || x >= n || z >= D || rows[z][x] === '#';
+  for (let z = 0; z < D; z++) for (let x = 0; x < n; x++) if (c[z][x] === '#') { if (x + 1 < n && z + 1 < D && c[z][x + 1] === '#' && c[z + 1][x] === '#' && c[z + 1][x + 1] === '#') c[z][x] = c[z][x + 1] = c[z + 1][x] = c[z + 1][x + 1] = 'ฬ'; else c[z][x] = 'ฮ'; }
+  const g = Array.from({ length: D * 2 + 1 }, (_, j) => Array.from({ length: n * 2 + 1 }, (_, i) => j % 2 && i % 2 ? c[(j - 1) / 2][(i - 1) / 2] : j % 2 === 0 && i % 2 === 0 ? '+' : ' '));
+  for (let z = 0; z < D; z++) for (let x = 0; x < n; x++) { if (hard(x, z)) continue; const j = z * 2 + 1, i = x * 2 + 1; if (hard(x, z - 1)) g[j - 1][i] = '-'; if (hard(x, z + 1)) g[j + 1][i] = z === D - 1 && b.includes(x) ? 'o' : '-'; if (hard(x - 1, z)) g[j][i - 1] = x === 0 && l.includes(z) ? 'o' : '|'; if (hard(x + 1, z)) g[j][i + 1] = x === n - 1 && r.includes(z) ? 'o' : '|'; }
+  return g.map(s => s.join(''));
+};
+/** ผังถ้ำใหญ่ (30×24) กับโพรงเล็ก ตัวสร้างโมเดลใช้ผังเดียวกันนี้ */
+export const CAVES: Record<string, string[]> = {
+  cave: [
+    '##############################',
+    '#######....###########...#####',
+    '#####........#######......####',
+    '####..........#####...ญญ...###',
+    '###....ซ.......###....ญญ...###',
+    '##..............##.........###',
+    '..........ฌฌ.....#...ซ....####',
+    '..........ฌฌ............######',
+    '##..................ซ..#######',
+    '###...ซ........####....#######',
+    '####.........######.....######',
+    '#####......#########.....#####',
+    '######....##########......####',
+    '#####....###########.......###',
+    '####....####..#######.......##',
+    '###....####....######.........',
+    '###...####......####..........',
+    '##...#####..xx...##....ซ....##',
+    '##........cc.......ซ.......###',
+    '##...###..c.ฑ......#......####',
+    '###..####...ณ.ณ..######..#####',
+    '#########.r.ณ.ณ..#############',
+    '##########g..k..##############',
+    '##############################',
+  ],
+  cavelet: [
+    '#########',
+    '###...###',
+    '##.xณ..##',
+    '#..cณ...#',
+    '#....ฑ..#',
+    '##.....##',
+    '###...###',
+    '####..###',
+  ],
+};
+
 const PLANS: Record<string, Plan> = {
   // ───── หมู่บ้านในทุ่ง ─────
   farmc: { floor: 6, roof: 'gable', walls: WOODW, roofs: RUST, inner: WOODI, zomb: 1.1, wall: 'plank',
-    rows: cut(box('-w--w--w-', ['|BBr.KOs.F|', '|BB.......|', '|WW...t..c|', '|SS.....JL|', 'w.zz.....l|', '|.zz......|', '|V..TT..AA|'], '-w--d-w--'), ['v', 4, 0, '|||'], ['h', 0, 3, '--d--d---'], ['v', 7, 3, '|d'], ['h', 7, 5, '--']) },
+    rows: cut(box('-w--w--w-', ['|BBr.KOs.F|', '|BB.......|', '|WW....t.c|', '|SS.....JL|', 'w.zz.....l|', '|.zz......|', '|V.TT...AA|'], '-w--d-w--'), ['v', 4, 0, '|||'], ['h', 0, 3, '--d--d---'], ['v', 7, 3, '|d'], ['h', 7, 5, '--']) },
   farmd: { floor: 5, roof: 'hip', walls: WALLS, roofs: ROOFS, zomb: 1.4,
-    rows: cut(box('-w---w--w--', ['|BBr.BB.rJ.L|', '|BB..BB....l|', '|..WW..WW.M.|', '|K.........V|', 'wO....zz....|', '|s....zz..SS|', '|F.TT.......w', '|c.hh....p..|'], '-w---d--w--'), ['v', 4, 0, '|||'], ['v', 8, 0, '|||'], ['h', 0, 3, '-d---d--d--'], ['v', 4, 5, '||']) },
+    rows: cut(box('-w---w--w--', ['|BBr.BBr.J.L|', '|BB..BB....l|', '|WW..WW...M.|', '|K.........V|', 'wO....zz....|', '|s....zz..SS|', '|F.TT.......w', '|c.hh....p..|'], '-w---d--w--'), ['v', 4, 0, '|||'], ['v', 8, 0, '|||'], ['h', 0, 3, '--d---d-d--'], ['v', 4, 5, '||']) },
   villshop: { floor: 11, roof: 'gable', walls: [0xd9d2c2, 0xc9d8c0, 0xe2c9a8], roofs: ROOFS, zomb: 1.3, names: ['ร้านชำป้าสมใจ', 'ร้านชำลุงมี'], signs: [0x2f6f3a, 0xb8461e], loot: { crate: 'boxes' },
-    rows: cut(box('-w---w-w-', ['|BBr.KOF.L|', '|BB......l|', '|......Rc.|', '|HH.HH..CC|', 'w.........|', '|HH.HH.X.C|', '|........p|'], '-ssss--d-'), ['h', 0, 3, '----d----'], ['v', 8, 0, '|d'], ['h', 8, 2, '-']) },
+    rows: cut(box('-w---w-w-', ['|BBr.KOF.L|', '|BB.......|', '|......Rc.|', '|HH.HH..CC|', 'w.........|', '|HH.HH.X.C|', '|........p|'], '-ssss--d-'), ['h', 0, 3, '--d------'], ['v', 8, 0, '|d'], ['h', 8, 2, '-']) },
   noodlesh: { floor: 11, roof: 'shed', walls: [0xc9b48a, 0xd8c8a0], roofs: RUST, inner: [0xd2c09a], zomb: 1.4, names: ['ก๋วยเตี๋ยวเรือป้าแจ๋ว', 'ส้มตำแม่บุญ'], signs: [0xc8401e, 0x1f6f4a],
     rows: cut(box('-w---w--', ['|KOsF..JL|', '|.......l|', '|nn......|', '|........d', 'wTT.TT.X.|', '|h..h....w', '|TT.TT..C|'], '-sssss-d'), ['v', 6, 0, '|d'], ['h', 6, 2, '--']) },
   motofix: { floor: 11, roof: 'shed', walls: [0xb8b0a0, 0xa8b4b0], roofs: RUST, inner: CEM, zomb: 1.4, names: ['ช่างหนุ่ย ซ่อมมอเตอร์ไซค์'], signs: [0x1f4f8a], loot: { crate: 'parts' },
@@ -36,20 +84,20 @@ const PLANS: Record<string, Plan> = {
   kidschool: { floor: 6, roof: 'gable', walls: [0xe6d9a8, 0xd9e0c8], roofs: [0x3f6a8a, 0x7a3b2c], zomb: 2, names: ['โรงเรียนบ้านทุ่งใหม่'], signs: [0x1f4f8a], loot: { desk: 'office' },
     rows: cut(box('-w-w-w-w-w-w-w-w-', ['|.QQQ...QQQ..DD.eH|', '|.............h...|', '|i.i.i.i.i.i......|', '|h.h.h.h.h.h.NN..m|', '|i.i.i.i.i.i......|', '|.................|', '|p...............p|'], '-ooo-ooooo-ooooo-'), ['v', 6, 0, '|||||'], ['v', 12, 0, '|||||'], ['h', 0, 5, '-d---d-d---d--d--']) },
   rowhome: { floor: 11, roof: 'gable', walls: WOODW, roofs: RUST, inner: WOODI, zomb: 2, wall: 'plank', warm: true,
-    rows: cut(box('-w-w--w-w--w-w-', ['|b.KOsb.KOsb.KOs|', '|b....b....b....|', '|..r.c..r.c..r.c|', '|TT..HTT..CTT..x|', '|h...Hh...Hh...X|', '|...............|'], '-sss--sss--sss-'), ['v', 5, 0, '||||||'], ['v', 10, 0, '||||||'], ['h', 0, 3, '-d----d----d---']) },
+    rows: cut(box('-w-w--w-w--w-w-', ['|b.KOsb.KOsb.KOs|', '|b....b....b....|', '|..r.c..r.c..r.c|', '|..TTH..TTC..TTx|', '|..h.H..h.H..h.X|', '|...............|'], '-sss--sss--sss-'), ['v', 5, 0, '||||||'], ['v', 10, 0, '||||||'], ['h', 0, 3, '-d----d----d---']) },
   // ───── ย่านโรงงานริมถนนใหญ่ ─────
   sugarf: { floor: 11, roof: 'hall', walls: STEEL, roofs: GREY, inner: CEM, zomb: 5, wall: 'steel', names: ['โรงงานน้ำตาลทุ่งใหม่'], signs: [0x1f4f6a], loot: { crate: 'cargo', sacks: 'millrice', desk: 'office', boxes: 'boxes' },
     rows: cut(box('---w---w---w---w---w----', ['|DD.e.k.UU.u.gg.gg..RRRR.|', '|h.....................R.|', '|....kk..................d', '|........บบบ.บบบ.บบบ.....|', '|........บบบ.บบบ.บบบ.....|', 'w........บบบ.บบบ.บบบ.....w', '|........................|', 'd...ปปปป.ปปปป.ปปปป.......d',
       '|........................|', 'w.cc.cc.RR.RR.RR......gg.w', '|.c..c..R..R..R.......g..|', '|........................|', 'w.xx.xx.....ZZZ.ZZZ......w', '|...............yy..kkk..|'], '-ssss--d--ssss--d--ssss-'), ['v', 6, 0, '|d|'], ['h', 0, 3, '------']) },
   factoff: { floor: 5, roof: 'flat', walls: [0xdcd8c6, 0xd0d8d8], roofs: [0x8a8a84], inner: [0xe2e0d0], zomb: 2.5, glass: true, loot: { desk: 'office' },
-    rows: cut(box('-w--w--w--w-', ['|DDe.DDe.DD.k|', '|h...h...h..k|', '|............|', '|..........L.|', '|..........l.|', 'wYY..NN..v..p|', '|............|'], '-w--dd--w---'), ['h', 0, 3, '--d------d--'], ['v', 10, 3, '|d'], ['h', 10, 5, '--']) },
+    rows: cut(box('-w--w--w--w-', ['|DDe.DDe.DD.k|', '|h...h...h..k|', '|............|', '|..........L.|', '|...........l|', 'wYY..NN..v..p|', '|............|'], '-w--dd--w---'), ['h', 0, 3, '--d------d--'], ['v', 10, 3, '|d'], ['h', 10, 5, '--']) },
   furnf: { floor: 11, roof: 'hall', walls: STEEL, roofs: RUST, inner: CEM, zomb: 4, wall: 'steel', names: ['โรงงานไม้ทุ่งใหม่'], signs: [0x6b4a2c], loot: { lumber: 'woodf', crate: 'woodf', wardrobe: 'none', boxes: 'hardware' },
     rows: box('--w---w---w---w---', ['|ZZZ.ZZZ.ZZZ.UU.uu.|', '|..................d', '|..นน...นน...นน....|', 'w..................w', '|..นน...นน...นน....|', '|..................|', 'wTT.TT.WW.SS.BB.cc.w', '|............BB....|', '|..................d', '|DDe....xx.....kkk.|', '|h.................|'], '-ssss---d---ssss--') },
   chickhs: { floor: 1, roof: 'shed', walls: [0x9a8a6a, 0x8a7a5a], roofs: GREY, inner: WOODI, zomb: 2, wall: 'plank', loot: { crate: 'hardware', sacks: 'millrice' },
     rows: box('-xx-xx-xx-xx-xx-xx-xx-w-', ['|กกก.กกก.กกก.กกก.กกก.RR..|', 'd........................d', '|กกก.กกก.กกก.กกก.กกก.R...|', '|........................|', '|กกก.กกก.กกก.กกก.กกก...c.|', 'd........................d', '|กกก.กกก.....กกก.กกก.gg..|'], '-xx-xx--dd-xx-xx-xx-w---') },
   silohs: { floor: 11, roof: 'hall', walls: STEEL, roofs: GREY, inner: CEM, zomb: 3, wall: 'steel', names: ['ลานรับซื้อข้าว'], signs: [0x2f6f3a], loot: { sacks: 'millrice', desk: 'office' },
     rows: box('--w----w---', ['|UU.u...gg.g|', '|...........d', '|.ผผผ..RRR..|', 'w.ผผผ..R....w', '|...........|', '|DDe..RRR.RR|', '|h....R.....|'], '-ssss--d---') },
-  kilnhs: { floor: 1, roof: 'shed', walls: WOODW, roofs: RUST, inner: WOODI, zomb: 2, names: ['เตาอิฐทุ่งใหม่'], signs: [0x8a3a22], loot: { crate: 'tools' },
+  kilnhs: { floor: 1, roof: 'shed', walls: WOODW, roofs: RUST, inner: WOODI, zomb: 2, loot: { crate: 'tools' },
     rows: box('--------------', ['|ฎฎ.ฎฎ.ฎฎ.ฎฎ.uc|', '|..............|', 'oฎฎ.ฎฎ.ฎฎ.ฎฎ...o', 'o..............o', 'oฎฎ.ฎฎ.ฎฎ.ฎฎ...o', '|..............|', '|UU.....g...ZZZ|', '|..............|'], 'oooo-oooo-oooo') },
   depot: { floor: 11, roof: 'hall', walls: STEEL, roofs: GREY, inner: CEM, zomb: 5, wall: 'steel', names: ['ศูนย์ขนส่งสินค้า'], signs: [0xb8461e], loot: { crate: 'cargo', boxes: 'boxes', desk: 'office' },
     rows: cut(box('--ssss----ssss------', ['|c.....cc........DDe.|', '|.................h..|', 'wcc.cc.xx.cc.RR......w', '|c..c..x..c..R.....kk|', 'd....................d', 'wcc.cc.xx.cc.RR......w', '|c..c..x..c..R....yy.|', '|....................|', '|....................|', '|u..................g|'], '-ssss-ssss-ssss-d---'), ['v', 16, 0, '|d'], ['h', 16, 2, '----']) },
@@ -75,39 +123,42 @@ const PLANS: Record<string, Plan> = {
   hangar: { floor: 11, roof: 'hall', walls: STEEL, roofs: [0x8a9296], inner: CEM, zomb: 3.5, wall: 'steel', names: ['โรงเก็บเครื่องบิน'], signs: [0x1f4f8a], loot: { crate: 'avia', boxes: 'electronics', desk: 'office' },
     rows: box('---w---w---w---w---w--', ['|UU.uu.kkk.gg.ZZZ.yy.c.|', '|......................d', '|......................|', '|cc..................gg|', '|.......ฏฏฏฏฏฏฏฏ.......|', 'w.......ฏฏฏฏฏฏฏฏ.......w', '|x......ฏฏฏฏฏฏฏฏ......c|', '|.......ฏฏฏฏฏฏฏฏ.......|', 'wx......ฏฏฏฏฏฏฏฏ......cw', '|.......ฏฏฏฏฏฏฏฏ.......|', '|.......ฏฏฏฏฏฏฏฏ.......|',
       '|......................|', 'wDDe.................xxw', '|h...................x.|', '|......................|', '|c....................g|', 'w......................w', '|c....................g|'], '---oooo-oooooo-oooo---') },
-  airshop: { floor: 11, roof: 'shed', walls: STEEL, roofs: GREY, inner: CEM, zomb: 3, wall: 'steel', names: ['โรงซ่อมบำรุง'], signs: [0x1f4f8a], loot: { crate: 'parts', boxes: 'electronics', desk: 'office' },
+  airshop: { floor: 11, roof: 'shed', walls: STEEL, roofs: GREY, inner: CEM, zomb: 3, wall: 'steel', loot: { crate: 'parts', boxes: 'electronics', desk: 'office' },
     rows: box('--w---w---w---', ['|UU.UU.uu.kk.gg|', '|..............d', '|..cc.....cc..y|', 'w..............w', '|e....TT.TT...y|', '|DD............|', 'wh.....gg...xx.w', '|..............|', '|c............c|'], '-ssss-ssss--d-') },
-  ctower: { floor: 5, roof: 'flat', walls: AIR, roofs: [0x8a9296], inner: [0xe2e8e6], zomb: 3, names: ['หอบังคับการบิน'], signs: [0x1f4f8a], loot: { desk: 'office', crate: 'avia', boxes: 'electronics' },
+  ctower: { floor: 5, roof: 'flat', walls: AIR, roofs: [0x8a9296], inner: [0xe2e8e6], zomb: 3, loot: { desk: 'office', crate: 'avia', boxes: 'electronics' },
     rows: box('-w---w-', ['|kk.@@.e|', '|......e|', '|DD....c|', 'wh......d', '|..TT...|', '|x.h...v|', '|.......|'], '-w-d-w-') },
   firest: { floor: 11, roof: 'flat', walls: [0xc9584a, 0xb84a3c], roofs: [0x8a8a84], inner: [0xe2dcc4], zomb: 3, names: ['ดับเพลิงและกู้ภัย'], signs: [0x8a2020], loot: { locker: 'fireeq', crate: 'fireeq', boxes: 'fireeq' },
     rows: cut(box('--w---w---w--w--', ['|uu.UU.kkk.b.b.kk|', '|..........b.b...|', '|.ฐฐฐ............|', '|.ฐฐฐ...c..TT..OK|', '|.ฐฐฐ...c..h...sF|', '|.ฐฐฐ............w', '|.ฐฐฐ...x..DD..SS|', '|.ฐฐฐ......h.....|', '|................d'], '-ssss-ssss--w-d-'), ['v', 10, 0, '||||d||||']) },
   fueldep: { floor: 11, roof: 'shed', walls: [0xb8b4a4], roofs: GREY, inner: CEM, zomb: 2, wall: 'brick', names: ['คลังน้ำมัน ห้ามสูบบุหรี่'], signs: [0x8a2020], loot: { crate: 'fuel', desk: 'office' },
     rows: box('--w--w--', ['|ggg.ggg.|', '|cc....cu|', '|........d', '|ggg.DDe.|', 'w....h...|', '|........|'], '-sss--d-') },
   // ───── ทุ่งด้านตะวันออก ─────
-  pumphs: { floor: 11, roof: 'shed', walls: [0xc9c4b4, 0xb8c4c4], roofs: RUST, inner: CEM, zomb: 1.5, names: ['โรงสูบน้ำ'], signs: [0x2a5a9a], loot: { crate: 'tools' },
+  pumphs: { floor: 11, roof: 'shed', walls: [0xc9c4b4, 0xb8c4c4], roofs: RUST, inner: CEM, zomb: 1.5, loot: { crate: 'tools' },
     rows: box('-w--w-', ['|UU.u.g|', '|......|', '|.หห...d', '|......|', '|c....k|'], '--d-w-') },
   scouthall: { floor: 11, roof: 'gable', walls: WOODW, roofs: [0x3f6e55, 0x7a3b2c], inner: WOODI, zomb: 2, wall: 'plank', names: ['ค่ายลูกเสือทุ่งใหม่'], signs: [0x6b4a2c], loot: { crate: 'camp', locker: 'camp' },
     rows: box('--w---w---w---', ['|QQQ......cc.kk|', '|..............|', '|NN.NN.NN......d', 'w..............w', '|NN.NN.NN...TT.|', '|...........h..|', 'wNN.NN.NN......w', '|..............|'], '-ooo-ooo-ooo--') },
   swhouse: { floor: 11, roof: 'flat', walls: [0xc9c4b4, 0xd0d0c4], roofs: [0x8a8a84], inner: [0xdcdcd0], zomb: 2, names: ['สถานีไฟฟ้าย่อย'], signs: [0x8a2020], loot: { desk: 'office', crate: 'electronics', boxes: 'electronics' },
     rows: box('-w----w-', ['|ee.kk.uu|', '|........|', '|DD......|', '|h....UU.|', '|........d', '|c......x|'], '-w-d--w-') },
+  // ───── ถ้ำ ─────
+  cave: { floor: 15, roof: 'flat', walls: ROCK, roofs: [0x4a4842], inner: [0x55524a], zomb: 3, dark: true, loot: { crate: 'smug', boxes: 'smug', drawer: 'smug', locker: 'army' }, rows: rockPlan(CAVES.cave, [6, 7], [15, 16], []) },
+  cavelet: { floor: 15, roof: 'flat', walls: ROCK, roofs: [0x4a4842], inner: [0x55524a], zomb: 0, dark: true, loot: { crate: 'smug', boxes: 'camp' }, rows: rockPlan(CAVES.cavelet, [], [], [4, 5]) },
   // ───── เหมืองหิน ─────
   qoffice: { floor: 5, roof: 'hip', walls: [0xd8ccb0, 0xc9c4b4], roofs: ROOFS, zomb: 2.5, names: ['สำนักงานเหมืองหิน'], signs: [0x6b4a2c], loot: { desk: 'office', crate: 'tools' },
     rows: cut(box('-w--w--w--w--', ['|DDe.DDe.kk.JL|', '|h...h.......l|', '|.............|', '|.............d', '|YY..NN..TT..v|', 'w........h....w', '|p...........c|'], '-w--d--w-d-w-'), ['v', 4, 0, '|||'], ['v', 8, 0, '|||'], ['v', 11, 0, '|||'], ['h', 0, 3, '--d---d--d-d-']) },
   qdorm: { floor: 6, roof: 'gable', walls: WOODW, roofs: RUST, inner: WOODI, zomb: 2.5, wall: 'plank', warm: true,
-    rows: cut(box('-w---w---w---w--', ['|b.brb.brb.brb.br|', '|b.b.b.b.b.b.b.b.|', '|...k...k...k...k|', '|................|', '|NN....NN....j..j|'], '-ooo-oooooo-ooo-'), ['v', 4, 0, '|||'], ['v', 8, 0, '|||'], ['v', 12, 0, '|||'], ['h', 0, 3, '-d---d---d---d--']) },
+    rows: cut(box('-w---w---w---w--', ['|b.brb.brb.brb.br|', '|b.b.b.b.b.b.b.b.|', '|k...k...k...k...|', '|................|', '|NN....NN....j..j|'], '-ooo-oooooo-ooo-'), ['v', 4, 0, '|||'], ['v', 8, 0, '|||'], ['v', 12, 0, '|||'], ['h', 0, 3, '-d---d---d---d--']) },
   weigh: { floor: 11, roof: 'shed', walls: [0xc9c4b4, 0xa8b4b0], roofs: GREY, inner: CEM, zomb: 1, loot: { desk: 'office', boxes: 'boxes' },
     rows: box('-w-w-', ['|DD.ek|', '|h....|', 'w.....w', '|j...x|'], 'w-d-w') },
-  crushhs: { floor: 11, roof: 'hall', walls: STEEL, roofs: RUST, inner: CEM, zomb: 3, wall: 'steel', names: ['โรงโม่หิน'], signs: [0x6b4a2c], loot: { crate: 'tools', desk: 'office' },
+  crushhs: { floor: 11, roof: 'hall', walls: STEEL, roofs: RUST, inner: CEM, zomb: 3, wall: 'steel', loot: { crate: 'tools', desk: 'office' },
     rows: box('--w----w--', ['|UU.uu.gg.c|', '|..........d', '|.ผผผ..ผผผ.|', 'w.ผผผ..ผผผ.w', '|..........|', '|kk..DDe..c|', '|....h.....|'], '-ssss-d-w-') },
   blasthut: { floor: 11, roof: 'flat', walls: [0x8a8c84], roofs: [0x6f7264], inner: [0xa9ab98], zomb: 5, wall: 'steel', names: ['คลังวัตถุระเบิด อันตราย'], signs: [0x8a2020], loot: { crate: 'blast', locker: 'army', desk: 'office' },
-    rows: cut(box('---------', ['|ชช.ชช.ชชช|', '|.........|', '|ช.......k|', '|ช..cc...k|', '|.........|', '|DD......e|'], '---L-----'), ['h', 0, 4, '----L----']) },
+    rows: cut(box('---------', ['|ชช.ชช.ชชช|', '|.........|', '|ช.......k|', '|ช.cc....k|', '|.........|', '|DD......e|'], '---L-----'), ['h', 0, 4, '----L----']) },
 };
 
 export const HILLS: Pack = {
   objs: [
     // ภูเขา
     O('crag8', 'ผาหินปูน', 8, 8, 11, 1, .2), O('crag84', 'ผาหินปูน', 8, 4, 9, 1, .2), O('crag4', 'ผาหินปูน', 4, 4, 7.5, 1, .16), O('crag2', 'แท่งหิน', 2, 2, 4.2, 1, .14),
-    O('face', 'หน้าผาเหมือง', 4, 2, 3, 1, .1), O('rubble', 'กองหิน', 3, 3, 1.8, 1, .22), O('stalag', 'หินงอก', 1, 1, 1.7, 2, .3), O('stalagb', 'เสาหินงอก', 2, 2, 2.6, 1, .2), O('spring', 'น้ำผุดในถ้ำ', 2, 2, .4, 1, .3, { jar: 400 }),
+    O('face', 'หน้าผาเหมือง', 4, 2, 7, 1, .1), O('rubble', 'กองหิน', 3, 3, 1.8, 1, .22), O('stalag', 'หินงอก', 1, 1, 1.7, 2, .3), O('stalagb', 'เสาหินงอก', 2, 2, 2.6, 1, .2), O('caver', 'ผนังถ้ำ', 1, 1, .4, 1, 0), O('caver2', 'ผนังถ้ำ', 2, 2, .4, 1, 0), O('spring', 'น้ำผุดในถ้ำ', 2, 2, .4, 1, .3, { jar: 400 }),
     // เหมือง
     O('crusher', 'เครื่องโม่หิน', 4, 6, 6.2, 1, .12, { cont: 'tools', cap: 20 }), O('convey', 'สายพานลำเลียงหิน', 2, 7, 4.4, 1, .16), O('digger', 'รถแบ็กโฮ', 3, 6, 3.6, 1, .16, { cont: 'trunk', cap: 25 }), O('dumper', 'รถบรรทุกหิน', 3, 7, 3.2, 1, .16, { cont: 'trunk', cap: 30 }),
     O('tnt', 'ลังวัตถุระเบิด', 1, 1, .7, 1, .1, { cont: 'blast', cap: 30 }), O('fueltank', 'ถังน้ำมันใหญ่', 2, 4, 2.4, 1, .14, { cont: 'fuel', cap: 40 }),
@@ -124,7 +175,7 @@ export const HILLS: Pack = {
     O('pumpset', 'เครื่องสูบน้ำ', 2, 1, 1.1, 1, .1, { dis: [['scrap', 3], ['wire', 1]] }), O('xformer', 'หม้อแปลงไฟฟ้า', 2, 2, 2.8, 1, .12), O('pylon', 'เสาไฟแรงสูง', 2, 2, 15, 1, .2),
   ],
   plans: PLANS,
-  legend: { ก: 'cages', ข: 'checkin', ค: 'xgate', ง: 'bagbelt', จ: 'seats', ฉ: 'luggage', ช: 'tnt', ซ: 'stalag', ฌ: 'stalagb', ญ: 'spring', ฎ: 'bricks', ฏ: 'plane', ฐ: 'firetr', น: 'tsaw', บ: 'vat', ป: 'beltin', ผ: 'huller', ห: 'pumpset' },
+  legend: { ก: 'cages', ข: 'checkin', ค: 'xgate', ง: 'bagbelt', จ: 'seats', ฉ: 'luggage', ช: 'tnt', ซ: 'stalag', ฌ: 'stalagb', ญ: 'spring', ฎ: 'bricks', ฏ: 'plane', ฐ: 'firetr', น: 'tsaw', บ: 'vat', ป: 'beltin', ผ: 'huller', ห: 'pumpset', ฮ: 'caver', ฬ: 'caver2', ฑ: 'campfire', ณ: 'mat' },
   loot: {
     blast: { rolls: [2, 5], none: .04, t: [['gascan', 6], ['bottle', 7, 2, 5], ['lighter', 5, 1, 2], ['nails', 8, 30, 80], ['scrap', 6, 2, 6], ['wire', 5, 2, 4], ['shell', 6, 8, 18], ['ammo308', 5, 6, 16], ['ammo9', 5, 10, 24], ['helmet', 3], ['hardhat', 3], ['cracker', 6, 3, 8], ['firework', 2.5, 1, 3], ['molotov', 1.8, 1, 2], ['rope', 3, 1, 2]] },
     avia: { rolls: [2, 4], none: .08, t: [['firstaid', 5], ['cannedfruit', 5, 1, 3], ['noodle', 3, 1, 4], ['water', 6, 1, 2], ['walkie', 4], ['battery', 6, 2, 5], ['flashlight', 4], ['jacket', 3], ['energy', 4, 1, 2], ['bandage', 4, 1, 3], ['elec', 4, 1, 3], ['gascan', 2.5], ['rope', 2], ['hikingbag', 1]] },
@@ -139,11 +190,11 @@ export const HILLS: Pack = {
     smug: { rolls: [2, 4], none: .06, t: [['liquor', 5, 1, 2], ['cannedfish', 7, 2, 6], ['noodle', 5, 2, 6], ['water', 6, 1, 3], ['ammo9', 5, 8, 20], ['shell', 3, 4, 10], ['pistol', .9], ['shotgun', .5], ['walkie', 2], ['battery', 4, 2, 4], ['firstaid', 2.5], ['torch', 4, 1, 2], ['rope', 3], ['machete', 2], ['takrut', 1]] },
   },
   place: { villshop: 'shop', noodlesh: 'market', motofix: 'work', ricemill: 'work', kidschool: 'school', rowhome: 'house', farmc: 'house', farmd: 'house', sugarf: 'factory', factoff: 'office', furnf: 'work', chickhs: 'field', silohs: 'work', kilnhs: 'work', depot: 'work', junkhut: 'work', toilets: 'street', reststop: 'market', nursery: 'field', halt: 'street', wagon: 'work',
-    terminal: 'office', hangar: 'work', airshop: 'work', ctower: 'army', firest: 'work', fueldep: 'work', pumphs: 'work', scouthall: 'school', swhouse: 'work', qoffice: 'office', qdorm: 'work', weigh: 'work', crushhs: 'work', blasthut: 'army' },
+    terminal: 'office', hangar: 'work', airshop: 'work', ctower: 'army', firest: 'work', fueldep: 'work', pumphs: 'work', scouthall: 'school', swhouse: 'work', qoffice: 'office', qdorm: 'work', weigh: 'work', crushhs: 'work', blasthut: 'army', cave: 'forest', cavelet: 'forest' },
   areas: {
     nongprue: [58, 44, 'หมู่บ้านเงียบ ๆ กลางนา'], thungmai: [58, 44, 'หมู่บ้านริมทุ่ง มีโรงเรียนเล็ก'], facstrip: [40, 34, 'โรงงานและลานรถบรรทุก'], junk: [18, 17, 'อะไหล่รถเพียบ'], halt: [14, 16, 'ตู้รถไฟจอดทิ้งบนราง'], reststop: [18, 18, 'ของกินและห้องน้ำ'],
     airfield: [105, 55, 'โล่งและเงียบ ของดีอยู่ในอาคาร'], reservoir: [40, 26, 'น้ำใสกว่าคลอง'], scout: [38, 28, 'เต็นท์และของเดินป่า'], substation: [15, 14, 'ระวังไฟดูด'], estate: [30, 26, 'สวนผลไม้และยุ้ง'],
-    quarry: [42, 28, 'บ่อหิน เครื่องจักร และคลังระเบิด'], cave: [18, 14, 'มืดสนิท เตรียมไฟฉาย'], cavelet: [7, 6, 'ที่หลบฝนของใครบางคน'], lookout: [12, 10, 'มองเห็นทั้งจังหวัด'], hillpost: [16, 12, 'ทางขึ้นเขาหิน'],
+    quarry: [42, 28, 'บ่อหิน เครื่องจักร และคลังระเบิด'], cave: [18, 14, 'มืดสนิท เตรียมไฟฉาย'], cavelet: [7, 6, 'ที่หลบฝนของใครบางคน'], lookout: [12, 10, 'มองเห็นทั้งจังหวัด'], hillpost: [16, 12, 'ทางขึ้นเขาหิน'], picnic: [14, 10, 'โต๊ะปิกนิกใต้ต้นจามจุรี'], blast: [12, 11, 'อันตราย มีทั้งของดีและฝูงซอมบี้'], farm2: [36, 22, 'ไข่ไก่ในกรงยังพอมี'],
   },
-  rank: { quarry: 7, cave: 6, airfield: 8, nongprue: 6, thungmai: 6, facstrip: 5, halt: 4, junk: 4, reservoir: 4, scout: 4, reststop: 3, substation: 3, estate: 3, hillpost: 3, lookout: 3, cavelet: 1 },
+  rank: { quarry: 7, cave: 6, airfield: 8, nongprue: 6, thungmai: 6, facstrip: 5, halt: 4, junk: 4, reservoir: 4, scout: 4, reststop: 3, substation: 3, estate: 3, hillpost: 3, lookout: 3, cavelet: 1, picnic: 2, blast: 4, farm2: 3, quarryoff: 1, hangar: 3, firest: 3, ctower: 3, pump: 1, nursery: 1 },
 };
