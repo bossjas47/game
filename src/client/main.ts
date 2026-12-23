@@ -44,6 +44,7 @@ type Cont = Extract<S2C, { k: 'cont' }>;
 const FIST = def(T('fist')).melee!, TIERS = ['low', 'phone', 'medium', 'high'];
 /** ของใหม่เรียงตามเวลา เติมต่อท้ายเท่านั้น */
 const NEWS = ['ปรับกติกาเมืองเองได้แล้ว ที่หน้า ทีม', 'ตั้งเป้าหมายของทีมเอง แตะบรรทัดใต้นาฬิกา', 'ถ่ายรูปกับเพื่อนได้ ที่หน้า ทีม', 'ย้ายเครื่องเรือน มุงหลังคา ทาสีบ้านได้ ที่หน้า ก่อสร้าง', 'ทำนา เลี้ยงไก่ ตากปลา ดองผักได้แล้ว', 'รถพุ่มพวงแวะมาทุกสองวัน ฟังเสียงเพลงไว้', 'ประลอง แข่งรถ เตะบอลกับเพื่อน ที่หน้า ทีม'];
+NEWS.push('หลบได้แล้ว กดปุ่มตีค้างเพื่อตีหนัก โดนจับให้ดิ้นรัว ๆ');
 const params = new URLSearchParams(location.search), dev = params.has('dev');
 
 export class App {
@@ -119,7 +120,7 @@ export class App {
   }
   /** ของใหม่ตั้งแต่ครั้งก่อนที่เล่น ขึ้นทีละบรรทัด ไม่เกินสี่เรื่องล่าสุด */
   private news(): void { NEWS.slice(Math.max(store.get('news', 0), NEWS.length - 4)).forEach((t, i) => setTimeout(() => { if (this.state === 'play' && !this.sim.dead) this.hud.say('ใหม่: ' + t, 'good'); }, 2500 + i * 5500)); }
-  private tips(): void { const tale = this.sim.opt.story, L = this.input.touch ? ['ลากนิ้วซ้ายเพื่อเดิน ลากจนสุดวงเพื่อวิ่ง', 'เข้าใกล้ตู้ ประตู หรือของ แล้วแตะปุ่มที่ขึ้นมา', 'แตะปุ่มใหญ่ทางขวาเพื่อตี ลากเพื่อเล็งเอง', tale ? 'ประกายจาง ๆ บนพื้นคือจดหมาย แตะเป้าหมายใต้นาฬิกาเพื่อดูภารกิจ' : 'อยากทำอะไรก็ได้ ปรับกติกาเมืองได้ที่หน้า ทีม'] : ['WASD เดิน · Shift วิ่ง · E โต้ตอบ', 'คลิกซ้ายตี · Space ผลัก · Tab เปิดกระเป๋า', tale ? 'ประกายจาง ๆ บนพื้นคือจดหมาย · L เปิดภารกิจ' : 'เมืองนี้อยากทำอะไรก็ได้ · L ตั้งเป้าหมาย · ปรับกติกาเมืองได้ที่หน้า ทีม']; L.forEach((t, i) => setTimeout(() => { if (this.state === 'play') this.hud.say(t, 'tip'); }, 1500 + i * 5200)); }
+  private tips(): void { const tale = this.sim.opt.story, L = this.input.touch ? ['ลากนิ้วซ้ายเพื่อเดิน ลากจนสุดวงเพื่อวิ่ง', 'เข้าใกล้ตู้ ประตู หรือของ แล้วแตะปุ่มที่ขึ้นมา', 'แตะปุ่มใหญ่ทางขวาเพื่อตี ลากเพื่อเล็งเอง', 'กดปุ่มตีค้างจนวงเต็มคือตีหนัก ซอมบี้เงื้อแขนให้แตะ หลบ', tale ? 'ประกายจาง ๆ บนพื้นคือจดหมาย แตะเป้าหมายใต้นาฬิกาเพื่อดูภารกิจ' : 'อยากทำอะไรก็ได้ ปรับกติกาเมืองได้ที่หน้า ทีม'] : ['WASD เดิน · Shift วิ่ง · E โต้ตอบ', 'คลิกซ้ายตี · Space ผลัก · Tab เปิดกระเป๋า', 'X หลบ · คลิกซ้ายค้างจนวงเต็มคือตีหนัก', tale ? 'ประกายจาง ๆ บนพื้นคือจดหมาย · L เปิดภารกิจ' : 'เมืองนี้อยากทำอะไรก็ได้ · L ตั้งเป้าหมาย · ปรับกติกาเมืองได้ที่หน้า ทีม']; L.forEach((t, i) => setTimeout(() => { if (this.state === 'play') this.hud.say(t, 'tip'); }, 1500 + i * 5200)); }
   private awake(): void { const w = (navigator as Navigator & { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock; if (w && !document.hidden) w.request('screen').then(l => { this.wake = l; }, () => undefined); }
   private visible(): void { const h = document.hidden; this.snd.suspend(h); this.input.clear(); this.last = 0; if (h || this.state === 'title') return; this.settle = 2; this.awake(); if (!this.local && (!this.link || performance.now() - this.link.last > 4000)) { this.tries = 0; this.connect(); } }
 

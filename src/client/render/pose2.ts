@@ -30,7 +30,7 @@ export function poseMove(p: Pose, a: PAnim): void {
     }
     case ACT2.wind: { const u = q * WIND.keep, k = ease(u / WIND.full), n = u > WIND.full ? Math.sin(t * 41) * .022 : 0; mix(p, BACK[K], k, !walk); e[CH + 1] += n; e[AR] += n * 1.6; r[2] += n * .4; break; }
     case ACT2.heavy: { const d = ease(q / .24), up = 1 - ease((q - .52) / .48); mix(p, BACK[K], up, !walk); mix(p, DOWN[K], d * up, !walk); if (q > .24 && q < .5) { const n = Math.sin((q - .24) * 60) * .04 * (1 - (q - .24) / .26); e[CH] += n; r[0] += n * .3; } break; }
-    case ACT2.low: { const b = ease(q / .3), d = ease((q - .28) / .2), w = Math.min(1, (1 - q) * 4); mix(p, [AR, -.35, AR + 2, -1.15, FR, -.7, CH, .72, CH + 1, -.85, HE, -.6, HE + 1, .5, AL, K === 2 ? -.8 : -.6, AL + 2, K === 2 ? -.8 : .3, FL, -.9, 48, -.36], b * w); mix(p, [AR, -.7, AR + 2, .75, FR, -.2, CH, .98, CH + 1, .75, HE, -.75, HE + 1, -.4, AL, K === 2 ? -.6 : .2, AL + 2, K === 2 ? .35 : .5, FL, -.6, 48, -.42], d * w); break; }
+    case ACT2.low: { const b = ease(q / .3), d = ease((q - .28) / .2), w = Math.min(1, (1 - q) * 4); mix(p, [AR, -.35, AR + 2, -1.15, FR, -.7, CH, .72, CH + 1, -.85, HE, -.6, HE + 1, .5, AL, K === 2 ? -.8 : -.6, AL + 2, K === 2 ? -.8 : .3, FL, -.9], b * w); mix(p, [AR, -.7, AR + 2, .75, FR, -.2, CH, .98, CH + 1, .75, HE, -.75, HE + 1, -.4, AL, K === 2 ? -.6 : .2, AL + 2, K === 2 ? .35 : .5, FL, -.6], d * w); r[0] -= .05 * w * (1 - Math.abs(q * 2 - 1)); break; }
     case ACT2.held: { // ยันตัวที่กอดอยู่ บิดตัวไปมา
       const s = Math.sin(t * 11 + a.seed), c = Math.cos(t * 9.3 + a.seed), g = Math.sin(t * 5.1 + a.seed); e[AL] = -1.32 + s * .28; e[AR] = -1.32 - s * .28; e[AL + 2] = -.12 + c * .14; e[AR + 2] = .12 + c * .14; e[FL] = -1.25 - c * .32; e[FR] = -1.25 + c * .32; e[CH] = -.12 + s * .07; e[CH + 1] = g * .42; e[CH + 2] = c * .1; e[HE] = -.28; e[HE + 1] = .4 * Math.sin(t * 3.3 + a.seed); e[HE + 2] = .18 * g;
       r[0] = -.1 + Math.abs(s) * .025; r[1] = -.09 + c * .04; r[2] = g * .1; r[4] = s * .035; e[TL] = -.45 + g * .12; e[SL] = .55 - g * .15; e[TR] = .38 + g * .1; e[SR] = .4 + g * .12; e[TL + 2] = .14; e[TR + 2] = -.14; break;
@@ -39,7 +39,7 @@ export function poseMove(p: Pose, a: PAnim): void {
       const s = Math.sin(t * 10 + a.seed), c = Math.sin(t * 6.4 + a.seed); r[0] = -.74; r[1] = -.92 + c * .05; r[2] = c * .07; e[CH] = .46 + c * .06; e[CH + 1] = c * .15; e[HE] = .4; e[HE + 1] = 0; e[AL] = .85; e[AR] = .85; e[AL + 2] = .5; e[AR + 2] = -.5; e[FL] = -.35 - c * .1; e[FR] = -.35 + c * .1; e[TL] = -.55 - Math.max(0, s) * .55; e[SL] = .25 + Math.max(0, s) * 1.1; e[TR] = -.35 - Math.max(0, -s) * .75; e[SR] = .2 + Math.max(0, -s) * 1.25; e[TL + 2] = .12; e[TR + 2] = -.12; break;
     }
     case ACT2.pull: { // ก้มคว้าแล้วดึงกลับสุดตัว
-      const g = ease(q / .36), y = ease((q - .36) / .26), w = Math.min(1, (1 - q) * 5); mix(p, [AL, -1.42, AR, -1.42, AL + 2, -.05, AR + 2, .05, FL, -.12, FR, -.12, CH, .46, HE, -.3, TL, -.6, SL, .5, TR, .35, SR, .2, 48, -.1, 52, .14], g * w); mix(p, [AL, -.85, AR, -.85, FL, -1.6, FR, -1.6, CH, -.3, CH + 1, .3, HE, .1, TL, -.35, SL, .5, TR, -.2, SR, .55, 48, -.16, 52, -.2], y * w); break;
+      const g = ease(q / .36), y = ease((q - .36) / .26), w = Math.min(1, (1 - q) * 5); mix(p, [AL, -1.42, AR, -1.42, AL + 2, -.05, AR + 2, .05, FL, -.12, FR, -.12, CH, .46, HE, -.3, TL, -.6, SL, .5, TR, .35, SR, .2, 48, -.08, 52, .14], g * w); mix(p, [AL, -.85, AR, -.85, FL, -1.6, FR, -1.6, CH, -.3, CH + 1, .3, HE, .1, TL, -.35, SL, .5, TR, -.2, SR, .55, 48, -.04, 52, -.2], y * w); break;
     }
   }
 }

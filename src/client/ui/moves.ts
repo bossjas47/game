@@ -31,7 +31,7 @@ export class MovesUi {
   dodge(): void {
     const { app } = this, s = app.sim, I = app.input; if (s.dodge.held) { this.tug(); return; } if (app.placing || !s.ghostOk()) return; const [mx, mz] = Math.hypot(I.sx, I.sy) > .15 ? I.world(I.sx, I.sy) : [I.mx, I.mz]; let a = s.a + Math.PI; if (Math.hypot(mx, mz) > .15) a = angTo(mx, mz);
     else { let z: { x: number; z: number } | undefined, b = 5; for (const q of s.zeds.values()) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < b && q.st !== ZT.dead && q.st !== ZT.down && q.vis) { b = d; z = q; } } z ??= this.h.target(5); if (z) a = angTo(s.x - z.x, s.z - z.z); }
-    if (!s.dodge.go(Math.atan2(Math.sin(a), Math.cos(a)))) return; this.drop(false); this.soon = 0; app.snd.play('dodge', .5, 0, 0, .95 + Math.random() * .12); const v = app.view; if (v) v.fx.puff(s.x, v.w.groundY(s.x, s.z) + .1, s.z, [.5, .47, .4], 3, .4); if (app.panels.cur) app.panels.close();
+    if (!s.dodge.go(Math.atan2(Math.sin(a), Math.cos(a)))) return; this.drop(false); this.soon = 0; if (this.on) this.t0 = s.now + .1; app.snd.play('dodge', .5, 0, 0, .95 + Math.random() * .12); const v = app.view; if (v) v.fx.puff(s.x, v.w.groundY(s.x, s.z) + .1, s.z, [.5, .47, .4], 3, .4); if (app.panels.cur) app.panels.close();
   }
   /** ดิ้นหนึ่งที */
   private tug(): void { const s = this.app.sim, t = performance.now(); if (!s.dodge.held || t - this.tt < GRAB.tap * 900) return; this.tt = t; s.cmd({ k: 'free' }); this.app.snd.play('tug', .42, 0, 0, .9 + Math.random() * .25); this.box.classList.toggle('tk'); if (this.app.set.vib) navigator.vibrate?.(10); }
@@ -61,7 +61,7 @@ export class MovesUi {
     if (s.dodge.held) { if (rise) this.strike(); this.drop(false); return { face: null, aim: false }; } if (!this.melee) { this.drop(); this.soon = 0; return null; }
     if (rise) { this.t0 = s.now; this.old = false; } if (this.soon && s.now >= s.cool) { const z = T ? h.target(h.arm().m.range + 2.4) : undefined, a = T ? (z ? angTo(z.x - s.x, z.z - s.z) : s.a) : this.mouse(), ok = s.now < this.soon; this.soon = 0; if (ok) { h.attack(a, z); if (on) this.t0 = s.now; } }
     if (fall) { if (T) this.drop(); else { const a = this.mouse(), up = this.t0 >= 0; if (this.w && this.wound >= 1) this.heavy(a); else { if (this.w) { this.w = 0; this.full = false; if (s.act === ACT2.wind) s.act = 0; } if (up && !this.old && !app.panels.cur) this.hit(a); } this.t0 = -1; } return null; }
-    if (!on || this.t0 < 0) return null; if (this.old) return null; if (A?.man && !this.w) { this.old = true; return null; }
+    if (!on || this.old) return null; if (this.t0 < 0) return { face: T ? null : this.mouse(), aim: false }; if (A?.man && !this.w) { this.old = true; return null; }
     const k = h.arm(), z = T && !A!.man ? h.target(k.m.range + 2.4) : undefined, a = T ? (A!.man ? A!.a : z ? angTo(z.x - s.x, z.z - s.z) : null) : this.mouse();
     if (!this.w) {
       if (s.now - this.t0 < WIND.show || s.now < s.cool) return { face: a, aim: false }; if (s.me.st < k.m.stam * HEAVY.stam * .6 + 2) { this.old = true; return null; }
