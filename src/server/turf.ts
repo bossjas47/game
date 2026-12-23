@@ -30,12 +30,13 @@ interface Row { i: number; /** 0 ยังมีรัง 1 เผาแล้�
 export type TurfSave = [i: number, s: number, nest: number, burn: number, seen: number, g: [hp: number, post: number, objs: number[], x: number, z: number][]][];
 
 export class Turf {
-  rows: Row[] = []; gates: Gate[] = []; private of = new Map<number, Row | Gate>(); private sent = ''; private t = 0; private hum = 0;
+  rows: Row[] = []; gates: Gate[] = []; /** ด่านที่แถมให้ วางหลบบ้านและรถของผู้เล่น */ private gift = new Set<Gate>(); private of = new Map<number, Row | Gate>(); private sent = ''; private t = 0; private hum = 0;
   /** พื้นที่ประชากร → [ย่าน, ส่วนของพื้นที่นั้นที่อยู่ในย่าน] */ private part = new Map<string, [number, number][]>();
   constructor(private g: Game, d?: TurfSave) {
     const share = (l: Line, r: Row): Gate => { let q = this.gates.find(k => k.l.v === l.v && Math.abs(k.l.x - l.x) < 3 && Math.abs(k.l.z - l.z) < 3); if (!q) this.gates.push(q = { l, hp: 0, post: 0, objs: [], of: [] }); q.of.push(r); return q; };
     this.rows = TURFS.flatMap((t, i): Row[] => { if (!openTurf(i)) return []; const r: Row = { i, s: 0, nest: 0, burn: 0, wave: 0, seen: false, g: [] }; r.g = gatesOf(g.w, t.r, t.soft).map(l => share(l, r)); return [r]; });
-    if (Array.isArray(d)) for (const [i, s, nest, burn, seen, G] of d) { const r = this.rows.find(q => q.i === i); if (!r) continue; r.s = s; r.nest = nest; r.burn = burn; r.seen = !!seen; r.wave = WAVES.filter(v => v <= burn).length; for (const [hp, post, objs, x, z] of G) { const q = r.g.find(k => Math.abs(k.l.x - x) < 3 && Math.abs(k.l.z - z) < 3); if (q) { q.hp = hp; q.post = post; q.objs = objs; } } }
+    if (Array.isArray(d)) for (const [i, s, nest, burn, seen, G] of d) { const r = this.rows.find(q => q.i === i); if (!r) continue; r.s = s; r.nest = nest; r.burn = burn; r.seen = !!seen; r.wave = WAVES.filter(v => v <= burn).length; for (const [hp, post, objs, x, z] of G) { const q = r.g.find(k => Math.abs(k.l.x - x) < 3 && Math.abs(k.l.z - z) < 3); if (q) { q.hp = hp; q.post = post; q.objs = objs; } }
+      /* แผนที่กว้างขึ้นแล้วมีถนนใหม่ตัดเข้าย่านที่ยึดไว้ก่อนแล้ว: แถมด่านของทางนั้นให้ ย่านจะได้ไม่หลุด */ if (s === 2) for (const q of r.g) if (!G.some(([, , , x, z]) => Math.abs(q.l.x - x) < 3 && Math.abs(q.l.z - z) < 3)) { q.hp = 100; this.gift.add(q); } }
     this.shares(); if (g.opt.turf) this.setup(); this.publish();
   }
   get on(): boolean { return this.g.opt.turf; }
@@ -55,7 +56,7 @@ export class Turf {
   who(q: Gate): string { return q.of.map(r => this.name(r)).join('กับ'); }
   /** เสาป้ายริมถนนข้างแนวด่าน */
   private post(l: Line): number {
-    const { g } = this, w = g.w, ok = (x: number, z: number): boolean => { if (!inMap(x, z)) return false; const i = idx(x, z); return !w.at[i]?.length && !w.block[i] && !w.bld[i] && w.floor[i] !== FL.water && w.floor[i] !== FL.asphalt; };
+    const { g } = this, w = g.w, ok = (x: number, z: number): boolean => { if (!inMap(x, z)) return false; const i = idx(x, z); return !w.at[i]?.length && !w.block[i] && !w.bld[i] && !w.under.has(i) && !w.indoor(x + .5, z + .5) && w.floor[i] !== FL.water && w.floor[i] !== FL.asphalt; };
     for (const off of [2, 3, 4, 1]) for (const e of [l.n - 1 + off, -off]) for (const d of [0, 1, -1, 2, -2, 3]) { const x = l.v ? l.x + d : l.x + e, z = l.v ? l.z + e : l.z + d; if (ok(x, z)) return g.addObj(POST, x, z, l.v).id; }
     for (let k = 0; k < l.n; k++) { const x = l.v ? l.x : l.x + k, z = l.v ? l.z + k : l.z; if (inMap(x, z) && !w.at[idx(x, z)]?.length && !w.block[idx(x, z)]) return g.addObj(POST, x, z, l.v).id; } return 0;
   }
@@ -151,7 +152,7 @@ export class Turf {
 
   // ───────── ด่าน ─────────
   /** ตั้งของของด่านตามแนว ข้ามช่องที่มีของอยู่แล้ว */
-  private raise(q: Gate): void { const { g } = this, w = g.w; for (const [x, z, k] of gateCells(q.l)) { if (!inMap(x, z)) continue; const i = idx(x, z); if (w.at[i]?.length || w.block[i] || w.floor[i] === FL.water) continue; q.objs.push(g.addObj(k ? GRID : BLK, x, z, q.l.v).id); } }
+  private raise(q: Gate): void { const { g } = this, w = g.w, mild = this.gift.has(q), taken = (x: number, z: number, i: number): boolean => w.under.has(i) || !!w.indoor(x + .5, z + .5) || [...g.vehs.values()].some(v => g.vehDist(v, x + .5, z + .5) < .8) || [...g.pls.values()].some(p => Math.abs(p.x - x - .5) < .9 && Math.abs(p.z - z - .5) < .9); for (const [x, z, k] of gateCells(q.l)) { if (!inMap(x, z)) continue; const i = idx(x, z); if (w.at[i]?.length || w.block[i] || w.floor[i] === FL.water || (mild && taken(x, z, i))) continue; q.objs.push(g.addObj(k ? GRID : BLK, x, z, q.l.v).id); } }
   private blocked(q: Gate, by: Pl): string {
     const { g } = this, C = gateCells(q.l); for (const v of g.vehs.values()) if (C.some(([x, z]) => g.vehDist(v, x + .5, z + .5) < .7)) return 'มีรถจอดขวางแนวด่าน'; return [...g.live, ...g.zeds.on].some(p => p !== by && C.some(([x, z, k]) => !k && Math.abs(p.x - x - .5) < .8 && Math.abs(p.z - z - .5) < .8)) ? 'มีคนยืนขวางแนวด่าน' : '';
   }

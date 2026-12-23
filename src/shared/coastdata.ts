@@ -294,7 +294,7 @@ o. . . . .o. . . . . .d. . . . . . .d
     fishvil: [44, 46, 'หมู่บ้านประมง เรือยังผูกอยู่ที่ท่า'], resort: [74, 24, 'บังกะโลว่างเป็นสิบหลัง ของกินอยู่ในครัวใหญ่'], beach: [142, 40, 'ทรายยาวสุดตา ร่มยังกางค้างไว้'], cannery: [44, 38, 'โรงงานใหญ่ ปลากระป๋องเป็นตั้ง แต่ข้างในไม่เงียบ'], palms: [84, 40, 'มะพร้าวเรียงแถวไปจนสุดแผ่นดิน'],
     islefish: [82, 50, 'เกาะเล็ก ๆ มีบ้าน บ่อน้ำ และโรงเรียน เหมาะตั้งหลัก'], islelight: [44, 33, 'มองเห็นได้จากทุกทิศกลางทะเล'], islewild: [66, 44, 'ไม่มีคนอยู่ แต่มีเรือสินค้าลำหนึ่งไม่ได้กลับบ้าน'], pierc: [7, 15, 'ที่จอดเรือ ลองมองหาเรือข้างสะพาน'],
   },
-  rank: { saltpan: 5, saltvil: 6, rivervil: 5, bankvil: 6, shrimp: 5, mangrove: 5, fishvil: 7, resort: 6, beach: 7, cannery: 6, palms: 4, railhalt: 5, islefish: 7, islelight: 7, islewild: 7, pierc: 3 },
+  rank: { saltpan: 5, saltvil: 6, rivervil: 5, bankvil: 6, shrimp: 5, mangrove: 5, fishvil: 7, resort: 7, beach: 4, cannery: 6, palms: 4, railhalt: 5, islefish: 7, islelight: 7, islewild: 7, pierc: 3 },
 };
 // ของทะเลตากบนราวเดียวกับปลาน้ำจืด
 DRY.driedfish.from.push('mackerel', 'seabass'); DRY.driedsquid = { from: ['squid'], n: 'ตากหมึก', salt: false };
