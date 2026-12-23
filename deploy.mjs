@@ -14,8 +14,9 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const PACK = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.bin']), pack = promisify(brotliCompress);
 if (!TOKEN) { console.error('ตั้ง CLOUDFLARE_API_TOKEN ก่อน'); process.exit(1); }
 const hash = b => createHash('sha256').update(b).digest('hex').slice(0, 32);
-async function api(path, method = 'GET', body) {
+async function api(path, method = 'GET', body, n = 0) {
   const r = await fetch(BASE + path, { method, headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }), d = await r.json();
+  if (!d.success && n < 2 && (r.status === 429 || d.errors?.some(e => e.code === 971))) { console.log(`Cloudflare ขอให้เว้นช่วง รอ ${20 * (n + 1)} วินาที`); await new Promise(f => setTimeout(f, 20e3 * (n + 1))); return api(path, method, body, n + 1); }
   if (!d.success) throw new Error(`${method} ${path.replace(/^\/accounts\/\w+/, '')}: ${JSON.stringify(d.errors)}`); return d;
 }
 const conf = JSON.parse(readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, '')), title = `${conf.name}-files`;
