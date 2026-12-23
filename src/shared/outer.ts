@@ -44,6 +44,12 @@ class Outer extends Gen {
   private name(x: number, z: number, n: string, k: string): void { this.W.places.push({ x, z, n, k }); }
   private lampAt(x: number, z: number, r: number, dx = 0, dz = 1.1): void { if (this.obj('lamp', x, z, r) > 0) this.W.lamps.push({ x: x + .5 + dx, z: z + .5 + dz, r: 10, c: 0xffc070, kind: 'street', b: 0, room: 0 }); }
   private veh(k: number, x: number, z: number, a = 0): void { this.W.vehs.push({ k, x, z, a, c: this.r.int(0, 7) }); }
+  /** ของชิ้นยาวต้องไม่ทะลุผนังหรือรั้ว: ขอนไม้ในสนามเคยยื่นเข้าไปขวางประตูห้องในบ้าน */
+  override obj(id: string, x: number, z: number, r = 0, v = this.r.int(0, 255), loot?: string): number {
+    const { W } = this, [w, h] = footprint(OBJS[OT(id)], r); if (!inMap(x, z)) return -1; const b = W.bld[idx(x, z)];
+    for (let j = z; j < z + h; j++) for (let i = x; i < x + w; i++) { if (!inMap(i, j)) return -1; const c = idx(i, j); if (W.bld[c] !== b || (!b && ((i > x && W.kW[c]) || (j > z && W.kN[c])))) return -1; }
+    return super.obj(id, x, z, r, v, loot);
+  }
   /** วางอาคารตรงจุดที่กำหนด เว้นรอบ ๆ ไว้ไม่ให้มีของขวาง */
   private put(kind: string, x: number, z: number, front: number, pad = 1, floor = -1): Building {
     const p = PLANS[kind].rows, a = (p[0].length - 1) / 2, d = (p.length - 1) / 2, w = front & 1 ? d : a, h = front & 1 ? a : d;
