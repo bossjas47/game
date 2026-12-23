@@ -95,7 +95,7 @@ export class City extends Ground {
     this.fill(L.av - 1, hz[0] - 2, L.av, hz[0] - 1, S, 1);
     // วงเวียนหอนาฬิกา: ถนนใหญ่ตัดกับถนนหน้าห้าง
     const cx = 761.5, cz = hz[3] + 2.5; for (let z = hz[3] - 13; z < hz[3] + 18; z++) for (let x = 745; x < 778; x++) { const d = Math.sqrt((x + .5 - cx) ** 2 + (z + .5 - cz) ** 2), i = idx(x, z); if (d < 13.2) this.occ[i] = 1; if (d < 3.7) W.floor[i] = S; else if (d < 11) W.floor[i] = A; else if (d < 13.2 && W.floor[i] !== A) W.floor[i] = S; }
-    this.obj('clocktw', 760, hz[3] + 1); this.set([['flowerb', 759, hz[3], 0], ['flowerb', 762, hz[3], 0], ['flowerb', 759, hz[3] + 4, 0], ['flowerb', 762, hz[3] + 4, 0]]);
+    this.obj('clocktw', 760, hz[3] + 1); this.set([['flowerb', 759, hz[3], 0], ['flowerb', 762, hz[3], 0], ['flowerb', 759, hz[3] + 4, 0], ['flowerb', 762, hz[3] + 4, 0]]); this.lampAt(758, hz[3] - 1, 1, -1.1, 0); this.lampAt(764, hz[3] - 1, 2, 0, -1.1); this.lampAt(764, hz[3] + 5, 3, 1.1, 0); this.lampAt(758, hz[3] + 5, 0, 0, 1.1);
     // ลบเส้นยาวของทางหลักช่วงทางแยกใหม่ แล้วตีเส้นถนนย่อย ทางม้าลาย และเส้นหยุด
     const near = (v: number, l: number[], w: (i: number) => number, p: number): boolean => l.some((q, i) => v > q - p && v < q + w(i) + p - 3);
     W.marks = W.marks.filter(m => { const av = m[0] > L.av - 1 && m[0] < L.av + 9 && m[1] > hz[0] - 8 && m[1] < z1 + 4, hw = m[1] > L.h1 - 1 && m[1] < L.h1 + 9 && m[0] > VX[0] - 8 && m[0] < VX[6] + 9; return !(av && !hw && (near(m[1], hz, i => n(i, false), 6) || (m[1] > hz[3] - 17 && m[1] < hz[3] + 14))) && !(hw && near(m[0], VX, i => n(i, true), 6)); });
@@ -227,13 +227,15 @@ export class City extends Ground {
   }
 
   // ───────────── ริมถนนและรถ ─────────────
+  /** ไฟถนนไม่ตั้งกลางผิวถนน (ตรงวงเวียนถนนกว้างกว่าแนวทางเท้า) */
+  protected override lampAt(x: number, z: number, r: number, dx = 0, dz = 1.1): void { if (this.W.floor[idx(x, z)] !== FL.asphalt) super.lampAt(x, z, r, dx, dz); }
   /** เสาไฟฟ้า ไฟถนน ถังขยะ ม้านั่ง และของบนทางเท้าฝั่งชิดถนน */
   private kerbs(): void {
     const { r, W, hz, L } = this, cross = (q: Way, a: number, m: number): boolean => this.ways.some(o => o.v !== q.v && a > o.p - m && a < o.p + o.w + m - 1 && q.p + q.w > o.a && q.p < o.b), grid = this.ways.slice(0, 13);
     for (const q of grid) {
       const wide = q.w === 8, pole = !q.v || q.p === VX[0] || q.p === VX[4] || q.p === VX[6]; for (let a = q.a + 4, n = 0; a < q.b; a += 13, n++) { if (pole && !(q.v && q.p === L.av)) { const s = q.p + q.w, x = q.v ? s : a, z = q.v ? a : s; if (W.floor[idx(x, z)] !== FL.asphalt) this.obj('pole', x, z, q.v ? 1 : 0, n); } }
       for (let a = q.a + 9, n = 0; a < q.b - 3; a += wide ? 8 : 15, n++) { if (cross(q, a, 2)) continue; const o = wide && n % 2 === 1, s = o ? q.p + q.w : q.p - 1; if (q.v) this.lampAt(s, a, o ? 1 : 3, o ? -1.1 : 1.1, 0); else this.lampAt(a, s, o ? 2 : 0, 0, o ? -1.1 : 1.1); }
-      for (let a = q.a + r.int(3, 6); a < q.b - 4; a += r.int(5, 10)) { if (cross(q, a, 5) || cross(q, a + 3, 4)) continue; const o = r.chance(.5), s = o ? q.p + q.w : q.p - 1, k = r.pick(['trash', 'flowerb', 'bench', 'palmpot', 'mbikes', 'flowerb', 'phonebox', 'cone', 'trash', 'busstop', 'kiosk', 'boxes', 'barrier']), two = k === 'mbikes' || k === 'kiosk'; if (two || (k === 'busstop' && !wide)) { if (!wide || !two) continue; } const f = q.v ? (o ? 1 : 3) : o ? 2 : 0; if (two && W.at[idx(q.v ? (o ? s + 1 : s - 1) : a, q.v ? a : o ? s + 1 : s - 1)]) continue; this.obj(k, q.v ? (two && !o ? s - 1 : s) : a, q.v ? a : two && !o ? s - 1 : s, f); }
+      for (let a = q.a + r.int(3, 6); a < q.b - 4; a += r.int(5, 10)) { if (cross(q, a, 5) || cross(q, a + 3, 4)) continue; const o = r.chance(.5), s = o ? q.p + q.w : q.p - 1, k = r.pick(['trash', 'flowerb', 'bench', 'palmpot', 'mbikes', 'flowerb', 'phonebox', 'cone', 'trash', 'busstop', 'kiosk', 'boxes', 'barrier']), two = k === 'mbikes' || k === 'kiosk'; if (two || (k === 'busstop' && !wide)) { if (!wide || !two) continue; } const f = q.v ? (o ? 1 : 3) : o ? 2 : 0; if (two && W.at[idx(q.v ? (o ? s + 1 : s - 1) : a, q.v ? a : o ? s + 1 : s - 1)]) continue; if (W.floor[idx(q.v ? s : a, q.v ? a : s)] === FL.asphalt) continue; this.obj(k, q.v ? (two && !o ? s - 1 : s) : a, q.v ? a : two && !o ? s - 1 : s, f); }
     }
     for (const [v, p, a0, a1] of [[false, L.h1 + 8, 514, 590], [false, L.h1 + 8, 946, 1000], [true, 556, 116, L.h1 - 4], [true, 556, L.h1 + 12, 334], [true, 980, 116, L.h1 - 4], [true, 980, L.h1 + 12, 334]] as [boolean, number, number, number][]) for (let a = a0, n = 0; a < a1; a += 13, n++) { const x = v ? p : a, z = v ? a : p; if (!this.bad(x, z)) this.obj('pole', x, z, v ? 1 : 0, n); const lx = v ? p - 5 : a + 6, lz = v ? a + 6 : p - 9; if (!this.bad(lx, lz)) this.lampAt(lx, lz, v ? 3 : 0, v ? 1.1 : 0, v ? 0 : 1.1); }
     for (let z = hz[5] + 14; z < 352; z += 12) this.lampAt(L.av - 1, z, 3, 1.1, 0);
