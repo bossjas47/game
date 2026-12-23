@@ -1,5 +1,6 @@
 /** ซอมบี้และผี: การมองเห็น ได้ยิน เดินหาเหยื่อ พังประตู โจมตี */
 import { bleeding } from '../shared/body';
+import { BITE } from '../shared/combat';
 import { OBJS, carPush } from '../shared/defs';
 import { E, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { edgeClimb, edgeSolid, idx, inMap, type Building } from '../shared/world';
@@ -75,8 +76,10 @@ export class Zeds {
     const { g } = this, w = g.w; z.t += dt; z.cd -= dt;
     if (z.fire > 0) { z.fire -= dt; z.hp -= 15 * dt; if (z.hp <= 0) { this.kill(z, null, 'ไฟคลอก'); return; } }
     if (z.kind === ZS.krasue) { this.krasue(z, dt, ps); return; } if (z.kind === ZS.pret) { this.pret(z, dt, ps); return; }
-    const base = z.kind === ZS.crawler ? ZT.crawl : ZT.idle;
+    const base = z.kind === ZS.crawler || z.lame ? ZT.crawl : ZT.idle;
+    if (z.st === ZT.hold) { g.combat.keep(z, dt); return; }
     if (z.vx || z.vz) { [z.x, z.z] = w.move(z.x, z.z, z.vx * dt, z.vz * dt, .27); const k = Math.exp(-dt * 6); z.vx *= k; z.vz *= k; if (Math.abs(z.vx) + Math.abs(z.vz) < .05) z.vx = z.vz = 0; }
+    if (z.lame && (z.st === ZT.getup || (z.st === ZT.down && z.t > z.scared))) { this.set(z, base); return; } // ขาหักแล้วลุกไม่ได้
     switch (z.st) {
       case ZT.down: if (z.t > z.scared) this.set(z, ZT.getup); return;
       case ZT.getup: if (z.t > 1) this.set(z, base); return;
@@ -85,7 +88,7 @@ export class Zeds {
       case ZT.scream: if (z.t > 1.7) { this.set(z, base); } return;
       case ZT.attack: {
         const p = g.body(z.tgt); if (p) z.a += angDiff(z.a, angTo(p.x - z.x, p.z - z.z)) * Math.min(1, dt * 8);
-        if (!z.hit && z.t > .38) { z.hit = true; if (p) this.bite(z, p); } if (z.t > (z.kind === ZS.brute ? 1.25 : .95)) this.set(z, base); return;
+        if (!z.hit && z.t > BITE.at + (p ? g.combat.grace(p) : 0)) { z.hit = true; if (p) this.bite(z, p); } if (z.t > (z.kind === ZS.brute ? 1.25 : .95)) this.set(z, base); return;
       }
       case ZT.bash: if (z.t > .95) { this.set(z, base); z.nav = 0; } return;
     }
@@ -109,6 +112,7 @@ export class Zeds {
       if (z.t > 4 + (z.id % 7)) { z.t = 0; z.ex = -1; if (R() < .5) { const a = z.a + rnd(-1.6, 1.6), d = rnd(1, 5); z.wx = z.x + Math.sin(a) * d; z.wz = z.z + Math.cos(a) * d; if (!w.clear(z.x, z.z, z.wx, z.wz)) { z.wx = z.x; z.wz = z.z; } } }
       sp = z.kind === ZS.crawler ? .5 : .45;
     }
+    if (z.lame) sp = Math.min(sp, .68);
     if (g.flood.wet) sp *= g.flood.slow(z.x, z.z); // ลุยน้ำช้าลงเท่ากับคน
     if (z.dz) sp *= .72; // แสงจ้าแยงตา เดินช้าลง
     // ขอบขวางทาง: ปีนหรือทุบ
@@ -116,7 +120,7 @@ export class Zeds {
       const [mx, mz] = w.edgeMid(z.ex), k = w.getK(z.ex), s = w.getS(z.ex); if (!edgeSolid(k, s)) { z.ex = -1; z.nav = 0; }
       else if (Math.hypot(mx - z.x, mz - z.z) < .78) {
         z.a = angTo(z.ex & 1 ? mx - z.x : 0, z.ex & 1 ? 0 : mz - z.z);
-        if (edgeClimb(k, s) && z.kind !== ZS.brute) { const sx = Math.sign(mx - z.x) || 1, sz = Math.sign(mz - z.z) || 1; z.cx = z.ex & 1 ? mx + sx * .45 : z.x; z.cz = z.ex & 1 ? z.z : mz + sz * .45; this.set(z, ZT.climb); return; }
+        if (edgeClimb(k, s) && z.kind !== ZS.brute && !z.lame) { const sx = Math.sign(mx - z.x) || 1, sz = Math.sign(mz - z.z) || 1; z.cx = z.ex & 1 ? mx + sx * .45 : z.x; z.cz = z.ex & 1 ? z.z : mz + sz * .45; this.set(z, ZT.climb); return; }
         if (z.cd <= 0) { this.set(z, ZT.bash); z.cd = 1; g.hitEdge(z.ex, z.kind === ZS.brute ? 46 : z.kind === ZS.crawler ? 6 : 11, z.kind === ZS.brute); } return;
       }
     }
@@ -129,7 +133,7 @@ export class Zeds {
       if (g.shop.st && !isGhost(z.kind)) g.shop.bump(z, Math.hypot(vx, vz) * dt * .8);
       if (sp > .3 && mv < sp * dt * .25) { z.stuck += dt; if (z.stuck > 1.2) { z.stuck = 0; z.nav = 0; const a = rnd(0, TAU); z.wx = z.x + Math.sin(a); z.wz = z.z + Math.cos(a); if (z.mem > 0) z.nav = .6; if (z.sg) z.ob = this.blocker(z) || z.ob; } } else z.stuck = 0;
     }
-    if (z.kind !== ZS.crawler) { const st = sp < .1 ? ZT.idle : sp > 1.75 ? ZT.run : ZT.walk; if (st !== z.st) { z.st = st; } }
+    if (z.kind !== ZS.crawler && !z.lame) { const st = sp < .1 ? ZT.idle : sp > 1.75 ? ZT.run : ZT.walk; if (st !== z.st) { z.st = st; } }
     g.traps(z, dt);
   }
   /** ฐานถูกปิดทึบจนไม่มีทางเข้า: หาลังหรือของที่ขวางหน้าไว้ทุบ */
@@ -158,12 +162,15 @@ export class Zeds {
   }
   private bite(z: Zed, p: Pl): void {
     const { g } = this, reach = z.kind === ZS.brute ? 1.9 : 1.45; if (p.dead || p.down > 0 || p.up || Math.hypot(p.x - z.x, p.z - z.z) > reach + (p.veh ? .5 : 0)) return; if (Math.abs(angDiff(z.a, angTo(p.x - z.x, p.z - z.z))) > 1.2) return;
-    g.hurt(p, (z.kind === ZS.brute ? rnd(17, 25) : z.kind === ZS.crawler ? rnd(5, 9) : rnd(6, 11)) * HARD.dmg[g.opt.diff], z.kind === ZS.brute ? 'brute' : z.kind === ZS.crawler ? 'legs' : 'zed', ZKINDS[z.kind].n, z.x, z.z);
+    if (g.combat.grab(z, p)) return;
+    g.hurt(p, (z.kind === ZS.brute ? rnd(17, 25) : z.kind === ZS.crawler || z.lame ? rnd(5, 9) : rnd(6, 11)) * HARD.dmg[g.opt.diff], z.kind === ZS.brute ? 'brute' : z.kind === ZS.crawler || z.lame ? 'legs' : 'zed', ZKINDS[z.kind].n, z.x, z.z);
   }
   /** ผลักหรือตี */
   damage(z: Zed, dmg: number, by: Pl | null, o: { kd?: number; push?: number; ax?: number; az?: number; how?: string; /** โอกาสชะงัก */ st?: number } = {}): boolean {
+    if (by && o.push) dmg = this.g.combat.low(z, by, dmg, o);
     if (z.kind === ZS.pret) { this.g.fx('ghosthit', z.x, z.z); return false; } z.hp -= dmg; if (dmg > 12) z.blood = Math.min(7, z.blood + 1); const heavy = z.kind === ZS.brute;
     if (by && dmg > 0) { z.tgt = by.id; z.gx = by.x; z.gz = by.z; z.mem = 9; } if (z.hp <= 0) { this.kill(z, by, o.how ?? ''); return true; }
+    if (z.st === ZT.hold && this.g.combat.hit(z, by)) return false;
     const jolt = R() < (o.st ?? 1); if (o.push && jolt && !heavy && z.kind !== ZS.krasue) { const l = Math.hypot(o.ax ?? 0, o.az ?? 0) || 1; z.vx = (o.ax ?? 0) / l * o.push; z.vz = (o.az ?? 0) / l * o.push; }
     if (z.kind === ZS.krasue) { z.scared = 5; return false; }
     if (z.st !== ZT.down && R() < (o.kd ?? 0) * (heavy ? .1 : 1)) { this.set(z, ZT.down); z.scared = rnd(1.6, 3); } else if (jolt && z.st !== ZT.down && z.st !== ZT.climb && (!heavy || R() < .25)) this.set(z, ZT.stagger); return false;

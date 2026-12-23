@@ -1,6 +1,8 @@
 /** ท่าทางทั้งหมดของผู้เล่นและซอมบี้ คำนวณมุมข้อต่อแล้วแปลงเป็นเมทริกซ์กระดูก */
 import { ACT, HOLD, clamp, lerp } from '../../shared/const';
 import type { Bone } from './models';
+import { poseGrip, poseLame, poseMove } from './pose2';
+import { ZT } from '../../shared/zombies';
 import { B } from './skin';
 
 /** e[กระดูก*3 + แกน], r = [ยกสะโพก, เอียงหน้า, เอียงข้าง, หมุนตัว, เลื่อนหน้า, เลื่อนข้าง] */
@@ -82,6 +84,7 @@ export function posePlayer(p: Pose, a: PAnim): void {
   else if (ho === 3) { e[18] = lerp(e[18] * .5 - .3, -1.42, am); e[21] = lerp(-.7, -.12, am); e[20] = lerp(-.08, .28, am); e[9] = lerp(e[9], -1.35, am); e[11] = lerp(e[11], -.36, am); e[12] = lerp(e[12], -.3, am); }
   else if (ho === 4) { e[18] = lerp(-.45, -.95, am); e[20] = lerp(-.05, -.28, am); e[21] = lerp(-1.05, -1.2, am); e[22] = lerp(0, .25, am); e[9] = lerp(-.75, -1.32, am); e[11] = lerp(-.4, -.42, am); e[12] = lerp(-.75, -.38, am); e[4] += lerp(-.1, -.35, am); e[7] += .35 * am; e[8] = -.12 * am; }
   if (a.recoil > 0) { const k = a.recoil; e[18] -= .28 * k; e[9] -= .2 * k; e[3] -= .12 * k; e[21] -= .2 * k; r[4] -= .03 * k; }
+  if (a.act > 22 && a.act < 30) { poseMove(p, a); return; }
   // การกระทำ
   const held = a.act >= ACT.wai + HOLD, q = held ? .5 : a.at, up = v > .4 ? UP : undefined;
   switch (held ? a.act - HOLD : a.act) {
@@ -115,12 +118,13 @@ function layDown(p: Pose, k: number, seed: number): void {
 
 // ───────── ท่าซอมบี้ ─────────
 export const ZA = { idle: 0, walk: 1, run: 2, attack: 3, stagger: 4, down: 5, getup: 6, bash: 7, crawl: 8, climb: 9, eat: 10, dead: 11, sit: 12 } as const;
-export interface ZAnim { st: number; t: number; /** เวลาในสถานะ */ speed: number; ph: number; time: number; seed: number }
+export interface ZAnim { st: number; t: number; /** เวลาในสถานะ */ speed: number; ph: number; time: number; seed: number; /** ขาหัก */ low?: boolean }
 export function poseZombie(p: Pose, a: ZAnim): void {
   p.e.fill(0); p.r.fill(0); const { e, r } = p, sd = a.seed, h1 = Math.sin(sd * 12.9), h2 = Math.sin(sd * 7.3 + 2), h3 = Math.sin(sd * 5.1 + 4), t = a.time;
   if (a.st === ZA.dead) { layDown(p, clamp(a.t / .55, 0, 1), sd); return; }
   if (a.st === ZA.down) { const k = clamp(a.t / .4, 0, 1); layDown(p, k, sd); const w = Math.sin(t * 6 + sd) * .12; e[18] += w; e[27] += w; e[7] += w; return; }
   if (a.st === ZA.getup) { const k = 1 - clamp(a.t / 1.0, 0, 1); layDown(p, k, sd); e[27] -= .9 * Math.sin(k * 3.14); e[30] += 1.3 * Math.sin(k * 3.14); e[9] -= .8 * Math.sin(k * 3.14); return; }
+  if (a.low) { poseLame(p, a); return; }
   // ท่าพื้นฐาน: หลังค่อม หัวเอียง
   e[3] = .22 + .14 * h1; e[5] = .12 * h2; e[6] = -.1 + .2 * h3; e[8] = .32 * h1; e[7] = .22 * h2 + Math.sin(t * .8 + sd * 9) * .12; e[45] = .3;
   const sway = Math.sin(t * 1.1 + sd * 20); e[5] += sway * .05; r[2] = sway * .025; e[9] = -.15 + .2 * h2; e[18] = -.15 - .2 * h3; e[12] = -.35 - .25 * Math.abs(h1); e[21] = -.35 - .25 * Math.abs(h3); e[11] = .1; e[20] = -.1;
@@ -139,6 +143,7 @@ export function poseZombie(p: Pose, a: ZAnim): void {
   else if (a.st === ZA.stagger) { const q = clamp(a.t / .45, 0, 1), k = Math.sin(Math.min(1, q * 1.6) * Math.PI); e[3] -= .65 * k; e[4] += .5 * k * side; e[6] -= .45 * k; e[11] += .8 * k; e[20] -= .8 * k; e[27] += .3 * k; r[4] = -.1 * k; r[2] += .1 * k * side; }
   else if (a.st === ZA.bash) { const k = Math.sin(t * 5.2 + sd * 9), l = Math.sin(t * 5.2 + sd * 9 + 2.4); e[9] = -1.9 - k * .55; e[18] = -1.9 - l * .55; e[12] = -.7 + k * .3; e[21] = -.7 + l * .3; e[3] += .12 + k * .1; e[6] -= .1; }
   else if (a.st === ZA.climb) { const q = clamp(a.t / 1.6, 0, 1); play(p, T1.climb, q, 1); }
+  else if (a.st === ZT.hold) poseGrip(p, a);
 }
 
 /** โครงกระดูกคนหนึ่งแบบ: โมเดลปั้นในท่ากางแขน แต่ท่าทางทั้งหมดคิดจากท่ายืนตรงแขนแนบตัว q จึงหมุนจากท่าปั้นมาเป็นท่ายืน */

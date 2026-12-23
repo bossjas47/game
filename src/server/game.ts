@@ -43,6 +43,8 @@ import { dropAt, landOf, refill } from './spread';
 import { Book } from './book';
 import { GRID, Turf } from './turf';
 import { Roam } from './roam';
+import { Combat } from './combat';
+import { isHeld } from '../shared/combat';
 
 const DT = TICK_MS / 1000, R = Math.random, rnd = (a: number, b: number): number => a + R() * (b - a);
 export const START_HOUR = 8;
@@ -71,6 +73,7 @@ export class Game {
   /** ผู้เล่นที่ยังไม่ได้อ่านข่าวแผนที่ขยาย ดู grow.ts */ news = new Set<number>();
   nid = 100000; uid = 1; fid = 1; private envT = 0; private hourN = 0; private rainTo = 0; private slow = 0; private waveT = 0; private leaveT = 0; heliLanded = false; dirty = false; /** ฟ้าร้องกลบเสียงถึงเวลานี้ */ boom = 0; private bolt = 0;
   /** สมุดสถิติและฉายา */ book = new Book(this);
+  /** หลบ ตีหนัก ตีขา โดนจับ */ combat = new Combat(this);
   /** เป้าหมายและหมุดของทีม */ board = new Board(this); private ruleT = 0;
 
   constructor(code: string, seed: number, save?: string) { this.code = code; if (!save || !this.load(save)) this.reset(seed); }
@@ -86,7 +89,7 @@ export class Game {
     this.plan = { powerOff: r.range(2 * 24 + 10, 5 * 24 + 20), waterOff: r.range(3 * 24 + 8, 7 * 24), rainAt: START_HOUR + r.range(9, 26), rainTo: 0, horde: 24 + r.range(20, 22), ghost: 24 + r.range(21, 24), heli: 24 + r.range(11, 15), wander: START_HOUR + 5, supply: 2 * 24 + r.range(9, 15), ...firstSiege(START_HOUR) };
     this.flood = new Flood(this);
     this.hideParts(r); this.zeds = new Zeds(this); this.beasts = new Beasts(this); this.base = new Base(this); this.story = new Story(this); this.folk = new Folk(this); this.zeds.populate(this.zeds.want); this.beasts.populate(); this.story.place(); this.dirty = true;
-    this.book.reset();
+    this.book.reset(); this.combat.reset();
     this.gang = new Gang(this);
     this.board = new Board(this); this.ruleT = 0; if (!opt.util) { this.s.power = this.s.water = false; this.plan.powerOff = this.plan.waterOff = START_HOUR; }
     this.shop = new Shop(this);
@@ -302,6 +305,7 @@ export class Game {
     if (data.length > 6000) return; let m: C2S; try { m = JSON.parse(data) as C2S; } catch { return; } if (!m || typeof m !== 'object' || typeof m.k !== 'string') return;
     if (m.k === 'ping0') { c.send(JSON.stringify([{ k: 'pong', t: num(m.t, 0, 1e15) }])); return; } if (m.k === 'join') { this.join(c, m); return; } if (m.k === 'room') { c.send(JSON.stringify([this.room()])); return; }
     if (!p) return; this.dirty = true;
+    if (this.combat.hear(p, m)) return;
     switch (m.k) {
       case 'chat': { if (this.time < p.talk) return; const t = text(m.m, 140); if (!t) return; p.talk = this.time + .5; this.all({ k: 'chat', id: p.id, n: p.name, m: t }); if (!p.dead) this.zeds.noise(p.x, p.z, 4); return; }
       case 'ping': this.all({ k: 'ping', id: p.id, x: num(m.x, 0, MAP), z: num(m.z, 0, MAP), t: Math.floor(num(m.t, 0, 9)) }); return;
@@ -324,6 +328,7 @@ export class Game {
   }
   again(): void { this.reset(Math.floor(R() * 4294967295)); const m = JSON.stringify([this.room(true)]); for (const c of this.conns) c.send(m); }
   private move(p: Pl, x: number, z: number, a: number, fl: number): void {
+    if (this.combat.still(p, x, z, a)) return;
     if (p.veh) { p.a = a; return; } if (p.up) { p.a = a; p.fl = fl & (PF.aim | PF.sneak); return; } if (!Number.isFinite(x + z)) return; const d = Math.hypot(x - p.x, z - p.z); p.a = a; p.fl = fl & (PF.aim | PF.sneak | PF.run); if (p.sleep) { if (d > .25) this.wake(p); else return; } if (d < .004) return;
     if (d > p.budget + .3 || this.w.ray(p.x, p.z, x, z, edgeSolid) >= 0) { p.budget = Math.max(p.budget, 1); this.to(p, { k: 'tp', x: p.x, z: p.z }); return; }
     if (d > .03 && p.anim >= ACT.wai + HOLD) p.anim = 0; p.budget -= d; p.mv += d; p.x = x; p.z = z; if (p.job) { if (this.time < p.job.t0 + .5) { p.job.x = x; p.job.z = z; } else if (Math.hypot(x - p.job.x, z - p.job.z) > .6) this.stop(p); } if (p.cont) { const i = this.contInfo(p.cont); if (!i || i.d(x, z) > 2.6) { this.to(p, { k: 'cont', c: p.cont, n: '', cap: 0, items: null }); p.cont = ''; } }
@@ -343,6 +348,7 @@ export class Game {
     this.play.update(DT);
     this.turf.update(DT); this.roam.update(DT);
     this.folk.update(DT); cars(this, DT); fires(this, DT); this.zeds.update(DT); this.beasts.update(DT); this.zeds.hordes(DT);
+    this.combat.update();
     this.slow += DT; if (this.slow > .499) { this.slow = 0; survive(this, .5); this.events(.5); }
     if (this.tickN % 10 === 0) this.book.update(.5);
     while (this.hourN < s.hour) { this.hourN += 1; this.hourly(); }
@@ -435,7 +441,7 @@ export class Game {
       if (!p.conn) continue; const eye = p.dead ? this.live.find(q => q.id === p.watch) ?? this.live[0] ?? p : p, X = eye.x, Z = eye.z, R2 = VIEW_R * VIEW_R, vs: SnapV[] = [], as: SnapA[] = []; let zs: SnapZ[] = []; for (const v of this.vehs.values()) if (v.seats[0] || Math.abs(v.v) > .05 || (v.x - X) ** 2 + (v.z - Z) ** 2 < 900) if ((v.x - X) ** 2 + (v.z - Z) ** 2 < 14400) vs.push(v);
       if (this.shop.here && (this.shop.v.x - X) ** 2 + (this.shop.v.z - Z) ** 2 < 14400) vs.push(this.shop.v);
       for (const b of this.play.balls) if ((b.x - X) ** 2 + (b.z - Z) ** 2 < 2116) as.push(b.snap);
-      const far: [number, Zed][] = []; for (const z of this.zeds.on) { const d = (z.x - X) ** 2 + (z.z - Z) ** 2; if (d < R2) far.push([d, z]); } if (far.length > 110) { far.sort((a, b) => a[0] - b[0]); far.length = 110; } zs = far.map(([, z]) => ({ id: z.id, x: z.x, z: z.z, a: z.a, st: z.st, kind: z.kind, blood: z.blood, fire: z.fire > 0 }));
+      const far: [number, Zed][] = []; for (const z of this.zeds.on) { const d = (z.x - X) ** 2 + (z.z - Z) ** 2; if (d < R2) far.push([d, z]); } if (far.length > 110) { far.sort((a, b) => a[0] - b[0]); far.length = 110; } zs = far.map(([, z]) => ({ id: z.id, x: z.x, z: z.z, a: z.a, st: z.st, kind: z.kind, blood: z.blood, fire: z.fire > 0, low: z.lame }));
       for (const b of this.beasts.list) if ((b.x - X) ** 2 + (b.z - Z) ** 2 < R2) as.push({ id: b.id, k: b.k, v: b.v, x: b.x, z: b.z, a: b.a, st: b.st, own: b.own }); p.conn.send(encodeSnap(this.time * 1000, men.length ? [...ps, ...men.filter(q => (q.x - X) ** 2 + (q.z - Z) ** 2 < R2)] : ps, vs, zs, as));
     }
   }
@@ -458,7 +464,7 @@ export class Game {
       edges: [...this.edges], added: [...this.added.values()], gone: [...this.gone], edgeHp: [...this.edgeHp], lit: [...this.lit], questAt: [...this.questAt], conts: [...this.conts], items: [...this.items.values()], corpses: [...this.corpses.values()], vehs: [...this.vehs.values()].map(v => ({ ...v, seats: v.seats.map(() => 0), fl: v.fl & VF.lights, v: 0 })),
       flood: this.flood.save(),
       turf: this.turf.save(), roam: this.roam.save(),
-      zeds: this.zeds.list.filter(z => !z.hd).map(z => [z.kind, +z.x.toFixed(1), +z.z.toFixed(1), Math.round(z.hp), z.id, z.who ?? 0, z.loot ?? 0]), beasts: this.beasts.list, pls: [...this.pls.values()].map(p => ({ ...p, conn: null, out: [], job: null, cont: '', veh: 0, sleep: false, meKey: '', drag: 0, vo: 0, vox: 0 })), story: this.story.save(), folk: this.folk.save(),
+      zeds: this.zeds.list.filter(z => !z.hd).map(z => [z.kind, +z.x.toFixed(1), +z.z.toFixed(1), Math.round(z.hp), z.id, z.who ?? 0, z.loot ?? 0, ...(z.lame ? [1] : [])]), beasts: this.beasts.list, pls: [...this.pls.values()].map(p => ({ ...p, conn: null, out: [], job: null, cont: '', veh: 0, sleep: false, meKey: '', drag: 0, vo: 0, vox: 0 })), story: this.story.save(), folk: this.folk.save(),
       book: this.book.save(),
       gang: this.gang.save(),
       board: this.board.save(),
@@ -473,7 +479,8 @@ export class Game {
       const old = grow(d); this.news = new Set(d.news);
       this.edges = new Map(d.edges); for (const [e, [k, t]] of this.edges) this.w.setEdge(e, k, t); this.gone = new Set(d.gone); for (const id of this.gone) this.w.removeObj(id); for (const o of d.added as Obj[]) { this.added.set(o.id, o); this.w.addObj(o); } for (const [e, hp] of d.edgeHp as [number, number][]) this.wear(e, hp); this.lit = new Set(d.lit); this.questAt = new Map(d.questAt); this.conts = new Map(d.conts);
       this.home = new Home(this); this.home.load(d.home);
-      for (const i of d.items) this.items.set(i.u, i); for (const c of d.corpses) this.corpses.set(c.id, { h: d.hour, ...c }); for (const v of d.vehs) this.vehs.set(v.id, { bat: 80, ...v }); for (const p of d.pls) this.pls.set(p.id, { ...body0(), ...p, s: { ...BODY0, ...p.s, dg: undefined }, drag: 0, gunS: newSteady() }); this.zeds = new Zeds(this); for (const [kind, x, z, hp, id, who, loot] of d.zeds) if (!isGhost(kind)) { const q = this.zeds.add(kind, x, z, { id, hp }); if (who) q.who = who; if (loot) q.loot = loot; }
+      for (const i of d.items) this.items.set(i.u, i); for (const c of d.corpses) this.corpses.set(c.id, { h: d.hour, ...c }); for (const v of d.vehs) this.vehs.set(v.id, { bat: 80, ...v }); for (const p of d.pls) this.pls.set(p.id, { ...body0(), ...p, s: { ...BODY0, ...p.s, dg: undefined }, drag: 0, gunS: newSteady() }); this.zeds = new Zeds(this); for (const [kind, x, z, hp, id, who, loot, lame] of d.zeds) if (!isGhost(kind)) { const q = this.zeds.add(kind, x, z, { id, hp }); if (who) q.who = who; if (loot) q.loot = loot; if (lame) this.combat.lame(q); }
+      for (const p of this.pls.values()) if (isHeld(p.anim)) p.anim = 0; // เซฟตอนโดนจับอยู่ โหลดแล้วถือว่าหลุด
       this.beasts = new Beasts(this); for (const b of d.beasts as Beast[]) { this.beasts.list.push(b); this.beasts.by.set(b.id, b); } this.base = new Base(this); for (const p of this.pls.values()) if (p.up && !this.w.objs.has(p.up)) p.up = 0;
       if (old) settle(this, d); open(this, old ? 0 : d.lands ?? 0);
       this.book.load(d.book);

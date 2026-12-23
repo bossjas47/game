@@ -8,6 +8,7 @@ export const RULES: { n: string; l: Rule[] }[] = [
     { k: 'zed', n: 'ซอมบี้ในเมือง', o: [[0, 'ไม่มี'], [.35, 'น้อย'], [1, 'ปกติ'], [1.6, 'เยอะ']] },
     { k: 'diff', n: 'ความโหด', d: 'ซอมบี้อึด เร็ว และกัดแรงแค่ไหน', o: DIFF_N.map((n, i) => [i, i ? n : 'สบาย ๆ']) },
     { k: 'spec', n: 'ซอมบี้ตัวพิเศษ', d: 'ตัวใหญ่อึด ตัวกรีดร้อง ตัวคลานเร็ว', o: YES },
+    { k: 'grab', n: 'ซอมบี้จับตัวได้', d: 'โดนจับแล้วต้องดิ้น หรือให้เพื่อนช่วยดึงออก', o: [[true, 'จับได้'], [false, 'ไม่จับ']] },
     { k: 'ghost', n: 'ผีตอนกลางคืน', d: 'กระสือกับเปรต', o: YES },
     { k: 'wave', n: 'ฝูงมาหาถึงที่', d: 'คืนบุกใหญ่มาตีฐานทุก 4–5 วัน', o: [[0, 'ไม่มา'], [1, 'ฝูงเล็ก'], [2, 'มีคืนบุกใหญ่']] },
     { k: 'turf', n: 'รังซอมบี้ประจำย่าน', d: 'เผารังแล้วปิดทางเข้า ย่านนั้นจะสงบ', o: YES },
@@ -40,9 +41,9 @@ export interface Preset { id: string; n: string; ic: string; d: string; o: Parti
 const CALM = { story: false, folk: false } as const;
 export const PRESETS: Preset[] = [
   { id: 'free', n: 'อิสระ', ic: 'sun', d: 'ไม่มีภารกิจ ไม่มีตอนจบ อยากอยู่ตรงไหน ทำอะไร เลือกเองทั้งหมด', o: { ...CALM, wave: 1 } },
-  { id: 'farm', n: 'บ้านไร่', ic: 'food', d: 'ซอมบี้น้อย ไม่มีโจร ไม่มีฝูงมาบุก หิวช้า ผักโตเร็ว', o: { ...CALM, diff: 0, zed: .35, spec: false, ghost: false, wave: 0, gang: false, turf: false, roam: false, need: .5, grow: 2, xp: 2 } },
+  { id: 'farm', n: 'บ้านไร่', ic: 'food', d: 'ซอมบี้น้อย ไม่มีโจร ไม่มีฝูงมาบุก หิวช้า ผักโตเร็ว', o: { ...CALM, diff: 0, zed: .35, spec: false, grab: false, ghost: false, wave: 0, gang: false, turf: false, roam: false, need: .5, grow: 2, xp: 2 } },
   { id: 'hard', n: 'เอาชีวิตรอด', ic: 'skull', d: 'ไม่มีเนื้อเรื่อง แต่ภัยมาครบ ทั้งคืนบุกใหญ่ โจร ผี และน้ำหลาก', o: { ...CALM } },
-  { id: 'toy', n: 'สนามเล่น', ic: 'build', d: 'ไม่มีซอมบี้ ไม่หิว สร้างได้ฟรีและเสร็จไว เอาไว้สร้างบ้านหรือเล่นกันเฉย ๆ', o: { ...CALM, diff: 0, infect: false, zed: 0, spec: false, ghost: false, wave: 0, gang: false, turf: false, roam: false, flood: false, util: 2, need: 0, grow: 4, xp: 4, keep: true, free: true } },
+  { id: 'toy', n: 'สนามเล่น', ic: 'build', d: 'ไม่มีซอมบี้ ไม่หิว สร้างได้ฟรีและเสร็จไว เอาไว้สร้างบ้านหรือเล่นกันเฉย ๆ', o: { ...CALM, diff: 0, infect: false, zed: 0, spec: false, grab: false, ghost: false, wave: 0, gang: false, turf: false, roam: false, flood: false, util: 2, need: 0, grow: 4, xp: 4, keep: true, free: true } },
   { id: 'tale', n: 'ตามเนื้อเรื่อง', ic: 'paper', d: 'จดหมาย ภารกิจ คนขอความช่วยเหลือ และหนีไปกับเฮลิคอปเตอร์', o: {} },
 ];
 export const presetOpt = (p: Preset, dayMin = DEFAULTS.dayMin): Options => ({ ...DEFAULTS, ...p.o, dayMin });

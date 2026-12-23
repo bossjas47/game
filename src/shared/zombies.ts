@@ -27,7 +27,7 @@ export const ZS = { brute: 10, screamer: 11, crawler: 12, krasue: 13, pret: 14, 
 /** ผีไทย ไม่ใช่ซอมบี้ */
 export const isGhost = (k: number): boolean => k === ZS.krasue || k === ZS.pret;
 /** ท่าของซอมบี้ที่ส่งผ่านเครือข่าย */
-export const ZT = { idle: 0, walk: 1, run: 2, attack: 3, stagger: 4, down: 5, getup: 6, bash: 7, crawl: 8, climb: 9, eat: 10, dead: 11, sit: 12, scream: 13 } as const;
+export const ZT = { idle: 0, walk: 1, run: 2, attack: 3, stagger: 4, down: 5, getup: 6, bash: 7, crawl: 8, climb: 9, eat: 10, dead: 11, sit: 12, scream: 13, /** จับคนอยู่ */ hold: 14 } as const;
 /** สัตว์ (ตรงกับชื่อโมเดล) */
 export const BEAST = ['dog', 'cat', 'hen', 'rooster', 'duck', 'buffalo'] as const;
 export const BEAST_N = ['หมาจรจัด', 'แมว', 'แม่ไก่', 'ไก่ตัวผู้', 'เป็ด', 'ควาย'];
