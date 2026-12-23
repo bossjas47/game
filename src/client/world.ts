@@ -13,6 +13,7 @@ import { NO_STORY, NPC0, WHO, chapters, type Chapter, type FolkS, type StoryS } 
 import { edgeSolid, idx, inMap, World, type Obj } from '../shared/world';
 import { ZT, isGhost } from '../shared/zombies';
 import { depthAt, wade, type Tide } from '../shared/flood';
+import { boatDrive } from './boat';
 import type { Keep, Look } from './render/chars';
 
 /** ตำแหน่งที่เกลี่ยแล้ว จากสแนปช็อต 10 ครั้ง/วินาที */
@@ -157,6 +158,7 @@ export class Sim implements State {
 
   /** ขับรถ: gas -1..1, steer -1..1 หรือ dir = ทิศที่อยากไป (จอยสติ๊กบนมือถือ) */
   drive(dt: number, gas: number, steer: number, o: { brake: boolean; horn: boolean }): number {
+    const bt = this.car; if (bt && this.seat === 0 && VEHS[bt.d.k].boat) return boatDrive(this, bt, dt, gas, steer, o.brake);
     const v = this.car; if (!v || this.seat !== 0) return 0; const D = VEHS[v.d.k], s = v.s, on = (s.fl & VF.engine) > 0, flat = !!v.d.flat, top = D.top * (v.d.hp < D.hp * .25 ? .6 : 1) * (flat ? .5 : 1); let sp = s.v; const w = this.w, fl = inMap(Math.floor(v.x), Math.floor(v.z)) ? w.floor[idx(Math.floor(v.x), Math.floor(v.z))] : 0, soft = fl === 8 ? .35 : fl === 0 || fl === 1 ? .72 : 1;
     if (on && gas) { if (gas > 0) sp += (sp < 0 ? 12 : D.acc * (1 - Math.max(0, sp) / (top * soft))) * gas * dt; else sp += (sp > .3 ? -13 : -D.acc * .7 * (1 + sp / 5)) * -gas * dt; } const drag = (o.brake ? 16 : on && gas ? .25 : 2.2) + (Math.abs(sp) > top * soft ? 8 : 0); sp = Math.abs(sp) < drag * dt ? 0 : sp - Math.sign(sp) * drag * dt; sp = clamp(sp, -5, top);
     s.steer += clamp(steer - s.steer, -4.5 * dt, 4.5 * dt); v.a += (s.steer * D.turn * (flat ? .75 : 1) * clamp(sp / 4.5, -1, 1) * (1 - .45 * Math.abs(sp) / D.top) + (flat ? sp * .018 : 0)) * dt; let hit = 0; const nx = v.x + Math.sin(v.a) * sp * dt, nz = v.z + Math.cos(v.a) * sp * dt, r = Math.min(D.hw, .8), L = D.hl - r * .8; let px = 0, pz = 0;

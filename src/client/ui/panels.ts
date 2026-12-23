@@ -15,7 +15,7 @@ import type { App } from '../main';
 import { store } from '../link';
 import { $, CATN, CATO, clock, cls, el, esc, kg, put, stats, taps, wear, wearText } from './dom';
 import { paper, questList } from './quest';
-import { damp, legend, sheet } from './flood';
+import { boatMarks, damp, legend, sheet } from './flood';
 
 export type Tab = 'bag' | 'craft' | 'cook' | 'build' | 'body' | 'quest' | 'map' | 'team' | 'set' | 'more';
 const TABS: [Tab, string, string][] = [['bag', 'bag', 'กระเป๋า'], ['craft', 'craft', 'ประดิษฐ์'], ['cook', 'food', 'ทำอาหาร'], ['build', 'build', 'ก่อสร้าง'], ['body', 'body', 'ร่างกาย'], ['quest', 'quest', 'ภารกิจ'], ['map', 'map', 'แผนที่'], ['team', 'team', 'ทีม'], ['set', 'gear', 'ตั้งค่า']];
@@ -104,6 +104,7 @@ export class Panels {
     // เขตฐาน และทิศที่ฝูงใหญ่จะมา
     const fl = S.flag, sg = S.siege; if (fl) { const [a, b] = p(fl.x + .5, fl.z + .5); x.beginPath(); x.arc(a, b, BASE_R * s, 0, 6.29); x.fillStyle = 'rgba(240,120,70,.13)'; x.fill(); x.lineWidth = 2; x.setLineDash([6, 5]); x.strokeStyle = 'rgba(255,150,90,.85)'; x.stroke(); x.setLineDash([]); if (sg.d >= 0 && (sg.w || sg.at - S.hour < 14)) { const w = sg.d * Math.PI / 4; x.beginPath(); x.moveTo(a, b); x.arc(a, b, 58 * s, Math.PI / 2 - w - .36, Math.PI / 2 - w + .36); x.closePath(); x.fillStyle = 'rgba(214,50,42,.24)'; x.fill(); L(fl.x + Math.sin(w) * 46, fl.z + Math.cos(w) * 46, 'pl sg', `${ui('skull')}ฝูงใหญ่`); } L(fl.x + .5, fl.z + .5, 'pl bs', `${ui('flag')}ฐาน`); }
     const q = S.q; this.names(x, p, L); const rad = S.w.objs.get(S.w.quest.radio); if (rad) L(rad.x, rad.z, 'pl hot', `${ui('radio')}เครื่องส่งวิทยุ`); if (q.eta) L(S.w.quest.helix, S.w.quest.heliz, 'pl hot', `${ui('heli')}จุดรับ ฮ.`); for (const g of this.app.hud.pings) L(g.x, g.z, 'pin' + (g.t === 9 ? ' drop' : g.t === 10 ? ' sg' : ''), ui(g.t === 9 ? 'bag' : g.t === 10 ? 'skull' : 'target')); for (const v of S.vehs.values()) if (v.d.key) L(v.x, v.z, 'vh', ui('key'));
+    boatMarks(S, L);
     // จดหมายที่มีคนพูดถึง กล่องที่ซ่อนไว้ และคนในเรื่อง
     for (const [k, mx, mz, i] of S.story.marks) L(mx, mz, k === MK.box ? 'pl gb' : 'pl gc', `${ui(k === MK.box ? 'box' : 'paper')}${esc(k === MK.box ? DOCS[i].box!.n : DOCS[i].hint)}`);
     const cl = S.story.call; if (cl) L(cl.x, cl.z, 'pl gh', `${ui('radio')}${WHO[cl.w].n}`); for (const f of S.story.ppl) { const o = S.pls.get(NPC0 + f.w); if (f.s === PS.call || f.s === PS.dead) continue; if (o) L(o.x, o.z, 'pp fk', `<i></i>${f.s === PS.home ? '' : WHO[f.w].n}`); else if (f.s === PS.stay && f.x !== undefined) L(f.x, f.z!, 'pp fk', `<i></i>${WHO[f.w].n}รออยู่`); }

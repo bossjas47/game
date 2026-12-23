@@ -154,6 +154,7 @@ export function corpseOps(s: State, me: Actor, c: Pick<CorpseS, 'x' | 'z'>): Op[
   return [O('cont', 'ค้นศพ'), O('drag', 'ลากศพ', .6), O('bury', 'ฝังศพ', fast(me, 'fit', 7), dig && soil, dig ? 'ต้องลากไปฝังบนพื้นดินหรือหญ้า' : 'ต้องมีจอบหรือพลั่ว', 6), O('burn', 'เผาศพ', 2.5, fire && fuel, fire ? 'ต้องมีน้ำมันหรือไม้เป็นเชื้อเพลิง' : 'ต้องมีไฟแช็ก')];
 }
 export function vehOps(me: Actor, v: VehS, seat: number, donor = false): Op[] {
+  if (VEHS[v.k].boat) return []; // เรือใช้ boatOps
   const d = VEHS[v.k], r: Op[] = [];
   if (seat >= 0) r.push(O('seat:' + seat, seat ? 'นั่ง' + d.n : 'ขับ' + d.n, .5)); else r.push(O('seat', 'ขึ้น' + d.n, 0, false, 'ที่นั่งเต็ม'));
   r.push(O('cont', d.id === 'moto' ? 'เปิดใต้เบาะ' : 'เปิดท้ายรถ'));

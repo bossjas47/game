@@ -25,6 +25,8 @@ import type { Beast, Conn, Corpse, Pl, Veh, Zed } from './types';
 import { Zeds } from './zeds';
 import { cars, drive } from './cars';
 import { Flood } from './flood';
+import { land } from './boats';
+import { isBoat } from '../shared/boat';
 
 const DT = TICK_MS / 1000, R = Math.random, rnd = (a: number, b: number): number => a + R() * (b - a);
 export const START_HOUR = 8;
@@ -210,6 +212,7 @@ export class Game {
   contInfo(key: string): { n: string; cap: number; x: number; z: number; d: (x: number, z: number) => number } | null {
     const id = +key.slice(1); if (key[0] === 'o') { const o = this.w.objs.get(id); if (!o) return null; const d = OBJS[o.t], [x, z] = this.w.objCenter(o); return { n: d.n, cap: d.cap ?? 20, x, z, d: (a, b) => this.w.objDist(o, a, b) }; }
     if (key[0] === 'c') { const c = this.corpses.get(id); return c ? { n: c.p ? `ศพของ${c.p.name}` : `ศพ${ZKINDS[c.kind].n}`, cap: 80, x: c.x, z: c.z, d: (a, b) => Math.hypot(a - c.x, b - c.z) - .4 } : null; }
+    const b = this.vehs.get(id); if (b && isBoat(b.k)) return { n: VEHS[b.k].n, cap: VEHS[b.k].cap, x: b.x, z: b.z, d: (x, z) => this.vehDist(b, x, z) };
     const v = this.vehs.get(id); return v ? { n: VEHS[v.k].id === 'moto' ? 'ใต้เบาะ' : 'ท้ายรถ', cap: VEHS[v.k].cap, x: v.x, z: v.z, d: (a, b) => this.vehDist(v, a, b) } : null;
   }
   showCont(key: string, only?: Pl): void { const i = this.contInfo(key), items = this.open(key); for (const p of only ? [only] : this.pls.values()) if (p.cont === key || only) this.to(p, { k: 'cont', c: key, n: i?.n ?? '', cap: i?.cap ?? 0, items: i ? items : null }); }
@@ -219,8 +222,9 @@ export class Game {
   /** ระยะจากจุดถึงตัวถังรถ */
   vehDist(v: Veh, x: number, z: number): number { const d = VEHS[v.k], dx = x - v.x, dz = z - v.z, s = Math.sin(v.a), c = Math.cos(v.a), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.hypot(Math.max(0, Math.abs(lx) - d.hw), Math.max(0, Math.abs(lz) - d.hl)); }
   vehMsg(v: Veh): void { this.all({ k: 'v', v: vehS(v) }); }
-  hurtVeh(v: Veh, dmg: number): void { const was = v.hp; v.hp = Math.max(0, v.hp - dmg); if (v.hp <= 0 && was > 0) { v.fl &= ~VF.engine; this.fx('boom', v.x, v.z, { r: 90 }); this.fire(v.x, v.z, 2.2, 16); this.noise(v.x, v.z, 40); for (const q of v.seats) { const p = this.body(q); if (p) { this.exitVeh(p); hurt(this, p, 18, 'burn', 'รถระเบิด', v.x, v.z); } } } if (Math.floor(was / 40) !== Math.floor(v.hp / 40)) this.vehMsg(v); }
+  hurtVeh(v: Veh, dmg: number): void { if (isBoat(v.k)) return; const was = v.hp; v.hp = Math.max(0, v.hp - dmg); if (v.hp <= 0 && was > 0) { v.fl &= ~VF.engine; this.fx('boom', v.x, v.z, { r: 90 }); this.fire(v.x, v.z, 2.2, 16); this.noise(v.x, v.z, 40); for (const q of v.seats) { const p = this.body(q); if (p) { this.exitVeh(p); hurt(this, p, 18, 'burn', 'รถระเบิด', v.x, v.z); } } } if (Math.floor(was / 40) !== Math.floor(v.hp / 40)) this.vehMsg(v); }
   exitVeh(p: Pl): void {
+    if (land(this, p)) return;
     const v = this.vehs.get(p.veh); p.veh = 0; if (!v) return; const d = VEHS[v.k], st = d.seats[p.seat] ?? d.seats[0]; v.seats[p.seat] = 0; if (p.seat === 0) { v.fl &= ~(VF.engine | VF.horn); v.v = 0; } const side = st[0] >= 0 ? 1 : -1;
     for (const s of [side, -side, 0]) { const lx = s ? s * (d.hw + .5) : 0, lz = s ? st[2] : -(d.hl + .5), c = Math.cos(v.a), q = Math.sin(v.a), x = v.x + lx * c + lz * q, z = v.z - lx * q + lz * c, i = idx(Math.floor(x), Math.floor(z)); if (inMap(Math.floor(x), Math.floor(z)) && !this.w.block[i] && this.w.floor[i] !== FL.water && this.w.ray(v.x, v.z, x, z, edgeSolid) < 0) { [p.x, p.z] = this.w.move(x, z, 0, 0, .27); break; } }
     p.budget = 4; this.to(p, { k: 'tp', x: p.x, z: p.z }); this.vehMsg(v);

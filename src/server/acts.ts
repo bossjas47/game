@@ -15,6 +15,7 @@ import { burst } from './cars';
 import { rise } from './fight';
 import type { Game } from './game';
 import type { Pl, Veh } from './types';
+import { adrift, boatOp, pull } from './boats';
 
 const R = Math.random, rnd = (a: number, b: number): number => a + R() * (b - a), int = (a: number, b: number): number => a + Math.floor(R() * (b - a + 1));
 const num = (v: unknown, d = 0): number => { const n = Number(v); return Number.isFinite(n) ? n : d; };
@@ -34,6 +35,7 @@ const pay = (p: Pl, need: [string, number][]): boolean => { if (!needsMet(p.inv,
 export function act(g: Game, p: Pl, m: C2S): void {
   if (p.dead || g.s.q.done) return; const u = num(m.u), id = Math.floor(num(m.id, -1));
   if (m.k === 'wake') { g.wake(p); return; } if (m.k === 'cancel') { g.stop(p); return; } if (m.k === 'close') { p.cont = ''; return; } if (p.down > 0) return; if (p.up && GROUND.has(m.k)) { g.tell(p, 'อยู่บนหอคอย ต้องลงไปก่อน', 'warn'); return; }
+  if (m.k === 'leave' && adrift(g, p)) return;
   switch (m.k) {
     case 'op': op(g, p, String(m.o), id, String(m.op)); return;
     case 'take': case 'put': case 'takeall': move(g, p, m.k, u, num(m.n, 0)); return;
@@ -147,6 +149,7 @@ function op(g: Game, p: Pl, kind: string, id: number, name: string): void {
   if (p.up) { if (name === 'downt') g.job(p, 'ลงจากหอคอย', .8, ACT.climb, () => { if (p.up) { g.base.off(p); g.fx('land', p.x, p.z, { r: 16 }); } }); else g.tell(p, 'อยู่บนหอคอย ต้องลงไปก่อน', 'warn'); return; }
   if (kind === 'obj') { const o = g.w.objs.get(id); if (!o) return; if (g.w.objDist(o, p.x, p.z) > 2.1 || !g.w.reachObj(o, p.x, p.z)) { far(g, p); return; } list = objOps(g.s, me, o); const f = list.find(q => q.op === name); if (!f) return; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return; } const [cx, cz] = g.w.objCenter(o); facing(p, cx, cz); objDo(g, p, o, f); return; }
   if (kind === 'edge') { if (id < 0 || id >= MAP * MAP * 2) return; const [mx, mz] = g.w.edgeMid(id); if (Math.hypot(mx - p.x, mz - p.z) > 2.2 || !g.w.reachEdge(id, p.x, p.z)) { far(g, p); return; } const f = edgeOps(g.s, me, id).find(q => q.op === name); if (!f) return; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return; } facing(p, mx, mz); edgeDo(g, p, id, f); return; }
+  if (kind === 'veh' && boatOp(g, p, id, name)) return;
   if (kind === 'veh') { const v = g.vehs.get(id); if (!v) return; if (g.vehDist(v, p.x, p.z) > 2.1 || !g.w.reach(p.x, p.z, v.x, v.z)) { far(g, p); return; } const f = vehOps(me, v, v.seats.indexOf(0), !!donorFor(v, g.vehs.values())).find(q => q.op === name || (name.startsWith('seat') && q.op.startsWith('seat'))); if (!f) return; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return; } facing(p, v.x, v.z); vehDo(g, p, v, f); return; }
   if (kind === 'water') { if (!waterNear(g.w, p.x, p.z)) return; const f = waterOps(me).find(q => q.op === name); if (!f) return; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return; } if (name === 'fish') g.job(p, f.n, f.t * (PROFS[p.prof].id === 'farmer' ? .7 : 1), ACT.fish, () => { g.xp(p, 'farm', 6); if (R() < .62) { g.give(p, g.item('fish')); g.tell(p, 'ได้ปลาแล้ว!', 'good'); g.fx('splash', p.x, p.z); } else g.tell(p, 'ปลาไม่กินเบ็ด', 'warn'); }); else g.job(p, f.n, f.t, ACT.search, () => { const i = p.inv.find(q => def(q.t).id === 'water' && (q.c ?? 0) <= 0); if (i) { i.c = 5; i.f = -1; p.dInv = true; g.fx('splash', p.x, p.z); } }); return; }
   if (kind === 'corpse') {
@@ -239,7 +242,7 @@ function vehDo(g: Game, p: Pl, v: Veh, f: Op): void {
 }
 /** สตาร์ท/ดับเครื่อง ไม่มีกุญแจต้องต่อสายตรง */
 function engine(g: Game, p: Pl): void {
-  if (p.seat === 0 && !p.job && g.flood.start(p)) return;
+  if (p.seat === 0 && !p.job && (g.flood.start(p) || pull(g, p))) return;
   const v = g.vehs.get(p.veh); if (!v || p.seat !== 0 || p.job) return; const set = (on: boolean): void => { v.fl = on ? v.fl | VF.engine | (g.night > .2 ? VF.lights : 0) : v.fl & ~(VF.engine | VF.lights); g.fx(on ? 'carstart' : 'carstop', v.x, v.z); g.vehMsg(v); if (on) g.zeds.noise(v.x, v.z, 14); }; if (v.fl & VF.engine) { set(false); return; }
   if (v.hp <= 0) { g.tell(p, 'รถพังยับ สตาร์ทไม่ติดแล้ว', 'bad'); return; } if (v.fuel <= 0) { g.tell(p, 'น้ำมันหมด', 'bad'); return; } const mech = g.lv(p, 'mech'), pro = PROFS[p.prof].id === 'mechanic', D = VEHS[v.k], kick = D.id === 'moto';
   // บิดกุญแจ: แบตต้องมีไฟ เครื่องโทรมต้องสตาร์ทหลายครั้ง

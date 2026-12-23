@@ -4,7 +4,8 @@ import { LOW, PH, RACK, SOAK, dykeAt, heights, soakIf } from '../../shared/flood
 import { ui } from '../icons';
 import type { App } from '../main';
 import type { Sim } from '../world';
-import { el, put } from './dom';
+import { cls, el, put } from './dom';
+import { VEHS } from '../../shared/defs';
 
 /** ข้างนาฬิกา: ระดับน้ำเทียบตลิ่ง และอีกกี่ชั่วโมงจะเปลี่ยน ขึ้นเฉพาะตอนน้ำสูงกว่าปกติ */
 export function tideChip(s: Sim, host: HTMLElement): void {
@@ -27,3 +28,8 @@ export function damp(app: App): string {
   const c = app.cont, s = app.sim, T = s.tide, o = c && c.c[0] === 'o' ? s.w.objs.get(+c.c.slice(1)) : undefined; if (!T || !o || !T.p) return ''; if (o.t === RACK) return '<p class="dmp ok">ของบนชั้นนี้ไม่โดนน้ำ</p>'; const d = soakIf(s, T.l, o);
   return d > SOAK ? `<p class="dmp">แช่น้ำลึก ${Math.round(d)} ซม. อาหาร ยา เมล็ดพันธุ์ และของใช้ไฟฟ้ากำลังเสียไปเรื่อย ๆ</p>` : T.m && soakIf(s, T.m, o) > SOAK ? '<p class="dmp">คราวนี้น้ำจะท่วมถึงที่เก็บนี้ ย้ายของขึ้นที่สูงหรือใส่ชั้นยกของ</p>' : '';
 }
+
+/** แผงขับตอนอยู่บนเรือ: เรือพายไม่มีเครื่อง ไฟ แตร และมาตรน้ำมัน ปุ่มลงรถเปลี่ยนเป็นขึ้นฝั่ง */
+export function boatHud(s: Sim, root: HTMLElement): void { const k = s.car ? VEHS[s.car.d.k].boat : undefined, e = root.querySelector<HTMLElement>('.car [data-d=exit] em'); cls(root, 'boat', !!k); cls(root, 'oar', k === 'oar'); if (e) put(e, k ? 'ขึ้นฝั่ง' : 'ลงรถ'); }
+/** เรือทุกลำบนแผนที่ */
+export const boatMarks = (s: Sim, L: (x: number, z: number, k: string, n: string) => void): void => { for (const v of s.vehs.values()) if (VEHS[v.d.k].boat) L(v.x, v.z, 'vh bt', ui('boat')); };
