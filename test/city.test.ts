@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { City } from '../src/shared/city';
-import { E, FL, MAP } from '../src/shared/const';
+import { E, ES, FL, MAP } from '../src/shared/const';
 import { OBJS, OT, VEHS, footprint } from '../src/shared/defs';
 import { generate } from '../src/shared/outer';
 import { PLANS } from '../src/shared/plans';
@@ -19,7 +19,7 @@ const MUST = [...NAMES.map(q => q[0]), 'platform', 'traincar', 'sleepcar', 'tech
 /** เดินจากทางหลวงฝั่งตะวันตกของเมือง (คน: ประตู หน้าต่าง ช่องเปิด ประตูที่ล็อกพังได้) · foot เฉพาะประตูที่ไม่ล็อก */
 function walk(w: World, foot = false): Uint8Array {
   const seen = new Uint8Array(MAP * MAP), st = [idx(520, high(w) + 4)], ok = foot ? [E.none, E.door, E.gate, E.opening, E.shutter] : [E.none, E.door, E.gate, E.opening, E.shutter, E.glass, E.window, E.pdoor]; seen[st[0]] = 1;
-  while (st.length) { const i = st.pop()!, x = i % MAP, z = (i / MAP) | 0; for (const [nx, nz, e] of [[x - 1, z, i * 2 + 1], [x + 1, z, (i + 1) * 2 + 1], [x, z - 1, i * 2], [x, z + 1, (i + MAP) * 2]]) { if (!inMap(nx, nz)) continue; const j = idx(nx, nz); if (seen[j] || w.block[j] || w.floor[j] === FL.water || !ok.includes(w.getK(e) as never) || (foot && w.getK(e) === E.door && w.getS(e) & 2)) continue; seen[j] = 1; st.push(j); } }
+  while (st.length) { const i = st.pop()!, x = i % MAP, z = (i / MAP) | 0; for (const [nx, nz, e] of [[x - 1, z, i * 2 + 1], [x + 1, z, (i + 1) * 2 + 1], [x, z - 1, i * 2], [x, z + 1, (i + MAP) * 2]]) { if (!inMap(nx, nz)) continue; const j = idx(nx, nz); if (seen[j] || w.block[j] || w.floor[j] === FL.water || !ok.includes(w.getK(e) as never) || (foot && w.getK(e) !== E.none && w.getK(e) !== E.opening && w.getS(e) & ES.locked)) continue; seen[j] = 1; st.push(j); } }
   return seen;
 }
 const each = (f: (w: World, seed: number) => void): void => { for (const s of SEEDS) f(get(s), s); };
