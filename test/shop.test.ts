@@ -88,3 +88,7 @@ test('ปิดกติการถพุ่มพวงกลางคัน�
 test('เลขรถและคนขับไม่ชนกับใคร และรถไม่โผล่ในเซฟเป็นรถของเมือง', () => {
   const { g, p } = solo(); assert.ok([...g.vehs.keys()].every(i => i !== TRUCK && i < 241)); assert.ok(![...g.pls.keys()].includes(DRIVER)); park(g, [p]); const d = JSON.parse(g.save()); assert.ok(d.vehs.every((v: { id: number }) => v.id !== TRUCK)); assert.ok(d.pls.every((q: { id: number }) => q.id !== DRIVER)); assert.equal(VEHS[g.shop.v.k].id, 'pickup'); void OBJS;
 });
+
+test('ซอมบี้เดินอ้อมรถที่จอดอยู่ ไม่ทะลุตัวรถ', () => {
+  const { g, p } = solo(); park(g, [p]); const v = g.shop.v, d = VEHS[v.k], s = Math.sin(v.a), c = Math.cos(v.a), D = d.hl + 1.3, z = g.zeds.add(0, v.x - s * D, v.z - c * D, {}); p.x = v.x + s * D; p.z = v.z + c * D; p.prot = 0; let near = 99; for (let i = 0; i < 500 && near > 1.3; i++) { p.s.hp = 100; p.a = v.a; g.zeds.list = [z]; if (i % 20 === 0) g.zeds.noise(p.x, p.z, 20, 3); g.tick(); const dx = z.x - v.x, dz = z.z - v.z; assert.ok(Math.abs(dx * c - dz * s) > d.hw * .9 || Math.abs(dx * s + dz * c) > d.hl * .93, `จมอยู่ในรถตอนรอบที่ ${i}`); near = Math.hypot(z.x - p.x, z.z - p.z); } assert.ok(near < 1.4, `อ้อมไปไม่ถึง เหลือ ${near.toFixed(1)}`);
+});

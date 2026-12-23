@@ -1,5 +1,6 @@
 /** รถพุ่มพวง: ตารางมาเยือน ขับเข้ามาตามถนน จอดขาย รับซื้อ รับสั่งของ หลบซอมบี้ และขับหนีเมื่อโดนทำร้าย
  *  รถคันนี้ไม่อยู่ใน g.vehs จึงขับไม่ได้ ค้นไม่ได้ พังไม่ได้ และไม่ถูกบันทึกเป็นรถของเมือง */
+import { carPush } from '../shared/defs';
 import { FL, MAP, angDiff, angTo, clamp } from '../shared/const';
 import { depthAt } from '../shared/flood';
 import { count, put, take } from '../shared/inv';
@@ -148,6 +149,8 @@ export class Shop {
     this.next = nextVisit(g.hour, R(), why === 'mad' ? 3 : 2); this.cars = [...g.vehs.values()].map(q => [q.x, q.z]); const X = Math.floor(v.x), Z = Math.floor(v.z), dx = Math.round(Math.sin(v.a)), dz = Math.round(Math.cos(v.a)); this.back = false; v.fl = VF.engine | (g.hod > 17.4 ? VF.lights : 0);
     const at = (s: number): P2[] | null => { for (const n of [5, 4, 3]) if (Array.from({ length: n }, (_, i) => i + 1).every(i => this.fits(X + dx * s * i, Z + dz * s * i))) { const W = this.way(X + dx * s * n, Z + dz * s * n, [X, Z]); if (W) return W; } return null; }; let W = at(1); if (!W) { W = at(-1); this.back = !!W; } if (W) this.follow([[v.x, v.z], ...W]); else this.path = []; g.dirty = true;
   }
+  /** รถจอดอยู่ ซอมบี้ต้องเดินอ้อม ไม่ทะลุตัวรถ */
+  bump(z: { id: number; x: number; z: number }, step: number): void { if (this.st === SH.away || Math.abs(this.v.v) > 1.5) return; const c = carPush(this.v, z.x, z.z, .3, z.id & 1 ? 1 : -1); if (c) [z.x, z.z] = this.g.w.move(z.x, z.z, c[0] - z.x + c[2] * step, c[1] - z.z + c[3] * step, .27); }
   private gone(): void { this.path = []; this.st = SH.away; this.l = []; this.w = []; this.shut = false; this.v.v = 0; this.v.fl = 0; this.g.all({ k: 'v-', id: TRUCK }); this.g.dirty = true; this.push(); }
 
   // ───────── โดนทำร้าย ─────────
