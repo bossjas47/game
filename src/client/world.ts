@@ -5,6 +5,7 @@ import { ACT, E, ES, MAP, PLAYER_R, TAU, angDiff, angTo, clamp, lerp } from '../
 import { OBJS, VEHS, carPush } from '../shared/defs';
 import { generate } from '../shared/outer';
 import { BAND0, NO_GANG, THUGS, type GangS } from '../shared/gang';
+import { DRIVER, NO_SHOP, SELLER, type ShopS } from '../shared/shop';
 import { capOf, moveSpeed, totalW } from '../shared/inv';
 import { def, type Item } from '../shared/items';
 import { DEFAULTS, PF, VF, encodeDrive, encodeMove, type C2S, type CorpseS, type Eq, type FireS, type GItem, type MeS, type Options, type PubP, type S2C, type SiegeS, type Snap, type SnapA, type SnapP, type SnapV, type SnapZ, type VehS } from '../shared/net';
@@ -48,6 +49,7 @@ export class Sim implements State {
   w = new World(); seed = 0; id = 0; token = ''; opt: Options = DEFAULTS; on = false;
   os = new Map<number, ObjState>(); eh = new Map<number, number>(); /** คืนบุกใหญ่ */ siege: SiegeS = { at: 0, w: 0, d: -1, left: 0, n: 0 }; /** ยืนอยู่บนหอคอยเลขนี้ */ up = 0; hour = 8; rain = 0; power = true; water = true; q: Quest = { parts: 0, eta: 0, done: false }; /** จดหมายที่เจอแล้ว ผู้รอดชีวิต และคนที่ขอความช่วยเหลืออยู่ */ story: StoryS = NO_STORY; rate = 0; lit = new Set<number>();
   pubs = new Map<number, PubP>(); pls = new Map<number, RP>(); zeds = new Map<number, RZ>(); beasts = new Map<number, RA>(); vehs = new Map<number, RV>(); corpses = new Map<number, RC>(); items = new Map<number, GItem>(); fires = new Map<number, FireS>(); /** หน้าตาของศพผู้เล่นที่ลุกขึ้นมาเป็นซอมบี้ */ who = new Map<number, NonNullable<CorpseS['p']>>();
+  /** รถพุ่มพวง */ shop: ShopS = NO_SHOP;
   /** ท่าทีของกลุ่มโจร ราคาที่กำลังขอ และของที่โดนเอาไป */ gang: GangS = NO_GANG;
   inv: Item[] = []; eq: Eq = { main: 0, head: 0, body: 0, bag: 0 }; xp = Object.fromEntries(SKILL_KEYS.map(k => [k, 0])) as Record<Skill, number>; me: MeS = { hp: 100, hu: 80, th: 80, re: 90, st: 100, pa: 0, pn: 0, si: 0, w: [], ...BODY0 };
   /** น้ำหลาก */ tide?: Tide;
@@ -59,7 +61,7 @@ export class Sim implements State {
   cmd(m: C2S): void { if (m.k !== 'ping0' && this.on && !this.dead && !this.car) { this.sent.t = -1; this.push(); } this.send(JSON.stringify(m)); }
   get pub(): PubP | undefined { return this.pubs.get(this.id); }
   /** ข้อมูลที่ใช้แสดงตัวของผู้เล่นหรือคนในเรื่อง */
-  pubOf(id: number): PubP | undefined { return this.pubs.get(id) ?? FOLK[id - NPC0] ?? BAND[id - BAND0]; }
+  pubOf(id: number): PubP | undefined { return this.pubs.get(id) ?? FOLK[id - NPC0] ?? BAND[id - BAND0] ?? (id === DRIVER ? SELLER : undefined); }
   /** ตอนของเรื่องตามสถานการณ์ตอนนี้ */
   get tale(): Chapter[] { const q = this.q, n = [0, 1, 2, 3].filter(i => q.parts & (1 << i)).length; return chapters(this.story, { hour: this.hour, flag: !!this.flag, nights: this.siege.n, parts: n, at: !!q.at, eta: q.eta, out: q.done || q.next !== undefined }); }
   /** สถานะของคนในเรื่อง ไม่ใช่คนในเรื่อง = ไม่มี */
@@ -109,6 +111,7 @@ export class Sim implements State {
       case 'act': this.job = { n: m.n, t: this.now, d: m.d }; break; case 'act0': this.job = null; break;
       case 'fire+': this.fires.set(m.f.id, m.f); break; case 'fire-': this.fires.delete(m.id); break;
       case 'tide': this.tide = m.s; break;
+      case 'shop': this.shop = m.s; break;
       case 'gang': this.gang = m.s; BAND[0].name = m.s.b; break;
       case 'q': this.q = m.q; break; case 'st': this.story = m.s; break; case 'dead': this.dead = true; this.job = null; break; case 'pong': this.ping = Math.round(performance.now() - m.t); break;
       case 'fx': if (m.t === 'hurt' && m.p === this.id) { this.cool = Math.max(this.cool, this.now + .12); this.slowT = this.now + .55; } if (m.t === 'shot') { const r = this.pls.get(m.p ?? 0); if (r) r.rec = 1; } break;

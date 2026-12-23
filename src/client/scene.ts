@@ -23,6 +23,8 @@ import { posePlayer, poseZombie, type PAnim, type ZAnim } from './render/pose';
 import { B } from './render/skin';
 import { beat, isSpecial, poseSpecial, specialLook } from './render/specials';
 import { CAR_COLORS, HEADLIGHTS, TAILLIGHTS, heliBody, heliRotor, vehicleBody } from './render/vehicles';
+import { BULBS, truckBody } from './render/truck';
+import { SH, TRUCK } from '../shared/shop';
 import type { Eye, View } from './render/view';
 import type { Sound } from './sound';
 import type { RA, RP, RV, RZ, Sim } from './world';
@@ -137,12 +139,17 @@ export class Scene {
     const S = Math.sin(r.a), C = Math.cos(r.a), q = this.v.cam.position, y0 = this.v.w.groundY(r.x, r.z) * .5;
     for (const [lx, ly, l] of P) { const lz = l + dir * .06, x = r.x + C * lx + S * lz, z = r.z - S * lx + C * lz, y = y0 + ly, dx = q.x - x, dy = q.y - y, dz = q.z - z, f = clamp((dx * S + dz * C) * dir / Math.hypot(dx, dy, dz) * 1.8 + .3, 0, 1) * k; if (f > .01) { this.v.fx.glow(x, y, z, s * .45, c, f); this.v.fx.glow(x, y, z, s * 1.5, c, f * .3); } }
   }
+  /** รถพุ่มพวง: หลังคาผ้าใบ เปิดร้านตอนจอด ไฟราวตอนเย็น */
+  private stall(m: THREE.Mesh, r: RV, night: number): void {
+    const S = this.s.shop, shut = S.st !== SH.open || S.shut, lit = !shut && (r.s.fl & VF.lights) > 0; m.geometry = this.geo(`truck${shut ? 's' : ''}${lit ? 'l' : ''}`, () => truckBody(0x2f7f74, shut, lit)); if (!lit) return; const c = Math.cos(r.a), s = Math.sin(r.a), y0 = this.v.w.groundY(r.x, r.z) * .5; this.lights.push({ x: r.x + Math.sin(r.a) * -1.4, z: r.z + Math.cos(r.a) * -1.4, r: 9, c: [1.9, 1.45, .8] }); for (const [x, y, z] of BULBS) this.v.fx.glow(r.x + x * c + z * s, y0 + y - .03, r.z - x * s + z * c, .22, [1.5, 1.1, .5], .35 + .4 * night);
+  }
   private vehicles(dt: number): void {
     const { s, v } = this, night = v.isNight; for (const [id, q] of this.cars) if (!s.vehs.has(id)) { q.m.removeFromParent(); this.cars.delete(id); }
     for (const [id, r] of s.vehs) {
       if (VEHS[r.d.k].boat) { this.fleet.draw(s, r, dt, Math.hypot(r.x - this.focus.x, r.z - this.focus.z), (x, z, q, k) => this.sea?.ripple(x, z, q, k)); continue; }
       let q = this.cars.get(id); const d = VEHS[r.d.k], far = Math.hypot(r.x - this.focus.x, r.z - this.focus.z); if (far > 70) { if (q) q.m.visible = false; continue; } const wreck = r.d.hp <= 0, mv = r.v > .08; if (!q) { q = { m: new THREE.Mesh(), mv: false }; q.m.receiveShadow = true; this.root.add(q.m); this.cars.set(id, q); v.terrain.rev++; }
       q.m.visible = true; q.m.geometry = this.geo(`v${d.id}${r.d.c}${wreck ? 'w' : ''}`, () => vehicleBody(d.id, CAR_COLORS[r.d.c % CAR_COLORS.length], wreck)); q.m.material = v.terrain.mMain; if (q.mv !== mv) { q.mv = mv; v.terrain.rev++; } q.m.castShadow = v.q.dyn || !mv; const lean = d.id === 'moto' ? r.roll * 5 : r.roll, park = d.id === 'moto' && !r.d.seats[0] ? .13 : 0; q.m.position.set(r.x, v.w.groundY(r.x, r.z) * .5 + (mv ? Math.sin(s.now * 31 + id) * .004 : 0), r.z); q.m.rotation.set(0, r.a, lean + park, 'YXZ'); if (!v.q.dyn && mv) { const n = d.hl > 1.2 ? 3 : 1; for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * d.hl * .85; v.chars.shadows.put(r.x + Math.sin(r.a) * o, .02, r.z + Math.cos(r.a) * o, d.hw * 1.35); } }
+      if (id === TRUCK) this.stall(q.m, r, night);
       const on = (r.s.fl & VF.engine) > 0, L = HEADLIGHTS[d.id]; if (r.s.fl & VF.lights && L && !wreck) { const l = L[0], z = l[2]; this.lights.push({ x: r.x + Math.sin(r.a) * z, z: r.z + Math.cos(r.a) * z, r: 26, c: [2.3, 2.15, 1.75], a: r.a, half: .5 }); const k = .4 + .6 * night; this.lamp(r, L, 1, 1.15, [1.5, 1.35, 1.05], k); this.lamp(r, TAILLIGHTS[d.id], -1, .6, [1.3, .06, .04], k * .7); } if (r.s.fl & VF.brake && !wreck) this.lamp(r, TAILLIGHTS[d.id], -1, .8, [1.6, .08, .05], 1); if (r.s.fl & VF.brake && night > .2) this.lights.push({ x: r.x - Math.sin(r.a) * d.hl, z: r.z - Math.cos(r.a) * d.hl, r: 3.5, c: [1.1, .08, .06] });
       if (r.d.hp < d.hp * .3 && r.d.hp > 0 && on && Math.random() < dt * 7) v.fx.spawn({ x: r.x + Math.sin(r.a) * d.hl * .7, y: 1, z: r.z + Math.cos(r.a) * d.hl * .7, vy: .9, s0: .2, s1: .9, life: 1.6, r: .2, gg: .2, b: .2, a: .35 }); if (on && Math.random() < dt * 5) v.fx.spawn({ x: r.x - Math.sin(r.a) * d.hl, y: .3, z: r.z - Math.cos(r.a) * d.hl, vy: .3, s0: .08, s1: .35, life: .9, r: .5, gg: .5, b: .52, a: .14 }); if (r.s.fl & VF.horn) this.snd.horn(id, r.x, r.z, d.id); if (mv && r.v > 9 && Math.random() < dt * 10 && v.w.floor[Math.floor(r.z) * MAP + Math.floor(r.x)] < 2) v.fx.puff(r.x - Math.sin(r.a) * d.hl, .15, r.z - Math.cos(r.a) * d.hl, [.42, .34, .24], 1, .7); this.snd.engine(id, on, r.x, r.z, r.v / d.top, d.id);
     }

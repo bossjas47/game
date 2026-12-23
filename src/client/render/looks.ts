@@ -63,6 +63,7 @@ const CAST: Cast[] = [
 ];
 export function npcLook(i: number): Look {
   if (i >= 100) return thugLook(i - 100, make); // กลุ่มโจร
+  if (i === 80) return make({ fem: false, top: 'shirtS', bottom: 'pants', shoe: 'flip', hair: 'hair_short', hat: 'ngob', gear: ['apron'], bag: '' }, [0xa87c5a, 0xe0a23a, 0x3a4a5e, 0x6a6562, 0x4a3a30, 0xd8b878, 0x2f7f74, 0], [0, 3, 0, 0, 0, 0, 0, 0], .98, 1.18); // คนขับรถพุ่มพวง
   const [fem, top, bottom, shoe, hair, hat, gear, bag, pal, pt, scale, fat] = CAST[i] ?? CAST[0], pat = [0, pt, bottom === 'sarong' && !fem ? 1 : 0, 0, 0, 0, 0, 0]; return make({ fem, top, bottom, shoe, hair, hat, gear, bag }, [...pal], pat, scale, fat);
 }
 

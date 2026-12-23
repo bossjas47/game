@@ -113,6 +113,7 @@ export type S2C =
   | { k: 'st'; s: StoryS } | /** เปิดอ่านเอกสารนี้ */ { k: 'doc'; i: number }
   | /** สรุปเช้าและฉายา old = ของเช้าที่แล้ว ส่งให้คนที่เพิ่งเข้ามา */ { k: 'morn'; m: MornS; old?: 1 } | /** สมุดสถิติที่ขอเปิดดู */ { k: 'book'; b: BookS }
   | /** กลุ่มโจร */ { k: 'gang'; s: GangS }
+  | /** รถพุ่มพวง */ { k: 'shop'; s: import('./shop').ShopS }
   | /** กติกาเมืองเปลี่ยน */ { k: 'opt'; opt: Options }
   | { k: 'rtc'; from: number; d: unknown } | { k: 'ice'; s: Ice[] }
   | { k: 'mk'; b: number } | { k: 'pong'; t: number } | { k: 'err'; m: string } | /** ตัวละครนี้ไปเล่นที่อีกหน้าแล้ว หน้านี้ต้องหยุดต่อกลับ */ { k: 'out' };

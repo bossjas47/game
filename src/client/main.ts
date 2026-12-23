@@ -24,6 +24,7 @@ import { Voice } from './voice';
 import { $, clock, cls, el, esc } from './ui/dom';
 import { BookUi } from './ui/book';
 import { GangUi, nearest } from './ui/gang';
+import { ShopUi } from './ui/shop';
 import { Hud } from './ui/hud';
 import { Menu, code } from './ui/menu';
 import { Panels } from './ui/panels';
@@ -41,6 +42,7 @@ export class App {
   cont: Cont | null = null; placing: Placing | null = null; lastCool = 1; watch = false; private art?: Art; private artP?: Promise<Art>; private artK = 0; private canvas = $<HTMLCanvasElement>('#c'); private aim = { on: false, a: 0, gun: false }; private stay = 0; private stayT = 0; private free = true; private pushT = 0; private was: Sim['job'] = null; private chase = 0; private snap = true; private grow = 0; private last = 0; private tries = 0; private retry = 0; private pingT = 0; private info?: Extract<S2C, { k: 'room' }>; private icons = false; private serial = 0; private dry = 0; private wake?: { release(): Promise<void> };
   /** สมุดสถิติ */ book = new BookUi(this);
   /** กลุ่มโจร */ gang = new GangUi(this);
+  /** รถพุ่มพวง */ shop = new ShopUi(this);
   constructor() {
     const d: Settings = { gfx: 'auto', fps: 0, vol: .8, sens: 1, ui: 1, lum: 1, swap: false, vib: true, talk: 1, hear: true }; this.set = { ...d, ...store.get<Partial<Settings>>('set', {}) }; if (params.get('q')) this.set.gfx = params.get('q')!;
     this.sim = new Sim(q => this.link?.send(q), { msg: m => this.msg(m), ready: f => this.ready(f), world: () => { if (this.view) { this.view.setWorld(this.sim.w); this.scene!.reset(); } }, item: () => { if (this.scene) this.scene.itemsDirty = true; }, obj: (x, z) => this.view?.terrain.dirtyObj(x, z), crop: id => this.crop(id), edge: (e, from, to, k) => { const o = this.view?.terrain; if (!o) return; const kind = this.sim.w.getK(e); o.dirtyEdge(e, Sim.open(kind, from), Sim.open(kind, to)); if (k !== kind) { const i = e >> 1; o.dirtyObj(i % MAP, Math.floor(i / MAP)); } } });
@@ -121,6 +123,7 @@ export class App {
       case 'dead': panels.close(); this.placing = null; this.input.clear(); this.watch = false; setTimeout(() => { if (sim.dead) menu.die(m); }, 1600); break; case 'end': panels.close(); setTimeout(() => { if (sim.q.done && this.state === 'play') menu.end(m); }, 2500); break; case 'tp': this.snap = true; this.watch = false; if (menu.page === 'dead') menu.go(''); break;
       case 'p': this.voice.sync(); if (panels.cur) panels.dirty(); break; case 'rtc': this.voice.signal(m.from, m.d); break; case 'ice': this.voice.servers(m.s); break;
       case 'morn': case 'book': this.book.msg(m); break;
+      case 'shop': this.shop.msg(m); break;
       case 'act0': if (m.ok) snd.play('ok', .22); break; case 'q': panels.dirty(); if (!m.q.done && menu.page === 'end') { this.input.clear(); menu.go(''); } break; default: if (panels.cur) panels.dirty();
     }
   }
@@ -150,6 +153,7 @@ export class App {
     }
   }
   interact(t: Target, op: string): void {
+    if (op === 'trade') { this.snd.play('tap', .35); this.panels.open('shop'); return; }
     const s = this.sim; this.snd.play('tap', .35); if (op === 'cook') { this.panels.open('cook'); return; } const o = t.ops.find(q => q.op === op); if (o && !o.ok) { this.hud.say(o.why || 'ทำไม่ได้ตอนนี้', 'warn'); this.snd.play('no', .35); return; } if (t.d > .3 && !s.car) s.face(angTo(t.x - s.x, t.z - s.z)); if (t.kind === 'mate' || op === 'cont' || op === 'sleep' || o?.t) { this.stay = op === 'cont' ? 2 : 1; this.stayT = s.now + .7; this.free = Math.hypot(this.input.mx, this.input.mz) < .15; this.pushT = 0; } perform(s, t, op);
   }
   /** จอยที่ดันค้างอยู่ตอนกดปุ่มต้องไม่ยกเลิกสิ่งที่เพิ่งสั่ง: งานสั้นทำจนจบ งานยาวหรือการนอนต้องปล่อยจอยแล้วดันใหม่จึงเลิก เปิดตู้แล้วก็ยังไม่เดินหนีจนกว่าจะปล่อยจอย คืน true ถ้าต้องยืนอยู่กับที่ */
@@ -232,6 +236,7 @@ export class App {
     this.ghost(); this.snd.x = s.x; this.snd.z = s.z; this.snd.yaw = v.yaw; this.scene!.draw(dt, this.snap, this.aim); this.snap = false; this.hud.frame(dt); this.panels.frame(dt); const w = s.w; this.snd.tick(dt, { title: false, night: v.isNight, rain: s.rain, indoor: w.indoor(s.x, s.z) > 0, hour: s.hour, panic: s.me.pa, hp: s.me.hp, threat: this.hud.threat(), play: s.on && !s.dead });
     this.book.frame(dt);
     this.gang.frame(dt);
+    this.shop.frame();
     // ชื่อเขตตอนเข้าพื้นที่ใหม่
     if (s.on && !s.dead) { const a = this.zones.tick(w, s.x, s.z, performance.now(), () => !!document.querySelector('.big.on,.morn.on')); if (a) this.hud.big(a[0], a[1], 'zone'); }
     this.pingT -= dt; if (this.pingT < 0) { this.pingT = 5; s.cmd({ k: 'ping0', t: Math.round(performance.now()) }); const l = this.link; if (l && !l.local && performance.now() - l.last > 8500) { l.close(); this.lost(); } }

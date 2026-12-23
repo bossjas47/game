@@ -15,11 +15,12 @@ import type { App } from '../main';
 import { store } from '../link';
 import { $, CATN, CATO, clock, cls, el, esc, kg, put, stats, taps, wear, wearText } from './dom';
 import { gangMarks } from './gang';
+import { shopMarks } from './shop';
 import { paper, questList } from './quest';
 import { boatMarks, damp, legend, sheet } from './flood';
 import { spotName } from './zone';
 
-export type Tab = 'bag' | 'craft' | 'cook' | 'build' | 'body' | 'quest' | 'map' | 'team' | 'set' | 'more' | 'book';
+export type Tab = 'bag' | 'craft' | 'cook' | 'build' | 'body' | 'quest' | 'map' | 'team' | 'set' | 'more' | 'book' | 'shop';
 const TABS: [Tab, string, string][] = [['bag', 'bag', 'กระเป๋า'], ['craft', 'craft', 'ประดิษฐ์'], ['cook', 'food', 'ทำอาหาร'], ['build', 'build', 'ก่อสร้าง'], ['body', 'body', 'ร่างกาย'], ['quest', 'quest', 'ภารกิจ'], ['map', 'map', 'แผนที่'], ['team', 'team', 'ทีม'], ['set', 'gear', 'ตั้งค่า']];
 export const EMOTES: [number, string][] = [[30, 'ไหว้'], [31, 'โบกมือ'], [32, 'ชี้'], [33, 'เต้น'], [36, 'รำวง'], [34, 'นั่งพัก'], [35, 'ปรบมือ'], [37, 'ตั้งการ์ด']];
 const PHRASES = ['มาทางนี้', 'ระวังข้างหลัง!', 'ช่วยด้วย!', 'กลับฐานกัน', 'เงียบ ๆ ไว้', 'ขอน้ำหน่อย', 'ขอผ้าพันแผล', 'ไปกันเถอะ'];
@@ -45,6 +46,7 @@ export class Panels {
   dirty(): void { this.stale = true; }
   frame(dt: number): void { if (!this.cur) return; this.t -= dt; if (this.t > 0 || this.pressed) return; if (!this.stale && this.t > -.45) return; this.t = .12; this.stale = false; this.render(); }
   private render(): void {
+    if (this.cur === 'shop') { const b = this.app.shop, k = 'shop' + b.view, y = this.drawn === k ? this.body.querySelector('.scroll')?.scrollTop ?? 0 : 0; this.drawn = k; if (put(this.body, b.page())) this.body.querySelector('.scroll')?.scrollTo(0, y); return; }
     if (this.cur === 'book') { const b = this.app.book, k = 'book' + b.view, y = this.drawn === k ? this.body.querySelector('.scroll')?.scrollTop ?? 0 : 0; this.drawn = k; if (put(this.body, b.page())) this.body.querySelector('.scroll')?.scrollTo(0, y); return; }
     const t = this.cur; if (!t) return; if (t === 'map') { this.renderMap(); return; } if (t === 'team' && document.activeElement?.tagName === 'INPUT') { const l = this.body.querySelector('.hist'); if (l) put(l, this.hist()); return; } if (t === 'set' && this.body.querySelector('.sets') && !this.stale) return; const pg = t + this.doc, sc = this.drawn === pg ? [...this.body.querySelectorAll('.scroll,.cols')].map(e => e.scrollTop) : []; this.drawn = pg;
     const h = t === 'bag' ? this.bag() : t === 'craft' || t === 'cook' ? this.recipes(t) : t === 'build' ? this.builds() : t === 'body' ? this.health() : t === 'team' ? this.team() : t === 'quest' ? (this.doc >= 0 ? paper(this.app, this.doc) : questList(this.app, this.reads)) : t === 'more' ? this.more() : this.settings(); if (put(this.body, h)) this.body.querySelectorAll('.scroll,.cols').forEach((e, i) => { e.scrollTop = sc[i] ?? 0; });
@@ -117,6 +119,7 @@ export class Panels {
     for (const [k, mx, mz, i] of S.story.marks) L(mx, mz, k === MK.box ? 'pl gb' : 'pl gc', `${ui(k === MK.box ? 'box' : 'paper')}${esc(k === MK.box ? DOCS[i].box!.n : DOCS[i].hint)}`);
     const cl = S.story.call; if (cl) L(cl.x, cl.z, 'pl gh', `${ui('radio')}${WHO[cl.w].n}`); for (const f of S.story.ppl) { const o = S.pls.get(NPC0 + f.w); if (f.s === PS.call || f.s === PS.dead) continue; if (o) L(o.x, o.z, 'pp fk', `<i></i>${f.s === PS.home ? '' : WHO[f.w].n}`); else if (f.s === PS.stay && f.x !== undefined) L(f.x, f.z!, 'pp fk', `<i></i>${WHO[f.w].n}รออยู่`); }
     gangMarks(S, L);
+    shopMarks(S, L);
     for (const g of S.pubs.values()) { const o = S.pls.get(g.id); if (g.id === S.id) continue; if (o) L(o.x, o.z, 'pp', `<i></i>${esc(g.name)}`); } L(S.x, S.z, 'me', `<i style="transform:rotate(${(Math.PI - S.a).toFixed(2)}rad)">${ui('up')}</i>`); put(m, h.join(''));
   }
   /** ชื่อสถานที่: ย่อจนซ้อนกันเมื่อไรเหลือที่สำคัญกว่า ซูมเข้าไปแล้วเห็นครบ */
@@ -160,6 +163,7 @@ export class Panels {
 
   // ───────── กดปุ่ม ─────────
   private click(e: Event): void {
+    if (this.cur === 'shop' && this.app.shop.click(e.target as HTMLElement)) { this.t = 0; this.render(); return; }
     if (this.cur === 'book' && this.app.book.click(e.target as HTMLElement)) { this.t = 0; this.render(); return; }
     const g = e.target as HTMLElement, a = this.app, s = a.sim, q = (k: string): string | undefined => g.closest<HTMLElement>(`[data-${k}]`)?.getAttribute('data-' + k) ?? undefined; let v: string | undefined; if (g.tagName === 'CANVAS') { if (this.mv < 9) { const r = g.getBoundingClientRect(), V = this.view(), m = e as MouseEvent, x = V.x0 + (m.clientX - r.left) / V.s, z = V.z0 + (m.clientY - r.top) / V.s; s.cmd({ k: 'ping', x: +x.toFixed(1), z: +z.toFixed(1), t: 0 }); } return; }
     if (q('x') !== undefined) { this.close(); return; } if ((v = q('tab'))) { if (v === 'quest' && this.doc >= 0) { this.doc = -1; this.render(); return; } this.open(v as Tab); return; } if ((v = q('m'))) { const [x, z] = v.split(',').map(Number); this.open('map', [x, z]); return; } if ((v = q('read'))) { this.read(+v); return; } if (q('list') !== undefined) { this.doc = -1; a.snd.play('page', .25); this.render(); return; } if (q('x-all') !== undefined) { s.cmd({ k: 'takeall' }); return; } const it = g.closest<HTMLElement>('[data-i]'); if (it) { const u = +it.dataset.i!, w = it.dataset.w; a.snd.play('tap', .3); if (w === 'cont') s.cmd({ k: 'take', u, n: 0 }); else if (w === 'gnd') s.cmd({ k: 'grab', u }); else { this.sel = this.sel === u ? 0 : u; this.qty = 0; this.stale = true; this.t = 0; this.render(); } return; }
