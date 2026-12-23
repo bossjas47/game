@@ -39,7 +39,7 @@ export function refill(g: Game): void {
   const { w, zeds: q } = g, up = Math.min(1.5, 1 + .06 * g.day), n: Record<string, number> = {}, far = LAND.map(() => 0); let town = 0, wild = 0; for (const z of q.list) if (z.hd) continue; else if (inCore(z.x, z.z)) town++; else if (landOf(z.x, z.z) >= 0) far[landOf(z.x, z.z)]++; else { const k = zoneOf(w, z.x, z.z); n[k] = (n[k] ?? 0) + 1; wild++; }
   const ok = (k: string): number => g.turf?.left(k) ?? 1, lack = q.town() * up * ok('town') - town; if (lack > 0) q.spawnFar(Math.min(14, Math.ceil(lack * .25)));
   const all = q.town() * WILD * up, need = ALL.map(k => Math.max(0, all * ZONES[k].n / SUM * ok(k) - (n[k] ?? 0))), tot = need.reduce((a, b) => a + b, 0); for (let i = Math.min(10, Math.ceil(Math.min(tot, all - wild) * .25)); i > 0; i--) { let s = R() * tot; put(g, ALL[Math.max(0, need.findIndex(v => (s -= v) < 0))], 60); }
-  for (let k = 0; k < OPEN; k++) { const miss = q.town() * LAND[k] * Math.min(1.3, up) * ok('l' + k) - far[k]; if (miss > 0) wilds(g, k, Math.min(14, Math.ceil(miss * .2)), 60); }
+  for (let k = 0; k < OPEN; k++) { const miss = q.town() * LAND[k] * Math.min(1.3, up) * ok('l' + k) - far[k]; if (miss > 0) wilds(g, k, Math.min(14, Math.ceil(miss * .2)), 60, true); }
 }
 const DOG = 0, CAT = 1, HEN = 2, ROOSTER = 3, DUCK = 4, BUFFALO = 5;
 /** สัตว์นอกเมืองไม่เกิน 45 ตัว: ไก่กับแมวตามบ้าน หมาในหมู่บ้าน ควายกับเป็ดในนา เลขสัตว์มีไบต์เดียว (ทั้งห้อง 120 ตัว) เหลือไว้สิบตัวเสมอ */
@@ -68,11 +68,11 @@ export const beyond = (t: number): number => LAND.slice(0, OPEN).reduce((s, k) =
 /** อาคารของแต่ละผืนกับน้ำหนักซอมบี้ข้างใน */
 const memo = new WeakMap<World, { b: Building; n: number }[][]>();
 const own = (w: World, k: number): { b: Building; n: number }[] => { let l = memo.get(w); if (!l) memo.set(w, l = w.lands.map((q, i) => w.buildings.slice(q.b, w.lands[i + 1]?.b).map(b => ({ b, n: PLANS[b.kind]?.zomb ?? 1 })).filter(q => q.n > 0))); return l[k] ?? []; };
-/** วาง n ตัวในผืน k: ครึ่งหนึ่งในอาคาร ที่เหลือแถวหน้าอาคารที่คนเคยเยอะ และตามถนน */
-export function wilds(g: Game, k: number, n: number, far = 24): void {
+/** วาง n ตัวในผืน k: ครึ่งหนึ่งในอาคาร ที่เหลือแถวหน้าอาคารที่คนเคยเยอะ และตามถนน out = ตัวที่มาแทนตัวที่ตาย อยู่ข้างนอกเท่านั้น บ้านที่ล้างแล้วจึงสะอาดไปตลอด */
+export function wilds(g: Game, k: number, n: number, far = 24, out = false): void {
   const { w, zeds: q } = g, L = own(w, k), tot = L.reduce((s, o) => s + o.n, 0), pick = (): Building => { let s = R() * tot; for (const o of L) if ((s -= o.n) < 0) return o.b; return L[0].b; };
   for (let i = 0; i < n; i++) for (let t = 0; t < 60; t++) {
-    const u = R(); if (tot && u < .5) { const b = pick(), x = Math.floor(rnd(b.x, b.x + b.w)), z = Math.floor(rnd(b.z, b.z + b.d)); if (w.bld[idx(x, z)] !== b.i || !q.open(x, z) || !q.safe(x, z, far)) continue; q.add(q.pickKind(placeOf(b.kind)), x + .5, z + .5); break; }
+    const u = out ? .5 + R() * .5 : R(); if (tot && u < .5) { const b = pick(), x = Math.floor(rnd(b.x, b.x + b.w)), z = Math.floor(rnd(b.z, b.z + b.d)); if (w.bld[idx(x, z)] !== b.i || !q.open(x, z) || !q.safe(x, z, far)) continue; q.add(q.pickKind(placeOf(b.kind)), x + .5, z + .5); break; }
     let x: number, z: number; if (tot && u < .84) { const b = pick(); x = Math.floor(rnd(b.x - 13, b.x + b.w + 13)); z = Math.floor(rnd(b.z - 9, b.z + b.d + 15)); } else { const [x0, z0, x1, z1] = AT[k][Math.floor(R() * AT[k].length)]; x = Math.floor(rnd(x0, x1)); z = Math.floor(rnd(z0, z1)); }
     if (landOf(x, z) !== k || !q.open(x, z) || shut(x, z) || w.bld[idx(x, z)] || !q.safe(x, z, far)) continue; const f = w.floor[idx(x, z)], road = f === FL.asphalt || f === FL.sidewalk || f === FL.concrete || f === FL.cement; if (!road && R() < .7) continue; q.add(q.pickKind(road ? 'street' : 'field'), x + .5, z + .5); break;
   }

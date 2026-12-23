@@ -37,10 +37,14 @@ export class Roam {
     if (this.cost && this.g.time < this.costRev) return this.cost; const { w } = this.g, C = this.cost ?? new Uint8Array(G * G); this.costRev = this.g.time + 900; this.roads = []; this.walls.clear();
     for (let z = 0; z < G; z++) for (let x = 0; x < G; x++) {
       const X = x * S, Z = z * S; let c = 0; if (x > 0 && z > 0 && x < G - 1 && z < G - 1 && !shut(X, Z) && !shut(X + S, Z + S)) { c = 2; for (const [a, b] of [[1, 1], [2, 1], [1, 2], [2, 2]]) { const i = idx(X + a, Z + b), f = w.floor[i]; if (w.block[i] || w.bld[i] || f === FL.water) { c = 0; break; } c = Math.max(c, f === FL.asphalt ? 2 : f === FL.paddy || f === FL.mud ? 10 : f === FL.grass ? 7 : 5); } }
-      C[z * G + x] = c; if (c === 2) this.roads.push(z * G + x);
-    } return this.cost = C;
+      C[z * G + x] = c;
+    }
+    /* ผืนใหญ่สุดที่เดินถึงกัน ช่องที่โดนรถหรือตึกล้อมไว้ไม่นับ */
+    const id = new Uint16Array(G * G), Q: number[] = []; let n = 0, best = 0, big = 0; for (let i = 0; i < G * G; i++) { if (!C[i] || id[i]) continue; id[i] = ++n; Q.length = 0; Q.push(i); for (let k = 0; k < Q.length; k++) for (const j of [Q[k] - 1, Q[k] + 1, Q[k] - G, Q[k] + G]) if (C[j] && !id[j]) { id[j] = n; Q.push(j); } if (Q.length > big) { big = Q.length; best = n; } }
+    for (let i = 0; i < G * G; i++) if (C[i] && id[i] !== best) C[i] = 0; else if (C[i] === 2) this.roads.push(i); return this.cost = C;
   }
-  private near(x: number, z: number): number { const C = this.grid(), cx = Math.floor(x / S), cz = Math.floor(z / S); for (let r = 0; r < 7; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const X = cx + a, Z = cz + b; if (X > 0 && Z > 0 && X < G && Z < G && C[Z * G + X]) return Z * G + X; } return -1; }
+  /** ช่องที่เดินได้ใกล้จุดนี้ เอาบนถนนก่อน และต้องไม่มีกำแพงคั่น */
+  private near(x: number, z: number): number { const C = this.grid(), cx = Math.floor(x / S), cz = Math.floor(z / S); let best = -1, bs = 1e9; for (let r = 0; r < 7 && bs > r * 3; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const X = cx + a, Z = cz + b, c = X > 0 && Z > 0 && X < G && Z < G ? C[Z * G + X] : 0; if (!c) continue; const s = c + r * 3 + (this.g.w.ray(x, z, X * S + 2, Z * S + 2, edgeSolid) < 0 ? 0 : 60); if (s < bs) { bs = s; best = Z * G + X; } } return best; }
   /** เส้นทางจากช่อง a ไป b เลือกถนนก่อน free = ไม่ต้องเลี่ยงย่านที่สงบกับฐาน */
   private route(a: number, b: number, free: boolean): number[] {
     const C = this.grid(), f = this.g.base.at(), turf = this.g.turf, pen = new Map<number, number>(), extra = (i: number): number => { if (free) return 0; const x = i % G * S + 2, z = ((i / G) | 0) * S + 2, t = turfAt(x, z); let p = t < 0 ? 0 : pen.get(t) ?? -1; if (p < 0) pen.set(t, p = turf.calm(x, z) ? 60 : 0); return p + (f && Math.hypot(f[0] - x, f[1] - z) < 44 ? 60 : 0); };

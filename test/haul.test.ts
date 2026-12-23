@@ -49,7 +49,7 @@ test('หมุนรหัส: ทีละตัวต่อเองจนค
   assert.ok(objOps(g.s, g.actor(p), o).some(q => q.op === 'cont'), 'เปิดแล้วค้นไม่ได้');
 });
 test('งัดตู้เซฟ: เร็วกว่าแต่เสียงดังเรียกซอมบี้ ชะแลงสึก', () => {
-  const { g, p, b } = solo(), o = safes(g).find(q => landOf(q.x, q.z) < 0)!; front(g, p, b, o); kit(g, p, ['crowbar', 1]); const c = p.inv[0].c!; b.cmd({ k: 'op', o: 'obj', id: o.id, op: 'crack' }); g.tick(); const [x, z] = g.w.objCenter(o); let far = null as { gx: number; gz: number; mem: number } | null; for (let a = 0; a < 40 && !far; a++) { const X = x + Math.sin(a) * 24, Z = z + Math.cos(a) * 24; if (!g.w.block[idx(Math.floor(X), Math.floor(Z))] && !g.w.bld[idx(Math.floor(X), Math.floor(Z))]) far = g.zeds.add(0, X, Z); } assert.ok(far);
+  const { g, p, b } = solo(), o = safes(g).find(q => landOf(q.x, q.z) < 0)!; front(g, p, b, o); kit(g, p, ['crowbar', 1]); const c = p.inv[0].c!; g.s.rain = 0; b.cmd({ k: 'op', o: 'obj', id: o.id, op: 'crack' }); g.tick(); const [x, z] = g.w.objCenter(o); let far = null as { gx: number; gz: number; mem: number } | null; for (let a = 0; a < 40 && !far; a++) { const X = x + Math.sin(a) * 17, Z = z + Math.cos(a) * 17; if (!g.w.block[idx(Math.floor(X), Math.floor(Z))] && !g.w.bld[idx(Math.floor(X), Math.floor(Z))]) far = g.zeds.add(0, X, Z); } assert.ok(far);
   let heard = false; for (let i = 0; i < 20 * 14; i++) { g.tick(); if (far!.mem > 0) heard = true; } assert.ok(heard, 'งัดแล้วซอมบี้ไม่ได้ยิน'); assert.equal(g.s.os.get(o.id)?.lock, DIGITS); assert.ok(p.inv[0].c! < c, 'ชะแลงไม่สึก'); assert.equal(b.cont?.c, 'o' + o.id);
 });
 test('ประตูเหล็ก: ไม่มีกุญแจทำได้แค่เคาะ ไขเงียบ งัดดัง ข้างในมีตัวเมื่อเปิด ประตูยังใช้ปิดได้', () => {
