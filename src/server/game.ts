@@ -251,7 +251,7 @@ export class Game {
       case 'ice': { if (this.time < p.iceT) return; p.iceT = this.time + 5; const put = (s: Ice[]): void => { if (p.conn === c) c.send(JSON.stringify([{ k: 'ice', s }])); }; if (this.ice) this.ice().then(put, () => put(STUN)); else put(STUN); return; }
       case 'respawn': this.respawn(p, m); return; case 'watch': p.watch = Math.floor(num(m.id, 0, 9)); return;
       case 'again': if (this.s.q.done) this.again(); return; case 'stay': if (this.s.q.done) this.stay(p); return;
-      case 'book': this.book.send(p); return;
+      case 'book': this.book.send(p, !!m.o); return;
       case 'atk': case 'shoot': case 'shove': case 'reload': case 'throw': fight(this, p, m); return;
       default: act(this, p, m);
     }

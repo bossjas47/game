@@ -35,8 +35,8 @@ export type RecS = Partial<Record<Rec, [number, string, number]>>;
 export const RECS = { team: ['วันที่ทั้งห้องจัดการได้มากสุด', 'kill'], kill: ['จัดการมากสุดในวันเดียว', 'kill'], life: ['รอดนานที่สุดในชีวิตเดียว', 'life'], loot: ['ค้นของมากสุดในวันเดียว', 'loot'], walk: ['เดินไกลสุดในวันเดียว', 'walk'] } as const satisfies Record<string, readonly [string, Stat]>;
 export type Rec = keyof typeof RECS;
 export const REC_KEYS = Object.keys(RECS) as Rec[];
-/** สมุดทั้งเล่มที่ส่งให้คนที่เปิดดู: d วันที่กำลังนับ, now วันนี้, all ทั้งหมด, old เช้าที่ผ่านมา ล่าสุดอยู่ท้าย */
-export interface BookS { d: number; now: [number, Count][]; all: [number, Count][]; rec: RecS; old: MornS[] }
+/** สมุดทั้งเล่มที่ส่งให้คนที่เปิดดู: d วันที่กำลังนับ, now วันนี้, all ทั้งหมด, old เช้าที่ผ่านมา ล่าสุดอยู่ท้าย ส่งเฉพาะตอนเปิดครั้งแรก */
+export interface BookS { d: number; now: [number, Count][]; all: [number, Count][]; rec: RecS; old?: MornS[] }
 
 // ───────── ข้อความของตัวเลข ─────────
 export const nice = (n: number): string => Math.round(n).toLocaleString('en-US');

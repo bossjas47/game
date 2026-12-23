@@ -106,8 +106,8 @@ export class Book {
   /** คนเพิ่งเข้ามา: บอกฉายาล่าสุดของทุกคน */
   hello(p: Pl): void { const m = this.old.at(-1); if (m) this.g.to(p, { k: 'morn', m, old: 1 }); }
   state(): BookS { const d = Math.floor(this.next / 24), rows = (m: Map<number, Count>): [number, Count][] => [...m].map(([id, c]) => [id, pack(c)]); this.tally(d); return { d, now: rows(this.day), all: rows(this.all), rec: this.rec, old: this.old }; }
-  /** มีคนเปิดสมุดดู ถามถี่เกินไปไม่ตอบ */
-  send(p: Pl): void { const { g } = this, e = this.eyes.get(p.id); if (e) { if (g.time < e.ask) return; e.ask = g.time + .8; } g.to(p, { k: 'book', b: this.state() }); }
+  /** มีคนเปิดสมุดดู ถามถี่เกินไปไม่ตอบ all = ขอเช้าที่ผ่านมาด้วย */
+  send(p: Pl, all: boolean): void { const { g } = this, e = this.eyes.get(p.id); if (e) { if (g.time < e.ask) return; e.ask = g.time + .8; } const b = this.state(); if (!all) delete b.old; g.to(p, { k: 'book', b }); }
 
   // ───────── บันทึก/โหลด ─────────
   reset(): void { for (const m of [this.day, this.all, this.mine, this.traps, this.eyes]) m.clear(); this.rec = {}; this.old = []; this.flames = []; this.next = dawn(this.g.hour); this.sn = this.g.plan.sn; }
