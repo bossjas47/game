@@ -130,7 +130,7 @@ function toss(g: Game, p: Pl, m: C2S): void {
   g.after(.3 + fly, () => {
     if (id === 'fire') g.book.flame(p, tx, tz);
     if (id === 'fire') g.shop.flame(p, tx, tz);
-    if (id === 'fire') g.play.lit(p, tx, tz);
+    if (id === 'fire') { g.play.lit(p, tx, tz); g.turf.flame(p, tx, tz); }
     if (id === 'fire') { g.fire(tx, tz, 2.4, 13); g.fx('molotov', tx, tz); g.noise(tx, tz, 16); for (const z of [...g.zeds.list]) if (Math.hypot(z.x - tx, z.z - tz) < 2.4 && !isGhost(z.kind)) { z.fire = 5; g.zeds.damage(z, 20, p); } }
     else if (id === 'noise') for (let i = 0; i < 9; i++) g.after(i * .3 + R() * .1, () => { g.fx('bang', tx, tz, { r: 70 }); if (i % 3 === 0) g.noise(tx, tz, 32, 5); });
     else { g.fx('stone', tx, tz); g.noise(tx, tz, 9, 2); const z = g.zeds.list.find(q => Math.hypot(q.x - tx, q.z - tz) < .5); if (z) g.zeds.damage(z, 9, p); }

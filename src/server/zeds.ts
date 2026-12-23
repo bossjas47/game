@@ -34,10 +34,10 @@ export class Zeds {
     this.list.push(z_); this.by.set(z_.id, z_); return z_;
   }
   open(x: number, z: number): boolean { if (!inMap(x, z)) return false; const i = idx(x, z), f = this.g.w.floor[i]; return !this.g.w.block[i] && f !== FL.water && f !== FL.paddy; }
-  safe(x: number, z: number, r: number): boolean { for (const p of this.g.pls.values()) if (!p.dead && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return false; const s = this.g.w.spawn; return this.g.hour > 30 || (s.x - x) ** 2 + (s.z - z) ** 2 > r * r; }
+  safe(x: number, z: number, r: number): boolean { if (this.g.turf?.bar(x, z)) return false; for (const p of this.g.pls.values()) if (!p.dead && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return false; const s = this.g.w.spawn; return this.g.hour > 30 || (s.x - x) ** 2 + (s.z - z) ** 2 > r * r; }
   /** เอาออกเงียบ ๆ n ตัว ไกลผู้เล่นที่สุดก่อน ตัวที่กำลังบุกฐานไม่นับ ตัวที่มีของติดอยู่กลายเป็นศพให้ค้นต่อได้ */
   thin(n: number, ok: (z: Zed) => boolean = () => true): void {
-    const ps = this.g.alive(), d = (z: Zed): number => { let m = 1e9; for (const p of ps) m = Math.min(m, (p.x - z.x) ** 2 + (p.z - z.z) ** 2); return m; }, out = this.list.filter(z => !z.sg && !isGhost(z.kind) && ok(z)).map(z => [d(z), z] as const).sort((a, b) => b[0] - a[0]).slice(0, n), gone = new Set(out.map(q => q[1]));
+    const ps = this.g.alive(), d = (z: Zed): number => { let m = 1e9; for (const p of ps) m = Math.min(m, (p.x - z.x) ** 2 + (p.z - z.z) ** 2); return m; }, out = this.list.filter(z => !z.sg && !z.hd && !isGhost(z.kind) && ok(z)).map(z => [d(z), z] as const).sort((a, b) => b[0] - a[0]).slice(0, n), gone = new Set(out.map(q => q[1]));
     for (const z of gone) if (z.loot?.length || z.who) { gone.delete(z); this.kill(z, null, ''); } this.list = this.list.filter(z => !gone.has(z)); for (const z of gone) { this.by.delete(z.id); this.horde.delete(z.id); }
   }
   /** ประชากรเริ่มต้น กระจายตามชนิดอาคารและถนน far = เติมระหว่างเกม ต้องห่างผู้เล่นอย่างน้อยเท่านี้ */

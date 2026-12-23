@@ -36,10 +36,10 @@ function put(g: Game, k: Zone, far: number, bs: Building[] = []): boolean {
 export function fill(g: Game, n: number, far = 24): void { const bs = blocks(g.w); for (const k of ALL) for (let i = Math.round(n * ZONES[k].n / SUM); i > 0; i--) put(g, k, far, bs.get(k)); }
 /** เติมตัวที่ตายไปทีละน้อยไกลสายตาผู้เล่น นับในเมืองกับแต่ละเขตแยกกัน ล้างเมืองจนเกลี้ยงแล้วนอกเมืองจึงไม่แน่นขึ้น */
 export function refill(g: Game): void {
-  const { w, zeds: q } = g, up = Math.min(1.5, 1 + .06 * g.day), n: Record<string, number> = {}, far = LAND.map(() => 0); let town = 0, wild = 0; for (const z of q.list) if (inCore(z.x, z.z)) town++; else if (landOf(z.x, z.z) >= 0) far[landOf(z.x, z.z)]++; else { const k = zoneOf(w, z.x, z.z); n[k] = (n[k] ?? 0) + 1; wild++; }
-  const lack = q.town() * up - town; if (lack > 0) q.spawnFar(Math.min(14, Math.ceil(lack * .25)));
-  const all = q.town() * WILD * up, need = ALL.map(k => Math.max(0, all * ZONES[k].n / SUM - (n[k] ?? 0))), tot = need.reduce((a, b) => a + b, 0); for (let i = Math.min(10, Math.ceil(Math.min(tot, all - wild) * .25)); i > 0; i--) { let s = R() * tot; put(g, ALL[Math.max(0, need.findIndex(v => (s -= v) < 0))], 60); }
-  for (let k = 0; k < OPEN; k++) { const miss = q.town() * LAND[k] * Math.min(1.3, up) - far[k]; if (miss > 0) wilds(g, k, Math.min(14, Math.ceil(miss * .2)), 60); }
+  const { w, zeds: q } = g, up = Math.min(1.5, 1 + .06 * g.day), n: Record<string, number> = {}, far = LAND.map(() => 0); let town = 0, wild = 0; for (const z of q.list) if (z.hd) continue; else if (inCore(z.x, z.z)) town++; else if (landOf(z.x, z.z) >= 0) far[landOf(z.x, z.z)]++; else { const k = zoneOf(w, z.x, z.z); n[k] = (n[k] ?? 0) + 1; wild++; }
+  const ok = (k: string): number => g.turf?.left(k) ?? 1, lack = q.town() * up * ok('town') - town; if (lack > 0) q.spawnFar(Math.min(14, Math.ceil(lack * .25)));
+  const all = q.town() * WILD * up, need = ALL.map(k => Math.max(0, all * ZONES[k].n / SUM * ok(k) - (n[k] ?? 0))), tot = need.reduce((a, b) => a + b, 0); for (let i = Math.min(10, Math.ceil(Math.min(tot, all - wild) * .25)); i > 0; i--) { let s = R() * tot; put(g, ALL[Math.max(0, need.findIndex(v => (s -= v) < 0))], 60); }
+  for (let k = 0; k < OPEN; k++) { const miss = q.town() * LAND[k] * Math.min(1.3, up) * ok('l' + k) - far[k]; if (miss > 0) wilds(g, k, Math.min(14, Math.ceil(miss * .2)), 60); }
 }
 const DOG = 0, CAT = 1, HEN = 2, ROOSTER = 3, DUCK = 4, BUFFALO = 5;
 /** สัตว์นอกเมืองไม่เกิน 45 ตัว: ไก่กับแมวตามบ้าน หมาในหมู่บ้าน ควายกับเป็ดในนา เลขสัตว์มีไบต์เดียว (ทั้งห้อง 120 ตัว) เหลือไว้สิบตัวเสมอ */
@@ -81,8 +81,8 @@ export function wilds(g: Game, k: number, n: number, far = 24): void {
 export function share(g: Game, n: number, far: number): number { const S = 1 + WILD + LAND.slice(0, OPEN).reduce((a, b) => a + b, 0); let left = n; for (let k = 0; k < OPEN; k++) { const m = Math.round(n * LAND[k] / S); wilds(g, k, m, far); left -= m; } return left; }
 /** จำนวนเปลี่ยนตามกติกาใหม่: ลดหรือเติมแยกทีละพื้นที่ (ในเมือง รอบเมือง และแผ่นดินใหม่แต่ละผืน) ไม่มีที่ไหนโล่งหรือแน่นอยู่ที่เดียว */
 export function balance(g: Game): void {
-  const q = g.zeds, t = q.town(), at = (z: { x: number; z: number }): number => (inCore(z.x, z.z) ? 0 : 2 + (landOf(z.x, z.z) < 0 ? -1 : landOf(z.x, z.z))), n = [0, 0, ...LAND.map(() => 0)]; for (const z of q.list) if (!z.sg && !isGhost(z.kind)) n[at(z)]++;
-  for (let k = 0; k < 2 + OPEN; k++) { const want = Math.round(t * (k ? k > 1 ? LAND[k - 2] : WILD : 1)), lack = want - n[k]; if (n[k] > want * 1.15) q.thin(-lack, z => at(z) === k); else if (n[k] < want * .8) { if (!k) q.downtown(lack, 45); else if (k === 1) fill(g, lack, 45); else wilds(g, k - 2, lack, 45); } }
+  const q = g.zeds, t = q.town(), at = (z: { x: number; z: number }): number => (inCore(z.x, z.z) ? 0 : 2 + (landOf(z.x, z.z) < 0 ? -1 : landOf(z.x, z.z))), n = [0, 0, ...LAND.map(() => 0)]; for (const z of q.list) if (!z.sg && !z.hd && !isGhost(z.kind)) n[at(z)]++;
+  for (let k = 0; k < 2 + OPEN; k++) { const want = Math.round(t * (k ? k > 1 ? LAND[k - 2] * (g.turf?.left('l' + (k - 2)) ?? 1) : WILD : g.turf?.left('town') ?? 1)), lack = want - n[k]; if (n[k] > want * 1.15) q.thin(-lack, z => at(z) === k); else if (n[k] < want * .8) { if (!k) q.downtown(lack, 45); else if (k === 1) fill(g, lack, 45); else wilds(g, k - 2, lack, 45); } }
 }
 /** สัตว์ของแต่ละผืน: [ชนิด, กี่ตัว] เลขสัตว์มีไบต์เดียว ทั้งห้องจึงไม่เกิน 150 ตัวรวมของเดิม */
 const HERD: [number, number][][] = [[[DOG, 9], [CAT, 6], [HEN, 5]], [[DOG, 5], [CAT, 4], [HEN, 4]], [[DOG, 3], [HEN, 5], [ROOSTER, 2], [BUFFALO, 4], [DUCK, 5]]];

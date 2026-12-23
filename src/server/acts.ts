@@ -154,7 +154,7 @@ function build(g: Game, p: Pl, m: C2S): void {
     else { const o = g.addObj(OT(b.out), x, z, r); if (b.id === 'jar') g.setOs(o.id, { jar: 0 }); if (b.id === 'gen') g.setOs(o.id, { gen: { f: 0, on: false } }); if (b.id.startsWith('campfire') || b.id === 'torchstand') g.setOs(o.id, { fire: b.id === 'torchstand' ? -1 : 0 }); if (b.id === 'crate') g.conts.set('o' + o.id, []); if (b.id === 'mat' && !p.home) { p.home = [x + .5, z + .5]; g.tell(p, 'ตั้งเสื่อเป็นจุดเกิดใหม่แล้ว', 'good'); } if (o.t === FLAG) g.base.raise(o, p); if (o.t === SPOT) { g.setOs(o.id, { spot: { on: powered(g.s, x, z), a: (8 - 2 * r) & 7 } }); g.base.lamps(); if (!powered(g.s, x, z)) g.tell(p, 'ยังไม่มีไฟ วางเครื่องปั่นไฟไว้ใกล้ ๆ แล้วเปิดสปอตไลต์', 'info'); } } g.fx('built', p.x, p.z);
     g.book.built(p, b.id, g.nid - 1);
     g.home.built(p, b, b.on === 'edge' ? e : g.nid - 1);
-    if (b.on === 'obj') g.farm.built(p, b.id, g.nid - 1);
+    if (b.on === 'obj') { g.farm.built(p, b.id, g.nid - 1); g.turf.built(p, b.id, x + 1, z + 1); }
   });
 }
 
@@ -190,6 +190,7 @@ const wood = (p: Pl): string | undefined => ['stick', 'bamboo', 'plank'].find(i 
 function objDo(g: Game, p: Pl, o: Obj, f: Op): void {
   const d = OBJS[o.t], st: ObjState = g.s.os.get(o.id) ?? {}, [k, arg] = f.op.split(':'), snd = f.snd ?? 0, alive = (): boolean => g.w.objs.has(o.id), farmer = PROFS[p.prof].id === 'farmer'; const go = (n: string, anim: number, fn: () => void, fx = ''): void => { if (fx) for (let t = .3; t < f.t; t += .9) g.after(t, () => { if (p.job) g.fx(fx, o.x + .5, o.z + .5); }); g.job(p, n, f.t, anim, () => { if (!alive()) return; if (snd) g.zeds.noise(o.x + .5, o.z + .5, snd); fn(); }); };
   if (g.farm.obj(p, o, f)) return;
+  if (g.turf.op(p, o, f)) return;
   if (k === 'dis' && ((o.t === FLAG && g.base.on) || (o.t === TOWER && g.live.some(q => q.up === o.id)))) { g.tell(p, o.t === FLAG ? 'กำลังโดนบุก ถอนธงไม่ได้' : 'มีคนอยู่บนหอคอย', 'warn'); return; }
   switch (k) {
     case 'climbt': g.base.climb(p, o, f.t); return;

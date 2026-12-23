@@ -8,7 +8,7 @@ import { newSteady, stepSteady } from '../shared/aim';
 import { BODY0, needOf, stamCap } from '../shared/body';
 import { DEFAULTS, PF, VF, VO, decodeUp, encodeSnap, type C2S, type Ice, type FireS, type GItem, type Options, type PubP, type S2C, type SnapA, type SnapP, type SnapV, type SnapZ, type VehS } from '../shared/net';
 import { CROPS, PROFS, SKILLS, SKILL_KEYS, levelOf, type Skill } from '../shared/recipes';
-import { fixOpt } from '../shared/rules';
+import { fixOpt, oldOpt } from '../shared/rules';
 import { Rng, hash, hash01 } from '../shared/rng';
 import { SIG } from '../shared/sig';
 import { BAND0 } from '../shared/gang';
@@ -41,6 +41,8 @@ import { setRules } from './rules';
 import { startAt } from '../shared/start';
 import { dropAt, landOf, refill } from './spread';
 import { Book } from './book';
+import { GRID, Turf } from './turf';
+import { Roam } from './roam';
 
 const DT = TICK_MS / 1000, R = Math.random, rnd = (a: number, b: number): number => a + R() * (b - a);
 export const START_HOUR = 8;
@@ -56,6 +58,8 @@ export class Game {
   /** กิจกรรมกับเพื่อน */ play!: Play;
   gang!: Gang; /** ของที่ย้าย พื้น หลังคา สี ป้าย */ home!: Home;
   farm!: Farm;
+  /** ยึดย่าน: รัง ด่าน จุดพัก */ turf!: Turf;
+  /** ฝูงเร่ร่อน */ roam!: Roam;
   time = 0; tickN = 0; rate = 0;
   pls = new Map<number, Pl>(); conns = new Set<Conn>(); who = new Map<Conn, Pl>();
   vehs = new Map<number, Veh>(); corpses = new Map<number, Corpse>(); items = new Map<number, GItem>(); fires = new Map<number, FireS>(); conts = new Map<string, Item[]>();
@@ -89,6 +93,7 @@ export class Game {
     this.play = new Play(this);
     this.home = new Home(this);
     this.farm = new Farm(this);
+    this.turf = new Turf(this); this.roam = new Roam(this);
   }
   private world(): void { this.w = generate(this.seed); startAt(this.w, this.opt.home, this.seed); this.s = { w: this.w, os: new Map(), eh: new Map(), hour: START_HOUR, rain: 0, power: true, water: true, q: { parts: 0, eta: 0, done: false }, opt: this.opt }; }
   /** ซ่อนชิ้นส่วนวิทยุ 4 ชิ้นไว้คนละสถานที่ */
@@ -132,7 +137,7 @@ export class Game {
     const { r = 52, ...q } = o, m = { k: 'fx' as const, t, x: +x.toFixed(2), z: +z.toFixed(2), ...q }; for (const p of this.pls.values()) if (p.conn && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r) p.out.push(m);
     if (o.p) this.book.seen(t, o.p);
   }
-  noise(x: number, z: number, r: number, hold = 0): void { this.zeds.noise(x, z, r, hold); if (r >= 16) this.beasts.noise(x, z, r); }
+  noise(x: number, z: number, r: number, hold = 0): void { this.zeds.noise(x, z, r, hold); this.roam?.hear(x, z, r); if (r >= 16) this.beasts.noise(x, z, r); }
 
   // ───────── ผู้เล่น ─────────
   pub(p: Pl): PubP { const it = (u: number): number => p.inv.find(i => i.u === u)?.t ?? 0; return { id: p.id, name: p.name, prof: p.prof, look: p.look, head: it(p.eq.head), body: it(p.eq.body), bag: it(p.eq.bag), on: !!p.conn, dead: p.dead, kills: p.kills, vo: (p.vo & (VO.hear | VO.mic)) | (p.rd ? VO.radio | (p.vo & VO.tx) : 0), vs: p.vs }; }
@@ -167,9 +172,9 @@ export class Game {
   private wv(i: Item): number { const d = def(i.t); return d.gun ? 60 : d.melee?.dmg ?? 0; }
   item(id: string, n = 1): Item { return fresh(T(id), this.uid++, n, this.s?.hour ?? START_HOUR); }
   /** หาที่เกิด: เสื่อที่ตั้งไว้ → ธงฐาน → ข้างเพื่อน → บ้านเริ่มต้น */
-  place(p: Pl, first = false): void {
+  place(p: Pl, first = false, want = 0): void {
     const free = (x: number, z: number): boolean => { const i = idx(Math.floor(x), Math.floor(z)); return inMap(Math.floor(x), Math.floor(z)) && !this.w.block[i] && this.w.floor[i] !== FL.water; }, calm = (x: number, z: number, r: number): boolean => !this.zeds.list.some(q => (q.x - x) ** 2 + (q.z - z) ** 2 < r * r);
-    let at: [number, number] | null = null; if (p.home && !first && calm(p.home[0], p.home[1], 6)) at = p.home;
+    let at: [number, number] | null = null; const rest = want ? this.turf.haven(want) : null; if (rest) for (let k = 0; k < 24 && !at; k++) { const a = rnd(0, 6.28), d = rnd(1.5, 2.6), x = rest[0] + Math.sin(a) * d, z = rest[1] + Math.cos(a) * d; if (free(x, z) && this.w.clear(rest[0] + Math.sin(a) * 1.3, rest[1] + Math.cos(a) * 1.3, x, z)) at = [x, z]; } if (!at && p.home && !first && calm(p.home[0], p.home[1], 6)) at = p.home;
     const fl = first ? null : this.base.at(); if (!at && fl && calm(fl[0], fl[1], 8)) for (let k = 0; k < 16 && !at; k++) { const a = rnd(0, 6.28), x = fl[0] + Math.sin(a) * 1.3, z = fl[1] + Math.cos(a) * 1.3; if (free(x, z) && this.w.clear(fl[0], fl[1], x, z)) at = [x, z]; }
     if (!at) { const mates = this.live.filter(q => q !== p && !q.veh && !q.up && q.down <= 0); for (const q of mates.sort(() => R() - .5)) if (calm(q.x, q.z, 9)) { for (let k = 0; k < 12 && !at; k++) { const a = rnd(0, 6.28), x = q.x + Math.sin(a) * 1.2, z = q.z + Math.cos(a) * 1.2; if (free(x, z) && this.w.clear(q.x, q.z, x, z)) at = [x, z]; } if (at) break; } }
     if (!at) { const s = this.w.spawn; for (let k = 0; k < 30 && !at; k++) { const x = s.x + rnd(-1.6, 1.6), z = s.z + rnd(-1.6, 1.6); if (free(x, z) && this.w.clear(s.x, s.z, x, z)) at = [x, z]; } at ??= [s.x, s.z]; if (!first) for (const q of [...this.zeds.list]) if ((q.x - at[0]) ** 2 + (q.z - at[1]) ** 2 < 100) this.zeds.drop(q); }
@@ -186,12 +191,13 @@ export class Game {
     this.shop.hello(p);
     this.play.hello(p);
     this.home.hello(p);
+    this.turf.hello(p); this.roam.hello(p);
   }
   respawn(p: Pl, m: C2S): void {
     if (!p.dead || this.s.q.done) return; const L = (m.look ?? p.look) as unknown as Record<string, unknown>, prof = Math.floor(num(m.prof, 0, PROFS.length - 1, p.prof)), look = { skin: Math.floor(num(L.skin, 0, 7)), hair: Math.floor(num(L.hair, 0, 9)), style: Math.floor(num(L.style, 0, 7)) }, name = text(m.name, 16) || p.name;
     const n = this.make(p.id, name, prof, look), xp = Object.fromEntries(SKILL_KEYS.map(k => [k, Math.max(n.xp[k], Math.floor(p.xp[k] * .5))])) as Record<Skill, number>;
     const own = p.inv.length ? { inv: p.inv, eq: p.eq } : {}; // ห้องที่ตายแล้วของติดตัวไป
-    Object.assign(p, { ...n, ...own, token: p.token, conn: p.conn, vo: p.vo, vs: p.vs, iceT: p.iceT, out: p.out, home: p.home, kills: p.kills, xp, prot: this.time + 8 }); this.place(p); this.to(p, { k: 'tp', x: p.x, z: p.z, a: 0 }); this.refresh(); this.all({ k: 'p', p: this.pub(p) }); this.say(`${p.name} เข้ามาสมทบ`, 'good');
+    Object.assign(p, { ...n, ...own, token: p.token, conn: p.conn, vo: p.vo, vs: p.vs, iceT: p.iceT, out: p.out, home: p.home, kills: p.kills, xp, prot: this.time + 8 }); this.place(p, false, Math.floor(num(m.at, 0, 1e9))); this.to(p, { k: 'tp', x: p.x, z: p.z, a: 0 }); this.refresh(); this.all({ k: 'p', p: this.pub(p) }); this.say(`${p.name} เข้ามาสมทบ`, 'good');
   }
   private refresh(): void { this.live = [...this.pls.values()].filter(p => p.conn && !p.dead); this.tg = [...this.live.filter(p => p.down <= 0 && this.time > p.prot && !p.saved), ...this.folk.targets()]; }
   /** ผู้เล่นหรือคนในเรื่อง */
@@ -213,7 +219,7 @@ export class Game {
   // ───────── โลกเปลี่ยน ─────────
   setEdge(e: number, k: number, s: number, pl = 0): void { if (pl) this.book.edge(pl, e, k, s); this.w.setEdge(e, k, s); this.edges.set(e, [k, s]); this.all({ k: 'edge', e, t: k, s, ...(pl ? { pl } : {}) }); if (!k) this.home?.lost(e); }
   addObj(t: number, x: number, z: number, r: number, v = Math.floor(R() * 256)): Obj { const o: Obj = { id: this.nid++, t, x, z, r, v }; this.w.addObj(o); this.added.set(o.id, o); this.all({ k: 'obj+', o: [o.id, t, x, z, r, v] }); return o; }
-  delObj(id: number, brk = false): void { const o = this.w.removeObj(id); if (!o) return; this.base.gone(o); this.home?.gone(o); if (this.added.has(id)) this.added.delete(id); else this.gone.add(id); if (this.s.os.delete(id)) this.all({ k: 'os', id, s: null }); this.spill('o' + id, ...this.w.objCenter(o)); this.all({ k: 'obj-', id, ...(brk ? { brk } : {}) }); }
+  delObj(id: number, brk = false): void { const o = this.w.removeObj(id); if (!o) return; this.base.gone(o); this.home?.gone(o); this.turf?.gone(o); if (this.added.has(id)) this.added.delete(id); else this.gone.add(id); if (this.s.os.delete(id)) this.all({ k: 'os', id, s: null }); this.spill('o' + id, ...this.w.objCenter(o)); this.all({ k: 'obj-', id, ...(brk ? { brk } : {}) }); }
   setOs(id: number, s: ObjState): void { this.s.os.set(id, s); this.all({ k: 'os', id, s }); }
   spill(key: string, x: number, z: number, keep = true): void { const c = this.conts.get(key); this.conts.delete(key); for (const p of this.pls.values()) if (p.cont === key) { p.cont = ''; this.to(p, { k: 'cont', c: key, n: '', cap: 0, items: null }); } if (c && keep) for (const i of c.slice(0, 14)) this.dropItem(i, x, z); }
   /** พลังของชั้นนอกสุด ไม่ระบุ = เต็ม บอกทุกคนเมื่อข้ามทีละ 10% */
@@ -238,7 +244,7 @@ export class Game {
   /** ซอมบี้เดินผ่านกับดัก */
   traps(z: Zed, dt: number): void {
     const a = this.w.at[idx(Math.floor(z.x), Math.floor(z.z))]; if (!a) return;
-    for (const id of a) { const o = this.w.objs.get(id)!, t = o.t; if (t === SPIKES) { z.acc += dt; if (z.acc > .5) { z.acc = 0; this.fx('spike', z.x, z.z); this.objHp(o, 14); if (this.zeds.damage(z, 26, null, { kd: .15 })) return; } return; } if (t === CANS && z.cd < -3) { z.cd = 0; this.fx('cans', z.x, z.z, { r: 40 }); this.objHp(o, 5); this.zeds.noise(z.x, z.z, 10); return; } }
+    for (const id of a) { const o = this.w.objs.get(id)!, t = o.t; if (t === SPIKES) { z.acc += dt; if (z.acc > .5) { z.acc = 0; this.fx('spike', z.x, z.z); this.objHp(o, 14); if (this.zeds.damage(z, 26, null, { kd: .15 })) return; } return; } if (t === CANS && z.cd < -3) { z.cd = 0; this.fx('cans', z.x, z.z, { r: 40 }); this.objHp(o, 5); this.zeds.noise(z.x, z.z, 10); return; } if (t === GRID) { this.turf.trap(z, o); return; } }
   }
   zedDead(z: Zed, by: Pl | null, how: string): void {
     this.book.kill(z, by, how);
@@ -335,6 +341,7 @@ export class Game {
     this.gang.update(DT);
     this.shop.update(DT);
     this.play.update(DT);
+    this.turf.update(DT); this.roam.update(DT);
     this.folk.update(DT); cars(this, DT); fires(this, DT); this.zeds.update(DT); this.beasts.update(DT); this.zeds.hordes(DT);
     this.slow += DT; if (this.slow > .499) { this.slow = 0; survive(this, .5); this.events(.5); }
     if (this.tickN % 10 === 0) this.book.update(.5);
@@ -390,7 +397,7 @@ export class Game {
     if (h > P.wander) { P.wander = h + 1.5; refill(this); if (R() < .5) { const p = pick(), a = rnd(0, 6.28); this.zeds.noise(p.x + Math.sin(a) * 25, p.z + Math.cos(a) * 25, 60); } }
     this.base.update(dt); if (h > P.horde && (P.sw || Math.abs(P.horde - P.siege) < 14)) P.horde += 24; // คืนบุกใหญ่ไม่มีฝูงเล็กมาซ้ำ
     if (h > P.horde && (!this.opt.wave || !this.opt.zed)) P.horde += 24;
-    if (h > P.horde) { P.horde += R() < .5 ? 24 : 48; const p = pick(), k = Math.round((8 + 4 * n + 3 * this.day) * [.6, 1, 1.35][this.opt.diff]), a = rnd(0, 6.28), g = this.zeds.spawnFar(k, p.x + Math.sin(a) * 12, p.z + Math.cos(a) * 12, 46, 60); for (const z of g) this.zeds.horde.add(z.id); this.big('ฝูงซอมบี้กำลังมา', 'ปิดประตู ดับไฟ หรือเตรียมสู้', 'bad'); this.fx('horde', p.x + Math.sin(a) * 40, p.z + Math.cos(a) * 40, { r: 400 }); }
+    if (h > P.horde) { P.horde += R() < .5 ? 24 : 48; const p = pick(), k = Math.round((8 + 4 * n + 3 * this.day) * [.6, 1, 1.35][this.opt.diff]), a = rnd(0, 6.28), g = this.zeds.spawnFar(k, p.x + Math.sin(a) * 12, p.z + Math.cos(a) * 12, 46, 60); if (g.length < k * .6) g.push(...this.zeds.spawnFar(k - g.length, p.x, p.z, 60, 115)); /* รอบตัวเป็นย่านสงบ ฝูงมาจากนอกย่าน */ for (const z of g) this.zeds.horde.add(z.id); if (g.length) { this.big('ฝูงซอมบี้กำลังมา', 'ปิดประตู ดับไฟ หรือเตรียมสู้', 'bad'); this.fx('horde', p.x + Math.sin(a) * 40, p.z + Math.cos(a) * 40, { r: 400 }); } }
     if (h > P.ghost) { P.ghost = (Math.floor(h / 24) + 1) * 24 + rnd(20.5, 24); if (this.isNight && this.opt.ghost && !P.sw && R() < .62 && this.day >= 2) { const p = pick(), kind = R() < .66 ? ZS.krasue : ZS.pret, a = rnd(0, 6.28), d = rnd(26, 36), x = clamp(p.x + Math.sin(a) * d, 8, MAP - 8), z = clamp(p.z + Math.cos(a) * d, 8, MAP - 8); if (!this.w.indoor(x, z)) { this.zeds.add(kind, x, z, { st: ZT.walk, wx: p.x, wz: p.z }); this.fx('howl', x, z, { r: 120 }); this.say('หมาหอนรับกันทั้งซอย… มีบางอย่างออกมา', 'ghost'); } } }
     if (h > P.heli) { P.heli += rnd(40, 80); if (!s.q.eta && this.opt.zed) { const p = pick(), a = rnd(0, 6.28), dx = Math.sin(a) * 170, dz = Math.cos(a) * 170; this.all({ k: 'heli', x0: p.x - dx, z0: p.z - dz, x1: p.x + dx, z1: p.z + dz, d: 34, t: Math.round(this.time * 1000) }); this.say('มีเฮลิคอปเตอร์บินผ่าน! เสียงมันจะดึงซอมบี้มา', 'warn'); for (let i = 0; i < 6; i++) this.after(6 + i * 4, () => { const k = (6 + i * 4) / 34; this.noise(p.x - dx + dx * 2 * k, p.z - dz + dz * 2 * k, 55); }); } }
     if (h > P.supply) { P.supply += rnd(50, 90); this.supply(); }
@@ -450,7 +457,8 @@ export class Game {
       ver: 1, seed: this.seed, opt: this.opt, time: this.time, hour: s.hour, rain: s.rain, rainTo: this.rainTo, power: s.power, water: s.water, q: s.q, os: [...s.os], plan: this.plan, nid: this.nid, uid: this.uid, hourN: this.hourN,
       edges: [...this.edges], added: [...this.added.values()], gone: [...this.gone], edgeHp: [...this.edgeHp], lit: [...this.lit], questAt: [...this.questAt], conts: [...this.conts], items: [...this.items.values()], corpses: [...this.corpses.values()], vehs: [...this.vehs.values()].map(v => ({ ...v, seats: v.seats.map(() => 0), fl: v.fl & VF.lights, v: 0 })),
       flood: this.flood.save(),
-      zeds: this.zeds.list.map(z => [z.kind, +z.x.toFixed(1), +z.z.toFixed(1), Math.round(z.hp), z.id, z.who ?? 0, z.loot ?? 0]), beasts: this.beasts.list, pls: [...this.pls.values()].map(p => ({ ...p, conn: null, out: [], job: null, cont: '', veh: 0, sleep: false, meKey: '', drag: 0, vo: 0, vox: 0 })), story: this.story.save(), folk: this.folk.save(),
+      turf: this.turf.save(), roam: this.roam.save(),
+      zeds: this.zeds.list.filter(z => !z.hd).map(z => [z.kind, +z.x.toFixed(1), +z.z.toFixed(1), Math.round(z.hp), z.id, z.who ?? 0, z.loot ?? 0]), beasts: this.beasts.list, pls: [...this.pls.values()].map(p => ({ ...p, conn: null, out: [], job: null, cont: '', veh: 0, sleep: false, meKey: '', drag: 0, vo: 0, vox: 0 })), story: this.story.save(), folk: this.folk.save(),
       book: this.book.save(),
       gang: this.gang.save(),
       board: this.board.save(),
@@ -461,7 +469,7 @@ export class Game {
   }
   private load(str: string): boolean {
     try {
-      const d = JSON.parse(str); if (d.ver !== 1 || !d.seed) return false; this.seed = d.seed; this.opt = { ...DEFAULTS, ...d.opt }; this.world(); const s = this.s; this.time = d.time; s.hour = d.hour; s.rain = d.rain; s.power = d.power; s.water = d.water; s.q = d.q; s.os = new Map(d.os); this.plan = { ...firstSiege(d.hour), ...d.plan }; this.nid = d.nid; this.uid = d.uid; this.hourN = d.hourN; this.rainTo = d.rainTo;
+      const d = JSON.parse(str); if (d.ver !== 1 || !d.seed) return false; this.seed = d.seed; this.opt = oldOpt(d.opt ?? {}); this.world(); const s = this.s; this.time = d.time; s.hour = d.hour; s.rain = d.rain; s.power = d.power; s.water = d.water; s.q = d.q; s.os = new Map(d.os); this.plan = { ...firstSiege(d.hour), ...d.plan }; this.nid = d.nid; this.uid = d.uid; this.hourN = d.hourN; this.rainTo = d.rainTo;
       const old = grow(d); this.news = new Set(d.news);
       this.edges = new Map(d.edges); for (const [e, [k, t]] of this.edges) this.w.setEdge(e, k, t); this.gone = new Set(d.gone); for (const id of this.gone) this.w.removeObj(id); for (const o of d.added as Obj[]) { this.added.set(o.id, o); this.w.addObj(o); } for (const [e, hp] of d.edgeHp as [number, number][]) this.wear(e, hp); this.lit = new Set(d.lit); this.questAt = new Map(d.questAt); this.conts = new Map(d.conts);
       this.home = new Home(this); this.home.load(d.home);
@@ -475,6 +483,7 @@ export class Game {
       this.shop = new Shop(this); this.shop.load(d.shop);
       this.play = new Play(this); this.play.load(d.play);
       this.farm = new Farm(this);
+      this.turf = new Turf(this, d.turf); this.roam = new Roam(this, d.roam);
       this.story = new Story(this); this.folk = new Folk(this); this.folk.load(d.folk); if (d.story) this.story.load(d.story); else this.story.place(); return true;
     } catch (e) { console.error('โหลดเซฟไม่ได้', e); for (const m of [this.pls, this.vehs, this.corpses, this.items, this.conts, this.edges, this.added, this.edgeHp, this.questAt]) m.clear(); this.gone.clear(); this.lit.clear(); return false; }
   }

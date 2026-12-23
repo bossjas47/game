@@ -71,8 +71,9 @@ export interface Options {
   /** จำนวนซอมบี้ 0 = ไม่มี 1 = ปกติ */ zed: number; spec: boolean; ghost: boolean; /** ฝูงที่มาหาเอง 0 ไม่มา 1 ฝูงเล็ก 2 มีคืนบุกใหญ่ด้วย */ wave: number; gang: boolean; flood: boolean;
   /** ไฟฟ้าและประปา 0 ไม่มี 1 ดับในไม่กี่วัน 2 ใช้ได้ตลอด */ util: number; /** หิว กระหาย ง่วง เร็วกี่เท่า */ need: number; /** ฝีมือขึ้นเร็วกี่เท่า */ xp: number; /** ผักและสัตว์โตเร็วกี่เท่า */ grow: number;
   /** เริ่มที่ไหน ลำดับใน STARTS เลือกได้เฉพาะตอนเปิดห้องใหม่ */ home: number; /** ตายแล้วของติดตัวไป */ keep: boolean; /** ก่อสร้างไม่ใช้วัสดุ */ free: boolean; /** ผู้เล่นทำร้ายกันได้ */ pvp: boolean; /** รถขายของแวะมา */ shop: boolean;
+  /** รังซอมบี้ประจำย่าน เผาแล้วปิดทางเข้า ย่านนั้นจะสงบ */ turf: boolean; /** ฝูงใหญ่เดินตามถนน */ roam: boolean;
 }
-export const DEFAULTS: Options = { diff: 1, infect: true, dayMin: 30, loot: 1, story: true, folk: true, zed: 1, spec: true, ghost: true, wave: 2, gang: true, flood: true, util: 1, need: 1, xp: 1, grow: 1, home: 0, keep: false, free: false, pvp: false, shop: true };
+export const DEFAULTS: Options = { diff: 1, infect: true, dayMin: 30, loot: 1, story: true, folk: true, zed: 1, spec: true, ghost: true, wave: 2, gang: true, flood: true, util: 1, need: 1, xp: 1, grow: 1, home: 0, keep: false, free: false, pvp: false, shop: true, turf: true, roam: true };
 export const DIFF_N = ['สบาย ๆ กับเพื่อน', 'ปกติ', 'โหด'];
 
 /** แผล: p ส่วนร่างกาย, k ชนิด 1 ข่วน 2 ฉีก 3 กัด 4 ไหม้ 5 กระดูกหัก 6 แผลลึก, q คุณภาพผ้าพันแผลหรือเฝือก (0 = ยังไม่ทำ), c ฆ่าเชื้อแล้ว, h หายไปแล้วกี่ส่วน 0–1, i อักเสบ, d ผ้าสกปรก 0–1, s เย็บแล้ว */
@@ -115,6 +116,8 @@ export type S2C =
   | { k: 'st'; s: StoryS } | /** เปิดอ่านเอกสารนี้ */ { k: 'doc'; i: number }
   | /** สรุปเช้าและฉายา old = ของเช้าที่แล้ว ส่งให้คนที่เพิ่งเข้ามา */ { k: 'morn'; m: MornS; old?: 1 } | /** สมุดสถิติที่ขอเปิดดู */ { k: 'book'; b: BookS }
   | /** กลุ่มโจร */ { k: 'gang'; s: GangS }
+  | /** สภาพของแต่ละย่าน */ { k: 'turf'; s: import('./turf').TurfRow[] }
+  | /** ฝูงเร่ร่อนที่มีคนเห็น */ { k: 'roam'; s: import('./roam').HerdS[] }
   | /** รถพุ่มพวง */ { k: 'shop'; s: import('./shop').ShopS }
   | /** กิจกรรมกับเพื่อน */ { k: 'fun'; s: import('./play').FunS }
   | /** บ้านของเรา: พื้น หลังคา สี ป้าย ของที่ย้าย */ import('./home').HomeMsg

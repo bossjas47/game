@@ -13,15 +13,17 @@ import { BASE_R, isWin } from './const';
 import { homeOps, layWhy, taken } from './home';
 import { FARM_FRUIT } from './farmdata';
 import { farmOps, farmWhy, plotOps, sunny, treeOps } from './farm';
+import { restWhy, turfOps, type TurfRow } from './turf';
 
 export interface ObjState {
   /** แปลงผัก: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ crop?: { k: string; g: number; w: number };
   gen?: { f: number; on: boolean }; /** ชั่วโมงไฟที่เหลือ */ fire?: number; /** น้ำในโอ่ง */ jar?: number; hp?: number; /** ชั่วโมงเกมที่เก็บผลได้อีกครั้ง */ pick?: number; /** แก๊สในถังเหลือทำอาหารได้กี่ครั้ง */ gas?: number;
   /** สปอตไลต์: เปิดอยู่ไหม หันไปทิศไหน 0–7 ทีละ 45 องศา */ spot?: { on: boolean; a: number };
   /** ลำโพง: เพลงที่เปิดอยู่ 1 ขึ้นไป */ tune?: number;
+  /** รังซอมบี้ไหม้ไปแล้วกี่ % */ nest?: number; /** สภาพด่านที่เสาทางเข้านี้ 0 = ยังไม่ได้ตั้ง */ gate?: number;
 }
 export interface Quest { /** บิตชิ้นส่วนที่ติดตั้งแล้ว */ parts: number; /** ชั่วโมงเกมที่ ฮ. มาถึง (0 = ยังไม่เรียก) */ eta: number; done: boolean; /** ชื่อสถานที่ที่มีชิ้นส่วน รู้หลังตรวจดูวิทยุ */ at?: string[]; /** เลือกอยู่ต่อแล้ว เรียก ฮ. ได้อีกเมื่อ */ next?: number }
-export interface State { w: World; os: Map<number, ObjState>; /** ชั้นนอกสุดของประตูหน้าต่างผนังที่เสียหาย เหลือกี่ % */ eh: Map<number, number>; hour: number; rain: number; power: boolean; water: boolean; q: Quest; /** กติกาเมือง */ opt: Options }
+export interface State { w: World; os: Map<number, ObjState>; /** ชั้นนอกสุดของประตูหน้าต่างผนังที่เสียหาย เหลือกี่ % */ eh: Map<number, number>; hour: number; rain: number; power: boolean; water: boolean; q: Quest; /** กติกาเมือง */ opt: Options; /** สภาพของแต่ละย่าน */ turf?: TurfRow[] }
 export interface Actor { inv: readonly Item[]; prof: Prof; xp: Record<Skill, number> }
 /** สิ่งที่ทำได้หนึ่งอย่าง: t = วินาทีที่ใช้, snd = รัศมีเสียง */
 export interface Op { op: string; n: string; t: number; ok: boolean; why?: string; snd?: number }
@@ -34,7 +36,7 @@ const tool = (me: Actor, t: string): boolean => !!hasTool(me.inv, t);
 const O = (op: string, n: string, t = 0, ok = true, why = '', snd = 0): Op => ({ op, n, t, ok, why, snd });
 /** เมืองที่สร้างฟรี งานช่างเสร็จในไม่เกิน 1 วินาที จะได้ลองแบบบ้านไปเรื่อย ๆ โดยไม่ต้องยืนรอ */
 export const haste = (t: number): number => Math.min(1, t * .25);
-const CRAFTY = new Set(['dis', 'mend', 'ofix', 'rehang', 'plank', 'unplank', 'metal', 'unmetal', 'undo', 'lift']);
+const CRAFTY = new Set(['dis', 'mend', 'ofix', 'rehang', 'plank', 'unplank', 'metal', 'unmetal', 'undo', 'lift', 'gate', 'gmend']);
 const quick = (s: State, r: Op[]): Op[] => { if (s.opt?.free) for (const o of r) if (CRAFTY.has(o.op)) o.t = haste(o.t); return r; };
 
 /** มีไฟฟ้าใช้ตรงนี้ไหม (ไฟหลวง หรือเครื่องปั่นไฟใกล้ ๆ) */
@@ -66,6 +68,7 @@ export const objOps = (s: State, me: Actor, o: Obj): Op[] => quick(s, homeOps(s,
 function baseOps(s: State, me: Actor, o: Obj): Op[] {
   const d = OBJS[o.t], st = s.os.get(o.id), r: Op[] = [];
   if (farmOps(s, me, o, st, r)) return r;
+  if (turfOps(s, me, o, r)) return r;
   if (d.id === 'plot') {
     const c = st?.crop;
     if (!c) { for (const k in CROPS) if (has(me, CROPS[k].seed)) r.push(O('plant:' + k, 'ปลูก' + CROPS[k].n, fast(me, 'farm', 2))); if (!r.length) r.push(O('plant', 'ปลูกผัก', 0, false, 'ไม่มีเมล็ดพันธุ์')); }
@@ -209,6 +212,7 @@ export function buildWhy(s: State, me: Actor, b: Build, x: number, z: number, r:
   }
   const d = OBJS[OT(b.out)], [fw, fd] = footprint(d, r); if (Math.hypot(x + fw / 2 - px, z + fd / 2 - pz) > 3) return 'ไกลเกินไป';
   if (d.id === 'sandbag' && !(s.tide?.x && Math.hypot(x + .5 - s.tide.x, z + .5 - s.tide.z) <= BASE_R)) return 'ต้องวางในเขตฐาน ห่างธงไม่เกิน 16 ม.';
+  if (d.id === 'restpt') { const q = restWhy(s, x + 1, z + 1); if (q) return q; }
   const own = farmWhy(s, b, x, z, r, px, pz); if (own !== undefined) return own;
   for (let q = z; q < z + fd; q++) for (let c = x; c < x + fw; c++) {
     if (!inMap(c, q)) return 'นอกแผนที่'; const i = idx(c, q), f = w.floor[i]; if (w.at[i] && taken(w, i, OT(b.out), r)) return 'มีของวางอยู่แล้ว'; if (f === FL.water || f === FL.paddy) return 'วางในน้ำไม่ได้';

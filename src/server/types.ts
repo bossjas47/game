@@ -20,7 +20,7 @@ export interface Pl {
 export interface Zed {
   id: number; kind: number; x: number; z: number; a: number; hp: number; st: number; t: number; sp: number; tgt: number; gx: number; gz: number; mem: number; cd: number; hit: boolean; blood: number; fire: number;
   wx: number; wz: number; ex: number; nav: number; think: number; acc: number; stuck: number; loot?: Item[]; who?: CorpseS['p']; cx: number; cz: number; prey: number; scared: number; vx: number; vz: number;
-  /** สิ่งก่อสร้างที่จะทุบเมื่อไปถึง (0 = ไม่มี) */ ob: number; /** มากับคืนบุกใหญ่ */ sg: boolean; /** โดนสปอตไลต์ส่องตาอยู่ */ dz: boolean;
+  /** สิ่งก่อสร้างที่จะทุบเมื่อไปถึง (0 = ไม่มี) */ ob: number; /** มากับคืนบุกใหญ่ */ sg: boolean; /** โดนสปอตไลต์ส่องตาอยู่ */ dz: boolean; /** ตะแกรงของด่านไม่มีผลจนถึงเวลานี้ */ gt?: number; /** มากับฝูงเร่ร่อนเลขนี้ */ hd?: number; /** จุดล่าสุดที่หัวฝูงสั่งให้ไป */ hx?: number;
 }
 export interface Beast { id: number; k: number; v: number; x: number; z: number; a: number; hx: number; hz: number; st: number; t: number; d: number; own: number; hp: number; wx: number; wz: number; sp: number; cd: number; egg: number; hun: number; stay: boolean; dead: number; ch: number; stuck: number }
 export interface Veh extends VehS { v: number; steer: number; budget: number; noise: number; smoke: number }

@@ -7,6 +7,7 @@ import { HILLS } from './hilldata';
 import type { ItemDef, Loot } from './items';
 import type { Plan } from './plans';
 import type { Build, Recipe } from './recipes';
+import { TURF } from './turfdata';
 
 export interface Pack {
   objs?: ObjDef[]; items?: ItemDef[]; recipes?: Recipe[]; builds?: Build[];
@@ -19,4 +20,4 @@ export interface Pack {
   /** ชื่อเขต (places.k) → ครึ่งกว้าง ครึ่งลึก คำบอกสั้น ๆ ตอนเดินเข้า · ความสำคัญของป้ายบนแผนที่ 1–8 */
   areas?: Record<string, [number, number, string]>; rank?: Record<string, number>;
 }
-export const PACKS: readonly Pack[] = [CITY, COAST, HILLS];
+export const PACKS: readonly Pack[] = [CITY, TURF, COAST, HILLS];

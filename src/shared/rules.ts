@@ -10,6 +10,8 @@ export const RULES: { n: string; l: Rule[] }[] = [
     { k: 'spec', n: 'ซอมบี้ตัวพิเศษ', d: 'ตัวใหญ่อึด ตัวกรีดร้อง ตัวคลานเร็ว', o: YES },
     { k: 'ghost', n: 'ผีตอนกลางคืน', d: 'กระสือกับเปรต', o: YES },
     { k: 'wave', n: 'ฝูงมาหาถึงที่', d: 'คืนบุกใหญ่มาตีฐานทุก 4–5 วัน', o: [[0, 'ไม่มา'], [1, 'ฝูงเล็ก'], [2, 'มีคืนบุกใหญ่']] },
+    { k: 'turf', n: 'รังซอมบี้ประจำย่าน', d: 'เผารังแล้วปิดทางเข้า ย่านนั้นจะสงบ', o: YES },
+    { k: 'roam', n: 'ฝูงเร่ร่อน', d: 'ฝูงใหญ่เดินตามถนน ใหญ่ขึ้นทุกวัน บีบแตรล่อได้', o: YES },
     { k: 'gang', n: 'กลุ่มโจร', d: 'ดักขอของบนถนนนอกเมือง และมาปล้นฐาน', o: YES },
     { k: 'flood', n: 'น้ำหลาก', o: YES },
     { k: 'infect', n: 'โดนกัดแล้วติดเชื้อ', o: [[true, 'ติดได้'], [false, 'ไม่ติด']] },
@@ -38,14 +40,17 @@ export interface Preset { id: string; n: string; ic: string; d: string; o: Parti
 const CALM = { story: false, folk: false } as const;
 export const PRESETS: Preset[] = [
   { id: 'free', n: 'อิสระ', ic: 'sun', d: 'ไม่มีภารกิจ ไม่มีตอนจบ อยากอยู่ตรงไหน ทำอะไร เลือกเองทั้งหมด', o: { ...CALM, wave: 1 } },
-  { id: 'farm', n: 'บ้านไร่', ic: 'food', d: 'ซอมบี้น้อย ไม่มีโจร ไม่มีฝูงมาบุก หิวช้า ผักโตเร็ว', o: { ...CALM, diff: 0, zed: .35, spec: false, ghost: false, wave: 0, gang: false, need: .5, grow: 2, xp: 2 } },
+  { id: 'farm', n: 'บ้านไร่', ic: 'food', d: 'ซอมบี้น้อย ไม่มีโจร ไม่มีฝูงมาบุก หิวช้า ผักโตเร็ว', o: { ...CALM, diff: 0, zed: .35, spec: false, ghost: false, wave: 0, gang: false, turf: false, roam: false, need: .5, grow: 2, xp: 2 } },
   { id: 'hard', n: 'เอาชีวิตรอด', ic: 'skull', d: 'ไม่มีเนื้อเรื่อง แต่ภัยมาครบ ทั้งคืนบุกใหญ่ โจร ผี และน้ำหลาก', o: { ...CALM } },
-  { id: 'toy', n: 'สนามเล่น', ic: 'build', d: 'ไม่มีซอมบี้ ไม่หิว สร้างได้ฟรีและเสร็จไว เอาไว้สร้างบ้านหรือเล่นกันเฉย ๆ', o: { ...CALM, diff: 0, infect: false, zed: 0, spec: false, ghost: false, wave: 0, gang: false, flood: false, util: 2, need: 0, grow: 4, xp: 4, keep: true, free: true } },
+  { id: 'toy', n: 'สนามเล่น', ic: 'build', d: 'ไม่มีซอมบี้ ไม่หิว สร้างได้ฟรีและเสร็จไว เอาไว้สร้างบ้านหรือเล่นกันเฉย ๆ', o: { ...CALM, diff: 0, infect: false, zed: 0, spec: false, ghost: false, wave: 0, gang: false, turf: false, roam: false, flood: false, util: 2, need: 0, grow: 4, xp: 4, keep: true, free: true } },
   { id: 'tale', n: 'ตามเนื้อเรื่อง', ic: 'paper', d: 'จดหมาย ภารกิจ คนขอความช่วยเหลือ และหนีไปกับเฮลิคอปเตอร์', o: {} },
 ];
 export const presetOpt = (p: Preset, dayMin = DEFAULTS.dayMin): Options => ({ ...DEFAULTS, ...p.o, dayMin });
 /** กติกาชุดนี้ตรงกับแบบเมืองไหน ปรับเองแล้วได้ undefined */
 export const presetOf = (o: Options): Preset | undefined => PRESETS.find(p => { const q = presetOpt(p, o.dayMin); return [...RULE.keys()].every(k => q[k] === o[k]); });
+
+/** กติกาในเซฟเก่าที่ยังไม่มีข้อใหม่ ๆ: ข้อที่ขาดใช้ค่าของแบบเมืองที่ตรงกับข้ออื่นทั้งหมด ไม่ตรงแบบไหนก็ใช้ค่าตั้งต้น */
+export function oldOpt(d: Partial<Options>): Options { const p = PRESETS.find(q => { const o = presetOpt(q); return [...RULE.keys()].every(k => k === 'dayMin' || d[k] === undefined || d[k] === o[k]); }); return { ...DEFAULTS, ...p?.o, ...d }; }
 
 /** ช่วงที่ยอมรับของค่าตัวเลข */
 const SPAN: Partial<Record<keyof Options, [number, number]>> = { diff: [0, 2], dayMin: [10, 120], loot: [.4, 2], zed: [0, 1.6], wave: [0, 2], util: [0, 2], need: [0, 2], xp: [1, 4], grow: [1, 4], home: [0, 3] }, WHOLE = new Set<keyof Options>(['diff', 'wave', 'util', 'home']);

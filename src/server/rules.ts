@@ -31,6 +31,7 @@ function shift(g: Game, was: Options): void {
     const z = g.zeds; if (!o.ghost) for (const q of [...z.list]) if (isGhost(q.kind)) z.drop(q);
     if (!o.spec) z.thin(1e4, q => SPECIAL.has(q.kind)); balance(g);
   }
+  if (turn('turf')) g.turf.shift(); if (turn('roam')) g.roam.shift();
   if (turn('gang')) { if (o.gang) g.gang.back(); else g.gang.quit(); }
   if (turn('flood')) { if (o.flood) g.flood.again(); else g.flood.ebb(); }
   if (turn('story')) { if (o.story) { g.rehide(); g.story.back(); } else { g.story.off(); g.callOff(); } }
