@@ -67,7 +67,7 @@ export class Roam {
   }
   /** แห่ไปกดดันด่านของย่านที่สงบแล้ว */
   private raid(h: Herd): boolean {
-    const { g } = this, L = g.turf.gates.map((q, k) => ({ q, k, at: g.turf.mid(q) })).filter(({ q }) => q.hp > 0 && q.of.some(r => r.s === 2) && (q.of.length < 2 || q.of.some(r => r.s < 2))).filter(q => Math.hypot(q.at[0] - h.x, q.at[1] - h.z) < 520); if (!g.turf.on || !L.length) return false; const q = L[Math.floor(R() * L.length)]; this.press = g.hour + rnd(40, 64); if (!this.go(h, q.at[0], q.at[1])) return false;
+    const { g } = this, L = g.turf.gates.map((q, k) => ({ q, k, at: g.turf.mid(q) })).filter(({ q }) => q.hp > 0 && q.of.some(r => r.s === 2) && (q.of.length < 2 || q.of.some(r => r.s < 2))).filter(q => Math.hypot(q.at[0] - h.x, q.at[1] - h.z) < 520 && this.near(q.at[0], q.at[1]) >= 0); /* ด่านบนเกาะเดินไปไม่ถึง */ if (!g.turf.on || !L.length) return false; const q = L[Math.floor(R() * L.length)]; this.press = g.hour + rnd(40, 64); if (!this.go(h, q.at[0], q.at[1])) return false;
     h.gate = [q.k, 0]; g.say(`ฝูงเร่ร่อนราว ${about(h.n)} ตัวกำลังมุ่งไปที่ด่าน${g.turf.who(q.q)} อีกราว ${Math.max(1, Math.round(h.path.length * S / .84 / 60))} นาทีถึง ไปยันไว้ หรือบีบแตรล่อให้เลี้ยว`, 'warn'); this.spot(h); return true;
   }
   /** เสียงดังมาก ๆ เช่น แตรรถ ปืน ระเบิด: ทั้งฝูงหันตาม */
