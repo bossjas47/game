@@ -1,17 +1,31 @@
-/** ทำมาหากินฝั่งเซิร์ฟเวอร์: นาข้าว ไม้ผล ปุ๋ย
+/** ทำมาหากินฝั่งเซิร์ฟเวอร์: นาข้าว ไม้ผล ปุ๋ย เล้าไก่ ควายที่เชื่องแล้ว
  *  ทุกอย่างคิดเป็นรายชั่วโมงเกม ไม่มีงานต่อ tick ที่ต้องไล่ดูทั้งแผนที่ */
-import { ACT } from '../shared/const';
+import { ACT, FL, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { OBJS, OT } from '../shared/defs';
 import { FARM_BUILDS, FARM_TREES } from '../shared/farmdata';
-import { FERT_H, FERT_UP, SUCKER } from '../shared/farm';
+import { COOP_E, COOP_F, COOP_M, COOP_N, COOP_R, FERT_H, FERT_UP, SUCKER, VB, feedOf, herdOps } from '../shared/farm';
 import { take } from '../shared/inv';
+import { T, def, type Item } from '../shared/items';
 import { CROPS, PROFS } from '../shared/recipes';
-import { fruitOf, type ObjState, type Op } from '../shared/state';
-import type { Obj } from '../shared/world';
+import { beastOps, fruitOf, type ObjState, type Op } from '../shared/state';
+import { edgeSolid, idx, inMap, type Obj } from '../shared/world';
+import { BA, BEAST, BEAST_N } from '../shared/zombies';
 import type { Game } from './game';
-import type { Pl } from './types';
+import type { Beast, Pl } from './types';
+
+declare module './types' {
+  interface Beast {
+    /** เล้าที่อยู่ประจำ */ coop?: number; /** ลูกสัตว์: อีกกี่ชั่วโมงเกมจะโต */ young?: number;
+    /** ควาย: ป้อนไปแล้วกี่ครั้ง และชั่วโมงเกมที่ป้อนล่าสุด */ fedN?: number; fedAt?: number; /** คนที่จูงอยู่ */ lead?: number; /** สะสมไว้จนออกเป็นปุ๋ย */ dung?: number;
+  }
+}
 
 const R = Math.random, rnd = (a: number, b: number): number => a + R() * (b - a), int = (a: number, b: number): number => a + Math.floor(R() * (b - a + 1));
+const HEN = BEAST.indexOf('hen'), ROOSTER = BEAST.indexOf('rooster'), DUCK = BEAST.indexOf('duck'), BUFFALO = BEAST.indexOf('buffalo'), COOP = OT('coop'), MANURE = T('manure');
+const isBird = (k: number): boolean => k === HEN || k === ROOSTER || k === DUCK;
+const LIVE: Record<string, number> = { l_hen: HEN, l_rooster: ROOSTER, l_duck: DUCK }, LIVE_OF: Record<number, string> = { [HEN]: 'l_hen', [ROOSTER]: 'l_rooster', [DUCK]: 'l_duck' };
+/** ป้อนกี่ครั้งควายถึงเชื่อง ห่างกันอย่างน้อยกี่ชั่วโมงเกม ตะกร้าบนหลังจุกี่กิโล สัตว์ในเล้ารวมทั้งเมืองได้กี่ตัว */
+const TAME_N = 3, TAME_GAP = 5, PACK_KG = 45, FLOCK_MAX = 48;
 const TREE_OF: Record<string, string> = Object.fromEntries(FARM_BUILDS.filter(b => b.out === 'sapling').map(b => [b.id, b.id.slice(2)]));
 
 export class Farm {
@@ -23,6 +37,7 @@ export class Farm {
   built(p: Pl, bid: string, id: number): void {
     const { g } = this, k = TREE_OF[bid];
     if (k) { g.setOs(id, { tree: { k, g: this.isFarmer(p) ? .1 : 0, w: .6 } }); g.xp(p, 'farm', 6); g.tell(p, `ปลูก${FARM_TREES[k].n}แล้ว รดน้ำบ้างจะโตไวขึ้น`, 'good'); }
+    else if (bid === 'coop') { g.setOs(id, { coop: { n: 0, f: 0, e: 0, m: 0 } }); this.settle(id); g.tell(p, 'เล้าไก่เสร็จแล้ว จับไก่หรือเป็ดมาปล่อยแถวนี้ได้เลย', 'good'); }
     else if (bid === 'riceplot') { g.setOs(id, { crop: { k: 'rice', g: this.isFarmer(p) ? .12 : 0, w: 1 } }); g.xp(p, 'farm', 6); }
   }
   /** ปุ่มของวัตถุ คืน true ถ้าจัดการแล้ว */
@@ -35,9 +50,102 @@ export class Farm {
       case 'sucker': return go(ACT.dig, () => { const s = os(), k = SUCKER[d.id]; if (!k || (s.sk ?? 0) > g.hour) return; g.give(p, g.item(k.out, d.id === 'banana' ? int(1, 2) : 1)); g.setOs(o.id, { ...s, sk: g.hour + k.hours / g.opt.grow }); g.xp(p, 'farm', 5); }, d.id === 'banana' ? 'dig' : 'rustle');
       case 'fruit': if (d.id !== 'papayat') return false; return go(ACT.search, () => { const q = fruitOf(d.id)!; g.give(p, g.item(q[0], int(q[1], q[2]))); g.give(p, g.item('s_papaya', int(1, 2))); g.setOs(o.id, { ...os(), pick: g.hour + q[3] / g.opt.grow }); g.book.add(p, 'fruit'); g.xp(p, 'farm', 3); }, 'rustle');
       case 'chop': if (d.id !== 'papayat' && d.id !== 'limet') return false; return go(ACT.swing2, () => { if (d.id === 'limet') g.give(p, g.item('stick', 2)); g.book.add(p, 'chop'); g.xp(p, 'fit', 6); g.fx('treefall', cx, cz); g.delObj(o.id, true); }, 'chop');
+      case 'eggs': return go(ACT.search, () => { const c = os().coop, n = Math.floor(c?.e ?? 0); if (!c || !n) return; g.setOs(o.id, { ...os(), coop: { ...c, e: c.e - n } }); g.give(p, g.item('egg', n)); g.xp(p, 'farm', 3 + n); });
+      case 'dung': return go(ACT.dig, () => { const c = os().coop, n = Math.floor(c?.m ?? 0); if (!c || !n) return; g.setOs(o.id, { ...os(), coop: { ...c, m: c.m - n } }); g.give(p, g.item('manure', n)); g.xp(p, 'farm', 3); }, 'dig');
+      case 'feedc': return go(ACT.search, () => { const c = os().coop; if (!c) return; let f = c.f, n = 0; while (f <= COOP_F - 4) { const q = feedOf(p.inv); if (!q || !take(p.inv, q[0], 1)) break; f = Math.min(COOP_F, f + q[1]); n++; } if (!n) return; p.dInv = true; g.setOs(o.id, { ...os(), coop: { ...c, f } }); g.xp(p, 'farm', 4); g.fx('cluck', cx, cz, { r: 18 }); g.tell(p, c.n ? 'เทอาหารลงรางแล้ว ไก่กรูกันมากิน' : 'เทอาหารลงรางแล้ว แต่ยังไม่มีไก่สักตัว', 'good'); });
       case 'dis': if (d.id === 'sapling') return go(ACT.dig, () => { const t = os().tree, T = t && FARM_TREES[t.k]; g.delObj(o.id); if (T) g.give(p, g.item(T.seed)); }, 'dig');
     }
     return false;
+  }
+
+  // ───────── ไก่ เป็ด ควาย ─────────
+  /** จำนวนตัวในเล้า ส่งให้ทุกคนเห็นเมื่อเปลี่ยน */
+  private recount(id: number): void { const { g } = this, s = g.s.os.get(id), c = s?.coop; if (!s || !c) return; const n = g.beasts.list.filter(b => b.coop === id && !b.dead).length; if (n !== c.n) g.setOs(id, { ...s, coop: { ...c, n } }); }
+  /** ไก่ที่เดินอยู่ใกล้เล้าซึ่งยังมีที่ว่าง ให้เข้ามาอยู่ประจำ */
+  private settle(id: number): void {
+    const { g } = this, o = g.w.objs.get(id); if (!o) return; const [x, z] = g.w.objCenter(o); let n = g.beasts.list.filter(b => b.coop === id && !b.dead).length, all = g.beasts.list.filter(b => b.coop).length; for (const b of g.beasts.list) { if (n >= COOP_N || all >= FLOCK_MAX) break; if (b.dead || b.coop || !isBird(b.k) || Math.hypot(b.x - x, b.z - z) > COOP_R) continue; b.coop = id; b.v |= VB.tame; b.hx = x; b.hz = z; n++; all++; } this.recount(id);
+  }
+  /** ที่ว่างในรายชื่อสัตว์: ถ้าเต็มให้ไก่หรือแมวจรที่อยู่ไกลทุกคนหายไปหนึ่งตัว */
+  private room(): boolean { const { g } = this, l = g.beasts.list; if (l.length < 118) return true; const far = l.find(b => !b.dead && !b.coop && !b.own && b.k !== BUFFALO && BEAST[b.k] !== 'dog' && g.live.every(p => Math.hypot(p.x - b.x, p.z - b.z) > 60)); if (!far) return false; g.beasts['drop'](far); return true; }
+  /** กดใช้ของในกระเป๋า: ปล่อยไก่ลงพื้น */
+  use(p: Pl, i: Item): boolean {
+    const { g } = this, k = LIVE[def(i.t).id]; if (k === undefined) return false;
+    g.job(p, 'ปล่อย' + BEAST_N[k], .8, ACT.search, () => {
+      if (!p.inv.includes(i)) return; if (!this.room()) { g.tell(p, 'แถวนี้สัตว์เยอะเกินไปแล้ว', 'warn'); return; } const x = p.x + Math.sin(p.a) * .8, z = p.z + Math.cos(p.a) * .8, ok = g.beasts['free'](x, z) && g.w.ray(p.x, p.z, x, z, edgeSolid) < 0, b = g.beasts.add(k, ok ? x : p.x, ok ? z : p.z); if (!b) return;
+      p.inv.splice(p.inv.indexOf(i), 1); p.dInv = true; g.fx(k === DUCK ? 'quack' : 'cluck', b.x, b.z); let best = 0, d = COOP_R; for (const [id, s] of g.s.os) if (s.coop && s.coop.n < COOP_N) { const o = g.w.objs.get(id); if (!o) continue; const q = g.w.objDist(o, b.x, b.z); if (q < d) { d = q; best = id; } }
+      if (best) this.settle(best); const c = b.coop && g.s.os.get(b.coop)?.coop; g.tell(p, c ? `มันเข้าไปอยู่กับเล้าแล้ว (${c.n}/${COOP_N} ตัว)${c.f <= 0 ? ' อย่าลืมให้อาหาร' : ''}` : 'ปล่อยแล้ว ถ้าไม่มีเล้าที่ยังว่างอยู่ใกล้ ๆ มันจะเดินหายไป', c ? 'good' : 'info');
+    }); return true;
+  }
+  /** ปุ่มของไก่ เป็ด ควาย คืน true ถ้าจัดการแล้ว */
+  beast(p: Pl, id: number, name: string): boolean {
+    const { g } = this, b = g.beasts.by.get(id); if (!b || b.dead || !(isBird(b.k) || b.k === BUFFALO) || Math.hypot(b.x - p.x, b.z - p.z) > 2.6 || !g.w.reach(p.x, p.z, b.x, b.z)) return false;
+    const me = g.actor(p), f = (herdOps(me, b.k, b.v) ?? beastOps(me, b.k, b.own, p.id, b.stay)).find(q => q.op === name); if (!f) return true; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return true; } p.a = angTo(b.x - p.x, b.z - p.z); const hold = (): void => { b.wx = b.x; b.wz = b.z; b.t = 0; b.d = f.t + 1; };
+    switch (name) {
+      case 'catch': case 'lift': g.job(p, f.n, f.t, ACT.search, () => this.grab(b, p)); return true;
+      case 'feed': hold(); g.job(p, f.n, f.t, ACT.search, () => this.feedBuffalo(b, p)); return true;
+      case 'lead': g.job(p, f.n, f.t, ACT.search, () => { if (b.dead) return; b.lead = p.id; b.v |= VB.led; g.tell(p, 'จูงควายอยู่ เดินนำไปได้เลย', 'good'); }); return true;
+      case 'tie': this.tie(b); g.tell(p, 'ผูกควายไว้ตรงนี้แล้ว', 'good'); return true;
+      case 'pack': { hold(); const key = 'b' + b.id; if (!g.conts.has(key)) g.conts.set(key, []); p.cont = key; g.showCont(key, p); g.fx('open', b.x, b.z, { r: 12 }); return true; }
+    }
+    return true;
+  }
+  private tie(b: Beast): void { delete b.lead; b.v &= ~VB.led; b.hx = b.x; b.hz = b.z; b.wx = b.x; b.wz = b.z; b.sp = 0; }
+  /** จับไก่หรือเป็ดได้เป็นตัวเป็น ๆ ตัวที่อยู่ในเล้าอุ้มได้เลย */
+  private grab(b: Beast, p: Pl): void {
+    const { g } = this, tame = !!b.coop, gone = b.dead || !g.beasts.by.has(b.id); if (gone || Math.hypot(b.x - p.x, b.z - p.z) > (tame ? 2.6 : 1.7) || (!tame && Math.random() > .5 + (p.fl & 2 ? .3 : 0) + g.lv(p, 'sneak') * .04 + (b.st === BA.sleep ? .4 : 0))) { if (!gone) g.beasts['flee'](b, p.x, p.z); g.tell(p, 'หลุดมือไปแล้ว ลองย่องเข้าไปใกล้ ๆ', 'warn'); return; }
+    const id = b.coop; g.beasts['drop'](b); if (id) this.recount(id); g.give(p, g.item(LIVE_OF[b.k])); g.fx(b.k === DUCK ? 'quack' : 'cluck', p.x, p.z); if (tame) return; g.tell(p, `จับ${BEAST_N[b.k]}ได้แล้ว กดปล่อยใกล้เล้าเพื่อเลี้ยง หรือเชือดเอาเนื้อที่หน้าสูตร`, 'good'); g.book.add(p, 'hen'); g.xp(p, 'sneak', 5);
+  }
+  private feedBuffalo(b: Beast, p: Pl): void {
+    const { g } = this, q = feedOf(p.inv); if (b.dead || !q || !take(p.inv, q[0], 1)) return; p.dInv = true; b.st = BA.eat; b.t = 0; b.d = 4; g.fx('moo', b.x, b.z, { r: 24 }); g.xp(p, 'farm', 4); b.hp = Math.min(420, b.hp + 60);
+    if (b.v & VB.tame) { b.dung = (b.dung ?? 0) + 3; g.tell(p, 'ควายเคี้ยวเอื้องอย่างสบายใจ', 'good'); return; } if (g.hour - (b.fedAt ?? -99) < TAME_GAP) { g.tell(p, 'มันอิ่มอยู่ รออีกสักครึ่งวันค่อยป้อนใหม่', 'info'); return; }
+    b.fedAt = g.hour; b.fedN = (b.fedN ?? 0) + 1; if (b.fedN < TAME_N) { g.tell(p, `มันเริ่มไว้ใจแล้ว (${b.fedN}/${TAME_N}) ครึ่งวันข้างหน้าค่อยมาป้อนอีก`, 'good'); return; }
+    b.v |= VB.tame; b.cd = 1e9; b.ch = 0; this.tie(b); g.say(`${p.name} ฝึกควายจนเชื่องแล้ว จูงไปไหนมาไหนและให้แบกของได้`, 'good'); g.fx('love', b.x, b.z, { i: b.k }); g.book.add(p, 'pet');
+  }
+  /** ตะกร้าบนหลังควาย */
+  pack(id: number): ReturnType<Game['contInfo']> { const b = this.g.beasts.by.get(id); return b && !b.dead && b.v & VB.tame ? { n: 'ตะกร้าบนหลังควาย', cap: PACK_KG, x: b.x, z: b.z, d: (x, z) => Math.hypot(x - b.x, z - b.z) - .6 } : null; }
+  /** สัตว์กำลังจะตาย บอกเจ้าของบ้านครั้งเดียวต่อช่วง */
+  private cry = -1e9;
+  died(b: Beast, by: Pl | null): void {
+    const { g } = this; if (b.k === BUFFALO) { if (!(b.v & VB.tame)) return; g.spill('b' + b.id, b.x, b.z); b.own = 0; if (!by) g.say('ควายของเราตายแล้ว ของในตะกร้าหล่นอยู่แถวนั้น', 'bad'); return; }
+    const id = b.coop; if (!id) return; delete b.coop; this.recount(id); if (by || g.time < this.cry) return; this.cry = g.time + 25; const n = g.s.os.get(id)?.coop?.n ?? 0; for (const p of g.live) if (Math.hypot(p.x - b.x, p.z - b.z) < 70) g.tell(p, `ซอมบี้กัดไก่ในเล้า เหลือ ${n} ตัว ล้อมรั้วไว้จะปลอดภัยกว่า`, 'bad');
+  }
+  /** สัตว์ที่เชื่องแล้วเดินเอง คืน true ถ้าจัดการท่าทางแล้ว */
+  step(b: Beast, dt: number, think: boolean): boolean {
+    if (!(b.v & VB.tame)) return false; const { g } = this, w = g.w;
+    if (b.k === BUFFALO) { this.buffalo(b, dt, think); return true; } if (!b.coop) { b.v &= ~VB.tame; return false; }
+    const o = w.objs.get(b.coop); if (!o || o.t !== COOP) { delete b.coop; b.v &= ~VB.tame; return false; } const [cx, cz] = w.objCenter(o), d = Math.hypot(b.x - cx, b.z - cz), run = b.k === DUCK ? 2.4 : 2.9, slot = b.id * 2.39996;
+    if (think) { let zd = 3.6, zx = 0, zz = 0; for (const q of g.zeds.list) { const r = Math.hypot(q.x - b.x, q.z - b.z); if (r < zd && q.st !== 5) { zd = r; zx = q.x; zz = q.z; } } if (zd < 3.6) { g.beasts['flee'](b, zx, zz); b.st = BA.run; } }
+    if (b.sp > 1) { this.walk(b, b.wx, b.wz, b.sp, dt, cx, cz); if (b.t > b.d || Math.hypot(b.wx - b.x, b.wz - b.z) < .2) { b.sp = 0; b.t = 0; b.d = 1; } return true; }
+    // กลางคืนมุดนอนใต้เล้า เช้าออกมาคุ้ยเขี่ยรอบ ๆ
+    if (g.isNight) { const sx = cx + Math.sin(slot) * .55, sz = cz + Math.cos(slot) * .55; if (Math.hypot(sx - b.x, sz - b.z) < .12) { b.st = BA.sleep; return true; } if (d > 14) { b.x = sx; b.z = sz; return true; } this.walk(b, sx, sz, d > 5 ? run * .6 : .6, dt, cx, cz); return true; }
+    if (b.st === BA.sleep) { b.st = BA.idle; b.t = 9; b.d = 0; } if (b.t > b.d) { b.t = 0; b.d = rnd(2, 6); if (R() < .5 || d < 1.5) { const a = d > 4.6 ? angTo(cx - b.x, cz - b.z) : d < 1.5 ? slot : rnd(0, TAU), q = d < 1.5 ? 2.4 : rnd(1, 2.6); b.wx = (d < 1.5 ? cx : b.x) + Math.sin(a) * q; b.wz = (d < 1.5 ? cz : b.z) + Math.cos(a) * q; } else { b.wx = b.x; b.wz = b.z; b.st = R() < .75 ? BA.eat : BA.idle; } if (R() < .08) g.fx(b.k === DUCK ? 'quack' : 'cluck', b.x, b.z, { r: 18 }); if (b.k === ROOSTER && !b.young && g.hod > 5.2 && g.hod < 7 && R() < .4) { b.st = BA.call; b.d = 2.4; b.wx = b.x; b.wz = b.z; g.fx('crow', b.x, b.z, { r: 50 }); } }
+    if (Math.hypot(b.wx - b.x, b.wz - b.z) > .15) this.walk(b, b.wx, b.wz, b.k === DUCK ? .5 : .55, dt, cx, cz); else if (b.st === BA.walk || b.st === BA.run) b.st = BA.idle; return true;
+  }
+  /** เดินตรงไปยังจุดหมาย ลอดใต้เล้าได้ แต่ไม่ทะลุรั้ว กำแพง หรือลงน้ำ */
+  private walk(b: Beast, tx: number, tz: number, sp: number, dt: number, cx: number, cz: number): void {
+    const w = this.g.w, dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz); if (d < .05) { b.st = BA.idle; return; } const s = Math.min(d, sp * dt), x = b.x + dx / d * s, z = b.z + dz / d * s, i = idx(Math.floor(x), Math.floor(z)), under = Math.abs(x - cx) < 1.1 && Math.abs(z - cz) < 1.1;
+    b.a += clamp(angDiff(b.a, angTo(dx, dz)), -9 * dt, 9 * dt); if (inMap(Math.floor(x), Math.floor(z)) && (under || !w.block[i]) && (w.floor[i] !== FL.water || b.k === DUCK) && w.ray(b.x, b.z, x, z, edgeSolid) < 0) { b.x = x; b.z = z; } else { b.wx = b.x; b.wz = b.z; b.t = b.d; } b.st = b.k === DUCK && (w.floor[i] === FL.water || w.floor[i] === FL.paddy) ? BA.swim : sp > 1 ? BA.run : BA.walk;
+  }
+  /** ควายที่เชื่องแล้ว: ถูกจูงก็เดินตาม ไม่อย่างนั้นเล็มหญ้าอยู่แถวที่ผูกไว้ */
+  private buffalo(b: Beast, dt: number, think: boolean): void {
+    const { g } = this, w = g.w, G = g.beasts, own = b.lead ? g.pls.get(b.lead) : undefined, busy = g.live.some(p => p.cont === 'b' + b.id); if (b.lead && (!own || own.dead || !own.conn)) this.tie(b); if (busy) { b.wx = b.x; b.wz = b.z; if (b.st === BA.walk || b.st === BA.run) b.st = BA.idle; return; }
+    if (b.lead && own) {
+      const d = Math.hypot(own.x - b.x, own.z - b.z); if (d > 26 || own.veh) { this.tie(b); g.tell(own, own.veh ? 'ควายขึ้นรถด้วยไม่ได้ มันรออยู่ตรงนี้' : 'เชือกหลุดมือ ควายรออยู่ข้างหลัง', 'warn'); return; }
+      if (think) { if (d < 2.3) { b.wx = b.x; b.wz = b.z; } else if (w.clear(b.x, b.z, own.x, own.z)) { b.wx = own.x; b.wz = own.z; } else { const f = g.zeds.flows.to(own.x, own.z, g.time), x = Math.floor(b.x), q = Math.floor(b.z); let c = f.at(x, q), tx = own.x, tz = own.z; for (const [ax, az] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const n = f.peek(x + ax, q + az); if (n < c && w.ray(x + .5, q + .5, x + ax + .5, q + az + .5, edgeSolid) < 0) { c = n; tx = x + ax + .5; tz = q + az + .5; } } b.wx = tx; b.wz = tz; } }
+      if (Math.hypot(b.wx - b.x, b.wz - b.z) < .2) { b.st = BA.idle; return; } G['go'](b, d > 7 ? 5 : d > 4 ? 3.4 : 2.3, dt); return;
+    }
+    if (b.t > b.d) { b.t = 0; b.d = rnd(4, 9); const far = Math.hypot(b.x - b.hx, b.z - b.hz) > 2.2, a = far ? angTo(b.hx - b.x, b.hz - b.z) : rnd(0, TAU); if (R() < .4 || far) { b.wx = b.x + Math.sin(a) * 1.4; b.wz = b.z + Math.cos(a) * 1.4; b.st = BA.walk; } else { b.wx = b.x; b.wz = b.z; b.st = R() < .7 ? BA.eat : BA.idle; } if (R() < .05) g.fx('moo', b.x, b.z, { r: 24 }); } b.sp = .7; G['go'](b, .7, dt);
+  }
+  /** ทุกชั่วโมงเกม: กินอาหาร ออกไข่ ฟักลูก ลูกโต และปุ๋ย */
+  private herd(): void {
+    const { g } = this, grow = g.opt.grow, l = g.beasts.list, flock = l.filter(b => b.coop && !b.dead).length; let spare = FLOCK_MAX - flock;
+    for (const [id, s] of g.s.os) {
+      if (!s.coop) continue; const o = g.w.objs.get(id); if (!o) continue; this.settle(id); const c = g.s.os.get(id)!.coop!, was = JSON.stringify([Math.floor(c.e), Math.floor(c.m), Math.ceil(c.f)]), mine = l.filter(b => b.coop === id && !b.dead), big = mine.filter(b => !b.young), fed = c.f > 0; c.n = mine.length; if (!mine.length) continue; c.f = +Math.max(0, c.f - mine.length / 12).toFixed(3);
+      c.e = +Math.min(COOP_E, c.e + big.filter(b => b.k !== ROOSTER).length * grow / (fed ? 10 : 32)).toFixed(3); c.m = +Math.min(COOP_M, c.m + mine.length * grow / 30).toFixed(3); const pair = big.some(b => b.k === HEN) && big.some(b => b.k === ROOSTER), ducks = big.filter(b => b.k === DUCK).length > 1;
+      if (fed && (pair || ducks) && mine.length < COOP_N && spare > 0 && R() < grow / 48 && this.room()) { const k = pair && (!ducks || R() < .6) ? (R() < .65 ? HEN : ROOSTER) : DUCK, m = big.find(b => b.k === (k === DUCK ? DUCK : HEN))!, y = g.beasts.add(k, m.x, m.z); if (y) { y.coop = id; y.v |= VB.tame | VB.young; y.young = 72; y.hx = m.hx; y.hz = m.hz; spare--; c.n++; const [x, z] = g.w.objCenter(o); for (const p of g.live) if (Math.hypot(p.x - x, p.z - z) < 40) g.tell(p, k === DUCK ? 'ลูกเป็ดฟักออกมาตัวหนึ่งที่เล้า' : 'ลูกไก่ฟักออกมาตัวหนึ่งที่เล้า', 'good'); } }
+      if (JSON.stringify([Math.floor(c.e), Math.floor(c.m), Math.ceil(c.f)]) !== was || c.n !== mine.length) g.setOs(id, g.s.os.get(id)!);
+    }
+    for (const b of l) { if (b.dead) continue; if (b.young) { b.young -= grow; if (b.young <= 0) { delete b.young; b.v &= ~VB.young; } } if (b.k === BUFFALO) { b.dung = (b.dung ?? R() * 20) + (b.v & VB.tame ? 2 : 1) * grow; if (b.dung >= 22) { b.dung = 0; let n = 0; for (const i of g.items.values()) if (i.t === MANURE && Math.hypot(i.x - b.x, i.z - b.z) < 10) n++; if (n < 3) g.dropItem(g.item('manure'), b.x + rnd(-.6, .6), b.z + rnd(-.6, .6)); } } }
   }
 
   // ───────── ทุกชั่วโมงเกม ─────────
@@ -50,6 +158,7 @@ export class Farm {
       if (st.fert! > 0) { if (st.pick! > s.hour) st.pick! -= FERT_UP; st.fert!--; if (st.fert! <= 0) { delete st.fert; ch = true; } }
       if (ch) g.setOs(id, st);
     }
+    this.herd();
     // ต้นที่โตเต็มที่กลายเป็นไม้ผลจริง ออกลูกชุดแรกในราวครึ่งวันถึงหนึ่งวัน
     for (const [o, k] of done) { g.delObj(o.id); const n = g.addObj(OT(k), o.x, o.z, o.r, o.v); g.setOs(n.id, { pick: s.hour + rnd(10, 22) / grow }); }
   }

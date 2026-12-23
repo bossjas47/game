@@ -50,6 +50,13 @@ export const FARM_PROPS: P = {
   },
   ricefield: (g, r) => { g.mat = M.soil; for (let i = 0; i < 4; i++) g.box(-.36 + i * .24, -.03, 0, .12, .035, .92, shade(0x5a4630, r.range(.85, 1.1)), { tx: .6 }); },
 };
+/** เล้าไก่ยกพื้น หลังคาจาก มีรางอาหารและรังไข่ด้านหน้า */
+FARM_PROPS.coop = (g, r) => {
+  const w = 0x9a7a4a, d = 0x6f5433; g.mat = M.wood; for (const x of [-.82, .82]) for (const z of [-.72, .62]) g.rod([x, 0, z], [x, 1.18, z], .045, d, 6); g.mat = M.plank; g.box(0, .42, -.05, 1.74, .05, 1.42, w, { lo: .8 }); g.box(0, .47, -.73, 1.7, .62, .04, shade(w, .9)); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) g.box(s * .84, .47, -.62 + i * .23, .03, .6, .15, shade(w, r.range(.82, 1.1)));
+  for (const x of [-.62, -.42, .42, .62]) g.box(x, .47, .62, .13, .6, .03, shade(w, r.range(.85, 1.1))); g.box(0, .98, .62, 1.7, .08, .035, shade(d, 1.1)); g.push().move(0, 0, 1.02).rotX(-.62); g.box(0, -.02, -.12, .4, .03, .82, shade(w, .95)); for (let i = 0; i < 5; i++) g.box(0, .01, -.44 + i * .16, .4, .02, .025, d); g.pop();
+  g.mat = M.tileroof; for (const s of [-1, 1]) { g.quad([-1.02, 1.62, -.06], [1.02, 1.62, -.06], [1.02, 1.08, s * .94 - .05], [-1.02, 1.08, s * .94 - .05], 0xa08850, [1, 1, .75, .75], true); for (let i = 0; i < 9; i++) { const x = -.94 + i * .235; g.rod([x, 1.63, -.06 + s * .02], [x, 1.08, s * .95 - .05], .022, shade(0x8f7642, r.range(.85, 1.2)), 3); } } g.mat = M.wood; g.rod([-1.04, 1.64, -.06], [1.04, 1.64, -.06], .04, 0x7a6236, 5);
+  g.mat = M.plank; g.box(.62, .02, .84, .62, .035, .2, d); for (const z of [.74, .94]) g.box(.62, .05, z, .62, .07, .02, shade(w, .95)); g.mat = M.card; g.mat = M.plain; g.lathe(-.6, .46, .34, [[.16, 0], [.21, .06], [.17, .05], [.02, .02]], 0xc9ab62, 10);
+};
 /** ต้นอ่อนของไม้ผลแต่ละชนิด */
 function sapling(g: Geo, r: Rng, k: string, st: number): void {
   if (k === 'papaya') { const h = .18 + st * 1.3; g.mat = M.bark; g.cyl(0, .05, 0, .02 + st * .055, h, 0x8f9a68, 7, .014 + st * .03); papayaTop(g, r, .05 + h, .2 + st * .6, 5 + Math.round(st * 5)); }
@@ -57,10 +64,11 @@ function sapling(g: Geo, r: Rng, k: string, st: number): void {
   else { const h = .14 + st * .5; g.mat = M.bark; g.cyl(0, .05, 0, .012 + st * .03, h, 0x6f6146, 5, .008 + st * .02); g.mat = M.leaf; if (st < .6) bushy(g, r, 0, .05 + h * .7, 0, .14 + st * .3, 0x4f8a34, 6 + Math.round(st * 8)); else foliage(g, r, 0, .1 + h, 0, .2 + st * .32, 0x4a7f30, .85, 1.2, [1, 0]); }
 }
 /** วัตถุที่หน้าตาเปลี่ยนตามสถานะ (วาดทับตัวฐาน) */
-export const LOOKS = new Set(['sapling', 'ricefield']);
+export const LOOKS = new Set(['sapling', 'ricefield', 'coop']);
 export function farmLook(id: string, k: string, st: number, seed: number): Geo {
   const g = new Geo(), r = new Rng(seed * 17 + 3);
   if (id === 'ricefield') rice(g, r, st, 5); else if (id === 'sapling') sapling(g, r, k.slice(2), st);
+  else if (id === 'coop') { g.mat = M.plain; if (k[1] === '1') for (let i = 0; i < 4; i++) g.ball(-.6 + cos(i * 1.6) * .07, .5, .34 + sin(i * 1.6) * .07, .032, i & 1 ? 0xe8c8a0 : 0xf2e8d8, 1.25, 7, 5); if (k[2] === '1') { g.box(.62, .055, .84, .58, .035, .17, 0xd8b45a, { tx: .95 }); for (let i = 0; i < 10; i++) g.box(.38 + i * .053, .09, .8 + (i % 3) * .04, .022, .012, .014, i % 2 ? 0xe8cc7a : 0xb8923a); } }
   return g;
 }
 
@@ -71,5 +79,6 @@ export const FARM_SHAPES: Record<string, (g: Geo, a: number, b: number, c: numbe
   limes: (g, a) => { g.mat = M.plain; for (const [x, z, k] of [[-.035, 0, 1], [.035, .012, .9], [.002, -.05, 1.1], [.004, .052, 1.05]]) { g.ball(x, 0, z, .032, shade(a, k), 1.02, 9, 6); g.cyl(x, .062, z, .006, .006, 0x6a7a34, 5); } },
   grain: (g, a) => { g.mat = M.fabric; g.lathe(0, 0, 0, [[.1, 0, .7], [.12, .05], [.108, .12], [.118, .14], [.102, .135]], 0xb99a62, 11); g.mat = M.plain; g.lathe(0, .115, 0, [[.104, 0], [.07, .03], [.001, .05]], a, 11); for (let i = 0; i < 14; i++) { const t = i * 2.4, q = .02 + (i % 5) * .018; g.box(cos(t) * q, .145 - q * .35, sin(t) * q, .02, .008, .007, i % 3 ? shade(a, 1.18) : shade(a, .8)); } },
   sprig: (g, a, b) => { g.mat = M.soil; g.ball(0, 0, 0, .06, b, .85, 8, 5); g.mat = M.plain; g.rod([0, .08, 0], [.01, .24, 0], .012, shade(a, .8), 5, .006); g.mat = M.leaf; for (let i = 0; i < 6; i++) blade(g, .005, .13 + i * .02, 0, i * 2.4, .12, .024, .9 - (i % 3) * .3, shade(a, .9 + (i % 3) * .12), 0); },
+  /** ไก่หรือเป็ดในตะกร้าสานหิ้ว */ bird: (g, a, b) => { g.mat = M.mesh; g.mat = M.wood; g.lathe(0, 0, 0, [[.1, 0, .7], [.13, .04], [.14, .09], [.135, .1], [.12, .09]], 0xc0a060, 12); for (let i = 0; i < 12; i++) { const t = i / 12 * 2 * PI; g.rod([cos(t) * .128, .03, sin(t) * .128], [cos(t) * .14, .1, sin(t) * .14], .006, 0x97793f, 3); } g.rod([-.13, .1, 0], [-.07, .3, 0], .007, 0x97793f, 4); g.rod([.13, .1, 0], [.07, .3, 0], .007, 0x97793f, 4); g.rod([-.07, .3, 0], [.07, .3, 0], .007, 0x97793f, 4); g.mat = M.plain; g.push().move(0, .05, -.01); g.ball(0, 0, 0, .092, a, .95, 9, 6); g.push().move(0, .11, -.075).rotX(-.7); g.tri([-.03, 0, 0], [.03, 0, 0], [0, .11, -.03], b, [.8, .8, 1.1], true); g.tri([-.045, 0, .01], [.01, 0, .01], [-.03, .09, -.02], shade(a, .7), [.8, .8, 1.1], true); g.pop(); g.cyl(0, .09, .055, .034, .09, shade(a, 1.12), 7, .024); g.ball(0, .165, .062, .03, shade(a, 1.15), 1, 8, 5); g.tri([-.01, .19, .086], [.01, .19, .086], [0, .185, .125], 0xe8b040, [1, 1, 1], true); if (b !== 0xe0a030) { g.box(0, .222, .062, .008, .025, .04, 0xd0281e, { tz: .5 }); g.box(0, .168, .09, .012, .02, .008, 0xd0281e); } for (const s of [-1, 1]) g.box(s * .026, .195, .078, .006, .008, .008, 0x141414); g.pop(); },
   heap: (g, a) => { g.mat = M.soil; g.lathe(0, 0, 0, [[.13, 0], [.11, .035], [.05, .075], [.001, .085]], a, 9); for (let i = 0; i < 6; i++) { const t = i * 1.05; g.ball(cos(t) * .085, .012, sin(t) * .085, .032, shade(a, .85 + (i % 3) * .15), .8, 6, 4); } for (let i = 0; i < 4; i++) g.rod([cos(i * 2) * .03, .07, sin(i * 2) * .03], [cos(i * 2) * .09, .095, sin(i * 2) * .09], .003, 0xb8a05a, 3); },
 };

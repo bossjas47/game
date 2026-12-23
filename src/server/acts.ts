@@ -78,6 +78,7 @@ function equip(g: Game, p: Pl, slot: string, u: number): void {
 /** กิน ดื่ม ใช้ยา สวม ซ่อม */
 function use(g: Game, p: Pl, u: number): void {
   const i = own(p, u); if (!i) return; const d = def(i.t), s = p.s, one = (): boolean => { if (!p.inv.includes(i)) return false; if (d.uses) { i.c = (i.c ?? 1) - 1; if (i.c <= 0 && !KEEP.has(d.id)) p.inv.splice(p.inv.indexOf(i), 1); } else if (--i.n <= 0) p.inv.splice(p.inv.indexOf(i), 1); p.dInv = true; return true; };
+  if (g.farm.use(p, i)) return;
   if (d.armor) { equip(g, p, d.armor.slot, u); return; } if (d.bag) { equip(g, p, 'bag', u); return; }
   if (d.id === 'water') {
     if ((i.c ?? 0) <= 0) { g.tell(p, 'ขวดเปล่า เติมน้ำก่อน', 'warn'); return; } g.job(p, 'ดื่มน้ำ', 1.2, ACT.drink, () => { const dirty = i.f === -1; let n = 0; while ((i.c ?? 0) > 0 && s.th < 92 && n < 3) { i.c!--; n++; s.th = Math.min(100, s.th + 14); } if (!n && (i.c ?? 0) > 0) { i.c!--; s.th = 100; } if ((i.c ?? 0) <= 0) delete i.f; if (s.bt > 37.4) s.bt -= .25; if (dirty && R() < .6) { s.po = Math.min(100, s.po + rnd(18, 38)); g.tell(p, 'น้ำนี่กลิ่นแปลก ๆ… ปวดท้องแล้ว', 'bad'); } p.dInv = true; p.meKey = ''; g.fx('drink', p.x, p.z, { p: p.id, r: 8 }); }); return;
@@ -168,6 +169,7 @@ function op(g: Game, p: Pl, kind: string, id: number, name: string): void {
   }
   if (kind === 'npc' && id >= BAND0) { g.gang.op(p, id, name); return; }
   if (kind === 'npc') { g.folk.op(p, id, name); return; }
+  if (kind === 'beast' && g.farm.beast(p, id, name)) return;
   if (kind === 'beast') { const b = g.beasts.by.get(id); if (!b || b.dead) return; if (Math.hypot(b.x - p.x, b.z - p.z) > 2.6 || !g.w.reach(p.x, p.z, b.x, b.z)) { far(g, p); return; } const f = beastOps(me, b.k, b.own, p.id, b.stay).find(q => q.op === name); if (!f) return; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return; } facing(p, b.x, b.z);
     if (name === 'feed') { b.wx = b.x; b.wz = b.z; b.cd = 2; g.job(p, f.n, f.t, ACT.search, () => { const i = DOG_FOOD.find(q => count(p.inv, q)); if (!i || b.dead) return; take(p.inv, i, 1); p.dInv = true; g.beasts.feed(b, p, i); }); } else if (name === 'catch') g.job(p, f.n, f.t, ACT.search, () => g.beasts.grab(b, p)); else if (name === 'pet') { b.st = BA.sit; b.t = 0; b.cd = 3; g.job(p, f.n, f.t, ACT.search, () => { p.s.pa = Math.max(0, p.s.pa - 25); p.meKey = ''; g.book.add(p, 'pet'); g.fx('love', b.x, b.z, { i: b.k }); }); } else { b.stay = name === 'stay'; b.hx = b.x; b.hz = b.z; g.fx('whistle', p.x, p.z, { r: 24 }); g.tell(p, b.stay ? 'หมานั่งเฝ้าตรงนี้แล้ว' : 'หมาจะตามคุณไป', 'good'); } }
 }

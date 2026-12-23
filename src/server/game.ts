@@ -230,6 +230,7 @@ export class Game {
     return out;
   }
   contInfo(key: string): { n: string; cap: number; x: number; z: number; d: (x: number, z: number) => number } | null {
+    if (key[0] === 'b') return this.farm.pack(+key.slice(1));
     const id = +key.slice(1); if (key[0] === 'o') { const o = this.w.objs.get(id); if (!o) return null; const d = OBJS[o.t], [x, z] = this.w.objCenter(o); return { n: d.n, cap: d.cap ?? 20, x, z, d: (a, b) => this.w.objDist(o, a, b) }; }
     if (key[0] === 'c') { const c = this.corpses.get(id); return c ? { n: c.p ? `ศพของ${c.p.name}` : `ศพ${ZKINDS[c.kind].n}`, cap: 80, x: c.x, z: c.z, d: (a, b) => Math.hypot(a - c.x, b - c.z) - .4 } : null; }
     const b = this.vehs.get(id); if (b && isBoat(b.k)) return { n: VEHS[b.k].n, cap: VEHS[b.k].cap, x: b.x, z: b.z, d: (x, z) => this.vehDist(b, x, z) };

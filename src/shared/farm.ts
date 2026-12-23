@@ -1,4 +1,4 @@
-/** ทำมาหากิน: กติกาที่ใช้ร่วมกันทั้งเซิร์ฟเวอร์และปุ่มบนหน้าจอ (นาข้าว ไม้ผล ปุ๋ย)
+/** ทำมาหากิน: กติกาที่ใช้ร่วมกันทั้งเซิร์ฟเวอร์และปุ่มบนหน้าจอ (นาข้าว ไม้ผล ปุ๋ย เล้าไก่ ควาย)
  *  สถานะทั้งหมดอยู่กับวัตถุแต่ละชิ้น จึงบันทึกและส่งไปกับระบบเดิม เซฟเก่าไม่มีก็คือยังไม่เคยทำ */
 import { FL } from './const';
 import { OBJS, footprint } from './defs';
@@ -8,12 +8,14 @@ import { hasTool } from './items';
 import { CROPS, levelOf, type Build, type Skill } from './recipes';
 import type { Actor, ObjState, Op, State } from './state';
 import { edgeSolid, idx, inMap, type Obj } from './world';
+import { BEAST, BEAST_N } from './zombies';
 
 declare module './state' {
   interface ObjState {
     /** ปุ๋ยคอกยังออกฤทธิ์อีกกี่ชั่วโมงเกม */ fert?: number;
     /** ต้นอ่อน: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ tree?: { k: string; g: number; w: number };
     /** ชั่วโมงเกมที่ขุดหน่อหรือตอนกิ่งได้อีกครั้ง */ sk?: number;
+    /** เล้า: n จำนวนตัว, f อาหารในราง, e ไข่, m ปุ๋ย */ coop?: { n: number; f: number; e: number; m: number };
   }
 }
 const lv = (me: Actor, s: Skill): number => levelOf(me.xp[s] ?? 0);
@@ -26,6 +28,13 @@ const need = (t: string): string => 'ต้องมี' + TOOL_N[t];
 export const FERT_H = 48, FERT_UP = .6;
 /** ต้นที่ขุดหน่อหรือตอนกิ่งไปปลูกต่อได้: ของที่ได้ ชื่อปุ่ม เครื่องมือ ชั่วโมงกว่าจะทำได้อีก */
 export const SUCKER: Record<string, { out: string; n: string; tool: string; hours: number }> = { banana: { out: 's_banana', n: 'ขุดหน่อกล้วย', tool: 'dig', hours: 60 }, limet: { out: 's_lime', n: 'ตอนกิ่งมะนาว', tool: 'knife', hours: 72 } };
+/** เล้าหนึ่งหลังเลี้ยงได้กี่ตัว รัศมีที่ไก่อยู่ประจำ อาหารเต็มราง ไข่และปุ๋ยค้างได้เท่าไร */
+export const COOP_N = 8, COOP_R = 8, COOP_F = 24, COOP_E = 24, COOP_M = 8;
+/** อาหารสัตว์ หนึ่งชิ้นได้กี่ส่วน (ไก่หนึ่งตัวกินครึ่งวันต่อส่วน) */
+export const FEED: readonly [string, number][] = [['paddy', 2], ['corn', 4], ['morning', 2], ['pumpkin', 8], ['longbean', 2], ['eggplant', 2], ['banana', 3], ['papaya', 6], ['rice', 8]];
+export const feedOf = (inv: Actor['inv']): [string, number] | undefined => FEED.find(f => count(inv, f[0]) > 0);
+/** บิตใน v ของสัตว์: 4 = อยู่ประจำหรือเชื่องแล้ว, 8 = ลูกสัตว์ (ควาย = กำลังจูงอยู่) */
+export const VB = { tame: 4, young: 8, led: 8 } as const;
 const FED = new Set(['papayat', 'limet', 'banana', 'mango', 'coconut']);
 
 const manure = (me: Actor, st: ObjState | undefined, r: Op[], n: string): void => { if (!(st?.fert! > 0) && has(me, 'manure')) r.push(O('fert', n, 1.6)); };
@@ -50,20 +59,34 @@ export function farmOps(s: State, me: Actor, o: Obj, st: ObjState | undefined, r
     const t = st?.tree, T = t && FARM_TREES[t.k]; if (t && T) { r.push(O('twater', `รดน้ำต้น${T.n} (โต ${Math.floor(t.g * 100)}%)`, 1.4, t.w < .9 && has(me, 'water'), t.w >= .9 ? 'ดินยังชุ่มอยู่' : 'ไม่มีน้ำ')); manure(me, st, r, 'ใส่ปุ๋ยคอก'); }
     r.push(O('dis', 'ขุดต้นอ่อนคืน', 2, tool(me, 'dig'), need('dig'))); return true;
   }
+  if (d.id === 'coop') {
+    const c = st?.coop ?? { n: 0, f: 0, e: 0, m: 0 }, e = Math.floor(c.e), m = Math.floor(c.m), full = c.f > COOP_F - 4; if (e) r.push(O('eggs', `เก็บไข่ ${e} ฟอง`, 1.2)); if (m) r.push(O('dung', `ตักปุ๋ยคอก ${m} กอง`, 1.6));
+    r.push(O('feedc', `ให้อาหาร (มี ${c.n}/${COOP_N} ตัว อาหาร${c.f > 0 ? `เหลือ ${Math.ceil(c.f)}` : 'หมด'})`, 1.2, !full && !!feedOf(me.inv), full ? 'อาหารเต็มรางแล้ว' : 'ต้องมีข้าวเปลือก ข้าวโพด หรือเศษผัก'));
+    r.push(O('dis', 'รื้อเล้าไก่', fast(me, 'build', 5), tool(me, 'hammer') || tool(me, 'pry') || tool(me, 'saw'), 'ต้องมีค้อน เลื่อย หรือชะแลง', 8)); return true;
+  }
   return false;
 }
+/** ปุ่มของสัตว์ที่เลี้ยงไว้ undefined = ใช้ปุ่มเดิมของสัตว์ป่า (v = ค่าที่เซิร์ฟเวอร์ส่งมากับตำแหน่ง) */
+export function herdOps(me: Actor, k: number, v: number): Op[] | undefined {
+  const id = BEAST[k], tame = (v & VB.tame) > 0; if (id === 'dog' || id === 'cat') return undefined;
+  if (id !== 'buffalo') { const n = id === 'duck' ? 'เป็ด' : 'ไก่'; return v & VB.young ? [O('lift', `อุ้มลูก${n}`, .8, false, 'ยังเล็กอยู่ รอให้โตก่อน')] : tame ? [O('lift', 'อุ้ม' + n, .8)] : undefined; }
+  const f = feedOf(me.inv), food = O('feed', tame ? 'ให้อาหารควาย' : 'ป้อนอาหารควาย', 2, !!f, 'ต้องมีข้าวเปลือก ข้าวโพด หรือเศษผัก'); if (!tame) return [food];
+  return [O('pack', 'เปิดตะกร้าบนหลัง'), v & VB.led ? O('tie', 'ผูกไว้ตรงนี้') : O('lead', 'จูงไปด้วยกัน', .6, has(me, 'rope'), 'ต้องมีเชือก'), food];
+}
+export const herdName = (k: number, v: number): string => (v & VB.young && BEAST[k] !== 'buffalo' ? (BEAST[k] === 'duck' ? 'ลูกเป็ด' : 'ลูกไก่') : BEAST[k] === 'buffalo' && v & VB.tame ? 'ควายของเรา' : BEAST_N[k]);
 /** ที่วางของพวกนี้: คืนเหตุผลที่วางไม่ได้ '' = วางได้ undefined = ใช้กติกากลางต่อ */
 export function farmWhy(s: State, b: Build, x: number, z: number, r: number, px: number, pz: number): string | undefined {
   if (b.cat !== 'farm') return undefined; const w = s.w, [fw, fd] = footprint(OBJS.find(d => d.id === b.out)!, r), all = (f: (i: number, x: number, z: number) => boolean): boolean => { for (let q = z; q < z + fd; q++) for (let c = x; c < x + fw; c++) if (!inMap(c, q) || !f(idx(c, q), c, q)) return false; return true; }, free = all(i => !w.at[i]), way = (): string => (w.ray(px, pz, x + fw / 2, z + fd / 2, edgeSolid) >= 0 ? 'มีกำแพงกั้น' : '');
   const soil = all(i => (w.floor[i] === FL.grass || w.floor[i] === FL.dirt) && !w.bld[i]);
   if (b.id === 'riceplot') return !all(i => w.floor[i] === FL.paddy) ? 'ต้องปลูกในนาที่มีน้ำขัง' : !free ? 'มีของวางอยู่แล้ว' : way();
-  if (b.out === 'sapling' && !soil) return 'ต้องเป็นพื้นดินหรือหญ้า';
+  if (b.out === 'sapling' && !soil) return 'ต้องเป็นพื้นดินหรือหญ้า'; if (b.id === 'coop' && !all(i => !w.bld[i])) return 'ต้องสร้างกลางแจ้ง';
   return undefined;
 }
 /** หน้าตาของวัตถุที่เปลี่ยนไปตามสถานะ: k แบบ, g ขั้น 0–1 (หน้าจอวาดใหม่เฉพาะตอนขั้นเปลี่ยน) */
 export function lookOf(st: ObjState | undefined): { k: string; g: number } | undefined {
   if (!st) return undefined; const step = (g: number): number => (g >= 1 ? 1 : Math.floor(g * 5) / 5);
   if (st.crop) return { k: st.crop.k, g: step(st.crop.g) }; if (st.tree) return { k: 't:' + st.tree.k, g: step(st.tree.g) };
+  if (st.coop) return { k: 'c' + (st.coop.e >= 1 ? 1 : 0) + (st.coop.f > 0 ? 1 : 0), g: 0 };
   return undefined;
 }
 void CROPS;

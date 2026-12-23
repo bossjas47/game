@@ -41,6 +41,7 @@ export class Beasts {
   }
   private flee(b: Beast, x: number, z: number): void { const a = angTo(b.x - x, b.z - z) + rnd(-.7, .7), d = rnd(4, 8); b.wx = clamp(b.x + Math.sin(a) * d, 3, MAP - 3); b.wz = clamp(b.z + Math.cos(a) * d, 3, MAP - 3); b.sp = D[b.k][2]; b.d = 2.2; b.t = 0; if (b.st !== BA.run && R() < .6) this.g.fx(['yelp', 'hisscat', 'cluck', 'cluck', 'quack', 'moo'][b.k], b.x, b.z, { r: 26 }); }
   hurt(b: Beast, dmg: number, by: Pl | null): void {
+    if (!b.dead && b.hp <= dmg) this.g.farm.died(b, by);
     if (b.dead) return; b.hp -= dmg; this.g.fx(['yelp', 'hisscat', 'cluck', 'cluck', 'quack', 'moo'][b.k], b.x, b.z, { r: 30 }); if (b.hp > 0) { if (by) this.flee(b, by.x, by.z); return; } b.dead = 1; b.st = BA.die; b.t = 0; const g = this.g; if (b.k === HEN || b.k === ROOSTER) g.dropItem(g.item('chicken'), b.x, b.z); if (b.k === DUCK) g.dropItem(g.item('duckm'), b.x, b.z); if (b.k === BUFFALO) g.dropItem(g.item('pork', 3), b.x, b.z); if (b.own) { const p = g.pls.get(b.own); if (p) { g.tell(p, 'หมาของคุณตายแล้ว…', 'bad'); p.s.pa = Math.min(100, p.s.pa + 40); } }
   }
   private drop(b: Beast): void { const i = this.list.indexOf(b); if (i >= 0) this.list.splice(i, 1); this.by.delete(b.id); }
@@ -57,6 +58,7 @@ export class Beasts {
   }
   private step(b: Beast, dt: number, near: Pl | undefined, nd: number, far: boolean): void {
     const g = this.g, w = g.w, [, walk, run, roam] = D[b.k]; b.cd -= dt; const think = far || (this.n + b.id) % 4 === 0;
+    if (g.farm.step(b, dt, think)) return;
     if (b.k === BUFFALO && b.ch > 0) { b.ch -= dt; if (b.ch <= 0) { b.cd = 12; b.wx = b.x; b.wz = b.z; b.hx = b.x; b.hz = b.z; b.st = BA.idle; } this.go(b, run, dt); this.trample(b); return; }
     let z: Zed | undefined, zd = 11; if (think) { for (const q of g.zeds.list) { const d = Math.hypot(q.x - b.x, q.z - b.z); if (d < zd && q.st !== 5) { zd = d; z = q; } } if (z && !w.los(b.x, b.z, z.x, z.z)) z = undefined; }
     if (b.k === DOG) { if (this.dog(b, dt, think, near, nd, z, zd)) return; }

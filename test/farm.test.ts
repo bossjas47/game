@@ -7,7 +7,7 @@ import { FL, MAP } from '../src/shared/const';
 import { OBJS, OT } from '../src/shared/defs';
 import { FARM_CROPS, FARM_TREES } from '../src/shared/farmdata';
 import { count } from '../src/shared/inv';
-import { ITEMS } from '../src/shared/items';
+import { ITEMS, T } from '../src/shared/items';
 import { BUILDS, CROPS } from '../src/shared/recipes';
 import { buildWhy, objOps } from '../src/shared/state';
 import type { Obj } from '../src/shared/world';
@@ -24,7 +24,9 @@ const act = (g: Game, b: Bot, id: number, op: string, s = 6): void => { b.cmd({ 
 const n = (p: Pl, id: string): number => count(p.inv, id);
 /** สร้างผ่านข้อความจริงเหมือนกดบนหน้าจอ */
 const build = (g: Game, p: Pl, b: Bot, id: string, x: number, z: number, s = 40): Obj | undefined => { const i = BUILDS.findIndex(q => q.id === id), had = new Set(g.w.objs.keys()); b.cmd({ k: 'build', id: BUILDS[i].id, x, z, r: 0, e: -1 } as never); secs(g, s); return [...g.w.objs.values()].find(o => !had.has(o.id)); };
-const reload = (g: Game): Game => { const s = g.save(), h = new Game('BASE', 1, s); assert.equal(h.save().length, s.length, 'บันทึกซ้ำต้องได้เท่าเดิม'); return h; };
+const rnd = (): number => Math.random() * 2 - 1;
+/** บันทึก โหลด แล้วบันทึกซ้ำ ของที่เลี้ยงและปลูกไว้ต้องเหมือนเดิมทุกอย่าง */
+const reload = (g: Game): Game => { const s = g.save(), h = new Game('BASE', 1, s), A = JSON.parse(s), Z = JSON.parse(h.save()); for (const k of ['os', 'added', 'conts', 'beasts', 'items']) assert.deepEqual(Z[k], A[k], k); return h; };
 
 test('พืชใหม่ทุกชนิดปลูกจนเก็บได้ ความเร็วโตตามกติกาเมือง และได้เมล็ดคืน', () => {
   for (const grow of [1, 4]) for (const k in FARM_CROPS) {
@@ -54,4 +56,38 @@ test('ขุดต้นอ่อนคืนได้ และนาข้า�
   const had = n(p, 'rice'); kit(g, p, ['paddy', 5]); b.cmd({ k: 'craft', id: 'pound' }); secs(g, 7); assert.equal(n(p, 'rice'), had + 1); assert.equal(n(p, 'paddy'), 0);
 });
 test('ของใหม่มีราคา มีน้ำหนัก และจำนวนรวมไม่เกินหนึ่งไบต์', () => { assert.ok(ITEMS.length < 230, `ของทั้งหมด ${ITEMS.length} ชนิด`); for (const d of ITEMS.slice(122)) assert.ok(d.w > 0, d.id); });
-void reload;
+
+const HEN = 2, ROOSTER = 3, DUCK = 4, BUFFALO = 5;
+const beastOp = (g: Game, b: Bot, id: number, op: string, s = 3): void => { b.cmd({ k: 'op', o: 'beast', id, op }); secs(g, s); };
+const use = (g: Game, p: Pl, b: Bot, id: string, s = 2): void => { b.cmd({ k: 'use', u: p.inv.find(i => i.t === T(id))!.u }); secs(g, s); };
+/** ที่โล่ง ไม่มีสัตว์อื่น */
+const yard = (R = 7): { g: Game; p: Pl; b: Bot; x: number; z: number } => { const { g, p, b } = solo(), [x, z] = open(g, p, R); calm(g); g.beasts.list.length = 0; g.beasts.by.clear(); p.x = x + .5; p.z = z + .5; return { g, p, b, x, z }; };
+const coopAt = (g: Game, x: number, z: number, f = 0): Obj => { const o = g.addObj(OT('coop'), x, z, 0, 0); g.setOs(o.id, { coop: { n: 0, f, e: 0, m: 0 } }); return o; };
+
+test('จับไก่ได้เป็นตัวเป็น ๆ ปล่อยใกล้เล้าแล้วอยู่ประจำ ให้อาหารแล้วไข่ดกกว่า', () => {
+  const lay = (feed: boolean): number => {
+    const { g, p, b, x, z } = yard(); kit(g, p, ['hammer', 1], ['bamboo', 6], ['plank', 3], ['nails', 8]); const o = build(g, p, b, 'coop', x + 2, z, 20)!; assert.ok(o, 'สร้างเล้าไม่ได้'); assert.deepEqual(g.s.os.get(o.id)!.coop, { n: 0, f: 0, e: 0, m: 0 });
+    let h = g.beasts.add(HEN, p.x + .8, p.z)!; h.coop = undefined; g.s.os.get(o.id)!.coop!.n = 0; for (let t = 0; t < 40 && !n(p, 'l_hen'); t++) { h.x = p.x + .8; h.z = p.z; h.sp = 0; h.wx = h.x; h.wz = h.z; beastOp(g, b, h.id, h.coop ? 'lift' : 'catch', 1.2); } assert.equal(n(p, 'l_hen'), 1); assert.equal(n(p, 'chicken'), 0, 'ต้องไม่กลายเป็นเนื้อทันที'); assert.equal(g.beasts.list.length, 0); assert.equal(g.s.os.get(o.id)!.coop!.n, 0);
+    use(g, p, b, 'l_hen'); assert.equal(n(p, 'l_hen'), 0); h = g.beasts.list[0]; assert.equal(h.k, HEN); assert.equal(h.coop, o.id); assert.equal(g.s.os.get(o.id)!.coop!.n, 1);
+    if (feed) { kit(g, p, ['corn', 4]); act(g, b, o.id, 'feedc', 3); assert.ok(g.s.os.get(o.id)!.coop!.f >= 16); } const [cx, cz] = g.w.objCenter(o); let far = 0, slept = false; for (let i = 0; i < 60; i++) { hrs(g, 1); secs(g, 3); const q = g.beasts.list[0]; if (Math.hypot(q.x - cx, q.z - cz) > 7.4) far++; slept ||= q.st === 3 || g.isNight; if (feed && g.s.os.get(o.id)!.coop!.f <= 1) g.s.os.get(o.id)!.coop!.f = 10; } assert.ok(far <= 6, `อยู่ไกลเล้า ${far} ครั้งจาก 60`); assert.ok(slept);
+    // เข้าไปใกล้ก็ไม่หนี อุ้มได้ทันที
+    const e = Math.floor(g.s.os.get(o.id)!.coop!.e); if (e) { p.x = o.x - .4; p.z = o.z + 1; kit(g, p); act(g, b, o.id, 'eggs', 3); assert.equal(n(p, 'egg'), e); } const q = g.beasts.list[0]; p.x = q.x + .5; p.z = q.z; beastOp(g, b, q.id, 'lift', 1.5); assert.equal(n(p, 'l_hen'), 1, 'อุ้มไก่ในเล้าต้องได้ทุกครั้ง'); return e;
+  }; const a = lay(false), c = lay(true); assert.ok(a >= 1 && c >= a * 2, `ไม่ให้อาหาร ${a} ฟอง ให้อาหาร ${c} ฟอง`);
+});
+test('เชือดไก่เป็นได้เนื้อ ต้องมีมีด', () => { const { g, p, b } = yard(); kit(g, p, ['l_hen', 1], ['l_duck', 1]); b.cmd({ k: 'craft', id: 'cut_hen' }); secs(g, 5); assert.equal(n(p, 'chicken'), 0); p.inv.push(g.item('knife')); b.cmd({ k: 'craft', id: 'cut_hen' }); secs(g, 5); b.cmd({ k: 'craft', id: 'cut_duck' }); secs(g, 5); assert.equal(n(p, 'chicken'), 1); assert.equal(n(p, 'duckm'), 1); assert.equal(n(p, 'l_hen'), 0); });
+test('ไก่ตัวผู้กับแม่ไก่ที่อิ่มมีลูก ลูกโตขึ้น เล้าไม่เกินแปดตัว และทั้งเมืองไม่ล้น', () => {
+  for (const grow of [1, 4]) {
+    const { g, x, z } = yard(); g.opt.grow = grow; const o = coopAt(g, x + 2, z, 24); g.beasts.add(HEN, x + 1, z); g.beasts.add(HEN, x + 1, z + 1); g.beasts.add(ROOSTER, x + 1, z + 2); let first = 0, h = 0, max = 0, grown = 0; for (; h < 24 * 30 / grow; h++) { hrs(g, 1); g.s.os.get(o.id)!.coop!.f = 20; const l = g.beasts.list.filter(q => q.coop === o.id && !q.dead); max = Math.max(max, l.length); if (!first && l.some(q => q.young)) { first = h; assert.ok(l.find(q => q.young)!.v & 8); } grown = l.filter(q => !q.young).length; }
+    assert.ok(first > 0, 'ไม่มีลูกไก่เลย'); assert.equal(max, 8); assert.equal(grown, 8, 'ลูกต้องโตหมด'); assert.ok(g.beasts.list.filter(q => q.coop).every(q => !(q.v & 8) && q.v & 4)); assert.ok(g.s.os.get(o.id)!.coop!.e <= 24 && g.s.os.get(o.id)!.coop!.m <= 8);
+  }
+  const { g, x, z } = yard(8), k = [coopAt(g, x + 2, z), coopAt(g, x - 4, z)]; for (let i = 0; i < 20; i++) g.beasts.add(i % 5 ? HEN : DUCK, x + rnd() * 2, z + rnd() * 2); hrs(g, 2); assert.deepEqual(k.map(o => g.s.os.get(o.id)!.coop!.n), [8, 8]); for (let i = 0; i < 200; i++) g.beasts.add(1, 20, 20); assert.equal(g.beasts.list.length, 120); hrs(g, 60); assert.ok(g.beasts.list.length <= 120);
+});
+test('ซอมบี้กัดไก่ในเล้าได้ และบอกคนที่อยู่ใกล้', () => { const { g, b, x, z } = yard(), o = coopAt(g, x + 2, z); const h = g.beasts.add(HEN, x + 1, z)!; hrs(g, 1); assert.equal(h.coop, o.id); b.msgs.length = 0; g.beasts.hurt(h, 99, null); secs(g, 1); assert.equal(g.s.os.get(o.id)!.coop!.n, 0); assert.ok(b.msgs.some(m => m.k === 'msg' && /ในเล้า/.test(m.m))); });
+test('ควายป้อนสามครั้งแล้วเชื่อง เดินตาม แบกของ ไม่พุ่งชนอีก บันทึกแล้วของยังอยู่ครบ', () => {
+  const { g, p, b, x, z } = yard(8), o = g.beasts.add(BUFFALO, x + 1.8, z + .5)!; kit(g, p, ['paddy', 10], ['rope', 1], ['plank', 5]); const near = (): void => { p.x = o.x - 1.4; p.z = o.z; };
+  near(); beastOp(g, b, o.id, 'feed', 3); near(); beastOp(g, b, o.id, 'feed', 3); assert.equal(o.fedN, 1, 'ป้อนติด ๆ กันไม่นับ'); hrs(g, 7); near(); beastOp(g, b, o.id, 'feed', 3); assert.ok(!(o.v & 4)); hrs(g, 7); near(); beastOp(g, b, o.id, 'feed', 3); assert.ok(o.v & 4, 'ต้องเชื่องแล้ว');
+  g.beasts.noise(o.x + 3, o.z, 60); assert.ok(o.ch <= 0, 'ควายเชื่องต้องไม่ตื่น'); near(); beastOp(g, b, o.id, 'lead', 1); assert.equal(o.lead, p.id); for (let i = 0; i < 60; i++) { p.x = Math.min(x + 6.5, p.x + .1); secs(g, .1); } secs(g, 4); assert.ok(Math.hypot(o.x - p.x, o.z - p.z) < 3.2, `ห่าง ${Math.hypot(o.x - p.x, o.z - p.z).toFixed(1)}`);
+  beastOp(g, b, o.id, 'tie', .5); assert.ok(!o.lead); near(); beastOp(g, b, o.id, 'pack', .5); assert.equal(p.cont, 'b' + o.id); b.cmd({ k: 'put', u: p.inv.find(i => i.t === T('plank'))!.u, n: 5 }); secs(g, .5); assert.equal(n(p, 'plank'), 0); assert.equal(count(g.conts.get('b' + o.id)!, 'plank'), 5);
+  const h = reload(g), q = h.beasts.by.get(o.id)!; assert.ok(q.v & 4); assert.equal(count(h.conts.get('b' + o.id)!, 'plank'), 5); assert.ok(q.cd > 1e8); hrs(g, 24 * 12); assert.ok(o.x && Math.hypot(o.x - o.hx, o.z - o.hz) < 6); const dung = [...g.items.values()].filter(i => i.t === T('manure')).length; assert.ok(dung >= 1 && dung <= 5, `ปุ๋ย ${dung} กอง`);
+  g.beasts.hurt(o, 999, null); secs(g, .2); assert.ok(!g.conts.has('b' + o.id)); assert.ok([...g.items.values()].some(i => i.t === T('plank')), 'ของในตะกร้าต้องหล่นลงพื้น');
+});

@@ -12,6 +12,7 @@ import { powered } from '../shared/state';
 import { NPC0, PS } from '../shared/story';
 import { idx, inMap } from '../shared/world';
 import { BA, BA_N, BEAST, ZKINDS, ZS, ZT, isGhost } from '../shared/zombies';
+import { VB } from '../shared/farm';
 import type { Light } from './render/fields';
 import { Geo } from './render/geo';
 import { holdStyle, isGun, itemGeo } from './render/items3d';
@@ -118,7 +119,7 @@ export class Scene {
   // ───────── สัตว์ ─────────
   private beast(b: RA, dt: number, near: boolean): void {
     const { v, s } = this, n = BEAST[b.s.k], m = v.beasts.models.get(n); if (!m) return; const adv = (c: number): number => { const q = m.clips.get(BA_N[c]); return q && q.spd > .01 && (c === 1 || c === 2) ? clamp(b.v / q.spd, .4, 1.8) : 1; }; b.t0 += dt * adv(b.c0); b.t1 += dt * adv(b.c1); const boat = b.c0 === BA.sit || b.c1 === BA.sit ? this.boats?.dog(b.x, b.z) : undefined, X = boat?.x ?? b.x, Z = boat?.z ?? b.z, y = boat ? boat.y + .13 : v.w.groundY(b.x, b.z);
-    v.beasts.add(n, (v.art.layer.get(n) ?? 0) + b.s.v % BEASTS[n], X, y, Z, b.a, n === 'buffalo' ? 1 : .94 + (b.id % 5) * .03, BA_N[b.c0], b.t0, BA_N[b.c1], b.t1, b.w, { alpha: 1, flash: b.fl2, zombie: 0, dirt: n === 'buffalo' ? .5 : .15, blood: b.c0 === 7 ? .5 : 0, seed: b.id }, near ? 0 : 1); b.fl2 = Math.max(0, b.fl2 - dt * 6); v.chars.shadows.put(X, y, Z, n === 'buffalo' ? 1.15 : n === 'dog' ? .42 : .22); void s;
+    v.beasts.add(n, (v.art.layer.get(n) ?? 0) + b.s.v % BEASTS[n], X, y, Z, b.a, n === 'buffalo' ? 1 : (.94 + (b.id % 5) * .03) * (b.s.v & VB.young ? .5 : 1), BA_N[b.c0], b.t0, BA_N[b.c1], b.t1, b.w, { alpha: 1, flash: b.fl2, zombie: 0, dirt: n === 'buffalo' ? .5 : .15, blood: b.c0 === 7 ? .5 : 0, seed: b.id }, near ? 0 : 1); b.fl2 = Math.max(0, b.fl2 - dt * 6); v.chars.shadows.put(X, y, Z, n === 'buffalo' ? 1.15 : n === 'dog' ? .42 : .22); void s;
   }
   /** นกเป็นบรรยากาศ อยู่เฉพาะในเครื่อง บินหนีเมื่อมีใครเข้าใกล้ */
   private flock(dt: number): void {
