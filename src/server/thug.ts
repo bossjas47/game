@@ -48,7 +48,11 @@ export class Crew {
   /** ยังมีกระสุนในปืน */
   private shots(b: Bad): number { const it = this.arm(b); return it && def(it.t).gun ? it.c ?? 0 : 0; }
   say(b: Bad, m: string, gap = 0): void { const { g } = this, p = b.p; if (gap && g.time < b.said) return; b.said = g.time + gap; p.talk = g.time; for (const q of g.pls.values()) if (q.conn && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 900) g.to(q, { k: 'chat', id: p.id, n: p.name, m }); }
-  free(x: number, z: number): boolean { const { w } = this.g, X = Math.floor(x), Z = Math.floor(z); if (!inMap(X, Z)) return false; const i = idx(X, Z); return !w.block[i] && w.floor[i] !== FL.water && w.floor[i] !== FL.paddy; }
+  free(x: number, z: number): boolean { const { w } = this.g, X = Math.floor(x), Z = Math.floor(z); if (!inMap(X, Z)) return false; const i = idx(X, Z); return !w.block[i] && w.floor[i] !== FL.water && w.floor[i] !== FL.paddy && !this.deep(x, z); }
+  /** ฤดูน้ำหลาก: น้ำตรงนี้ลึกเกินกว่าที่เขาจะมายืนหรือเดินผ่าน (ไม่มีระบบน้ำ = แห้งเสมอ) */
+  deep(x: number, z: number): boolean { const F = (this.g as { flood?: { wet: boolean; slow(x: number, z: number): number } }).flood; return !!F?.wet && F.slow(x, z) < .8; }
+  /** ระหว่างสองจุดนี้ต้องลุยน้ำลึก */
+  soaked(x: number, z: number, X: number, Z: number): boolean { for (let k = 0; k <= 12; k++) if (this.deep(x + (X - x) * k / 12, z + (Z - z) * k / 12)) return true; return false; }
   /** ผู้เล่นที่ใกล้สุด */
   near(x: number, z: number): number { let d = Infinity; for (const q of this.g.live) d = Math.min(d, Math.hypot(q.x - x, q.z - z)); return d; }
   /** มีผู้เล่นมองเห็นจุดนี้อยู่ */
