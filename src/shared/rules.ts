@@ -40,7 +40,7 @@ export const PRESETS: Preset[] = [
   { id: 'free', n: 'อิสระ', ic: 'sun', d: 'ไม่มีภารกิจ ไม่มีตอนจบ อยากอยู่ตรงไหน ทำอะไร เลือกเองทั้งหมด', o: { ...CALM, wave: 1 } },
   { id: 'farm', n: 'บ้านไร่', ic: 'food', d: 'ซอมบี้น้อย ไม่มีโจร ไม่มีฝูงมาบุก หิวช้า ผักโตเร็ว', o: { ...CALM, diff: 0, zed: .35, spec: false, ghost: false, wave: 0, gang: false, need: .5, grow: 2, xp: 2 } },
   { id: 'hard', n: 'เอาชีวิตรอด', ic: 'skull', d: 'ไม่มีเนื้อเรื่อง แต่ภัยมาครบ ทั้งคืนบุกใหญ่ โจร ผี และน้ำหลาก', o: { ...CALM } },
-  { id: 'toy', n: 'สนามเล่น', ic: 'build', d: 'ไม่มีซอมบี้ ไม่หิว สร้างได้ฟรี เอาไว้สร้างบ้านหรือเล่นกันเฉย ๆ', o: { ...CALM, diff: 0, infect: false, zed: 0, spec: false, ghost: false, wave: 0, gang: false, flood: false, util: 2, need: 0, grow: 4, xp: 4, keep: true, free: true } },
+  { id: 'toy', n: 'สนามเล่น', ic: 'build', d: 'ไม่มีซอมบี้ ไม่หิว สร้างได้ฟรีและเสร็จไว เอาไว้สร้างบ้านหรือเล่นกันเฉย ๆ', o: { ...CALM, diff: 0, infect: false, zed: 0, spec: false, ghost: false, wave: 0, gang: false, flood: false, util: 2, need: 0, grow: 4, xp: 4, keep: true, free: true } },
   { id: 'tale', n: 'ตามเนื้อเรื่อง', ic: 'paper', d: 'จดหมาย ภารกิจ คนขอความช่วยเหลือ และหนีไปกับเฮลิคอปเตอร์', o: {} },
 ];
 export const presetOpt = (p: Preset, dayMin = DEFAULTS.dayMin): Options => ({ ...DEFAULTS, ...p.o, dayMin });

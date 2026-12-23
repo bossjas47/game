@@ -6,7 +6,7 @@ import { take, totalW } from '../shared/inv';
 import { T, def } from '../shared/items';
 import type { C2S } from '../shared/net';
 import { BUILDS, type Build } from '../shared/recipes';
-import { buildWhy, gasOf } from '../shared/state';
+import { buildWhy, gasOf, haste } from '../shared/state';
 import { idx, inMap, type Obj } from '../shared/world';
 import { FLAG, SPOT } from './base';
 import { text, type Game } from './game';
@@ -73,7 +73,7 @@ export class Home {
     const { g } = this, w = g.w, o = w.objs.get(id); if (!o) { g.tell(p, 'ของชิ้นนี้ไม่อยู่แล้ว', 'warn'); return; }
     const why = (): string => (!heavy(o.t) ? 'ของชิ้นนี้ติดอยู่กับที่' : w.objDist(o, p.x, p.z) > 3.2 || !w.reachObj(o, p.x, p.z) ? 'ไกลของที่จะย้ายเกินไป' : this.busy(p, o) || this.spot(p, o.t, x, z, r, id)), t = why(); if (t) { g.tell(p, t, 'warn'); return; }
     const [fw, fd] = footprint(OBJS[o.t], r); face(p, x + fw / 2, z + fd / 2); if (p.job) g.stop(p); p.cont = '';
-    g.job(p, 'ย้าย' + OBJS[o.t].n, moveTime(o.t, g.lv(p, 'fit')), ACT.search, () => { if (w.objs.get(id) !== o) return; const q = why(); if (q) { g.tell(p, q, 'warn'); return; } this.shift(o, x, z, r); g.fx('built', x + fw / 2, z + fd / 2, { r: 18 }); });
+    const mt = moveTime(o.t, g.lv(p, 'fit')); g.job(p, 'ย้าย' + OBJS[o.t].n, g.opt.free ? haste(mt) : mt, ACT.search, () => { if (w.objs.get(id) !== o) return; const q = why(); if (q) { g.tell(p, q, 'warn'); return; } this.shift(o, x, z, r); g.fx('built', x + fw / 2, z + fd / 2, { r: 18 }); });
   }
   /** ของชิ้นเดิม เลขเดิม ของข้างในอยู่ครบ แค่ไปอยู่ที่ใหม่ */
   shift(o: Obj, x: number, z: number, r: number): void {
@@ -85,7 +85,7 @@ export class Home {
   private lift(p: Pl, o: Obj): void {
     const { g } = this, w = g.w, d = OBJS[o.t], a = liftAs(o.t), why = (): string => (!a ? 'หนักเกินกว่าจะยกไปได้' : w.objDist(o, p.x, p.z) > 2.4 || !w.reachObj(o, p.x, p.z) ? 'ไกลไปนิด เข้าใกล้อีกหน่อย' : this.busy(p, o) || (d.cont && g.open('o' + o.id)?.length ? 'ต้องเอาของข้างในออกให้หมดก่อน' : totalW(p.inv, p.eq) + def(T(a)).w > g.cap(p) * 1.5 ? 'แบกไม่ไหว เอาของในกระเป๋าออกบ้างก่อน' : '')), t = why(); if (t) { g.tell(p, t, 'warn'); return; }
     const [cx, cz] = w.objCenter(o); face(p, cx, cz); if (p.job) g.stop(p);
-    g.job(p, 'ยก' + d.n, (.8 + heavy(o.t) * .05) / (1 + g.lv(p, 'fit') * .06), ACT.search, () => { if (w.objs.get(o.id) !== o) return; const q = why(); if (q) { g.tell(p, q, 'warn'); return; } const it = furnItem(o, g.uid++, d.heat ? gasOf(g.s, o) : undefined); if (!it) return; g.delObj(o.id); g.give(p, it); g.fx('pick', p.x, p.z, { p: p.id, r: 16 }); g.tell(p, `ยก${d.n}มาแล้ว เปิดกระเป๋าแล้วกดวางลงเมื่อถึงที่`, 'good'); });
+    g.job(p, 'ยก' + d.n, (g.opt.free ? .4 : .8 + heavy(o.t) * .05) / (1 + g.lv(p, 'fit') * .06), ACT.search, () => { if (w.objs.get(o.id) !== o) return; const q = why(); if (q) { g.tell(p, q, 'warn'); return; } const it = furnItem(o, g.uid++, d.heat ? gasOf(g.s, o) : undefined); if (!it) return; g.delObj(o.id); g.give(p, it); g.fx('pick', p.x, p.z, { p: p.id, r: 16 }); g.tell(p, `ยก${d.n}มาแล้ว เปิดกระเป๋าแล้วกดวางลงเมื่อถึงที่`, 'good'); });
   }
   private setDown(p: Pl, u: number, x: number, z: number, r: number): void {
     const { g } = this, i = p.inv.find(q => q.u === u); if (!i || !isFurn(i)) return; const [t, v = 0, st] = i.o!; if (!liftAs(t)) return; const [fw, fd] = footprint(OBJS[t], r), why = (): string => this.full() || this.spot(p, t, x, z, r), a = why(); if (a) { g.tell(p, a, 'warn'); return; }
@@ -97,7 +97,7 @@ export class Home {
 
   // ───────── ปูพื้น มุงหลังคา ─────────
   private tile(p: Pl, b: Build, x: number, z: number, r: number): void {
-    const { g } = this, w = g.w, calc = (): { l: number[]; why: string } => tileWhy(g.s, g.actor(p), b, x, z, r, p.x, p.z), a = calc(); if (a.why) { g.tell(p, a.why, 'warn'); return; } const { roof, k } = tileOf(b), t = Math.min(9, b.time * a.l.length ** .75) / (1 + g.lv(p, 'build') * .09); face(p, x + .5, z + .5); if (p.job) g.stop(p);
+    const { g } = this, w = g.w, calc = (): { l: number[]; why: string } => tileWhy(g.s, g.actor(p), b, x, z, r, p.x, p.z), a = calc(); if (a.why) { g.tell(p, a.why, 'warn'); return; } const { roof, k } = tileOf(b), t0 = Math.min(9, b.time * a.l.length ** .75), t = (g.opt.free ? haste(t0) : t0) / (1 + g.lv(p, 'build') * .09); face(p, x + .5, z + .5); if (p.job) g.stop(p);
     if (b.tools?.includes('hammer')) for (let q = .4; q < t; q += .8) g.after(q, () => { if (p.job) { g.fx('hammer', p.x, p.z); g.zeds.noise(p.x, p.z, 11); } });
     g.job(p, b.n, t, ACT.craft, () => {
       const q = calc(); if (q.why) { g.tell(p, q.why, 'warn'); return; } const n = q.l.length, free = g.opt.free, was = q.l.map(i => (roof ? w.roof[i] : w.under.has(i) ? w.floor[i] : -1));
@@ -126,7 +126,7 @@ export class Home {
   // ───────── ทาสี เขียนป้าย ─────────
   private paint(p: Pl, e: number, c: number, one: boolean): void {
     const { g } = this, w = g.w, calc = (): ReturnType<typeof paintAt> => paintAt(w, e, p.x, p.z, one), a = calc(); if (a.why) { g.tell(p, a.why, 'warn'); return; } if (c >= COLORS.length) return; const [mx, mz] = w.edgeMid(e); face(p, mx, mz); if (p.job) g.stop(p);
-    g.job(p, 'ทาสี', a.b === undefined ? Math.min(4, 1 + a.e!.length * .12) : 3, ACT.wave, () => { const q = calc(); if (q.why) return; if (q.b !== undefined) { const t = w.tints.get(q.b), n = Math.max(0, c + 1); this.set({ k: 'paint', b: q.b, o: q.inn ? t?.[0] ?? 0 : n, i: q.inn ? n : t?.[1] ?? 0 }); } else this.set(c < 0 ? { k: 'paint', e: q.e } : { k: 'paint', e: q.e, c }); g.fx('splash', mx, mz, { r: 14 }); });
+    g.job(p, 'ทาสี', g.opt.free ? .6 : a.b === undefined ? Math.min(4, 1 + a.e!.length * .12) : 3, ACT.wave, () => { const q = calc(); if (q.why) return; if (q.b !== undefined) { const t = w.tints.get(q.b), n = Math.max(0, c + 1); this.set({ k: 'paint', b: q.b, o: q.inn ? t?.[0] ?? 0 : n, i: q.inn ? n : t?.[1] ?? 0 }); } else this.set(c < 0 ? { k: 'paint', e: q.e } : { k: 'paint', e: q.e, c }); g.fx('splash', mx, mz, { r: 14 }); });
   }
   private write(p: Pl, id: number, t: string): void {
     const { g } = this, w = g.w, o = w.objs.get(id); if (!o || !WRITES.has(OBJS[o.t].id)) return; if (w.objDist(o, p.x, p.z) > 3 || !w.reachObj(o, p.x, p.z)) { g.tell(p, 'ไกลไปนิด เข้าใกล้อีกหน่อย', 'warn'); return; } if (t && !w.notes.has(id) && w.notes.size >= MAX_NOTE) { g.tell(p, `ป้ายที่มีข้อความเต็ม ${MAX_NOTE} แผ่นแล้ว`, 'warn'); return; } if ((w.notes.get(id) ?? '') === t) return;

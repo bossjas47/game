@@ -107,7 +107,7 @@ html[data-page=dead] .hud>:not(.world),html[data-page=end] .hud,html[data-page=h
 .acts .ic{font-size:14px}.acts .it{width:34px;height:34px;margin:0 -4px}
 .acts .go{background:var(--sign);box-shadow:inset 0 0 0 2px var(--line);min-height:48px;font-size:16px}
 .acts .no{opacity:.62}
-.acts .mo{min-width:44px;padding:0;justify-content:center;min-height:36px}
+.acts .mo{position:relative;min-width:44px;padding:0;justify-content:center;min-height:36px}.acts .mo::before{content:'';position:absolute;inset:-8px -8px -3px}
 .acts .pl{padding:4px 12px;border-radius:8px;background:rgba(13,20,16,.78);text-align:right}.acts .pl small{display:block;font-size:13px;color:var(--mut)}.acts .pl .bad{color:#ff8a76}
 html:not(.touch) .acts{right:calc(var(--r) + 8px)}
 .quick{position:absolute;right:var(--r);bottom:calc(var(--b) + 186px*var(--k));display:flex;flex-direction:row-reverse;gap:8px}

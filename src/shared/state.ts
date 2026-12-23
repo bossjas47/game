@@ -32,6 +32,10 @@ const fast = (me: Actor, s: Skill, t: number): number => t / (1 + lv(me, s) * .0
 const has = (me: Actor, id: string): boolean => count(me.inv, id) > 0;
 const tool = (me: Actor, t: string): boolean => !!hasTool(me.inv, t);
 const O = (op: string, n: string, t = 0, ok = true, why = '', snd = 0): Op => ({ op, n, t, ok, why, snd });
+/** เมืองที่สร้างฟรี งานช่างเสร็จในไม่เกิน 1 วินาที จะได้ลองแบบบ้านไปเรื่อย ๆ โดยไม่ต้องยืนรอ */
+export const haste = (t: number): number => Math.min(1, t * .25);
+const CRAFTY = new Set(['dis', 'mend', 'ofix', 'rehang', 'plank', 'unplank', 'metal', 'unmetal', 'undo', 'lift']);
+const quick = (s: State, r: Op[]): Op[] => { if (s.opt?.free) for (const o of r) if (CRAFTY.has(o.op)) o.t = haste(o.t); return r; };
 
 /** มีไฟฟ้าใช้ตรงนี้ไหม (ไฟหลวง หรือเครื่องปั่นไฟใกล้ ๆ) */
 export function powered(s: State, x: number, z: number): boolean {
@@ -58,7 +62,7 @@ const METAL = new Set(['fridge', 'stove', 'sink', 'washer', 'cooler', 'vending',
 
 /** สิ่งก่อสร้างของป้อมฐาน */
 const BASE = new Set(['baseflag', 'spot', 'tower']);
-export const objOps = (s: State, me: Actor, o: Obj): Op[] => homeOps(s, me, o, baseOps(s, me, o));
+export const objOps = (s: State, me: Actor, o: Obj): Op[] => quick(s, homeOps(s, me, o, baseOps(s, me, o)));
 function baseOps(s: State, me: Actor, o: Obj): Op[] {
   const d = OBJS[o.t], st = s.os.get(o.id), r: Op[] = [];
   if (farmOps(s, me, o, st, r)) return r;
@@ -132,7 +136,8 @@ export function mendOf(k: number, s: number): { n: string; m: 'wood' | 'iron' } 
   return isWin(k) || k === E.glass || (k === E.lowfence && !(s & ES.locked)) ? null : { n: EDGE_N[k], m: k === E.shutter || k === E.gate ? 'iron' : 'wood' };
 }
 const NEEDS = { plank: 'ต้องมีไม้กระดาน 1 ตะปู 2', plate: 'ต้องมีเศษเหล็ก 2 ตะปู 4', wood: 'ต้องมีไม้กระดาน 1 ตะปู 2', iron: 'ต้องมีเศษเหล็ก 1 ตะปู 2', wood2: 'ต้องมีไม้กระดาน 2 ตะปู 4', iron2: 'ต้องมีเศษเหล็ก 2 ตะปู 4' };
-export function edgeOps(s: State, me: Actor, e: number): Op[] {
+export const edgeOps = (s: State, me: Actor, e: number): Op[] => quick(s, sideOps(s, me, e));
+function sideOps(s: State, me: Actor, e: number): Op[] {
   const k = s.w.getK(e), t = s.w.getS(e), p = planksOf(t), mt = metalOf(t), r: Op[] = []; if (!k || k === E.wall || k === E.opening) return r; const n = EDGE_N[k] ?? '', free = s.opt.free, ham = free || tool(me, 'hammer'), pry = tool(me, 'pry'), mat = (q: [string, number][]): boolean => free || needsMet(me.inv, q);
   // ชำรุดและมีของซ่อมครบ ให้ซ่อมเป็นปุ่มแรก ไม่อย่างนั้นปุ่มแรกคือเปิดประตูซึ่งอันตรายตอนโดนบุก
   const hp = s.eh.get(e) ?? 100, fx = hp < 95 ? mendOf(k, t) : null, mend = fx && O('mend', `ซ่อม${fx.n} (${hp}%)`, fast(me, 'build', 2.2), ham && mat(MEND[fx.m]), ham ? NEEDS[fx.m] : 'ต้องมีค้อน', 10); if (mend?.ok) r.push(mend);

@@ -8,7 +8,7 @@ import { OBJS, OT, footprint } from '../src/shared/defs';
 import { COLORS, MAX_OBJ, MAX_TILE, backEdge, heavy, isMine, liftAs, nameOf, tough } from '../src/shared/home';
 import { T, def } from '../src/shared/items';
 import { BUILDS } from '../src/shared/recipes';
-import { edgeOps, jarOf, objOps } from '../src/shared/state';
+import { edgeOps, haste, jarOf, objOps } from '../src/shared/state';
 import { edgeClimb, edgeKey, edgeOpaque, edgeSolid, idx, type Obj } from '../src/shared/world';
 import type { Bot } from './bots';
 import { heal, join, kit, open, secs, solo } from './kit';
@@ -124,4 +124,9 @@ test('เอาตู้ไปปิดทางเข้าเดียวข�
 });
 test('ของทึบทุกอย่างที่ผู้เล่นตั้งหรือปลูกเองได้ ซอมบี้ทุบพังได้ ไม่มีกำแพงที่ไม่มีวันพัง', () => {
   for (const id of [...BUILDS.filter(b => b.on === 'obj').map(b => b.out), ...Object.values(FARM_TREES).map(q => q.obj)]) { const t = OT(id); if (OBJS[t].solid) assert.ok(tough(t) > 0, OBJS[t].n); }
+});
+test('เมืองที่สร้างฟรี งานช่างทุกอย่างเสร็จในไม่เกินหนึ่งวินาที เมืองปกติยังใช้เวลาเท่าเดิม', () => {
+  const { g, p, b } = solo(), [x, z] = open(g, p, 6), had = (): number => built(g).length, go = (id: string, i: number, j: number, s: number): boolean => { const n = had(); b.cmd({ k: 'build', id, x: x + i, z: z + j, r: 0, e: -1 }); secs(g, s); const ok = had() > n; if (p.job) g.stop(p); return ok; };
+  free(g); assert.ok(go('well', 1, 1, 1.3), 'บ่อต้องเสร็จไว'); assert.ok(go('crate', -1, 1, 1.3)); const o = [...g.added.values()].find(q => q.t === OT('well'))!, dis = (): number => objOps(g.s, g.actor(p), o).find(q => q.op === 'dis')!.t; assert.ok(dis() <= 1); for (const f of BUILDS) assert.ok(haste(f.time) <= 1);
+  g.opt = g.s.opt = { ...g.opt, free: false }; kit(g, p, ['shovel', 1], ['hammer', 1], ['stone', 40], ['plank', 9], ['nails', 30]); assert.ok(dis() > 1.5); const full = BUILDS.find(q => q.id === 'crate')!; assert.ok(!go('crate', 1, -1, 1.3), 'เมืองปกติต้องไม่ไว'); assert.ok(go('crate', 1, -1, full.time + .5), JSON.stringify(b.msgs.at(-1)));
 });
