@@ -2,7 +2,7 @@
  *  ร่างของแต่ละคนถูกสร้างเฉพาะตอนที่มีผู้เล่นอยู่ใกล้ ตอนไม่มีใครตื่นเหลือแค่ดูเวลาทุกครึ่งวินาที */
 import { ACT, BASE_R, FL, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { OBJS, OT } from '../shared/defs';
-import { BOSS, FEE_H, GA, GATE, MEN, SAY, THUGS, armed, ask, bill, cow, cut, draw, fee, gangOps, pcs, sum, swaps, sway, worth, type GangS, type Price, type Side } from '../shared/gang';
+import { BOSS, FEE_H, GA, GATE, MEN, SAY, THUGS, armed, ask, bill, cow, cut, draw, fee, gangOps, pcs, sum, swaps, sway, total, worth, type GangS, type Price, type Side } from '../shared/gang';
 import { put, totalW } from '../shared/inv';
 import { T, def, itemWeight, type Item, type Melee } from '../shared/items';
 import { PF, type C2S } from '../shared/net';
@@ -25,6 +25,8 @@ const GUNS = [1, 4];
 const SPOTS: readonly [number, number][] = [[46, 33], [48, 33], [50, 33], [44, 33], [46, 35], [48, 35], [50, 35], [44, 35], [47, 54], [45, 54]];
 /** จุดยืนในค่าย: หัวหน้าข้างกองของ สองคนเฝ้าประตู ที่เหลือกระจายในลาน */
 const POSTS: readonly [number, number][] = [[47.5, 36.6], [56.4, 43.3], [56.4, 47.6], [50.5, 45.5], [43.5, 36.5], [41.5, 47.5], [36.5, 36.5], [47.5, 52.5]];
+/** ช่องรอบธงที่ลองเดินเข้าไปหา */
+const AIMS: readonly [number, number][] = [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2], [4, 1], [-4, 1], [1, 5], [1, -5], [7, 0], [-7, 0], [0, 8], [0, -8]];
 /** ห่างกันอย่างน้อยกี่ชั่วโมงจากคืนบุกใหญ่ */
 const CLEAR = 12;
 /** ปล้นฐานซ้ำทุกกี่ชั่วโมง ตามระดับความยาก */
@@ -33,13 +35,13 @@ const GAP: readonly [number, number][] = [[72, 104], [54, 92], [48, 74]];
 /** เรื่องที่กำลังเกิดขึ้น: ดักบนถนน (0) หรือปล้นฐาน (1) */
 export interface Act {
   k: 0 | 1; /** 0 กำลังออกมา 1 รอคำตอบ 2 สู้กัน 3 แยกย้าย */ st: 0 | 1 | 2 | 3; /** ผู้เล่นที่โดนเรียก */ who: number; x: number; z: number; /** เข้าช่วงนี้เมื่อ และรอถึงเมื่อ */ t: number; end: number;
-  p: Price; hag: boolean; /** คนพูด */ by: number; /** มากี่คน หมดสภาพไปแล้วกี่คน */ n: number; lost: number; /** ไม่เจอใครมากี่วินาที */ far: number; /** ผู้เล่นหนีไปเมื่อ */ ran: number; /** ได้ของไปแล้ว */ took: Price; /** เร่งไปแล้ว */ hur: boolean; /** ได้สู้กันแล้ว */ war: boolean; /** ชั่งใจไปแล้วตอนเสียไปกี่คน */ seen: number;
+  p: Price; hag: boolean; /** คนพูด */ by: number; /** มากี่คน หมดสภาพไปแล้วกี่คน */ n: number; lost: number; /** ไม่เจอใครมากี่วินาที */ far: number; /** ผู้เล่นหนีไปเมื่อ */ ran: number; /** ได้ของไปแล้ว */ took: Price; /** เร่งไปแล้ว */ hur: boolean; /** ได้สู้กันแล้ว */ war: boolean; /** ชั่งใจไปแล้วตอนเสียไปกี่คน */ seen: number; /** ปล้นฐาน: ขนได้อีกเท่าไร (มูลค่า) */ cap?: number;
 }
 
 export class Gang {
   /** คนที่มีร่างอยู่ในโลกตอนนี้ */
   men: Bad[] = []; act: Act | null = null; gen = 0; /** ลำดับของคนที่ยังอยู่ */ up: number[] = Array.from({ length: MEN }, (_, i) => i); /** พักแผลถึงชั่วโมง */ rest = new Map<number, number>();
-  mood = 0; met = false; paid = 0; hate = 0; out = 0; next: number; raid: number; warned = false; from: [number, number] | null = null; /** ลังในค่ายที่เก็บของที่ปล้นมา */ box: number[] = []; sold = 0; private sday = 0; private grow = 0; private lastSiege = -99;
+  mood = 0; met = false; paid = 0; hate = 0; out = 0; next: number; raid: number; warned = false; from: [number, number] | null = null; /** ช่องใกล้ธงที่เดินถึงได้จริง (ธงอาจโดนของล้อมไว้) */ aim: [number, number] | null = null; /** ลังในค่ายที่เก็บของที่ปล้นมา */ box: number[] = []; sold = 0; private sday = 0; private grow = 0; private lastSiege = -99;
   /** ตัวสุ่มของการต่อรองและการยอมแพ้ บททดสอบเปลี่ยนให้ออกผลที่ต้องการได้ */
   luck: () => number = Math.random;
   private crew: Crew; private slowT = 0; private sent = ''; private on: boolean; private filled = false; private heat = new Map<number, number>(); private alarm = 0; private quiet = 0; private mute = 0; private hiT = 0; private way = { x: 0, z: 0, t: -99 }; private dustT = 0;
@@ -121,8 +123,8 @@ export class Gang {
     const { g } = this; if (by.id >= NPC0 + 100) return; if (b.home) { this.paid = 0; this.hate = Math.max(this.hate, g.hour + 30); this.raise(by, true); return; } const A = this.act; if (A && (A.st < 2 || (A.st === 3 && b.calm))) this.war(A);
   }
   private war(A: Act): void {
-    const { g } = this, now = g.time; if (A.st === 2) return; const was = A.st; A.st = 2; A.war = true; A.t = now; A.far = 0; this.paid = 0; this.hate = Math.max(this.hate, g.hour + rnd(24, 36)); this.cheer(-.5); const M = this.men.filter(b => !b.home && b.st !== B.give && b.st !== B.fight && !(b.st === B.flee && !b.calm)); for (const b of M) { this.crew.set(b, B.fight); b.foeT = now + rnd(.2, .8); b.cool = now + rnd(.6, 1.5); }
-    if (A.k === 1 && was < 3) { const n = M.length >= 4 ? 2 : M.length === 3 ? 1 : 0; for (const b of M.filter(o => o.i > 0 && !GUNS.includes(o.i)).slice(0, n)) { const k = this.goal(b); if (k) { this.crew.set(b, B.loot); b.goal = k; } } } const s = this.voice(A); if (s) this.crew.say(s, any(SAY.fight)); g.dirty = true; this.push();
+    const { g } = this, now = g.time; if (A.st === 2) return; const was = A.st; A.st = 2; A.war = true; A.t = now; A.far = 0; this.paid = 0; this.hate = Math.max(this.hate, g.hour + rnd(24, 36)); this.cheer(-.5); const M = this.men.filter(b => !b.home && b.st !== B.give && b.st !== B.fight && !(b.st === B.flee && !b.calm)); const H = A.k ? this.aim ?? g.base.at() : null, q = g.pls.get(A.who); for (const b of M) { this.crew.set(b, B.fight); b.foeT = now + rnd(.2, .8); b.cool = now + rnd(.6, 1.5); if (H) [b.lx, b.lz] = H; else if (q) { b.lx = q.x; b.lz = q.z; } }
+    if (A.k) A.cap ??= total(sum(this.store().map(o => o[1]))) * .42; if (A.k === 1 && was < 3) { const n = M.length >= 4 ? 2 : M.length === 3 ? 1 : 0; for (const b of M.filter(o => o.i > 0 && !GUNS.includes(o.i)).slice(0, n)) { const k = this.goal(b); if (k) { this.crew.set(b, B.loot); b.goal = k; } } } const s = this.voice(A); if (s) this.crew.say(s, any(SAY.fight)); g.dirty = true; this.push();
   }
   private voice(A: Act): Bad | undefined { return this.men.find(b => b.i === A.by && !b.home && b.st !== B.give) ?? this.men.find(b => !b.home && b.st !== B.give); }
   /** แยกย้ายกันกลับ calm = ไม่ได้หนี */
@@ -196,7 +198,7 @@ export class Gang {
   // ───────── ระหว่างสู้ ─────────
   private brawl(A: Act): void {
     const { g } = this, now = g.time, F = this.men.filter(b => !b.home && (b.st === B.fight || b.st === B.loot)), s = F[0]; if (!s) { if (A.st === 2) A.st = 3; return; } if (A.k === 0 && A.ran && now - A.ran > 10) { this.crew.say(s, any(SAY.drop)); this.leave(A, true); return; }
-    if (A.lost > A.seen) { A.seen = A.lost; if (A.lost * 2 >= A.n && this.luck() < [.95, .6, .35][g.opt.diff]) { this.crew.say(s, any(SAY.flee)); this.leave(A, false); return; } } if (now - A.t > (A.k ? 150 : 90)) { this.crew.say(s, any(SAY.drop)); this.leave(A, false); return; }
+    if (A.lost > A.seen) { A.seen = A.lost; if (A.lost * 2 >= A.n && this.luck() < [.95, .6, .35][g.opt.diff]) { this.crew.say(s, any(SAY.flee)); this.leave(A, false); return; } } if (now - A.t > (A.k ? 105 : 90) || (A.k === 1 && !this.haul() && !F.some(b => b.st === B.loot))) { this.crew.say(s, any(SAY.drop)); this.leave(A, false); return; }
     const near = g.live.filter(q => !q.saved && F.some(b => Math.hypot(b.p.x - q.x, b.p.z - q.z) < 30)), alive = near.filter(q => q.down <= 0 && g.time > q.prot); if (alive.length && F.some(b => now - b.seen < 6)) { A.far = 0; return; } A.far += .5; if (A.k === 1) { if (A.far > 5 && F.every(b => b.st === B.fight && !this.goal(b))) this.leave(A, false); return; } if (A.far < 4) return;
     for (const q of near) if (q.down > 0) { const b = F.find(o => Math.hypot(o.p.x - q.x, o.p.z - q.z) < 14); if (b) { this.rob(A, q, b); break; } } this.leave(A, true);
   }
@@ -220,20 +222,27 @@ export class Gang {
   private guests(): Pl[] { const H = this.g.base.at(); return H ? this.g.live.filter(p => !p.saved && Math.hypot(p.x - H[0], p.z - H[1]) < 46) : []; }
   /** ลังและตู้รอบธงที่เคยเปิดแล้ว */
   private store(all = false): [string, Item[], Obj][] { const { g } = this, H = g.base.at(), m = new Map<string, [string, Item[], Obj]>(); if (H) g.w.near(H[0], H[1], BASE_R, o => { const k = 'o' + o.id, c = g.conts.get(k); if (c && (all || c.length)) m.set(k, [k, c, o]); }); return [...m.values()]; }
-  private goal(b: Bad): string { let k = '', bd = 1e9; for (const [id, c, o] of this.store()) { if (this.men.some(q => q !== b && q.st === B.loot && q.goal === id) || !c.some(i => worth(i.t) > 0)) continue; const [x, z] = this.g.w.objCenter(o), d = Math.hypot(x - b.p.x, z - b.p.z); if (d < bd && this.crew.can(b, x, z)) { bd = d; k = id; } } return k; }
+  private goal(b: Bad): string { let k = '', bd = 1e9; if (!this.haul()) return ''; for (const [id, c, o] of this.store()) { if (this.men.some(q => q !== b && q.st === B.loot && q.goal === id) || !c.some(i => worth(i.t) > 0)) continue; const [x, z] = this.g.w.objCenter(o), d = Math.hypot(x - b.p.x, z - b.p.z); if (d < bd && this.crew.can(b, x, z)) { bd = d; k = id; } } return k; }
+  /** หยิบชิ้นนี้ไป คืน true ถ้ายังขนต่อได้ เกือบครึ่งของที่ฐานมีก็พอใจแล้ว */
+  haul(i?: Item): boolean { const A = this.act; if (A?.k !== 1 || A.cap === undefined) return true; if (i) A.cap -= worth(i.t) * pieces(i); return A.cap > 1.5; }
   /** ทางที่จะเข้าฐาน: ราว 30 กว่าเมตรจากธง เดินถึง และไม่มีใครเห็น */
   private approach(): [number, number] | null {
-    const { g } = this, w = g.w, H = g.base.at(); if (!H) return null; const F = g.zeds.flows.to(H[0], H[1], g.time); let best: [number, number] | null = null, bs = -1e9; for (let t = 0; t < 60; t++) { const a = rnd(0, TAU), d = rnd(28, 37), x = Math.floor(H[0] + Math.sin(a) * d), z = Math.floor(H[1] + Math.cos(a) * d); if (!this.crew.free(x, z) || w.bld[idx(x, z)]) continue; const c = F.at(x, z); if (c === FAR) continue; const q = this.crew.near(x + .5, z + .5); if (q < 18 || this.crew.watched(x + .5, z + .5, 27)) continue; const s = -c / 12 + (ROAD.has(w.floor[idx(x, z)]) ? 10 : 0) + Math.min(q, 40) * .3 + rnd(0, 6); if (s > bs) { bs = s; best = [x + .5, z + .5]; } } return best;
+    const { g } = this, w = g.w, H = g.base.at(); if (!H) return null; let best: [number, number] | null = null, bs = -1e9;
+    for (const [ox, oz] of AIMS) {
+      const tx = H[0] + ox, tz = H[1] + oz; if ((ox || oz) && !this.crew.free(tx, tz)) continue; const F = g.zeds.flows.to(tx, tz, g.time);
+      for (let t = 0; t < 60; t++) { const a = rnd(0, TAU), d = rnd(28, 36), x = Math.floor(H[0] + Math.sin(a) * d), z = Math.floor(H[1] + Math.cos(a) * d); if (!this.crew.free(x, z) || w.bld[idx(x, z)]) continue; const c = F.at(x, z); if (c === FAR) continue; const q = this.crew.near(x + .5, z + .5); if (q < 18 || this.crew.watched(x + .5, z + .5, 27)) continue; const s = -c / 12 + (ROAD.has(w.floor[idx(x, z)]) ? 10 : 0) + Math.min(q, 40) * .3 + rnd(0, 6); if (s > bs) { bs = s; best = [x + .5, z + .5]; } }
+      if (best) { this.aim = [tx, tz]; return best; }
+    } return null;
   }
   /** มาถึงแล้วและมีคนอยู่บ้าน คืน false ถ้าหาที่เข้าไม่ได้ */
   arrive(): boolean {
     const { g } = this, H = g.base.at(); if (this.act || !H) return false; const home = this.guests(), F = this.fit(), n = Math.min(F.length, clamp(2 + home.length + g.opt.diff - 1, 3, 6)); if (n < 3) return false; if (!this.from || this.crew.near(...this.from) < 18 || this.crew.watched(...this.from, 27)) this.from = this.approach(); const at = this.from; if (!at) return false;
     const gun = F.filter(i => GUNS.includes(i)).slice(0, n > 4 ? 2 : 1), M = [...F.filter(i => i === 0), ...gun, ...F.filter(i => i > 0 && !GUNS.includes(i))].slice(0, n), A = M[0]; this.act = { k: 1, st: 0, who: home[0]?.id ?? 0, x: at[0], z: at[1], t: g.time, end: 0, p: [], hag: true, by: A, n: M.length, lost: 0, far: 0, ran: 0, took: [], hur: false, war: false, seen: 0 }; this.raid = g.hour;
-    M.forEach((i, k) => { let x = at[0], z = at[1]; for (let t = 0; t < 12 && k; t++) { const X = at[0] + rnd(-2.5, 2.5), Z = at[1] + rnd(-2.5, 2.5); if (this.crew.free(X, Z) && g.w.clear(at[0], at[1], X, Z)) { x = X; z = Z; break; } } const b = this.summon(i, x, z); this.crew.set(b, B.come); b.p.a = angTo(H[0] - x, H[1] - z); }); g.dirty = true; return true;
+    M.forEach((i, k) => { let x = at[0], z = at[1]; for (let t = 0; t < 12 && k; t++) { const X = at[0] + rnd(-2.5, 2.5), Z = at[1] + rnd(-2.5, 2.5); if (this.crew.free(X, Z) && g.w.clear(at[0], at[1], X, Z)) { x = X; z = Z; break; } } const b = this.summon(i, x, z); this.crew.set(b, B.come); b.p.a = angTo(H[0] - x, H[1] - z); }); for (const q of home) g.wake(q); g.dirty = true; return true;
   }
   /** เดินเข้าหาฐาน หัวหน้าหยุดเมื่อใกล้พอหรือเจอประตูที่ปิดอยู่ คนอื่นตามหลัง */
   march(b: Bad, dt: number): void {
-    const { g } = this, w = g.w, A = this.act, H = g.base.at(), s = A && this.voice(A); if (!A || A.st || !H || !s) { b.px = b.p.x; b.pz = b.p.z; this.crew.set(b, B.stand); return; } if (b !== s) { this.crew.walk(b, s.p.x, s.p.z, 3.2, dt, 1.4 + .3 * (b.i % 4)); return; }
+    const { g } = this, w = g.w, A = this.act, H = this.aim ?? g.base.at(), s = A && this.voice(A); if (!A || A.st || !H || !s) { b.px = b.p.x; b.pz = b.p.z; this.crew.set(b, B.stand); return; } if (b !== s) { this.crew.walk(b, s.p.x, s.p.z, 3.2, dt, 1.4 + .3 * (b.i % 4)); return; }
     const p = b.p, d = Math.hypot(H[0] - p.x, H[1] - p.z); let stop = d < 13.5; if (!stop && b.ex >= 0 && d < 25) { const k = w.getK(b.ex), t = w.getS(b.ex), [x, z] = w.edgeMid(b.ex); stop = edgeSolid(k, t) && !edgeClimb(k, t) && Math.hypot(x - p.x, z - p.z) < 1.8; } if (stop || g.time - A.t > 50) this.knock(A, b, H); else this.crew.storm(b, H[0], H[1], 2.7, dt, 2);
   }
   /** หยุดหน้าฐานแล้วตะโกนบอกราคา */
@@ -305,7 +314,7 @@ export class Gang {
   // ───────── บันทึก/โหลด ─────────
   save(): object {
     const r = (n: number): number => +n.toFixed(2); return {
-      gen: this.gen, up: this.up, rest: [...this.rest], mood: r(this.mood), met: this.met, paid: this.paid, hate: this.hate, out: this.out, next: this.next, raid: this.raid, warned: this.warned, from: this.from, box: this.box, sold: this.sold, sday: this.sday, grow: this.grow, last: this.lastSiege, act: this.act, alarm: this.alarm ? 1 : 0,
+      gen: this.gen, up: this.up, rest: [...this.rest], mood: r(this.mood), met: this.met, paid: this.paid, hate: this.hate, out: this.out, next: this.next, raid: this.raid, warned: this.warned, from: this.from, aim: this.aim, box: this.box, sold: this.sold, sday: this.sday, grow: this.grow, last: this.lastSiege, act: this.act, alarm: this.alarm ? 1 : 0,
       men: this.men.map(b => ({ i: b.i, st: b.st, x: r(b.p.x), z: r(b.p.z), a: r(b.p.a), hp: Math.round(b.p.s.hp), bag: b.bag, am: b.am, c: b.p.inv[0]?.c, no: !b.p.eq.main, home: b.home, px: r(b.px), pz: r(b.pz), fx: r(b.fx), fz: r(b.fz), calm: b.calm, sunk: b.sunk, goal: b.goal })),
     };
   }
@@ -313,7 +322,7 @@ export class Gang {
   load(d: Record<string, unknown> | undefined): void {
     if (!d || typeof d !== 'object') return; try {
       const n = (v: unknown, k: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : k), ok = (i: unknown): i is number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < MEN, a = <X>(v: unknown): X[] => (Array.isArray(v) ? v as X[] : []);
-      this.gen = n(d.gen, 0); this.up = a<number>(d.up).filter(ok); this.rest = new Map(a<[number, number]>(d.rest)); this.mood = n(d.mood, 0); this.met = !!d.met; this.paid = n(d.paid, 0); this.hate = n(d.hate, 0); this.out = n(d.out, 0); this.next = n(d.next, this.next); this.raid = n(d.raid, this.raid); this.warned = !!d.warned; this.from = Array.isArray(d.from) ? d.from as [number, number] : null; this.box = a<number>(d.box); this.sold = n(d.sold, 0); this.sday = n(d.sday, 0); this.grow = n(d.grow, 0); this.lastSiege = n(d.last, -99);
+      this.gen = n(d.gen, 0); this.up = a<number>(d.up).filter(ok); this.rest = new Map(a<[number, number]>(d.rest)); this.mood = n(d.mood, 0); this.met = !!d.met; this.paid = n(d.paid, 0); this.hate = n(d.hate, 0); this.out = n(d.out, 0); this.next = n(d.next, this.next); this.raid = n(d.raid, this.raid); this.warned = !!d.warned; this.from = Array.isArray(d.from) ? d.from as [number, number] : null; this.aim = Array.isArray(d.aim) ? d.aim as [number, number] : null; this.box = a<number>(d.box); this.sold = n(d.sold, 0); this.sday = n(d.sday, 0); this.grow = n(d.grow, 0); this.lastSiege = n(d.last, -99);
       for (const m of a<Record<string, number & string & boolean & Item[]>>(d.men)) { if (!ok(m.i) || this.men.some(b => b.i === m.i)) continue; const b = this.summon(m.i, n(m.x, 0), n(m.z, 0)), it = b.p.inv[0]; b.st = n(m.st, 0); b.p.a = n(m.a, 0); b.p.s.hp = n(m.hp, 50); b.bag = a<Item>(m.bag); b.am = n(m.am, 0); if (m.no) { b.p.inv = []; b.p.eq.main = 0; } else if (typeof m.c === 'number') it.c = m.c; b.home = !!m.home; b.px = n(m.px, b.p.x); b.pz = n(m.pz, b.p.z); b.fx = n(m.fx, b.p.x); b.fz = n(m.fz, b.p.z); b.calm = !!m.calm; b.sunk = !!m.sunk; b.goal = String(m.goal ?? ''); b.foeT = this.g.time + 1; b.cool = this.g.time + 2; }
       const A = d.act as Act | null; if (A && typeof A === 'object' && Array.isArray(A.p) && this.men.some(b => !b.home)) { this.act = { ...A, took: a(A.took) }; if (A.st === 1) this.act.end = Math.max(n(A.end, 0), this.g.time + 20); this.act.t = Math.max(n(A.t, 0), this.g.time - 20); } this.filled = this.men.some(b => b.home); if (d.alarm && this.filled) this.alarm = this.g.time;
     } catch (e) { console.error('อ่านข้อมูลกลุ่มโจรไม่ได้ เริ่มใหม่', e); this.men = []; this.act = null; this.box = []; this.up = Array.from({ length: MEN }, (_, i) => i); }

@@ -6,13 +6,15 @@ import { lane, type Gang } from '../src/server/gang';
 import { B, type Bad } from '../src/server/thug';
 import type { Pl } from '../src/server/types';
 import { angTo } from '../src/shared/const';
+import { OT } from '../src/shared/defs';
 import { BAND0, GA, bill, isBand, pcs, total, type GangS } from '../src/shared/gang';
 import { count } from '../src/shared/inv';
-import { T, def } from '../src/shared/items';
+import { T, def, type Item } from '../src/shared/items';
 import type { S2C } from '../src/shared/net';
-import { inCore } from '../src/shared/outer';
+import { inCore, inYard } from '../src/shared/outer';
+import { PS } from '../src/shared/story';
 import type { Bot } from './bots';
-import { heal, join, kit, secs, solo } from './kit';
+import { fort, heal, join, kit, secs, solo } from './kit';
 
 const last = <K extends S2C['k']>(b: Bot, k: K): Extract<S2C, { k: K }> | undefined => b.msgs.filter(m => m.k === k).at(-1) as Extract<S2C, { k: K }> | undefined;
 const gang = (g: Game): Gang => g.gang, view = (b: Bot): GangS => last(b, 'gang')!.s;
@@ -68,4 +70,47 @@ test('ระดับสบาย: ไม่ทำอะไรเลยก็ไ
 test('วิ่งหนีได้: เขายิงไล่แป๊บเดียวแล้วเลิก ไม่ตามเข้าเมือง', () => {
   let hurt = 0; for (let k = 0; k < 5; k++) { const { g, p } = solo(0, 100 + k); stop(g, p, ['cannedfish', 6]); const m = gang(g).men[0].p, a = angTo(p.x - m.x, p.z - m.z); let t = 0; for (; t < 600 && gang(g).act && gang(g).act!.st !== 3; t++) { [p.x, p.z] = g.w.move(p.x, p.z, Math.sin(a) * .21, Math.cos(a) * .21, .27); p.spd = 4.2; secs(g, .05); } assert.ok(!p.dead); assert.ok(t < 520, 'ต้องเลิกตามเองในครึ่งนาที'); hurt += 100 - p.s.hp; assert.equal(count(p.inv, 'cannedfish'), 6); }
   assert.ok(hurt / 5 < 45, `หนีแล้วเจ็บเฉลี่ย ${hurt / 5}`);
+});
+
+// ───────── ปล้นฐาน ─────────
+const L9: [string, number][] = [['cannedfish', 20], ['ammo9', 80], ['rice', 6], ['bandage', 10], ['plank', 5]];
+/** ตั้งฐานในบ้านที่มีลังของ โจรมาถึงในอีก wait ชั่วโมงเกม คืนลังกับตำแหน่งธง */
+function house(g: Game, ps: Pl[], wait = 1): { x: number; z: number; crate: Item[] } {
+  still(g, 57); const F = fort(g, ps), w = g.w; for (const q of ps) q.prot = 0; let c: Item[] | null = null; for (let r = 1; r < 8 && !c; r++) for (let dz = -r; dz <= r && !c; dz++) for (let dx = -r; dx <= r && !c; dx++) { const x = Math.floor(F.x) + dx, z = Math.floor(F.z) + dz, i = z * 512 + x; if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || w.block[i] || w.at[i]?.length || w.bld[i] !== F.bld) continue; const o = g.addObj(OT('pcrate'), x, z, 0, 0); c = L9.map(([t, n]) => g.item(t, n)); g.conts.set('o' + o.id, c); } assert.ok(c); g.gang.raid = 57 + wait; return { x: F.x, z: F.z, crate: c! };
+}
+/** เดินเวลาจนโจรมาถึงและบอกราคา */
+function knock(g: Game, s = 150): void { for (let i = 0; i < s && gang(g).act?.st !== 1; i++) secs(g, 1); assert.equal(gang(g).act?.st, 1, 'โจรไม่มาถึงหน้าฐาน'); }
+const goods = (g: Game): Item[] => gang(g).box.flatMap(i => g.conts.get('o' + i) ?? []);
+
+test('ปล้นฐาน: วิทยุเตือนก่อนราวหนึ่งชั่วโมงเกม หยุดหน้าฐานบอกราคาไม่เกินหนึ่งในสี่ของลัง จ่ายจากลังแล้วเขากลับไป', () => {
+  const { g, p, b } = solo(); const H = house(g, [p], 2.2), G = gang(g); secs(g, 60); assert.ok(!b.msgs.some(m => m.k === 'big'), 'ยังไม่ถึงเวลาเตือน'); assert.equal(G.men.length, 0); for (let i = 0; i < 60 && !G.warned; i++) secs(g, 1); assert.ok(b.msgs.some(m => m.k === 'big' && m.m.includes('โจร')), 'ไม่มีคำเตือน'); const at = g.hour; secs(g, .6); const R = view(b).raid!; assert.ok(R && R[0] - at > .8 && R[0] - at < 1.2, 'ต้องเตือนก่อนราวหนึ่งชั่วโมง'); assert.ok(Math.hypot(R[1] - H.x, R[2] - H.z) > 26);
+  knock(g); const near = Math.hypot(G.act!.x - H.x, G.act!.z - H.z), D = view(b).deal!; assert.ok(near > 5 && near < 26, `หยุดห่างธง ${near.toFixed(1)}`); assert.ok(D.r && [...G.men].length === 3, 'คนเดียวที่ฐาน มา 3 คน'); assert.equal(G.men.some(m => m.i === 0), true, 'หัวหน้ามาเอง'); assert.equal(g.w.bld[Math.floor(G.act!.z) * 512 + Math.floor(G.act!.x)] === 0, true, 'ต้องหยุดข้างนอก');
+  for (const [t, n] of D.p) { assert.ok(n <= Math.max(1, Math.round(pcs(H.crate, t) * .25)), `ขอ${def(t).n} ${n} จาก ${pcs(H.crate, t)}`); assert.notEqual(def(t).id, 'plank'); } p.inv = []; const had = D.p.map(([t]) => pcs(H.crate, t)); secs(g, 5); assert.equal(p.s.hp, 100); b.cmd({ k: 'deal', o: 'pay' }); secs(g, .3);
+  D.p.forEach(([t, n], i) => assert.equal(pcs(H.crate, t), had[i] - n, 'ต้องตัดจากลังในฐาน')); assert.equal(view(b).a, GA.paid); assert.ok(view(b).to - g.hour > 45, 'จ่ายแล้วอยู่ได้ราวสองวันขึ้นไป'); assert.ok(G.raid > view(b).to - 30 && G.raid > g.hour + 40); for (let i = 0; i < 60 && G.men.length; i++) secs(g, 1); assert.equal(G.men.length, 0); D.p.forEach(([t, n]) => assert.equal(pcs(goods(g), t), n, 'ของที่จ่ายไปอยู่ในลังที่ค่าย')); assert.ok(G.box.every(i => inYard(g.w.objs.get(i)!)));
+});
+
+test('ปล้นฐาน: ไม่ยอมจ่ายก็สู้กัน เขาเข้ามาในบ้าน ขนของกลับค่าย และคนที่ฐานเอาชนะได้', () => {
+  const { g, p, b } = solo(0, 78), H = house(g, [p]), G = gang(g); knock(g); G.luck = () => .99; b.cmd({ k: 'deal', o: 'fight' }); secs(g, .1); assert.equal(G.act?.st, 2); assert.ok(G.men.some(m => m.st === B.loot), 'ต้องมีคนไปขนของ'); let inn = false; const n0 = H.crate.reduce((a, i) => a + i.n, 0);
+  for (let i = 0; i < 160 && G.act; i++) { heal(p); secs(g, .5); inn ||= G.men.some(m => Math.hypot(m.p.x - H.x, m.p.z - H.z) < 5); } assert.ok(inn, 'เขาต้องเข้ามาถึงในบ้าน'); assert.ok(H.crate.reduce((a, i) => a + i.n, 0) < n0, 'ของต้องหายจากลัง'); assert.ok(H.crate.length > 0 && H.crate.reduce((a, i) => a + i.n, 0) > n0 * .25, 'ไม่ควรโดนขนจนเกลี้ยง');
+  for (let i = 0; i < 160 && G.act; i++) { heal(p); secs(g, .5); } assert.equal(G.act, null, 'การปล้นต้องจบเอง'); assert.ok(goods(g).length > 0, 'ของต้องไปอยู่ในค่าย'); assert.ok(b.msgs.some(m => m.k === 'msg' && m.m.includes('ของที่หายไป')), 'ต้องบอกว่าอะไรหาย');
+  let win = 0; for (let k = 0; k < 6; k++) { const q = solo(0, 120 + k); house(q.g, [q.p]); kit(q.g, q.p, ['shotgun', 1], ['shell', 30], ['bandage', 6]); wield(q.p, 'shotgun'); knock(q.g); gang(q.g).luck = () => .5; const at = [q.p.x, q.p.z]; q.b.cmd({ k: 'deal', o: 'fight' }); for (let i = 0; i < 20 * 120 && gang(q.g).act && !q.p.dead; i++) { const G2 = gang(q.g), l = G2.men.filter(m => G2.foe(m) && q.g.w.clear(q.p.x, q.p.z, m.p.x, m.p.z)).sort((x, y) => Math.hypot(x.p.x - q.p.x, x.p.z - q.p.z) - Math.hypot(y.p.x - q.p.x, y.p.z - q.p.z))[0]; q.p.x = at[0]; q.p.z = at[1]; if (l) { q.p.a = angTo(l.p.x - q.p.x, l.p.z - q.p.z); if (!(q.p.inv[0].c)) q.p.inv[0].c = 5; q.b.cmd({ k: 'atk', a: q.p.a }); } secs(q.g, .05); } if (!q.p.dead) win++; } assert.ok(win >= 4, `เฝ้าบ้านคนเดียวรอด ${win}/6`);
+});
+
+test('ปล้นฐานตอนไม่มีคนอยู่: ของหายบางส่วน มีข้อความทิ้งไว้ ตามไปเอาคืนจากลังในค่ายได้', () => {
+  const { g, p, b } = solo(); const H = house(g, [p]), G = gang(g), was = H.crate.map(i => ({ ...i })); p.x = H.x + 95; for (let i = 0; i < 150 && !G.box.length; i++) secs(g, 1); assert.equal(G.act, null); assert.equal(G.men.length, 0); assert.ok(b.msgs.some(m => m.k === 'big' && m.m.includes('ฐานโดนปล้น')), 'ไม่มีข้อความบอก'); const L = goods(g); assert.ok(L.length > 0);
+  for (const i of was) { const gone = i.n - pcs(H.crate, i.t); assert.equal(pcs(L, i.t), gone, 'ของที่หายต้องอยู่ในค่ายครบ'); assert.ok(gone <= Math.ceil(i.n * .35), `${def(i.t).n} หาย ${gone}/${i.n}`); } assert.equal(pcs(H.crate, T('plank')), 5); secs(g, .6); const s = view(b); assert.ok(s.loot.length > 0 && s.at && inYard({ x: s.at[0], z: s.at[1] })); assert.ok(G.raid > g.hour + 40);
+  G.out = g.hour + 500; const o = g.w.objs.get(G.box[0])!; for (const [dx, dz] of [[.5, 1.5], [.5, -.6], [1.6, .5], [-.6, .5]]) if (!g.w.block[Math.floor(o.z + dz) * 512 + Math.floor(o.x + dx)]) { p.x = o.x + dx; p.z = o.z + dz; break; } secs(g, .2); b.cmd({ k: 'op', o: 'obj', id: o.id, op: 'cont' }); secs(g, 2); assert.equal(b.cont?.c, 'o' + o.id, 'เปิดลังในค่ายไม่ได้'); const n = pcs(p.inv, L[0].t); b.cmd({ k: 'takeall' }); secs(g, .3); assert.ok(pcs(p.inv, L[0].t) > n, 'หยิบคืนไม่ได้'); secs(g, .6); assert.ok(view(b).loot.reduce((a, q) => a + q[1], 0) < s.loot.reduce((a, q) => a + q[1], 0), 'หน้าจอต้องรู้ว่าเอาคืนแล้ว');
+});
+
+test('ไม่ปล้นใกล้คืนบุกใหญ่ ตอนเฮลิคอปเตอร์กำลังมา ตอนไม่มีฐาน ก่อนวันที่ 3 หรือกลางคืน', () => {
+  const go = (f: (g: Game) => void, h = 57): boolean => { const { g, p } = solo(); house(g, [p]); g.s.hour = h; g['hourN'] = Math.floor(h) + 1; g.gang.raid = h + .3; f(g); for (let i = 0; i < 100; i++) { secs(g, 1); if (g.gang.warned || g.gang.act) return true; } return false; };
+  assert.equal(go(() => { /* ปกติ */ }), true); assert.equal(go(g => { g.plan.siege = 57 + 9; }), false, 'ใกล้คืนบุกใหญ่'); assert.equal(go(g => { g.s.q.eta = 60; }), false, 'เฮลิคอปเตอร์กำลังมา'); assert.equal(go(g => { g.delObj(g.base.flag!.id); g.base.find(); }), false, 'ไม่มีฐาน'); assert.equal(go(() => { /* วันที่ 2 */ }, 33), false, 'ก่อนวันที่ 3'); assert.equal(go(() => { /* ดึก */ }, 70.5), false, 'กลางคืน'); assert.equal(go(g => { g.gang.paid = 90; }), false, 'จ่ายแล้ว');
+  const { g } = solo(); for (let h = 0; h < 200; h += 7) { g.plan.siege = 92.5; const s = g.gang.slot(h); assert.ok(s >= 48 && s % 24 >= 8.4 && s % 24 <= 18 && Math.abs(s - 92.5) > 12, `นัดปล้นชั่วโมง ${s}`); }
+  const q = solo(); house(q.g, [q.p]); for (let i = 0; i < 30 && !q.g.gang.warned; i++) secs(q.g, 1); assert.ok(q.g.gang.warned); q.g.s.q.eta = 70; for (let i = 0; i < 100; i++) secs(q.g, 1); assert.equal(q.g.gang.act, null, 'เตือนไปแล้วแต่เฮลิคอปเตอร์มาก่อน ต้องไม่มา'); assert.equal(q.g.gang.warned, false);
+});
+
+test('คนรอดชีวิตที่ฐานช่วยสู้กับโจร และโดนทำร้ายได้แต่ไม่ถูกซ้ำตอนล้ม', () => {
+  let hits = 0, shots = 0; for (let k = 0; k < 3; k++) { const { g, p, b } = solo(0, 140 + k), H = house(g, [p]), G = gang(g); knock(g); for (const w of [2, 5]) { const f = g.folk.men[w]; f.s = PS.home; f.p.x = H.x; f.p.z = H.z; f.p.s.hp = 100; f.p.inv = []; if (w === 2) f.ammo = 20; } const full = G.men.map(m => m.max); G.luck = () => .99; b.cmd({ k: 'deal', o: 'fight' }); secs(g, .1); const M = [...G.men]; assert.equal(G.act?.st, 2);
+    for (let i = 0; i < 90 && G.act; i++) { heal(p); secs(g, .5); for (const w of [2, 5]) { const f = g.folk.men[w]; assert.ok(!f.p.dead); } } hits += M.filter((m, i) => m.p.s.hp < full[i] - 1).length; shots += b.msgs.filter(m => m.k === 'fx' && m.t === 'shot' && m.p === 102).length; }
+  assert.ok(hits >= 3, `คนที่ฐานทำร้ายโจรได้ ${hits} คน`); assert.ok(shots > 0, 'ดาบสมหมายต้องยิงช่วย');
 });

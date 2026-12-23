@@ -144,7 +144,7 @@ export class Crew {
     const { g } = this, p = b.p, o = g.w.objs.get(Number(b.goal.slice(1))), c = g.conts.get(b.goal); if (!o || !c || g.time > b.T + 45) { this.gang.idle(b); return; } if (!b.look && this.shoo(b)) return;
     if (b.look) {
       if (g.time < b.look) return; b.look = 0; let left = 3; const l = c.filter(i => worth(i.t) > 0 && (!def(i.t).uses || (i.c ?? 1) > 0)).sort((x, y) => worth(y.t) * y.n - worth(x.t) * x.n); let kg = 0;
-      for (const i of l) { if (left <= 0 || kg > 9) break; const n = i.n > 1 ? Math.max(1, Math.round(i.n * rnd(.35, .6))) : 1, t = i.n > n ? { ...i, u: g.uid++, n } : i; if (kg + itemWeight(t) > 14 && kg) continue; if (t === i) c.splice(c.indexOf(i), 1); else i.n -= n; b.bag.push(t); kg += itemWeight(t); left--; }
+      for (const i of l) { if (left <= 0 || kg > 9 || !this.gang.haul()) break; const n = i.n > 1 ? Math.max(1, Math.round(i.n * rnd(.35, .6))) : 1, t = i.n > n ? { ...i, u: g.uid++, n } : i; if (kg + itemWeight(t) > 14 && kg) continue; if (t === i) c.splice(c.indexOf(i), 1); else i.n -= n; b.bag.push(t); this.gang.haul(t); kg += itemWeight(t); left--; }
       g.showCont(b.goal); g.dirty = true; b.goal = ''; if (b.bag.length) this.say(b, any(SAY.gone)); this.gang.done(b); return;
     }
     const [x, z] = g.w.objCenter(o); if (g.w.objDist(o, p.x, p.z) < .95 && g.w.reachObj(o, p.x, p.z)) { p.a = angTo(x - p.x, z - p.z); b.look = g.time + 3; g.animate(p, ACT.search, 3); this.say(b, any(SAY.loot), 25); return; } this.storm(b, x, z, 3.6, dt, .3);
