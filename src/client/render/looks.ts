@@ -4,6 +4,7 @@ import { PROFS } from '../../shared/recipes';
 import { ZKINDS } from '../../shared/zombies';
 import type { Look } from './chars';
 import { mixHex, shade } from './geo';
+import { thugLook } from './thugs';
 
 export const SKINS = [0xcfa583, 0xb98d6b, 0xddb999, 0x9c7458, 0xe6cab0];
 export const HAIRS = [0x17120f, 0x2a1c14, 0x4a3322, 0x5a5552, 0x8a5a2c];
@@ -61,6 +62,7 @@ const CAST: Cast[] = [
   /* พยาบาลฝน */ [true, 'shirtS', 'pants', 'shoes', 'hair_bob', 'nurse', [], '', [0xddb999, 0xf4f6f4, 0xa6c8c4, 0x17120f, 0xe8ecec, WHITE, 0, 0], 0, .98, 1],
 ];
 export function npcLook(i: number): Look {
+  if (i >= 100) return thugLook(i - 100, make); // กลุ่มโจร
   const [fem, top, bottom, shoe, hair, hat, gear, bag, pal, pt, scale, fat] = CAST[i] ?? CAST[0], pat = [0, pt, bottom === 'sarong' && !fem ? 1 : 0, 0, 0, 0, 0, 0]; return make({ fem, top, bottom, shoe, hair, hat, gear, bag }, [...pal], pat, scale, fat);
 }
 

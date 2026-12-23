@@ -43,7 +43,7 @@ class Batcher {
   }
 }
 
-export interface Look { /** ชื่อโมเดล */ m: string; parts: string[]; pal: number[]; pat: number[]; /** ใส่หมวกคลุมผม */ hat: boolean; scale: number; fat: number; b?: (Batch | undefined)[][] }
+export interface Look { /** ชื่อโมเดล */ m: string; parts: string[]; pal: number[]; pat: number[]; /** ใส่หมวกคลุมผม */ hat: boolean; scale: number; fat: number; /** ความสูงขอบบนของผ้าปิดหน้า สีผ้าใช้ช่องอุปกรณ์ */ mask?: number; b?: (Batch | undefined)[][] }
 /** แถวข้อมูลของตัวที่ไม่ขยับแล้ว (ศพ) ใช้ซ้ำทุกเฟรมโดยไม่ต้องคำนวณท่าใหม่ */
 export interface Keep { row?: Float32Array }
 export interface CharState { alpha: number; flash: number; /** 0 คน 1 ซอมบี้ >1 เรืองแสง */ zombie: number; dirt: number; blood: number; seed: number }
@@ -56,7 +56,7 @@ export class Chars extends Batcher {
     const m = this.models.get(l.m), rig = this.rigs.get(l.m); if (this.n >= this.max || !m || !rig) return; const { W, d } = this, o = this.n * W * 4;
     solve(this.pose, rig, x, y, z, a, l.scale, l.fat, d, o); if (bones) for (const [b, q] of bones) boneWorld(b, q); if (s.alpha <= .01) return;
     for (let i = 0, q = o + 48 * 4; i < 8; i++, q += 4) { const c = lin(l.pal[i]); d[q] = c[0]; d[q + 1] = c[1]; d[q + 2] = c[2]; d[q + 3] = l.pat[i]; }
-    const f = o + 56 * 4; d[f] = l.hat ? rig.o[B.head * 3 + 1] + .098 : 0; d[f + 1] = 0; d[f + 2] = s.blood; d[f + 3] = (s.seed * .137) % 1; d[f + 4] = s.alpha; d[f + 5] = s.flash; d[f + 6] = s.zombie; d[f + 7] = s.dirt;
+    const f = o + 56 * 4; d[f] = l.hat ? rig.o[B.head * 3 + 1] + .098 : 0; d[f + 1] = l.mask ?? 0; d[f + 2] = s.blood; d[f + 3] = (s.seed * .137) % 1; d[f + 4] = s.alpha; d[f + 5] = s.flash; d[f + 6] = s.zombie; d[f + 7] = s.dirt;
     this.parts(l, m, lod);
   }
   private parts(l: Look, m: Model, lod: number): void { const bs = (l.b ??= [])[lod] ??= l.parts.map(p => this.batch(m, p, lod)); for (const b of bs) b?.put(this.n); this.n++; }

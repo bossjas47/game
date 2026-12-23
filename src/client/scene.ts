@@ -52,6 +52,7 @@ export class Scene {
   private flashes: Flash[] = []; private flies: Fly[] = []; private smokes: { x: number; z: number; t: number }[] = []; private bolt = 0;
   private heli?: { m: THREE.Group; rotor: THREE.Mesh; x0: number; z0: number; x1: number; z1: number; d: number; t: number; land: boolean; idle: boolean }; private birds: Bird[] = []; private birdT = 0;
   focus = { x: 0, y: 0, z: 0 }; private lead = [0, 0]; private stepSide = new Map<number, number>(); drawn = 0;
+  /** ระยะที่กล้องขยับไปหาคนที่กำลังเจรจาด้วย (คุมจาก ui/gang.ts) */ lure = { on: false, x: 0, z: 0, k: 0 };
   constructor(public v: View, public s: Sim, public snd: Sound) { v.scene.add(this.root); }
 
   private geo(k: string, f: () => Geo): THREE.BufferGeometry { let g = this.geos.get(k); if (!g) { g = f().build(); g.computeBoundingSphere(); this.geos.set(k, g); } return g; }
@@ -214,6 +215,8 @@ export class Scene {
     const { s, v } = this, c = v.chars, q = v.q; this.now += dt; this.nHeld = 0; this.lights.length = 0; this.labels.length = 0; c.begin(); v.beasts.begin(); this.slow -= dt; const my = s.pls.get(s.id), car = s.car;
     // จุดที่กล้องมอง: นำหน้าตามทิศที่เล็งหรือเดิน
     let lx = 0, lz = 0; if (s.on && !s.dead) { if (car) { lx = Math.sin(car.a) * car.s.v * .32; lz = Math.cos(car.a) * car.s.v * .32; } else if (aim.on) { const k = aim.gun ? 3.2 : 1.3; lx = Math.sin(aim.a) * k; lz = Math.cos(aim.a) * k; } else { lx = s.vx * .28; lz = s.vz * .28; } } const f = 1 - Math.exp(-dt * 3.2); this.lead[0] += (lx - this.lead[0]) * f; this.lead[1] += (lz - this.lead[1]) * f; this.focus.x = s.x + this.lead[0]; this.focus.z = s.z + this.lead[1]; const up = s.on && !s.dead && s.up > 0; this.focus.y = v.w.groundY(s.x, s.z) + (up ? TOWER_H : 0); v.lift = up ? 1.5 : 0; v.wide = up ? 1.32 : 1;
+    // โจรยืนขวางทางอยู่: ขยับกล้องไปทางเขา ถอยออกนิดหนึ่ง จะได้เห็นทั้งสองฝั่ง
+    if (this.lure.on) { this.focus.x += this.lure.x; this.focus.z += this.lure.z; v.wide *= 1 + this.lure.k; }
     if (this.slow <= 0) { this.slow = .3; this.scan(); } const eye = this.eye(); this.vehicles(dt); this.ground(dt);
     // ใกล้กล้องใช้โมเดลละเอียด ที่เหลือใช้โมเดลเบา
     const seen: [number, RZ][] = []; for (const z of s.zeds.values()) { if (s.now > z.chk) { z.chk = s.now + .1 + Math.random() * .08; z.vis = this.sees(eye, z.x, z.z, isGhost(z.s.kind) || z.s.fire); } z.alpha = clamp(z.alpha + (z.vis ? dt : -dt) * 6, 0, 1); if (z.alpha <= .01 || !this.onScreen(z.x, z.z)) continue; seen.push([(z.x - this.focus.x) ** 2 + (z.z - this.focus.z) ** 2, z]); }

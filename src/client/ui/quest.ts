@@ -6,6 +6,7 @@ import { item, ui } from '../icons';
 import type { App } from '../main';
 import type { Sim } from '../world';
 import { clock, esc } from './dom';
+import { gangBlock } from './gang';
 
 /** ไอคอนตามชนิดเอกสาร */
 const KI: Record<number, string> = { [DK.letter]: 'letter', [DK.diary]: 'book', [DK.memo]: 'paper', [DK.notice]: 'notice' };
@@ -26,6 +27,7 @@ export function questList(app: App, seen: ReadonlySet<number>): string {
   if (call) { const W = WHO[call.w]; L.push(`<div class="sos"><h4>${ui('radio')}${W.n}ขอความช่วยเหลือ</h4><p>“${esc(W.call)}”</p><ul><li><span>อยู่ที่</span><b>${esc(call.n)}</b></li><li><span>ระยะทาง</span><b>${way(s, call.x, call.z)}</b></li><li><span>ติดต่อได้อีก</span><b>${hrs(call.end - s.hour)}</b></li></ul>${pin(call.x, call.z)}</div>`); }
   for (const f of by(PS.follow)) { const W = WHO[f.w], me = f.l === s.id; L.push(`<div class="sos fol"><h4>${ui('folk')}${W.n}เดินตาม${me ? 'คุณ' : esc(s.pubs.get(f.l ?? 0)?.name ?? 'เพื่อน')}อยู่</h4><p>${fl ? `พาไปที่ธงฐาน ${way(s, fl.x, fl.z)}` : 'ยังไม่มีธงฐาน เปิดกระเป๋าแล้วกด ก่อสร้าง เลือก ธงฐาน'}</p>${fl ? pin(fl.x, fl.z) : ''}</div>`); }
   for (const f of by(PS.stay)) { const p = spot(s, f); L.push(`<div class="sos fol"><h4>${ui('folk')}${WHO[f.w].n}รออยู่คนเดียว</h4><p>กลับไปรับ${p ? ` ${way(s, p[0], p[1])}` : ''} แล้วพาไปที่ธงฐาน</p>${p ? pin(p[0], p[1]) : ''}</div>`); }
+  const gb = gangBlock(s, way); if (gb) L.push(gb);
   L.push(`<h4>เรื่องราว</h4><ol class="chap">${C.map((c, i) => `<li class="${c.done ? 'done' : i === now ? 'now' : ''}"><i>${c.done ? ui('check') : i + 1}</i><p><b>${c.n}</b>${c.done ? '' : `<span>${esc(c.d)}</span>`}</p>${c.k && !c.done ? `<em>${c.k[0]}/${c.k[1]}</em>` : ''}</li>`).join('')}</ol>`);
   const home = by(PS.home), ask = home.filter(f => f.q !== undefined && WHO[f.w].want[f.q]);
   if (ask.length) L.push(`<h4>ของที่ฝากหา</h4>${ask.map(f => { const W = WHO[f.w], q = W.want[f.q!], n = have(s.inv, q.i), d = def(T(q.i)); return `<div class="ask${n >= q.n ? ' ok' : ''}">${item(T(q.i))}<p><b>${esc(d.n)} <em>${Math.min(n, q.n)}/${q.n}</em></b><span>${W.n}: “${esc(q.ask)}”</span></p></div>`; }).join('')}`);

@@ -355,7 +355,7 @@ export class Game {
   // ───────── ส่งสถานะ ─────────
   private snaps(): void {
     const snap = (p: Pl): SnapP => { let fl = p.fl; if (p.light) fl |= PF.light; if (p.down > 0) fl |= PF.down; if (p.sleep) fl |= PF.sleep; if ((this.time < p.talk + 3 && p.talk > 0) || (p.vox && this.time < p.voxT)) fl |= PF.chat; return { id: p.id, x: p.x, z: p.z, a: p.a, fl, held: p.inv.find(i => i.u === p.eq.main)?.t ?? 0, act: p.anim | (p.animN << 6), hp: clamp(p.s.hp, 0, 255), veh: p.veh, seat: p.seat, up: p.up > 0, ail: (p.s.w.some(w => ['bandage', 'stitch', 'splint'].includes(needOf(w))) ? 1 : 0) | (p.drag ? 2 : 0) | (p.s.bt < 35.9 || p.s.co >= 35 || p.s.po > 45 || p.s.bl < 65 ? 4 : 0) | (p.s.w.some(w => w.p >= 5 && w.k > 1 && w.h < .7) ? 8 : 0) }; }, ps = this.live.map(snap), men = this.folk.seen().map(snap);
-    for (const q of this.gang.seen()) men.push(snap(q));
+    for (const b of this.gang.men) men.push({ ...snap(b.p), hp: b.p.s.hp / b.max * 100 });
     for (const p of this.pls.values()) {
       if (!p.conn) continue; const eye = p.dead ? this.live.find(q => q.id === p.watch) ?? this.live[0] ?? p : p, X = eye.x, Z = eye.z, R2 = VIEW_R * VIEW_R, vs: SnapV[] = [], as: SnapA[] = []; let zs: SnapZ[] = []; for (const v of this.vehs.values()) if (v.seats[0] || Math.abs(v.v) > .05 || (v.x - X) ** 2 + (v.z - Z) ** 2 < 900) if ((v.x - X) ** 2 + (v.z - Z) ** 2 < 14400) vs.push(v);
       const far: [number, Zed][] = []; for (const z of this.zeds.list) { const d = (z.x - X) ** 2 + (z.z - Z) ** 2; if (d < R2) far.push([d, z]); } if (far.length > 110) { far.sort((a, b) => a[0] - b[0]); far.length = 110; } zs = far.map(([, z]) => ({ id: z.id, x: z.x, z: z.z, a: z.a, st: z.st, kind: z.kind, blood: z.blood, fire: z.fire > 0 }));

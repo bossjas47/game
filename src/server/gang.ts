@@ -53,7 +53,6 @@ export class Gang {
   att(): number { const h = this.g.hour; return h < this.out ? GA.out : h < this.paid ? GA.paid : h < this.hate ? GA.hate : GA.calm; }
   get boss(): string { return BOSS[this.gen % BOSS.length]; }
   who(id: number): Pl | undefined { for (const b of this.men) if (b.p.id === id) return b.st === B.give ? undefined : b.p; return undefined; }
-  seen(): Pl[] { return this.men.map(b => b.p); }
   /** กำลังเป็นศัตรูกับเรา */
   foe(b: Bad): boolean { return b.st === B.fight || b.st === B.loot || (b.st === B.flee && !b.calm); }
   raiding(b: Bad): boolean { return !b.home && this.act?.k === 1; }

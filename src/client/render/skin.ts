@@ -8,7 +8,7 @@ export const B = { hips: 0, chest: 1, head: 2, armL: 3, foreL: 4, handL: 5, armR
 /** ช่องสี: 0 ผิว 1 เสื้อ 2 กางเกง 3 ผม 4 รองเท้า 5 หมวก 6 อุปกรณ์ 7 กระเป๋า */
 export const SLOT = { skin: 0, top: 1, bottom: 2, hair: 3, shoe: 4, hat: 5, gear: 6, bag: 7 } as const;
 
-/** ผังข้อมูล 1 แถวต่อตัว: กระดูก x3 | สี 8 ช่อง | [เส้นหมวก, 0, เลือด, สุ่ม] | [โปร่ง, แฟลช, ซอมบี้, คราบ] */
+/** ผังข้อมูล 1 แถวต่อตัว: กระดูก x3 | สี 8 ช่อง | [เส้นหมวก, ขอบผ้าปิดหน้า, เลือด, สุ่ม] | [โปร่ง, แฟลช, ซอมบี้, คราบ] */
 const skinGL = (bones: number): string => /* glsl */`
 uniform highp sampler2D uBones; attribute vec4 bone; attribute float row;
 const int PB=${bones * 3};
@@ -31,6 +31,7 @@ varying vec3 vW; varying vec3 vWN; varying vec3 vL; varying vec3 vLN; varying ve
 vCol=rowT(PB).rgb; layer=rowT(PB).a; vG=vec4(0.,0.,f0.z,f0.w);
 #else
 vec4 pc=rowT(PB+slot); vCol=pc.rgb; vAux.x=pc.a; vG=vec4(0.,float(slot),f0.z,f0.w); if(slot==0&&layer<7.5&&vF.z>.5) layer+=1.;
+if(slot==0&&f0.y>0.){ vG.x=f0.y; vAux.yzw=rowT(PB+6).rgb; if(bp.y<f0.y&&bp.y>1.4&&abs(bp.x)<.115) transformed+=objectNormal*.009; }
 #endif
 vT=vec3(uv,layer);`)
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -50,6 +51,7 @@ vec3 charCol(){ vec4 t=texture(uAtlas,vec3(vT.xy,floor(vT.z+.5))); vec3 p=vL; fl
     else if(pat<3.5){ q*=2.; q.x+=.5*mod(floor(q.y),2.); float d=length(fract(q)-.5); k=mix(k,vec3(.85,.75,.3),1.-smoothstep(.15,.26,d)); }
     else if(pat<4.5&&p.z>0.&&p.y>1.12&&p.y<1.26&&abs(p.x)<.09) k=mix(k,vec3(.85),.8); }
   vec3 c=t.rgb*mix(vec3(1.),k*1.14,t.a);
+  if(vG.x>.5&&p.y>1.39&&abs(p.x)<.13){ float e=vG.x-p.y-.012*sin(atan(p.x,p.z)*3.+1.5)-.05*smoothstep(.06,-.05,p.z); if(e>0.){ vec2 q=vec2(atan(p.x,p.z)*3.4,p.y*15.); float w=.5+.22*step(.5,fract(q.x))+.22*step(.5,fract(q.y)); c=vAux.yzw*w*(.8+.2*sin(p.y*95.+abs(p.x)*60.))*(e<.008?.6:1.); } }
 #endif
   float bl=vG.z, dirt=vF.w;
   if(bl+dirt>.01){ vec4 n=texture2D(uNoise,vec2(p.x+p.z*.7,p.y)*1.1+sd);
