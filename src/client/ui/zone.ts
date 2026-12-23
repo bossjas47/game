@@ -1,8 +1,8 @@
 /** บอกชื่อเขตตอนเดินหรือขับเข้าพื้นที่ใหม่ จะได้รู้ว่าอยู่ตรงไหนของแผนที่ */
-import { BASE_R, CORE, CX, DIR_N } from '../../shared/const';
+import { BASE_R, CORE, CX, DIR_N, FL, OLD } from '../../shared/const';
 import { inCore } from '../../shared/outer';
 import { PACKS } from '../../shared/packs';
-import type { World } from '../../shared/world';
+import { idx, inMap, type World } from '../../shared/world';
 
 /** ขนาดครึ่งหนึ่งของเขต (กว้าง ลึก) และคำบอกสั้น ๆ */
 const AREA: Record<string, [number, number, string]> = {
@@ -20,12 +20,15 @@ const AREA: Record<string, [number, number, string]> = {
 };
 for (const p of PACKS) Object.assign(AREA, p.areas);
 const TOWN = 'อำเภอดงร้าง', AGAIN = 6 * 60e3;
+/** ผืนใหญ่ของแผ่นดินใหม่ ใช้ตอนไม่ได้อยู่ในเขตที่มีชื่อเอง ลำดับตรงกับ landOf ฝั่งเซิร์ฟเวอร์ */
+const LANDS: [string, string][] = [['ตัวจังหวัด', 'ตึกเยอะ ของเยอะ และซอมบี้แน่นกว่าทุกที่'], ['ชายทะเล', 'ลมแรง คนน้อย มีเกาะที่ต้องนั่งเรือไป'], ['เขาหิน', 'ทางคดเคี้ยว มองไม่เห็นว่าอะไรรออยู่หลังโขดหิน'], ['ทุ่งฝั่งตะวันออก', 'หมู่บ้าน โรงงาน และทางรถไฟเก่า'], ['ทุ่งฝั่งใต้', 'ทุ่งนากับบ้านริมน้ำ ใกล้ทะเลเข้าไปทุกที'], ['กลางทะเล', 'มองหาเกาะ แล้วเผื่อน้ำมันขากลับไว้ด้วย']];
+function landAt(w: World, x: number, z: number): number { if (x < OLD && z < OLD) return -1; if (z > 700 && inMap(Math.floor(x), Math.floor(z)) && w.floor[idx(Math.floor(x), Math.floor(z))] === FL.water && Math.abs(x - w.river.a[767] - 40) > 60) return 5; return x >= OLD && z < 640 ? (z < 88 ? 2 : z < 380 ? 0 : 3) : z < 600 ? 4 : 1; }
 
 /** ชื่อย่านของจุดหนึ่งในแผนที่ ใช้บอกว่าเพื่อนอยู่แถวไหน */
 export function spotName(w: World, x: number, z: number, base?: { x: number; z: number } | null): string {
   if (base && Math.hypot(base.x - x, base.z - z) < BASE_R) return 'ที่ฐาน'; let n = '', d = 26;
   for (const p of w.places) { const a = AREA[p.k], k = Math.hypot(p.x - x, p.z - z); if (a && !inCore(p.x, p.z) && Math.abs(x - p.x) < a[0] && Math.abs(z - p.z) < a[1]) return p.n; if (k < d) { d = k; n = p.n; } }
-  if (n) return n; if (inCore(x, z)) return 'ในเมือง'; const c = CX + CORE / 2; return 'นอกเมืองทาง' + DIR_N[Math.round(Math.atan2(x - c, z - c) / (Math.PI / 4) + 8) % 8];
+  if (n) return n; if (inCore(x, z)) return 'ในเมือง'; const l = landAt(w, x, z); if (l >= 0) return LANDS[l][0]; const c = CX + CORE / 2; return 'นอกเมืองทาง' + DIR_N[Math.round(Math.atan2(x - c, z - c) / (Math.PI / 4) + 8) % 8];
 }
 
 export class Zones {
@@ -35,6 +38,6 @@ export class Zones {
   tick(w: World, x: number, z: number, now: number, busy: () => boolean): [string, string] | null {
     if (now < this.t || busy()) return null; this.t = now + 700; let n = '', d = '';
     if (inCore(x, z)) { n = TOWN; d = 'กลับเข้าเมืองแล้ว'; } else for (const p of w.places) { const a = AREA[p.k]; if (a && !inCore(p.x, p.z) && Math.abs(x - p.x) < a[0] && Math.abs(z - p.z) < a[1]) { n = p.n; d = a[2]; break; } }
-    if (!n || n === this.cur) return null; this.cur = n; const t = this.seen.get(n); if (t !== undefined && now - t < AGAIN) return null; this.seen.set(n, now); return [n, d];
+    const l = n ? -1 : landAt(w, x, z); if (l >= 0) [n, d] = LANDS[l]; if (!n || n === this.cur) return null; this.cur = n; const t = this.seen.get(n); if (t !== undefined && now - t < AGAIN) return null; this.seen.set(n, now); return [n, d];
   }
 }
