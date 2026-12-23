@@ -66,7 +66,7 @@ export class Hills extends Ground {
     // บ้านหนองปรือ
     { const mid = [...sides(R1, A - 36, A + 44)], all = [...sides(R1, 516, 654), ...lane(A, R1 - 46, R1 - 14), ...lane(A, R1 + 18, R1 + 48), ...lane(C, R1 + 20, R1 + 54)];
       const s = this.one('salab', mid, 3, 2, 3, G, no, ['bench', 'plant', 'bench']), h = this.one('health', mid, 4, 2, 2, G, E.lowfence, ['bench', 'plant', 'bush', 'mango']), g = this.one('villshop', mid, 3, 1, 2, G, no, SHOPY), n = this.one('noodlesh', mid, 3, 1, 2, G, no, SHOPY), m = this.one('motofix', [...sides(R1, A - 40, A + 80)], 4, 1, 2, FL.gravel, no, ['tires', 'bike', 'bike', 'barrel', 'trash']), q = this.one('ricemill', [...sides(R1, 516, 654)], 6, 2, 3, G, no, ['hay', 'crate', 'cart', 'sacks'], 5);
-      if (s) this.call(s.b, 'ศาลากลางบ้าน', 0x6b4a2c); this.name(590, R1 + 2, 'บ้านหนองปรือ', 'nongprue'); if (h) { this.call(h.b, 'อนามัยบ้านหนองปรือ', 0x1f6f8f); this.mark(h.b, 'health'); this.veh(1, h.lot[0] - .8, h.lot[1] + 3, 0); } if (g) this.mark(g.b, 'grocery'); if (n) this.mark(n.b, 'eatery'); if (m) { this.mark(m.b, 'workshop'); this.veh(3, m.lot[0] + 1.4, m.f.dir ? m.lot[1] + 1.8 : m.lot[3] - 1.8, 0); }
+      if (s) this.call(s.b, 'ศาลากลางบ้าน', 0x6b4a2c); this.name(590, R1 + 2, 'บ้านหนองปรือ', 'nongprue'); if (h) { this.call(h.b, 'อนามัยบ้านหนองปรือ', 0x1f6f8f); this.mark(h.b, 'health'); this.park(1, h.lot, h.f); } if (g) this.mark(g.b, 'grocery'); if (n) this.mark(n.b, 'eatery'); if (m) { this.mark(m.b, 'workshop'); this.veh(3, m.lot[0] + 1.4, m.f.dir ? m.lot[1] + 1.8 : m.lot[3] - 1.8, 0); }
       if (q) { this.mark(q.b, 'mill'); for (let k = 0; k < 2; k++) { const [x, z] = rect(q.f, q.lot[0] + 2 + k * 5, q.lot[0] + 6 + k * 5, 1, 4); this.obj('ricemat', x, z); } }
       this.one('barn', all, r.int(4, 6), 1, 5, D, E.lowfence, FARMY, 7); this.homes(all, 8); this.tower(A, R1); }
     // บ้านทุ่งใหม่
@@ -77,18 +77,29 @@ export class Hills extends Ground {
     // ไฟและป้ายหน้าหมู่บ้าน
     for (const [R, X] of [[R1, A], [R2, B]]) { for (let x = 526; x < 750; x += 26) { this.lampAt(x, R - 1, 0); const i = idx(x + 13, R + 4); if (this.has(x + 13, R + 4) && !this.bad(x + 13, R + 4)) this.obj('pole', x + 13, R + 4, 0, x); } const id = this.obj('buoy', X + 46, R - 2, 1, 2); if (id > 0) this.W.boards.set(id, { t: R === R1 ? ['หมู่ที่ ๗', 'บ้านหนองปรือ'] : ['หมู่ที่ ๘', 'บ้านทุ่งใหม่'], c: BOARD[0] }); }
   }
+  /** จอดรถข้างรั้ว แล้วจองทางออกกว้างสามเมตรถึงถนน รั้วบ้านหลังอื่นจะได้ไม่มาปิด ไม่มีที่ก็จอดปลายถนน เลี่ยงช่องที่จะตั้งเสาไฟ */
+  private park(k: number, [x0, , x1]: Lot['lot'], f: Front): void {
+    for (const a of [x0 - 3, x1, x0 - 4, x1 + 1, x0 - 5, x1 + 2]) { const [p, q, s, t] = rect(f, a, a + 3, 0, 8); if ([0, 1, 2].some(i => (a + i - 526) % 13 === 0) || !this.empty(p, q, s, t)) continue; this.fill(p, q, s, t, FL.gravel, 1); this.veh(k, a + 1.5, (q + t) / 2, 0); return; }
+    this.veh(k, 524.5, f.dir ? f.line - 2 : f.line + 2, Math.PI / 2);
+  }
   /** ถังน้ำทรงแก้วกลางหมู่บ้าน */
   private tower(x: number, z: number): void { for (const [a, b] of [[x + 4, z - 3], [x - 4, z - 3], [x + 4, z + 6], [x - 4, z + 6], [x + 10, z - 4], [x - 12, z - 4], [x + 16, z + 6], [x + 4, z - 22], [x - 4, z - 26], [x + 4, z + 26]]) if (this.empty(a, b, a + 2, b + 2) && this.obj('wtower', a, b) > 0) { for (let q = b; q < b + 2; q++) this.occ.fill(1, idx(a, q), idx(a + 2, q)); return; } }
 
+  /** ประตูลานที่เปิดหาถนนใหญ่: [ฝั่ง 0 ตะวันตก 1 ตะวันออก, z ต้น, z ปลาย, x ของประตู] */
+  private gates: number[][] = [];
+  /** ช่องนี้อยู่ในทางรถหลังประตูลาน ห้ามมีของรก */
+  private lane(x: number, z: number): boolean { return this.gates.some(q => z >= q[1] && z < q[2] && Math.abs(x - q[3]) < 8); }
+  /** ช่วง z นี้ริมถนนใหญ่ไม่ขวางประตูลานและปากทางแยก */
+  private clear(side: number, z0: number, z1: number): boolean { const { av } = this.L, l = this.ways.filter(q => !q.v && (side ? q.a <= av + 9 && q.b > av + 9 : q.b >= av - 2 && q.a < av - 2)).map(q => [side, q.p, q.p + q.w]); return ![...this.gates, ...l].some(q => q[0] === side && z0 < q[2] + 1 && z1 > q[1] - 1); }
   /** ลานล้อมรั้ว: ปูพื้น จองที่ แล้วล้อม ประตูเปิดค้างไว้ (side 0 ใต้ 1 ตะวันตก 2 เหนือ 3 ตะวันออก) */
   private plot(x0: number, z0: number, x1: number, z1: number, f: number, kind: number = E.none, side = 0, at = 0, w = 4): void {
-    const { W } = this; this.fill(x0, z0, x1, z1, f, 1); if (!kind) return; this.fence(x0, z0, x1, z1, kind, { side, at, w });
+    const { W } = this; this.fill(x0, z0, x1, z1, f, 1); if (side & 1) this.gates.push([side === 1 ? 1 : 0, at, at + w, side === 1 ? x0 : x1]); if (!kind) return; this.fence(x0, z0, x1, z1, kind, { side, at, w });
     for (let a = at; a < at + w; a++) if (side & 1) W.sW[idx(side === 1 ? x0 : x1, a)] = ES.open; else W.sN[idx(a, side ? z0 : z1)] = ES.open;
   }
   /** ของชุดเดียวกันหลายชิ้น: [ช่อง x, ช่อง z, ทิศ] */
   private set(id: string, l: [number, number, number?][], loot?: string): void { for (const [x, z, a] of l) this.obj(id, x, z, a ?? 0, undefined, loot); }
   /** ของรกในลานกว้าง เว้นทางเข้าออกไว้ */
-  private litter(x0: number, z0: number, x1: number, z1: number, n: number, list: string[], loot?: string): void { const { r, W } = this; for (let k = 0; k < n; k++) { const x = r.int(x0, x1 - 1), z = r.int(z0, z1 - 1); if (this.has(x, z) && !W.bld[idx(x, z)] && !W.at[idx(x, z)]) this.obj(r.pick(list), x, z, r.int(0, 3), undefined, loot && r.chance(.4) ? loot : undefined); } }
+  private litter(x0: number, z0: number, x1: number, z1: number, n: number, list: string[], loot?: string): void { const { r, W } = this; for (let k = 0; k < n; k++) { const x = r.int(x0, x1 - 1), z = r.int(z0, z1 - 1); if (this.has(x, z) && !W.bld[idx(x, z)] && !W.at[idx(x, z)] && !this.lane(x, z)) this.obj(r.pick(list), x, z, r.int(0, 3), undefined, loot && r.chance(.4) ? loot : undefined); } }
 
   // ───── ทางรถไฟ ป้ายหยุดรถ และขบวนที่จอดทิ้ง ─────
   private rail(): void {
@@ -190,8 +201,8 @@ export class Hills extends Ground {
   }
   /** เสาไฟฟ้า ไฟถนน และซากรถริมถนนใหญ่ */
   private verge(): void {
-    const { r, W, L: { av } } = this; for (let z = 384, n = 0; z < 638; z += 13, n++) { if (!this.bad(av + 8, z)) this.obj('pole', av + 8, z, 1, n); if (n % 2 === 0 && !this.bad(av - 1, z + 6)) this.lampAt(av - 1, z + 6, 3, 1.1, 0); }
-    for (let k = 0; k < 16; k++) { const z = r.int(384, 630), x = av + (r.chance(.5) ? 0 : 6); let ok = true; for (let q = z - 1; q < z + 5; q++) for (let p = x - 1; p < x + 3; p++) if (W.at[idx(p, q)] || W.kN[idx(p, q)] || W.kW[idx(p, q)]) ok = false; if (ok && k < 9) this.obj(r.chance(.15) ? 'tuktuk' : 'wreck', x, z, r.chance(.5) ? 0 : 2); else if (ok) this.obj(r.pick(['cone', 'trash', 'boxes']), x, z); }
+    const { r, W, L: { av } } = this; for (let z = 384, n = 0; z < 638; z += 13, n++) { const p = [z, z + 2, z - 2, z + 4].find(q => !this.bad(av + 8, q) && this.clear(1, q, q + 1)), q = [z + 6, z + 8, z + 4, z + 11].find(q => !this.bad(av - 1, q) && this.clear(0, q, q + 1)); if (p) this.obj('pole', av + 8, p, 1, n); if (n % 2 === 0 && q) this.lampAt(av - 1, q, 3, 1.1, 0); }
+    for (let k = 0; k < 16; k++) { const z = r.int(384, 630), x = av + (r.chance(.5) ? 0 : 6); let ok = this.clear(x > av ? 1 : 0, z - 1, z + 6); for (let q = z - 1; q < z + 5; q++) for (let p = x - 1; p < x + 3; p++) if (W.at[idx(p, q)] || W.kN[idx(p, q)] || W.kW[idx(p, q)]) ok = false; if (ok && k < 9) this.obj(r.chance(.15) ? 'tuktuk' : 'wreck', x, z, r.chance(.5) ? 0 : 2); else if (ok) this.obj(r.pick(['cone', 'trash', 'boxes']), x, z); }
   }
 
   // ───── เขาหิน ─────

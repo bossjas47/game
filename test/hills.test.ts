@@ -1,7 +1,7 @@
 /** เขาหิน เหมือง ถ้ำ หมู่บ้านในทุ่ง ย่านโรงงาน และสนามบินเล็ก: ทุกที่มีครบ เดินถึงได้ และไม่ไปยุ่งกับผืนอื่น */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { E, FL, MAP, shut } from '../src/shared/const';
+import { E, ES, FL, MAP, shut } from '../src/shared/const';
 import { OBJS, VEHS, footprint } from '../src/shared/defs';
 import { HILLS } from '../src/shared/hilldata';
 import { Hills, inHills } from '../src/shared/hills';
@@ -55,9 +55,19 @@ test('ถ้ำ: เข้าได้สองทาง ทะลุถึง�
   }
 });
 
-test('เขาหินและทุ่ง: รถไม่ติด ทุ่งไม่มีที่ว่างเกิน 60 เมตร', () => {
+/** ที่ที่รถต้องเข้าได้: ปั๊ม ลานโรงงาน เหมือง สนามบิน และกลางหมู่บ้าน */
+const YARDS: [string, number, number][] = [['ปั๊ม', 778, 404], ['จุดพักรถ', 775, 430], ['โรงงานน้ำตาล', 715, 415], ['โรงงานไม้', 710, 480], ['ฟาร์มไก่', 700, 528], ['ศูนย์ขนส่ง', 720, 612], ['ลานรับซื้อข้าว', 783, 480], ['เตาอิฐ', 781, 521], ['ลานซากรถ', 781, 553], ['เหมือง', 880, 48], ['ลานปิกนิก', 744, 66], ['ทางวิ่ง', 900, 519], ['อาคารผู้โดยสาร', 860, 486], ['บ้านหนองปรือ', 590, 449], ['บ้านทุ่งใหม่', 602, 574]];
+/** ช่องที่รถขับจากถนนใหญ่ไปถึง: กว้างสามเมตร ไม่มีของ อาคาร หรือรั้วคั่น */
+const drive = (w: World): Uint8Array => {
+  const ok = new Uint8Array(MAP * MAP), seen = new Uint8Array(MAP * MAP), Q: number[] = [], hard = (k: number, s: number): boolean => k !== E.none && k !== E.opening && !((k === E.gate || k === E.door) && (s & ES.open)), fit = (x: number, z: number): boolean => { for (let b = z - 1; b <= z + 1; b++) for (let a = x - 1; a <= x + 1; a++) { const i = idx(a, b); if (hits(w, i) || w.bld[i] || w.floor[i] === FL.water || (a >= x && hard(w.kW[i], w.sW[i])) || (b >= z && hard(w.kN[i], w.sN[i]))) return false; } return true; };
+  for (let z = 1; z < 640; z++) for (let x = 513; x < MAP - 1; x++) if (inHills(x, z) && fit(x, z)) ok[idx(x, z)] = 1; for (const z of [86, 383, 500, 636]) for (let x = 757; x < 765; x++) { const i = idx(x, z); if (ok[i] && !seen[i]) { seen[i] = 1; Q.push(i); } }
+  for (let q = 0; q < Q.length; q++) for (const d of [1, -1, MAP, -MAP]) { const i = Q[q] + d; if (ok[i] && !seen[i]) { seen[i] = 1; Q.push(i); } } return seen;
+};
+test('เขาหินและทุ่ง: รถไม่ติด ขับออกถนนใหญ่ได้ทุกคัน ทุ่งไม่มีที่ว่างเกิน 60 เมตร', () => {
   for (const s of SEEDS) {
-    const w = W(s); for (const v of w.vehs.slice(w.lands[2].v)) { const d = VEHS[v.k], q = Math.abs(v.a) > .8 && Math.abs(v.a) < 2.4, hx = q ? d.hl : d.hw, hz = q ? d.hw : d.hl; for (let z = Math.floor(v.z - hz); z < v.z + hz; z++) for (let x = Math.floor(v.x - hx); x < v.x + hx; x++) { const i = idx(x, z); assert.ok(!hits(w, i) && !w.bld[i] && w.floor[i] !== FL.water, `seed ${s} รถที่ ${v.x},${v.z} ทับของ`); } }
+    const w = W(s), way = drive(w); for (const v of w.vehs.slice(w.lands[2].v)) { let r = false; for (let b = Math.floor(v.z) - 2; b <= v.z + 2; b++) for (let a = Math.floor(v.x) - 2; a <= v.x + 2; a++) if (way[idx(a, b)]) r = true; assert.ok(r, `seed ${s} รถที่ ${v.x},${v.z} ขับออกไม่ได้`); }
+    for (const [n, x, z] of YARDS) { let r = false; for (let b = z - 3; b <= z + 3; b++) for (let a = x - 3; a <= x + 3; a++) if (way[idx(a, b)]) r = true; assert.ok(r, `seed ${s} ขับรถเข้า${n}ไม่ได้`); }
+    for (const v of w.vehs.slice(w.lands[2].v)) { const d = VEHS[v.k], q = Math.abs(v.a) > .8 && Math.abs(v.a) < 2.4, hx = q ? d.hl : d.hw, hz = q ? d.hw : d.hl; for (let z = Math.floor(v.z - hz); z < v.z + hz; z++) for (let x = Math.floor(v.x - hx); x < v.x + hx; x++) { const i = idx(x, z); assert.ok(!hits(w, i) && !w.bld[i] && w.floor[i] !== FL.water, `seed ${s} รถที่ ${v.x},${v.z} ทับของ`); } }
     const N = 510, D = new Uint16Array(N + 1); let best = 0, at = ''; for (let z = 380; z < 640; z++) { let old = 0; for (let x = 0; x < N; x++) { const i = idx(x + 512, z), t = D[x + 1]; D[x + 1] = w.at[i]?.length || w.bld[i] ? 0 : Math.min(D[x], t, old) + 1; old = t; if (D[x + 1] > best) { best = D[x + 1]; at = `${x + 512},${z}`; } } } console.log(`seed ${s} ที่ว่างกว้างสุด ${best} เมตร มุมขวาล่าง ${at}`); assert.ok(best < 60, `ที่ว่าง ${best} เมตรแถว ${at}`);
   }
 });
