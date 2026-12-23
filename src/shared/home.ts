@@ -14,10 +14,10 @@ const KG: Record<string, number> = {
   rack: 8, pcdesk: 14, bchair: 20, vending: 90, noodlecart: 40, locker: 20, gunrack: 26, filecab: 14, hbed: 22, medcab: 5, bench: 11, sdesk: 6, board: 10, reception: 26, toolcab: 22, workbench: 26, tires: 8, lumber: 60, barrel: 9, hshelf: 24, gen: 40, stall: 18, cart: 16,
   jar: 26, trash: 2, bike: 12, hay: 18, scare: 3, watertank: 60, umbrella: 10, cone: 1, barrier: 9, spikes: 7, canline: 1, pcrate: 9, mat: 1, torchstand: 3, rug: 4, baseflag: 4, spot: 12, tower: 200, tent: 9, sandbag: 40, hishelf: 14,
   hammock: 4, bamset: 12, books: 14, frame: 1, curtain: 1, wshelf: 3, pots: 5, lights: 2, flamp: 4, rug2: 4, rug3: 2, lantern: 1, chime: 1, aqua: 12, nboard: 3, chick: 5, mailbox: 4, arch: 22, mysign: 4, hpost: 12, cushion: 2, clock: 1,
-  speaker: 12, goal: 14, kickoff: 1,
+  speaker: 12, goal: 14, kickoff: 1, dryrack: 7, crock: 14, batbox: 14, solar: 14,
 };
-/** ย้ายที่ได้ แต่ยกติดตัวไปไม่ได้ */
-const STAY = new Set(['gen', 'baseflag', 'spot', 'tower', 'sandbag']);
+/** ย้ายที่ได้ แต่ยกติดตัวไปไม่ได้ (ของที่ตากหรือหมักอยู่ และไฟในแบต ไปด้วยกับของชิ้นนั้น) */
+const STAY = new Set(['gen', 'baseflag', 'spot', 'tower', 'sandbag', 'dryrack', 'crock', 'batbox', 'solar']);
 export const heavy = (t: number): number => KG[OBJS[t].id] ?? 0;
 /** ของชิ้นนี้กลายเป็นของถือชนิดไหน ('' = ยกไปไม่ได้) */
 export const liftAs = (t: number): string => { const k = heavy(t); return !k || k > 30 || STAY.has(OBJS[t].id) ? '' : k <= 5 ? 'furn_s' : k <= 14 ? 'furn_m' : 'furn_l'; };
@@ -46,7 +46,7 @@ export function layWhy(w: World, t: number, x: number, z: number, r: number): st
   return '';
 }
 /** สิ่งก่อสร้างสมมติ ใช้ตรวจที่วางของที่ย้ายหรือยกมา ด้วยกติกาเดียวกับของที่สร้างใหม่ (โอ่งย้ายเข้าบ้านได้ แต่ฝนไม่ลง) */
-export const asBuild = (t: number): Build => { const id = OBJS[t].id; return { id: id === 'gen' || id === 'tower' ? id : 'mv', n: OBJS[t].n, d: '', time: 0, need: [], on: 'obj', out: id, cat: 'furn', ic: 'rot' }; };
+export const asBuild = (t: number): Build => { const id = OBJS[t].id; return { id: id === 'gen' || id === 'tower' || id === 'solar' ? id : 'mv', n: OBJS[t].n, d: '', time: 0, need: [], on: 'obj', out: id, cat: id === 'solar' ? 'farm' : 'furn', ic: 'rot' }; };
 
 // ───────── พื้นและหลังคา ─────────
 /** สีหลังคาตามชนิด: 1 สังกะสี 2 กระเบื้อง 3 จาก */
