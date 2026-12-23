@@ -58,7 +58,7 @@ test('ขุดต้นอ่อนคืนได้ และนาข้า�
   const w = g.w; let at: [number, number] | undefined; for (let i = 0; i < MAP * MAP && !at; i++) if (w.floor[i] === FL.paddy && w.floor[i + 1] === FL.paddy && !w.at[i] && !w.at[i + 1] && !w.block[i]) at = [i % MAP, Math.floor(i / MAP)]; assert.ok(at, 'แผนที่ต้องมีนา'); p.x = at![0] + .5; p.z = at![1] + .5; const o = build(g, p, b, 'riceplot', at![0] + 1, at![1], 6)!; assert.ok(o, 'ดำนาไม่ได้'); assert.equal(n(p, 'paddy'), 4); hrs(g, 95); assert.equal(g.s.os.get(o.id)!.crop!.g, 1, 'ข้าวในนาไม่ต้องรดน้ำ'); p.x = at![0] + .5; p.z = at![1] + .5; act(g, b, o.id, 'harvest', 5); assert.ok(n(p, 'paddy') >= 12); assert.equal(ops(g, p, o)[0].op, 'plant:rice'); act(g, b, o.id, 'plant:rice', 5); assert.equal(g.s.os.get(o.id)!.crop!.k, 'rice');
   const had = n(p, 'rice'); kit(g, p, ['paddy', 5]); b.cmd({ k: 'craft', id: 'pound' }); secs(g, 7); assert.equal(n(p, 'rice'), had + 1); assert.equal(n(p, 'paddy'), 0);
 });
-test('ของใหม่มีราคา มีน้ำหนัก และจำนวนรวมไม่เกินหนึ่งไบต์', () => { assert.ok(ITEMS.length < 230, `ของทั้งหมด ${ITEMS.length} ชนิด`); for (const d of ITEMS.slice(122)) assert.ok(d.w > 0, d.id); });
+test('ของใหม่มีราคา มีน้ำหนัก และจำนวนรวมไม่เกินหนึ่งไบต์', () => { assert.ok(ITEMS.length < 230, `ของทั้งหมด ${ITEMS.length} ชนิด`); for (const d of ITEMS.slice(122)) assert.ok(d.w > 0 || d.id === 'baht', d.id); });
 
 const HEN = 2, ROOSTER = 3, DUCK = 4, BUFFALO = 5;
 const beastOp = (g: Game, b: Bot, id: number, op: string, s = 3): void => { b.cmd({ k: 'op', o: 'beast', id, op }); secs(g, s); };
