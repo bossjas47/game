@@ -1,10 +1,10 @@
-/** ทำมาหากินฝั่งเซิร์ฟเวอร์: นาข้าว ไม้ผล ปุ๋ย เล้าไก่ ควายที่เชื่องแล้ว
+/** ทำมาหากินฝั่งเซิร์ฟเวอร์: นาข้าว ไม้ผล ปุ๋ย เล้าไก่ ควายที่เชื่องแล้ว ลอบ ราวตาก ไห และของป่า
  *  ทุกอย่างคิดเป็นรายชั่วโมงเกม ไม่มีงานต่อ tick ที่ต้องไล่ดูทั้งแผนที่ */
-import { ACT, FL, TAU, angDiff, angTo, clamp } from '../shared/const';
+import { ACT, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { OBJS, OT } from '../shared/defs';
-import { FARM_BUILDS, FARM_TREES } from '../shared/farmdata';
-import { COOP_E, COOP_F, COOP_M, COOP_N, COOP_R, FERT_H, FERT_UP, SHOAL, SUCKER, TRAP_B, TRAP_N, VB, feedOf, herdOps, shoreOf, shoreOps, type Shore } from '../shared/farm';
-import { take } from '../shared/inv';
+import { BREW, DRY, FARM_BUILDS, FARM_TREES, WILDS } from '../shared/farmdata';
+import { COOP_E, COOP_F, COOP_M, COOP_N, COOP_R, DRY_H, FERT_H, FERT_UP, RACK_N, SHOAL, SUCKER, TRAP_B, TRAP_N, VB, WET_H, feedOf, herdOps, shoreOf, shoreOps, type Shore } from '../shared/farm';
+import { count, needsMet, take } from '../shared/inv';
 import { T, def, type Item } from '../shared/items';
 import { CROPS, PROFS } from '../shared/recipes';
 import { beastOps, fruitOf, waterOps, type ObjState, type Op } from '../shared/state';
@@ -44,8 +44,12 @@ export class Farm {
   /** ปุ่มของวัตถุ คืน true ถ้าจัดการแล้ว */
   obj(p: Pl, o: Obj, f: Op): boolean {
     const { g } = this, d = OBJS[o.t], cx = o.x + .5, cz = o.z + .5, os = (): ObjState => g.s.os.get(o.id) ?? {}, go = (anim: number, fn: () => void, fx = ''): true => { if (fx) for (let t = .3; t < f.t; t += .9) g.after(t, () => { if (p.job) g.fx(fx, cx, cz); }); g.job(p, f.n, f.t, anim, () => { if (!g.w.objs.has(o.id)) return; if (f.snd) g.zeds.noise(cx, cz, f.snd); fn(); }); return true; };
+    const [op, arg] = f.op.split(':'); if (op === 'hang') return this.hang(p, arg, os, go, o.id); if (op === 'brew') return this.brew(p, arg, os, go, o.id);
     switch (f.op) {
       case 'look': return true;
+      case 'unhang': return go(ACT.search, () => { this.unhang(p, os()); const { rack, ...rest } = os(); void rack; g.setOs(o.id, rest); });
+      case 'unbrew': return go(ACT.search, () => { const { crock: q, ...rest } = os(), B = q && BREW[q.k]; if (!q || !B || q.h < B.hours) return; g.give(p, g.item(q.k, B.out)); g.setOs(o.id, rest); g.xp(p, 'cook', 14); g.tell(p, `ได้${def(T(q.k)).n}แล้ว`, 'good'); });
+      case 'wild': return go(d.id === 'shoots' ? ACT.dig : ACT.search, () => { const W = WILDS[d.id]; g.delObj(o.id); g.give(p, g.item(W.out, int(...W.n) + (g.lv(p, 'farm') > 2 ? 1 : 0))); g.xp(p, 'farm', 5); if (d.id === 'antnest') { p.s.pn = Math.min(100, p.s.pn + 6); p.meKey = ''; g.tell(p, 'มดกัดยุบยับ แต่ได้ไข่มดแดงมาแล้ว', 'good'); } else if (R() < .25) g.give(p, g.item('worm', int(1, 2))); }, 'rustle');
       case 'fert': return go(ACT.dig, () => { const s = os(); if (s.fert! > 0 || !take(p.inv, 'manure', 1)) return; p.dInv = true; g.setOs(o.id, { ...s, fert: FERT_H }); g.xp(p, 'farm', 4); g.tell(p, 'ใส่ปุ๋ยแล้ว อีกสองวันนี้จะโตเร็วขึ้น', 'good'); }, 'dig');
       case 'twater': return go(ACT.drink, () => { const s = os(); if (!s.tree || !take(p.inv, 'water', 1)) return; p.dInv = true; g.setOs(o.id, { ...s, tree: { ...s.tree, w: 1 } }); g.xp(p, 'farm', 2); g.fx('splash', cx, cz, { r: 16 }); });
       case 'sucker': return go(ACT.dig, () => { const s = os(), k = SUCKER[d.id]; if (!k || (s.sk ?? 0) > g.hour) return; g.give(p, g.item(k.out, d.id === 'banana' ? int(1, 2) : 1)); g.setOs(o.id, { ...s, sk: g.hour + k.hours / g.opt.grow }); g.xp(p, 'farm', 5); }, d.id === 'banana' ? 'dig' : 'rustle');
@@ -56,10 +60,46 @@ export class Farm {
       case 'feedc': return go(ACT.search, () => { const c = os().coop; if (!c) return; let f = c.f, n = 0; while (f <= COOP_F - 4) { const q = feedOf(p.inv); if (!q || !take(p.inv, q[0], 1)) break; f = Math.min(COOP_F, f + q[1]); n++; } if (!n) return; p.dInv = true; g.setOs(o.id, { ...os(), coop: { ...c, f } }); g.xp(p, 'farm', 4); g.fx('cluck', cx, cz, { r: 18 }); g.tell(p, c.n ? 'เทอาหารลงรางแล้ว ไก่กรูกันมากิน' : 'เทอาหารลงรางแล้ว แต่ยังไม่มีไก่สักตัว', 'good'); });
       case 'trapget': return go(ACT.search, () => { const t = os().trap; if (!t?.c.length) return; for (const k of new Set(t.c)) g.give(p, g.item(k, t.c.filter(q => q === k).length)); g.setOs(o.id, { ...os(), trap: { ...t, c: [] } }); g.fx('splash', cx, cz, { r: 16 }); g.book.add(p, 'fish'); g.xp(p, 'farm', 4 + t.c.length * 2); });
       case 'trapbait': return go(ACT.search, () => { const t = os().trap; if (!t) return; const k = take(p.inv, 'worm', 1) ? 1 : take(p.inv, 'rice', 1) ? 3 : 0; if (!k) return; p.dInv = true; g.setOs(o.id, { ...os(), trap: { ...t, b: Math.min(TRAP_B, t.b + k) } }); g.xp(p, 'farm', 2); });
-      case 'dis': if (d.id === 'fishtrap') return go(ACT.search, () => { const t = os().trap; g.delObj(o.id); for (const k of t?.c ?? []) g.give(p, g.item(k)); g.give(p, g.item('bamboo', 3)); g.give(p, g.item('rope')); }, 'splash');
+      case 'dis': if (d.id === 'dryrack') return go(ACT.search, () => { this.unhang(p, os()); g.delObj(o.id); g.give(p, g.item('bamboo', 3)); g.give(p, g.item('rope')); });
+        if (d.id === 'crock') return go(ACT.search, () => { g.delObj(o.id); g.give(p, g.item('stone', 3)); });
+        if (d.id === 'fishtrap') return go(ACT.search, () => { const t = os().trap; g.delObj(o.id); for (const k of t?.c ?? []) g.give(p, g.item(k)); g.give(p, g.item('bamboo', 3)); g.give(p, g.item('rope')); }, 'splash');
         if (d.id === 'sapling') return go(ACT.dig, () => { const t = os().tree, T = t && FARM_TREES[t.k]; g.delObj(o.id); if (T) g.give(p, g.item(T.seed)); }, 'dig');
     }
     return false;
+  }
+
+  // ───────── ตากและหมัก ─────────
+  private hang(p: Pl, k: string, os: () => ObjState, go: (a: number, fn: () => void) => true, id: number): true {
+    const { g } = this, D = DRY[k]; if (!D) return true; return go(ACT.search, () => { const s = os(), f: string[] = []; if (s.rack || (D.salt && !count(p.inv, 'salt'))) return; for (const i of D.from) while (f.length < RACK_N && take(p.inv, i, 1)) f.push(i); if (!f.length) return; if (D.salt) take(p.inv, 'salt', 1); p.dInv = true; g.setOs(id, { ...s, rack: { k, n: f.length, h: 0, w: 0, f } }); g.xp(p, 'cook', 4); g.tell(p, g.w.bld[idx(Math.floor(p.x), Math.floor(p.z))] ? 'แขวนแล้ว ในร่มแห้งช้ากว่ากลางแดดเท่าตัว' : 'ตากแล้ว แดดดีราวแปดชั่วโมงก็แห้ง ฝนมาให้รีบเก็บ', 'info'); });
+  }
+  /** เก็บของลงจากราว ยังไม่แห้งก็ได้ของสดที่ใกล้เสียคืน */
+  private unhang(p: Pl, s: ObjState): void { const { g } = this, q = s.rack; if (!q) return; if (q.h >= DRY_H) { g.give(p, g.item(q.k, q.n)); g.xp(p, 'cook', 6 + q.n); return; } for (const k of new Set(q.f)) { const it = g.item(k, q.f.filter(i => i === k).length); it.f = g.hour - (def(it.t).spoil ?? 0) * .5; g.give(p, it); } }
+  private brew(p: Pl, k: string, os: () => ObjState, go: (a: number, fn: () => void) => true, id: number): true {
+    const { g } = this, B = BREW[k]; if (!B) return true; return go(ACT.search, () => { const s = os(); if (s.crock || !needsMet(p.inv, B.need) || B.any[0].reduce((a, i) => a + count(p.inv, i), 0) < B.any[1]) return; let n = B.any[1]; for (const i of B.any[0]) while (n > 0 && take(p.inv, i, 1)) n--; for (const [i, q] of B.need) take(p.inv, i, q); p.dInv = true; g.setOs(id, { ...s, crock: { k, h: 0 } }); g.xp(p, 'cook', 6); g.tell(p, `ปิดฝาไหแล้ว อีก ${Math.ceil(B.hours / g.opt.grow / 24 * 10) / 10} วันค่อยมาเปิด`, 'info'); });
+  }
+  private keep(): void {
+    const { g } = this, grow = g.opt.grow, sun = g.hod >= 7 && g.hod < 17.5 && g.s.rain < .15, wet = g.s.rain > .2; for (const [id, s] of g.s.os) {
+      const c = s.crock; if (c && c.h < BREW[c.k].hours) { const was = c.h; c.h = Math.min(BREW[c.k].hours, c.h + grow); if (Math.floor(was / 4) !== Math.floor(c.h / 4) || c.h >= BREW[c.k].hours) g.setOs(id, s); }
+      const q = s.rack; if (!q || q.h >= DRY_H && !wet) continue; const o = g.w.objs.get(id); if (!o) continue; const roof = !!g.w.bld[idx(o.x, o.z)], h0 = q.h, w0 = q.w; if (wet && !roof) q.w++; else { q.w = Math.max(0, q.w - .5); if (sun) q.h = Math.min(DRY_H, q.h + (roof ? .5 : 1) * grow); }
+      const say = (m: string): void => { for (const p of g.live) if (Math.hypot(p.x - o.x, p.z - o.z) < 60) g.tell(p, m, 'warn'); }; if (q.w >= WET_H) { const { rack, ...rest } = s; void rack; g.setOs(id, rest); say('ของบนราวตากโดนฝนจนขึ้นรา เสียหมดแล้ว'); continue; } if (!w0 && q.w) say('ฝนตกใส่ราวตากของ รีบไปเก็บก่อนขึ้นรา'); if (q.h !== h0 || q.w !== w0) g.setOs(id, s);
+    }
+  }
+
+  // ───────── ของป่า ─────────
+  /** เลขต้นไม้ที่ของป่าแต่ละอย่างชอบขึ้นใกล้ ๆ หาไว้ครั้งเดียว */ private near?: Record<string, number[]>;
+  /** ชั่วโมงที่ฝนตกล่าสุด */ private wetAt = -99;
+  private spot(k: string): [number, number] | null {
+    const { g } = this, w = g.w, by = WILDS[k].by; if (!this.near) { this.near = {}; for (const q in WILDS) this.near[q] = []; const of = new Map<number, string[]>(); for (const q in WILDS) for (const t of WILDS[q].by) { const i = OT(t); of.set(i, [...(of.get(i) ?? []), q]); } for (const o of w.objs.values()) for (const q of of.get(o.t) ?? []) this.near[q].push(o.id); }
+    // หกในสิบอยู่ในระยะที่เดินไปหาได้จากใครสักคน ที่เหลือกระจายทั่วแผนที่ ไม่โผล่ต่อหน้า
+    const p = R() < .6 && g.live.length ? g.live[Math.floor(R() * g.live.length)] : undefined, L = this.near[k], ok = (x: number, z: number): boolean => { if (!inMap(x, z)) return false; const i = idx(x, z), f = w.floor[i]; return (f === FL.grass || f === FL.dirt) && !w.bld[i] && !w.at[i]?.length && !w.block[i] && g.live.every(q => Math.hypot(q.x - x, q.z - z) > 13); };
+    for (let t = 0; t < 60; t++) {
+      let x: number, z: number; if (by.length) { const o = L.length ? w.objs.get(L[Math.floor(R() * L.length)]) : undefined; if (!o) continue; if (p && Math.hypot(o.x - p.x, o.z - p.z) > 75) continue; x = o.x + int(-1, 1); z = o.z + int(-1, 1); } else { x = Math.floor(p ? p.x + rnd(-70, 70) : rnd(4, MAP - 4)); z = Math.floor(p ? p.z + rnd(-70, 70) : rnd(4, MAP - 4)); if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => inMap(x + a, z + b) && (w.floor[idx(x + a, z + b)] === FL.water || w.floor[idx(x + a, z + b)] === FL.paddy))) continue; }
+      if (ok(x, z)) return [x, z];
+    } return null;
+  }
+  private forage(): void {
+    const { g } = this, h = g.hour, n: Record<string, number> = {}, old: number[] = []; if (g.s.rain > .2) this.wetAt = h; for (const [id, s] of g.s.os) { if (s.wild === undefined) continue; const o = g.w.objs.get(id); if (!o) continue; if (s.wild < h && g.live.every(p => Math.hypot(p.x - o.x, p.z - o.z) > 12)) old.push(id); else n[OBJS[o.t].id] = (n[OBJS[o.t].id] ?? 0) + 1; }
+    for (const id of old) g.delObj(id); for (const k in WILDS) { const have = n[k] ?? 0, max = WILDS[k].max, add = have < max * .4 ? Math.ceil(max * .4) : k === 'mushrooms' ? (h - this.wetAt < 14 ? 3 : R() < .5 ? 1 : 0) : 1; for (let i = have; i < Math.min(max, have + add); i++) { const at = this.spot(k); if (!at) continue; const o = g.addObj(OT(k), at[0], at[1], int(0, 3)); g.setOs(o.id, { wild: Math.round(h + rnd(40, 80)) }); } }
   }
 
   // ───────── ริมน้ำ ─────────
@@ -176,7 +216,7 @@ export class Farm {
       if (st.fert! > 0) { if (st.pick! > s.hour) st.pick! -= FERT_UP; st.fert!--; if (st.fert! <= 0) { delete st.fert; ch = true; } }
       if (ch) g.setOs(id, st);
     }
-    this.herd(); this.traps();
+    this.herd(); this.traps(); this.keep(); this.forage();
     // ต้นที่โตเต็มที่กลายเป็นไม้ผลจริง ออกลูกชุดแรกในราวครึ่งวันถึงหนึ่งวัน
     for (const [o, k] of done) { g.delObj(o.id); const n = g.addObj(OT(k), o.x, o.z, o.r, o.v); g.setOs(n.id, { pick: s.hour + rnd(10, 22) / grow }); }
   }

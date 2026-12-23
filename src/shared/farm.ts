@@ -2,9 +2,9 @@
  *  สถานะทั้งหมดอยู่กับวัตถุแต่ละชิ้น จึงบันทึกและส่งไปกับระบบเดิม เซฟเก่าไม่มีก็คือยังไม่เคยทำ */
 import { FL } from './const';
 import { OBJS, footprint } from './defs';
-import { FARM_TREES } from './farmdata';
-import { TOOL_N, count } from './inv';
-import { hasTool } from './items';
+import { BREW, DRY, FARM_TREES, WILDS } from './farmdata';
+import { TOOL_N, count, needsMet } from './inv';
+import { T, def, hasTool } from './items';
 import { CROPS, levelOf, type Build, type Skill } from './recipes';
 import type { Actor, ObjState, Op, State } from './state';
 import { edgeSolid, idx, inMap, type Obj, type World } from './world';
@@ -17,6 +17,9 @@ declare module './state' {
     /** ชั่วโมงเกมที่ขุดหน่อหรือตอนกิ่งได้อีกครั้ง */ sk?: number;
     /** เล้า: n จำนวนตัว, f อาหารในราง, e ไข่, m ปุ๋ย */ coop?: { n: number; f: number; e: number; m: number };
     /** ลอบ: c ปลาที่เข้าแล้ว, b เหยื่อที่เหลือ */ trap?: { c: string[]; b: number };
+    /** ราวตาก: k จะได้อะไร, n กี่ชิ้น, h โดนแดดแล้วกี่ชั่วโมง, w เปียกฝนกี่ชั่วโมง, f ของสดที่แขวนไว้ */ rack?: { k: string; n: number; h: number; w: number; f: string[] };
+    /** ไห: k กำลังหมักอะไร, h ผ่านไปกี่ชั่วโมง */ crock?: { k: string; h: number };
+    /** ของป่า: ชั่วโมงเกมที่จะโรยไปเอง */ wild?: number;
   }
 }
 const lv = (me: Actor, s: Skill): number => levelOf(me.xp[s] ?? 0);
@@ -34,6 +37,9 @@ export const COOP_N = 8, COOP_R = 8, COOP_F = 24, COOP_E = 24, COOP_M = 8;
 /** อาหารสัตว์ หนึ่งชิ้นได้กี่ส่วน (ไก่หนึ่งตัวกินครึ่งวันต่อส่วน) */
 export const FEED: readonly [string, number][] = [['paddy', 2], ['corn', 4], ['morning', 2], ['pumpkin', 8], ['longbean', 2], ['eggplant', 2], ['banana', 3], ['papaya', 6], ['rice', 8]];
 export const feedOf = (inv: Actor['inv']): [string, number] | undefined => FEED.find(f => count(inv, f[0]) > 0);
+/** ราวหนึ่งตากได้กี่ชิ้น ต้องโดนแดดกี่ชั่วโมง เปียกฝนกี่ชั่วโมงถึงเสีย */
+export const RACK_N = 5, DRY_H = 8, WET_H = 3;
+const many = (me: Actor, l: readonly string[]): number => l.reduce((a, i) => a + count(me.inv, i), 0);
 /** ลอบหนึ่งลูกจุกี่ตัว และเหยื่อที่ใส่ไว้ได้ */
 export const TRAP_N = 5, TRAP_B = 4;
 export type Shore = 'river' | 'canal' | 'paddy';
@@ -82,6 +88,17 @@ export function farmOps(s: State, me: Actor, o: Obj, st: ObjState | undefined, r
   if (d.id === 'fishtrap') {
     const t = st?.trap ?? { c: [], b: 0 }, k = t.c.length, bait = has(me, 'worm') || has(me, 'rice'); r.push(k ? O('trapget', `กู้ลอบ (ได้ ${k} ตัว)`, 2) : O('look', 'ลอบยังว่าง ทิ้งไว้ก่อน')); r.push(O('trapbait', `ใส่เหยื่อ (${t.b}/${TRAP_B})`, 1.2, t.b < TRAP_B && bait, t.b >= TRAP_B ? 'ใส่เหยื่อเต็มแล้ว' : 'ต้องมีไส้เดือนหรือข้าวสาร')); r.push(O('dis', 'เก็บลอบ', 2)); return true;
   }
+  if (d.id === 'dryrack') {
+    const q = st?.rack; if (!q) { let any = false; for (const k in DRY) { const D = DRY[k], m = many(me, D.from); if (!m) continue; any = true; r.push(O('hang:' + k, `${D.n} ${Math.min(RACK_N, m)} ชิ้น`, 2.5, !D.salt || has(me, 'salt'), 'ต้องมีเกลือ')); } if (!any) r.push(O('hang', 'ตากของ', 0, false, 'ต้องมีปลา เนื้อ หรือกล้วย')); }
+    else { const N = def(T(q.k)).n; if (q.h >= DRY_H) r.push(O('unhang', `เก็บ${N} ${q.n} ชิ้น`, 1.6)); else { r.push(O('look', `${N}ใกล้แห้ง ${Math.floor(q.h / DRY_H * 100)}%${q.w > 0 ? ' เริ่มขึ้นรา' : ''}`)); r.push(O('unhang', 'เก็บลงก่อน ยังไม่แห้ง', 1.6)); } }
+    r.push(O('dis', 'รื้อราวตาก', 2)); return true;
+  }
+  if (d.id === 'crock') {
+    const q = st?.crock; if (!q) { let any = false; for (const k in BREW) { const b = BREW[k]; if (many(me, b.any[0]) < b.any[1]) continue; any = true; r.push(O('brew:' + k, b.n, 3, needsMet(me.inv, b.need), 'ต้องมี' + b.need.map(([i, n]) => `${def(T(i)).n} ${n}`).join(' '))); } if (!any) r.push(O('brew', 'หมักของในไห', 0, false, 'ต้องมีปลา 3 ผัก 3 หรือไข่ 5 กับเกลือ')); }
+    else { const N = def(T(q.k)).n, left = Math.ceil(BREW[q.k].hours - q.h); r.push(left <= 0 ? O('unbrew', `ตัก${N}ออกจากไห`, 1.8) : O('look', `${N}หมักอยู่ อีก ${left} ชม.`)); }
+    r.push(O('dis', 'เก็บไห', 2)); return true;
+  }
+  const w = WILDS[d.id]; if (w) { const t = d.id === 'shoots' ? tool(me, 'knife') || tool(me, 'dig') : d.id !== 'antnest' || has(me, 'stick') || has(me, 'bamboo'); r.push(O('wild', w.act, d.id === 'shoots' || d.id === 'antnest' ? 3.5 : 2, t, d.id === 'shoots' ? 'ต้องมีมีด จอบ หรือพลั่ว' : 'ต้องมีไม้ยาว ใช้ไม้ไผ่หรือกิ่งไม้ก็ได้', 2)); return true; }
   return false;
 }
 /** ปุ่มของสัตว์ที่เลี้ยงไว้ undefined = ใช้ปุ่มเดิมของสัตว์ป่า (v = ค่าที่เซิร์ฟเวอร์ส่งมากับตำแหน่ง) */
@@ -106,6 +123,7 @@ export function lookOf(st: ObjState | undefined): { k: string; g: number } | und
   if (!st) return undefined; const step = (g: number): number => (g >= 1 ? 1 : Math.floor(g * 5) / 5);
   if (st.crop) return { k: st.crop.k, g: step(st.crop.g) }; if (st.tree) return { k: 't:' + st.tree.k, g: step(st.tree.g) };
   if (st.coop) return { k: 'c' + (st.coop.e >= 1 ? 1 : 0) + (st.coop.f > 0 ? 1 : 0), g: 0 };
+  if (st.rack) return { k: 'd' + st.rack.n + ':' + st.rack.k, g: st.rack.h >= DRY_H ? 1 : 0 };
   if (st.trap) return { k: 'f' + Math.min(3, st.trap.c.length), g: 0 };
   return undefined;
 }

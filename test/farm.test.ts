@@ -5,10 +5,10 @@ import { Game } from '../src/server/game';
 import type { Pl } from '../src/server/types';
 import { FL, MAP } from '../src/shared/const';
 import { OBJS, OT } from '../src/shared/defs';
-import { FARM_CROPS, FARM_TREES } from '../src/shared/farmdata';
+import { BREW, FARM_CROPS, FARM_TREES, WILDS } from '../src/shared/farmdata';
 import { shoreOf } from '../src/shared/farm';
 import { count } from '../src/shared/inv';
-import { ITEMS, T } from '../src/shared/items';
+import { ITEMS, T, def } from '../src/shared/items';
 import { BUILDS, CROPS, PROFS } from '../src/shared/recipes';
 import { buildWhy, objOps } from '../src/shared/state';
 import type { Obj } from '../src/shared/world';
@@ -108,4 +108,24 @@ test('ตกปลาได้หลายชนิดตามที่แล�
 test('ลอบวางได้เฉพาะในน้ำ ดักเองข้ามคืน เต็มแล้วหยุด เก็บคืนได้', () => {
   const { g, p, b } = solo(); calm(g); const [x, z] = shore(g, p, 'canal'); kit(g, p, ['bamboo', 4], ['rope', 1], ['knife', 1], ['worm', 4]); const B = BUILDS.find(q => q.id === 'fishtrap')!; assert.match(buildWhy(g.s, g.actor(p), B, x - 1, z, 0, -1, p.x, p.z), /น้ำ/); const o = build(g, p, b, 'fishtrap', x, z, 12)!; assert.ok(o, 'วางลอบไม่ได้'); const at: [number, number] = [x - .5, z + .5], T0 = (): { c: string[]; b: number } => g.s.os.get(o.id)!.trap!; for (let i = 0; i < 4; i++) act(g, b, o.id, 'trapbait', 2); assert.equal(T0().b, 4);
   let h = 0; while (T0().c.length < 5 && h < 200) { hrs(g, 1); h++; } assert.ok(h > 6 && h < 120, `เต็มใน ${h} ชั่วโมง`); hrs(g, 60); assert.equal(T0().c.length, 5, 'ต้องไม่เกินห้าตัว'); const r = reload(g); assert.equal(r.s.os.get(o.id)!.trap!.c.length, 5); [p.x, p.z] = at; kit(g, p); act(g, b, o.id, 'trapget', 3); assert.equal(['fish', 'catfish', 'snakehead', 'prawn', 'crab'].reduce((a, q) => a + n(p, q), 0), 5); assert.equal(T0().c.length, 0); act(g, b, o.id, 'dis', 3); assert.ok(!g.w.objs.has(o.id)); assert.equal(n(p, 'rope'), 1);
+});
+
+test('ราวตาก: แดดแห้งในหนึ่งวัน ในร่มช้ากว่า ฝนตกแล้วเสียถ้าไม่เก็บ', () => {
+  const { g, p, b, x, z } = yard(); kit(g, p, ['bamboo', 5], ['rope', 1], ['knife', 1], ['salt', 1], ['fish', 4], ['banana', 7]); const o = build(g, p, b, 'dryrack', x + 1, z, 12)!; assert.ok(o); const S = (): { k: string; n: number; h: number; w: number } | undefined => g.s.os.get(o.id)?.rack, near = (): void => { p.x = o.x + 1; p.z = o.z + 1.5; };
+  g.s.hour = 24 + 6.9; g['hourN'] = 31; near(); act(g, b, o.id, 'hang:driedfish', 4); assert.deepEqual([S()!.k, S()!.n], ['driedfish', 4]); assert.equal(n(p, 'fish'), 0); assert.equal(n(p, 'salt'), 7, 'ใช้เกลือหนึ่งหยิบ'); hrs(g, 10); assert.ok(S()!.h >= 8); const r = reload(g); assert.deepEqual(r.s.os.get(o.id)!.rack, S()); near(); act(g, b, o.id, 'unhang', 3); assert.equal(n(p, 'driedfish'), 4); assert.ok(!S());
+  // เก็บก่อนแห้งได้ของสดคืน
+  near(); act(g, b, o.id, 'hang:driedbanana', 4); assert.equal(S()!.n, 5); act(g, b, o.id, 'unhang', 3); assert.equal(n(p, 'banana'), 7); near(); act(g, b, o.id, 'hang:driedbanana', 4); g.s.rain = .8; g['rainTo'] = .8; g.plan.rainAt = 1e9; b.msgs.length = 0; hrs(g, 2); assert.ok(S(), 'เพิ่งเปียก ยังไม่เสีย'); assert.ok(b.msgs.some(m => m.k === 'msg' && /ฝนตกใส่ราว/.test(m.m))); hrs(g, 3); assert.ok(!S(), 'ตากฝนนานต้องเสีย');
+  // ใต้หลังคาไม่โดนฝน แต่แห้งช้า
+  const w = g.w, i = o.z * MAP + o.x; w.bld[i] = 1; g.setOs(o.id, { rack: { k: 'jerky', n: 2, h: 0, w: 0, f: ['pork', 'pork'] } }); g.s.hour = 72 + 8; g['hourN'] = 80; hrs(g, 5); assert.equal(S()!.h, 0, 'ฝนตกไม่มีแดด'); assert.equal(S()!.w, 0); g.s.rain = 0; g['rainTo'] = 0; hrs(g, 4); assert.ok(S()!.h > 0 && S()!.h <= 2.5, `ในร่มได้ ${S()!.h}`); w.bld[i] = 0; assert.ok(def(T('driedfish')).spoil! > 10 * def(T('fish')).spoil!);
+});
+test('ไหหมัก: ปลาร้า ผักดอง ไข่เค็ม ครบเวลาจึงตักได้', () => {
+  for (const [k, give, out, grow] of [['plara', [['fish', 2], ['catfish', 1], ['salt', 1], ['rice', 1]], 6, 1], ['pickle', [['morning', 3], ['salt', 1]], 3, 1], ['saltegg', [['egg', 5], ['salt', 1]], 5, 4]] as [string, [string, number][], number, number][]) {
+    const { g, p, b, x, z } = yard(); g.opt.grow = grow; const o = g.addObj(OT('crock'), x + 1, z, 0, 0); kit(g, p, ...give); assert.ok(ops(g, p, o).find(q => q.op === 'brew:' + k)!.ok); act(g, b, o.id, 'brew:' + k, 4); assert.equal(g.s.os.get(o.id)!.crock!.k, k); assert.equal(ops(g, p, o)[0].op, 'look'); let h = 0; while (ops(g, p, o)[0].op === 'look' && h < 200) { hrs(g, 1); h++; } assert.ok(Math.abs(h - BREW[k].hours / grow) <= 1, `${k} ${h}`); p.x = x + .5; p.z = z + .5; act(g, b, o.id, 'unbrew', 3); assert.equal(n(p, k), out); assert.ok(!g.s.os.get(o.id)!.crock);
+  }
+});
+test('ของป่า: มีจำนวนจำกัด ขึ้นถูกที่ เก็บได้ แล้วเกิดใหม่ ไม่สะสมใน 30 วัน', () => {
+  const { g, p, b } = solo(); calm(g); let max = 0; const add0 = g.added.size, W = Object.keys(WILDS), all = (): Obj[] => W.flatMap(k => by(g, k)); hrs(g, 1); assert.ok(all().length >= 10, `เริ่มมี ${all().length}`);
+  for (let d = 0; d < 30; d++) { g.s.rain = d % 6 === 2 ? .5 : 0; g['rainTo'] = g.s.rain; for (let h = 0; h < 24; h++) { hrs(g, 1); g.plan.rainAt = 1e9; } for (const k of W) assert.ok(by(g, k).length <= WILDS[k].max, `${k} ${by(g, k).length}`); max = Math.max(max, all().length); } assert.ok(max <= 46); assert.ok(g.added.size - add0 <= 60, `ของเพิ่ม ${g.added.size - add0}`); assert.ok(g.s.os.size < 400);
+  for (const o of all()) { const i = o.z * MAP + o.x, f = g.w.floor[i]; assert.ok((f === FL.grass || f === FL.dirt) && !g.w.bld[i] && !g.w.block[i]); } for (const o of by(g, 'greens')) assert.ok(shoreOf(g.w, o.x + .5, o.z + .5));
+  kit(g, p, ['knife', 1], ['stick', 1]); for (const k of W) { const o = by(g, k)[0]; assert.ok(o, k); const c = [[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]].map(([a, c]) => [o.x + a + .5, o.z + c + .5]).find(([a, c]) => !g.w.block[Math.floor(c) * MAP + Math.floor(a)] && g.w.reachObj(o, a, c))!; p.x = c[0]; p.z = c[1]; heal(p); act(g, b, o.id, 'wild', 5); assert.ok(n(p, WILDS[k].out) >= 1, k); assert.ok(!g.w.objs.has(o.id)); } const r = reload(g); assert.equal([...r.s.os.values()].filter(q => q.wild).length, [...g.s.os.values()].filter(q => q.wild).length);
 });
