@@ -32,7 +32,7 @@ export class Home {
   save(): HomeS | undefined { return this.empty ? undefined : this.state(); }
   load(d?: Partial<HomeS>): void {
     const w = this.g.w, N = w.floor.length, list = (a: unknown, n: number, ok: (q: number[]) => boolean): number[] => { const out: number[] = []; if (Array.isArray(a)) for (let i = 0; i + n <= a.length; i += n) { const q = a.slice(i, i + n).map(v => int(v)); if (ok(q)) out.push(...q); } return out; }; if (!d) return;
-    applyHome(w, { k: 'home', s: { f: list(d.f, 2, q => q[0] >= 0 && q[0] < N && q[1] >= 0 && q[1] < 12), r: list(d.r, 2, q => q[0] >= 0 && q[0] < N && q[1] > 0 && q[1] < 4), p: list(d.p, 2, q => q[0] >= 0 && q[0] < N * 2 && !!COLORS[q[1]]), b: list(d.b, 3, q => !!w.buildings[q[0]] && q[1] >= 0 && q[1] <= COLORS.length && q[2] >= 0 && q[2] <= COLORS.length), t: Array.isArray(d.t) ? d.t.filter(q => WRITES.has(OBJS[w.objs.get(q[0])?.t ?? 0].id)).map(q => [q[0], text(q[1], NOTE_LEN)]) : [] } });
+    applyHome(w, { k: 'home', s: { f: list(d.f, 2, q => q[0] >= 0 && q[0] < N && q[1] >= 0 && q[1] < 12), r: list(d.r, 2, q => q[0] >= 0 && q[0] < N && q[1] > 0 && q[1] < 4), p: list(d.p, 2, q => q[0] >= 0 && q[0] < N * 2 && !!COLORS[q[1]]), b: list(d.b, 3, q => !!w.buildings[q[0]] && q[1] >= 0 && q[1] <= COLORS.length && q[2] >= 0 && q[2] <= COLORS.length), t: Array.isArray(d.t) ? d.t.filter(q => Array.isArray(q) && WRITES.has(OBJS[w.objs.get(q[0])?.t ?? 0].id)).map(q => [q[0], text(q[1], NOTE_LEN)]) : [] } });
   }
   /** เปลี่ยนโลกแล้วบอกทุกคน */
   private set(m: HomeMsg): void { applyHome(this.g.w, m); this.g.all(m); this.g.dirty = true; }
@@ -67,7 +67,7 @@ export class Home {
   /** วางของชนิด t ตรงนี้ได้ไหม hold = ชิ้นที่กำลังย้ายอยู่ */
   private spot(p: Pl, t: number, x: number, z: number, r: number, hold = 0): string {
     const { g } = this, d = OBJS[t], [fw, fd] = footprint(d, r); let why = ''; HOLD.id = hold; try { why = buildWhy(g.s, g.actor(p), asBuild(t), x, z, r, -1, p.x, p.z); } finally { HOLD.id = 0; }
-    return why || (d.solid && [...g.zeds.list, ...g.live].some(q => q !== p && q.x > x - .3 && q.x < x + fw + .3 && q.z > z - .3 && q.z < z + fd + .3) ? 'มีคนยืนขวางอยู่' : '');
+    return why || (d.solid && [...g.zeds.list, ...g.live].some(q => q !== p && q.x > x - .3 && q.x < x + fw + .3 && q.z > z - .3 && q.z < z + fd + .3) ? 'มีคนยืนขวางอยู่' : '') || (d.solid && [...g.vehs.values()].some(v => { for (let q = z; q < z + fd; q++) for (let c = x; c < x + fw; c++) if (g.vehDist(v, c + .5, q + .5) < .5) return true; return false; }) ? 'มีรถจอดขวางอยู่' : '');
   }
   private move(p: Pl, id: number, x: number, z: number, r: number): void {
     const { g } = this, w = g.w, o = w.objs.get(id); if (!o) { g.tell(p, 'ของชิ้นนี้ไม่อยู่แล้ว', 'warn'); return; }

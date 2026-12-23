@@ -456,3 +456,4 @@ input[type=range]{width:min(320px,100%);height:34px;accent-color:#48b56e;touch-a
 .ask .go{background:var(--sign);box-shadow:inset 0 0 0 2px var(--line)}
 .world .tag{position:absolute;left:0;top:0;max-width:210px;padding:2px 9px;border-radius:6px;background:rgba(240,232,212,.94);color:#1f3a2c;font-weight:700;font-size:14px;line-height:1.35;text-align:center;text-shadow:none;box-shadow:0 0 0 1.5px #2f5a44;pointer-events:none}
 .row .ob{width:48px;height:48px}
+.hd .mini[data-hm]{display:inline-flex;align-items:center;gap:6px;height:38px;white-space:nowrap;flex:none}
