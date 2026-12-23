@@ -57,7 +57,7 @@ export const BUILD_CATS: [BuildCat, string][] = [['house', 'ตัวบ้า�
 export interface Build {
   id: string; n: string; d: string; time: number; need: [string, number][]; tools?: string[];
   /** edge = วางบนขอบช่อง, obj = วางบนช่อง */
-  on: 'edge' | 'obj'; out: string; xp?: number;
+  on: 'edge' | 'obj' | /** ปูเป็นช่อง ดู home.ts */ 'tile' | /** ทาสี */ 'paint'; out: string; xp?: number;
   /** หมวดในหน้าก่อสร้าง */ cat: BuildCat; /** รูปในรายการ: ชื่อไอคอน หรือ @ ตามด้วยไอดีของ */ ic: string; /** วางชิ้นเดียวแล้วจบ ไม่วางต่อเนื่อง */ one?: boolean;
 }
 export const BUILDS: Build[] = [
@@ -80,6 +80,51 @@ export const BUILDS: Build[] = [
   { id: 'hishelf', n: 'ชั้นยกของหนีน้ำ', d: 'เก็บของได้ 60 กก. ของบนชั้นไม่โดนน้ำท่วมเลย', time: 6, need: [['plank', 4], ['nails', 8]], tools: ['hammer'], on: 'obj', out: 'hishelf', xp: 12, cat: 'furn', ic: 'shelf' },
   { id: 'sandbag', n: 'กระสอบทราย', d: 'วางในเขตฐาน 16 ม. รอบธง น้ำท่วมในฐานลดลงกองละ 3 ซม. สูงสุด 40 ซม.', time: 5, need: [['rag', 2]], tools: ['dig'], on: 'obj', out: 'sandbag', xp: 6, cat: 'guard', ic: 'sand' },
   { id: 'sandbag2', n: 'กระสอบทราย (ใช้มือโกย)', d: 'ไม่ต้องมีพลั่วแต่ช้ากว่า ได้ผลเท่ากัน น้ำท่วมในฐานลดลงกองละ 3 ซม.', time: 12, need: [['rag', 2]], on: 'obj', out: 'sandbag', xp: 6, cat: 'guard', ic: 'sand' },
+  // บ้านของเรา
+  { id: 'window', n: 'ผนังหน้าต่าง', d: 'มองและยิงลอดได้ ตอกไม้กั้นเพิ่มได้', time: 6, need: [['plank', 3], ['nails', 6], ['bottle', 1]], tools: ['hammer'], on: 'edge', out: 'pwin', xp: 16, cat: 'house', ic: 'build' },
+  { id: 'hpost', n: 'เสาเรือน', d: 'ค้ำหลังคาให้มุงได้ไกลจากผนัง', time: 3, need: [['plank', 2], ['nails', 4]], tools: ['hammer'], on: 'obj', out: 'hpost', xp: 6, cat: 'house', ic: 'build' },
+  { id: 'roof1', n: 'หลังคาสังกะสี', d: 'กันฝนกันแดด คิดวัสดุต่อช่อง', time: 1.2, need: [['scrap', 1], ['nails', 2]], tools: ['hammer'], on: 'tile', out: 'r1', xp: 2, cat: 'house', ic: 'build' },
+  { id: 'roof2', n: 'หลังคากระเบื้อง', d: 'กันฝนกันแดด คิดวัสดุต่อช่อง', time: 1.4, need: [['plank', 1], ['stone', 2]], tools: ['hammer'], on: 'tile', out: 'r2', xp: 2, cat: 'house', ic: 'build' },
+  { id: 'roof3', n: 'หลังคาจาก', d: 'กันฝนกันแดด คิดวัสดุต่อช่อง', time: 1.2, need: [['bamboo', 1]], tools: ['knife'], on: 'tile', out: 'r3', xp: 2, cat: 'house', ic: 'build' },
+  { id: 'unroof', n: 'รื้อหลังคา', d: 'รื้อหลังคาที่มุงเอง ได้วัสดุคืนบางส่วน', time: .8, need: [], tools: ['hammer'], on: 'tile', out: 'r0', cat: 'house', ic: 'craft' },
+  { id: 'floor1', n: 'พื้นไม้กระดาน', d: 'ปูบนดินหรือทับพื้นเดิม คิดวัสดุต่อช่อง', time: 1, need: [['plank', 1], ['nails', 1]], tools: ['hammer'], on: 'tile', out: 'f6', xp: 2, cat: 'house', ic: 'build' },
+  { id: 'floor2', n: 'พื้นปูน', d: 'ปูบนดินหรือทับพื้นเดิม คิดวัสดุต่อช่อง', time: 1, need: [['stone', 2]], on: 'tile', out: 'f11', xp: 2, cat: 'house', ic: 'build' },
+  { id: 'floor3', n: 'พื้นกระเบื้อง', d: 'ปูบนดินหรือทับพื้นเดิม คิดวัสดุต่อช่อง', time: 1.2, need: [['stone', 3]], on: 'tile', out: 'f5', xp: 2, cat: 'house', ic: 'build' },
+  { id: 'unfloor', n: 'รื้อพื้น', d: 'คืนเป็นพื้นเดิม ได้วัสดุคืนบางส่วน', time: .8, need: [], on: 'tile', out: 'f-1', cat: 'house', ic: 'craft' },
+  { id: 'arch', n: 'ซุ้มประตูไม้', d: 'ตั้งคร่อมทางเข้าบ้าน เดินลอดได้', time: 6, need: [['plank', 4], ['nails', 8]], tools: ['hammer'], on: 'obj', out: 'arch', xp: 10, cat: 'house', ic: 'build', one: true },
+  // เครื่องเรือน
+  { id: 'bed1', n: 'เตียงไม้', d: 'หลับสบายกว่าเสื่อ', time: 7, need: [['plank', 4], ['nails', 6], ['rag', 4]], tools: ['hammer'], on: 'obj', out: 'bed1', xp: 12, cat: 'furn', ic: 'sleep', one: true },
+  { id: 'bed2', n: 'เตียงใหญ่', d: 'นอนได้สองคน หลับสบาย', time: 9, need: [['plank', 6], ['nails', 8], ['rag', 6]], tools: ['hammer'], on: 'obj', out: 'bed2', xp: 14, cat: 'furn', ic: 'sleep', one: true },
+  { id: 'hammock', n: 'เปลญวน', d: 'งีบใต้ร่มไม้หรือชายคา', time: 5, need: [['bamboo', 2], ['rope', 2], ['rag', 4]], on: 'obj', out: 'hammock', xp: 8, cat: 'furn', ic: 'sleep', one: true },
+  { id: 'sofa', n: 'โซฟา', d: 'นั่งเอนหลังพักได้', time: 7, need: [['plank', 3], ['nails', 4], ['rag', 6]], tools: ['hammer'], on: 'obj', out: 'sofa', xp: 10, cat: 'furn', ic: 'sleep', one: true },
+  { id: 'table2', n: 'โต๊ะ', d: 'โต๊ะไม้ตัวยาว', time: 5, need: [['plank', 4], ['nails', 6]], tools: ['hammer'], on: 'obj', out: 'table2', xp: 8, cat: 'furn', ic: 'build' },
+  { id: 'table1', n: 'โต๊ะเล็ก', d: 'โต๊ะไม้ตัวเล็ก', time: 4, need: [['plank', 2], ['nails', 4]], tools: ['hammer'], on: 'obj', out: 'table1', xp: 6, cat: 'furn', ic: 'build' },
+  { id: 'bench', n: 'ม้านั่งไม้', d: 'ตั้งหน้าบ้านไว้นั่งคุยกัน', time: 4, need: [['plank', 3], ['nails', 4]], tools: ['hammer'], on: 'obj', out: 'bench', xp: 6, cat: 'furn', ic: 'build' },
+  { id: 'bamset', n: 'ชุดโต๊ะไม้ไผ่', d: 'โต๊ะเตี้ยกับแคร่ไม้ไผ่ ล้อมวงกินข้าว', time: 6, need: [['bamboo', 5], ['rope', 2]], tools: ['knife'], on: 'obj', out: 'bamset', xp: 10, cat: 'furn', ic: 'build', one: true },
+  { id: 'wardrobe', n: 'ตู้เสื้อผ้า', d: 'เก็บของได้ 30 กก.', time: 7, need: [['plank', 6], ['nails', 8]], tools: ['hammer'], on: 'obj', out: 'wardrobe', xp: 12, cat: 'furn', ic: 'shelf', one: true },
+  { id: 'drawer', n: 'ตู้ลิ้นชัก', d: 'เก็บของได้ 15 กก.', time: 5, need: [['plank', 3], ['nails', 6]], tools: ['hammer'], on: 'obj', out: 'drawer', xp: 8, cat: 'furn', ic: 'shelf' },
+  { id: 'books', n: 'ชั้นหนังสือ', d: 'เก็บของได้ 20 กก.', time: 5, need: [['plank', 4], ['nails', 6]], tools: ['hammer'], on: 'obj', out: 'books', xp: 8, cat: 'furn', ic: 'shelf' },
+  { id: 'wshelf', n: 'ชั้นติดผนัง', d: 'แขวนผนัง เก็บของได้ 10 กก.', time: 3, need: [['plank', 1], ['nails', 3]], tools: ['hammer'], on: 'obj', out: 'wshelf', xp: 4, cat: 'furn', ic: 'shelf' },
+  { id: 'cushion', n: 'หมอนขวาน', d: 'วางบนเสื่อหรือแคร่ เอนหลังสบาย', time: 3, need: [['rag', 4]], on: 'obj', out: 'cushion', xp: 3, cat: 'furn', ic: 'sleep' },
+  // ตกแต่ง
+  { id: 'paint', n: 'ทาสี', d: 'ทาบ้านทั้งหลังหรือผนังไม้ที่สร้างเอง เลือกได้ 10 สี', time: 2, need: [], on: 'paint', out: 'paint', cat: 'deco', ic: 'pin' },
+  { id: 'mysign', n: 'ป้ายเขียนเอง', d: 'เขียนข้อความได้ 24 ตัวอักษร แก้ได้ทุกเมื่อ', time: 4, need: [['plank', 2], ['nails', 3]], tools: ['hammer'], on: 'obj', out: 'mysign', xp: 5, cat: 'deco', ic: 'paper', one: true },
+  { id: 'nboard', n: 'กระดานข่าว', d: 'แขวนผนัง เขียนข้อความได้ 24 ตัวอักษร', time: 4, need: [['plank', 2], ['nails', 3]], tools: ['hammer'], on: 'obj', out: 'nboard', xp: 5, cat: 'deco', ic: 'paper', one: true },
+  { id: 'rug', n: 'พรมสี่เหลี่ยม', d: 'ปูพื้น วางของทับได้', time: 4, need: [['rag', 6]], on: 'obj', out: 'rug', xp: 4, cat: 'deco', ic: 'build' },
+  { id: 'rug2', n: 'พรมกลม', d: 'ปูพื้น วางของทับได้', time: 4, need: [['rag', 6]], on: 'obj', out: 'rug2', xp: 4, cat: 'deco', ic: 'build' },
+  { id: 'rug3', n: 'เสื่อกก', d: 'ปูพื้น วางของทับได้', time: 3, need: [['bamboo', 1], ['rag', 1]], on: 'obj', out: 'rug3', xp: 3, cat: 'deco', ic: 'build' },
+  { id: 'curtain', n: 'ผ้าม่าน', d: 'แขวนที่หน้าต่างหรือผนัง', time: 2, need: [['rag', 3]], on: 'obj', out: 'curtain', xp: 3, cat: 'deco', ic: 'build' },
+  { id: 'frame', n: 'กรอบรูป', d: 'แขวนผนัง รูปไม่ซ้ำกัน', time: 2, need: [['plank', 1], ['nails', 1]], on: 'obj', out: 'frame', xp: 3, cat: 'deco', ic: 'build' },
+  { id: 'clock', n: 'นาฬิกาแขวน', d: 'แขวนผนัง เดินตรงเวลา', time: 3, need: [['elec', 1], ['battery', 1]], on: 'obj', out: 'clock', xp: 4, cat: 'deco', ic: 'build' },
+  { id: 'plant', n: 'กระถางต้นไม้', d: 'ตั้งในบ้านหรือหน้าบ้าน', time: 2, need: [['stone', 1], ['stick', 1]], on: 'obj', out: 'plant', xp: 3, cat: 'deco', ic: 'food' },
+  { id: 'pots', n: 'กระถางดอกไม้', d: 'ดอกไม้สามกระถาง', time: 3, need: [['stone', 3]], on: 'obj', out: 'pots', xp: 3, cat: 'deco', ic: 'food' },
+  { id: 'lights', n: 'ไฟราว', d: 'สว่างเมื่อมีไฟฟ้า ขึงยาว 3 ช่อง', time: 4, need: [['wire', 1], ['elec', 1], ['bamboo', 2]], on: 'obj', out: 'lights', xp: 6, cat: 'deco', ic: 'sun' },
+  { id: 'flamp', n: 'โคมไฟตั้งพื้น', d: 'สว่างเมื่อมีไฟฟ้า', time: 4, need: [['wire', 1], ['elec', 1], ['scrap', 1]], on: 'obj', out: 'flamp', xp: 6, cat: 'deco', ic: 'sun' },
+  { id: 'lantern', n: 'โคมกระดาษ', d: 'แขวนใต้หลังคา จุดเทียนสว่างทุกคืน', time: 3, need: [['bamboo', 1], ['rag', 1]], on: 'obj', out: 'lantern', xp: 4, cat: 'deco', ic: 'sun' },
+  { id: 'chime', n: 'โมบายไม้ไผ่', d: 'แขวนใต้หลังคา แกว่งตามลม', time: 3, need: [['bamboo', 1], ['rope', 1]], on: 'obj', out: 'chime', xp: 4, cat: 'deco', ic: 'build' },
+  { id: 'aqua', n: 'ตู้ปลา', d: 'มีปลาว่ายอยู่ข้างใน สว่างเมื่อมีไฟฟ้า', time: 4, need: [['bottle', 4], ['plank', 1]], on: 'obj', out: 'aqua', xp: 6, cat: 'deco', ic: 'water' },
+  { id: 'chick', n: 'ไก่ปูนปั้น', d: 'ตั้งเฝ้าหน้าบ้าน', time: 4, need: [['stone', 4]], on: 'obj', out: 'chick', xp: 4, cat: 'deco', ic: 'build' },
+  { id: 'mailbox', n: 'ตู้จดหมาย', d: 'ฝากของชิ้นเล็กไว้ให้เพื่อน เก็บได้ 3 กก.', time: 3, need: [['plank', 2], ['nails', 2]], tools: ['hammer'], on: 'obj', out: 'mailbox', xp: 4, cat: 'deco', ic: 'paper' },
 ];
 /** ของที่ต้องใช้ตอกไม้กั้นประตู/หน้าต่าง ต่อ 1 แผ่น */
 export const BARRICADE: [string, number][] = [['plank', 1], ['nails', 2]];

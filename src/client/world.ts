@@ -1,7 +1,7 @@
 /** สำเนาของโลกฝั่งผู้เล่น: รับข้อมูลจากเซิร์ฟเวอร์ เดินล่วงหน้า และเกลี่ยการเคลื่อนไหวของคนอื่น */
 import { newSteady, stepSteady } from '../shared/aim';
 import { BODY0, noRun } from '../shared/body';
-import { ACT, E, ES, MAP, PLAYER_R, TAU, angDiff, angTo, clamp, lerp } from '../shared/const';
+import { ACT, E, ES, MAP, PLAYER_R, TAU, angDiff, angTo, clamp, isWin, lerp } from '../shared/const';
 import { OBJS, VEHS, carPush } from '../shared/defs';
 import { generate } from '../shared/outer';
 import { BAND0, NO_GANG, THUGS, type GangS } from '../shared/gang';
@@ -173,7 +173,7 @@ export class Sim implements State {
     const q = this.sent; if (this.now - q.t > .08 && (Math.abs(sp) > .02 || s.fl !== q.fl || hit)) { q.t = this.now; q.fl = s.fl; this.send(encodeDrive(s)); } return hit;
   }
   /** ประตูที่เปิดอยู่ วาดเอียง */
-  static open(k: number, s: number): number { return (k === E.door || k === E.pdoor || k === E.gate || k === E.shutter || k === E.window) && s & ES.open ? 1 : 0; }
+  static open(k: number, s: number): number { return (k === E.door || k === E.pdoor || k === E.gate || k === E.shutter || isWin(k)) && s & ES.open ? 1 : 0; }
   /** ธงฐานของเมืองนี้ */
   get flag(): Obj | undefined { this.look(); return this.fObj; }
   /** จดหมายและกล่องที่ซ่อนไว้ซึ่งยังวางอยู่ในเมือง */

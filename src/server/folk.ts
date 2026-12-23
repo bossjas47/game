@@ -1,6 +1,6 @@
 /** คนในเรื่อง: ขอความช่วยเหลือทางวิทยุ เดินตามผู้เล่น ขึ้นรถ สู้ป้องกันตัว แล้วมาอยู่ช่วยงานที่ฐาน */
 import { NEED_N, WK, needOf, urgency } from '../shared/body';
-import { ACT, BASE_R, E, ES, FL, MAP, PLAYER_R, TAU, angDiff, angTo, clamp, planksOf } from '../shared/const';
+import { ACT, BASE_R, E, ES, FL, MAP, PLAYER_R, TAU, angDiff, angTo, clamp, isWin, planksOf } from '../shared/const';
 import { OBJS, OT, VEHS, footprint } from '../shared/defs';
 import { count, put, take, totalW } from '../shared/inv';
 import { T, def, freshness, itemWeight, type Item } from '../shared/items';
@@ -106,8 +106,8 @@ export class Folk {
   /** ผ่านประตู หน้าต่าง หรือรั้วที่ขวางหน้า */
   private pass(f: Man, e: number, mx: number, mz: number): void {
     const { g } = this, w = g.w, p = f.p, k = w.getK(e), s = w.getS(e), west = (e & 1) > 0; p.a = west ? angTo(mx - p.x, 0) : angTo(0, mz - p.z); f.nav = 0;
-    if (!edgeClimb(k, s) && (DOORY.has(k) || k === E.window)) { if (s & ES.locked && f.hold < g.time - 3) { f.hold = g.time + .7; g.animate(p, ACT.search, .7); return; } for (const q of k === E.window ? [e] : linked(g, e)) { const t = w.getS(q); if (!(t & ES.broken) && !planksOf(t)) g.setEdge(q, k, (t | ES.open) & ~ES.locked); } g.fx('open' + (k === E.window ? 'w' : k === E.shutter || k === E.gate ? 'm' : 'd'), mx, mz, { r: 30 }); g.zeds.noise(mx, mz, 3); if (k !== E.window) f.door = e; return; }
-    const sx = west ? (p.x < mx ? 1 : -1) : 0, sz = west ? 0 : p.z < mz ? 1 : -1; let x = west ? mx + sx * .5 : p.x, z = west ? p.z : mz + sz * .5; if (k === E.window) { if (west) z = mz; else x = mx; } if (!this.free(Math.floor(x), Math.floor(z))) { f.stuck += 1; f.ex = -1; f.nav = .4; return; }
+    if (!edgeClimb(k, s) && (DOORY.has(k) || k === E.window)) { if (s & ES.locked && f.hold < g.time - 3) { f.hold = g.time + .7; g.animate(p, ACT.search, .7); return; } for (const q of isWin(k) ? [e] : linked(g, e)) { const t = w.getS(q); if (!(t & ES.broken) && !planksOf(t)) g.setEdge(q, k, (t | ES.open) & ~ES.locked); } g.fx('open' + (isWin(k) ? 'w' : k === E.shutter || k === E.gate ? 'm' : 'd'), mx, mz, { r: 30 }); g.zeds.noise(mx, mz, 3); if (k !== E.window) f.door = e; return; }
+    const sx = west ? (p.x < mx ? 1 : -1) : 0, sz = west ? 0 : p.z < mz ? 1 : -1; let x = west ? mx + sx * .5 : p.x, z = west ? p.z : mz + sz * .5; if (isWin(k)) { if (west) z = mz; else x = mx; } if (!this.free(Math.floor(x), Math.floor(z))) { f.stuck += 1; f.ex = -1; f.nav = .4; return; }
     f.cx = x; f.cz = z; f.climb = k === E.blockwall || k === E.mesh ? 1.9 : 1; g.animate(p, ACT.climb, f.climb);
   }
   /** ปิดประตูที่ตัวเองเปิดไว้ เมื่อไม่มีใครจะเดินตามเข้ามา */

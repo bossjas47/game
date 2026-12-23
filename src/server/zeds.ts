@@ -45,7 +45,7 @@ export class Zeds {
   /** เสียงดังที่ (x,z) ได้ยินในรัศมี r */
   noise(x: number, z: number, r: number, hold = 0): void {
     // ฝนและฟ้าร้องกลบเสียง กลางคืนเงียบเสียงเดินทางไกล กำแพงบ้านกั้นเสียงได้ส่วนหนึ่ง
-    const { g } = this, loud = r >= 40, at = (a: number, b: number): number => (inMap(Math.floor(a), Math.floor(b)) ? g.w.bld[idx(Math.floor(a), Math.floor(b))] : 0), here = at(x, z); if (!loud) r *= (g.time < g.boom ? .45 : 1) * (1 - .35 * Math.min(1, g.rain)) * (1 + .12 * g.night);
+    const { g } = this, loud = r >= 40, at = (a: number, b: number): number => g.w.indoor(a, b), here = at(x, z); if (!loud) r *= (g.time < g.boom ? .45 : 1) * (1 - .35 * Math.min(1, g.rain)) * (1 + .12 * g.night);
     for (const q of this.list) { if (isGhost(q.kind) || (q.sg && q.ob && !q.tgt)) continue; const d = Math.hypot(q.x - x, q.z - z); if (d > r || (at(q.x, q.z) !== here && d * (loud ? 1.15 : 1.4) > r)) continue; if (q.tgt && q.mem > 2 && d > 4) continue; if (q.st === ZT.sit && d > r * .7) continue; const e = d * .12; q.gx = x + rnd(-e, e); q.gz = z + rnd(-e, e); q.mem = Math.max(q.mem, 7 + d * 1.2 + hold); q.nav = 0; if (q.st === ZT.sit || q.st === ZT.eat) this.set(q, ZT.idle); }
   }
   set(z: Zed, st: number): void { z.st = st; z.t = 0; }
