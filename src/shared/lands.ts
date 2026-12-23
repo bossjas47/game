@@ -77,8 +77,8 @@ class Base extends Ground {
   }
   /** แผงกั้นและป้ายตรงถนนที่ยังไปต่อไม่ได้ */
   private bars(): void {
-    const { L: { h1, v4, av, cr }, W } = this, bar = (v: boolean, p: number, w: number, at: number, r: number): void => { for (let k = 0; k < w; k += 2) this.obj('jersey', v ? p + k : at, v ? at : p + k, v ? 0 : 1); this.board(v ? p - 2 : at, v ? at : p - 2, r, ['ทางขาด', 'กำลังซ่อม ยังผ่านไม่ได้'], 3); };
-    for (const [z, r] of [[88, 0], [377, 2]]) if (shut(av, r ? z + 6 : z - 6)) bar(true, av, 8, z, r); if (shut(v4, OLD + 4)) void cr; void h1; void W;
+    const { av } = this.L, bar = (v: boolean, p: number, w: number, at: number, r: number): void => { for (let k = 0; k < w; k += 2) this.obj('jersey', v ? p + k : at, v ? at : p + k, v ? 0 : 1); this.board(v ? p - 2 : at, v ? at : p - 2, r, ['ทางขาด', 'กำลังซ่อม ยังผ่านไม่ได้'], 3); };
+    for (const [z, r] of [[88, 0], [377, 2]]) if (shut(av, r ? z + 6 : z - 6)) bar(true, av, 8, z, r);
   }
 }
 

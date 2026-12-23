@@ -3,6 +3,7 @@ import type { Options } from '../shared/net';
 import { RULE, changed, fixOpt, presetOf, ruleText } from '../shared/rules';
 import { ZS, isGhost } from '../shared/zombies';
 import type { Game } from './game';
+import { balance } from './spread';
 import type { Pl } from './types';
 
 const R = Math.random, rnd = (a: number, b: number): number => a + R() * (b - a);
@@ -28,7 +29,7 @@ function shift(g: Game, was: Options): void {
   if (turn('wave') || turn('zed')) g.base.shift(was.wave > 1 && was.zed > 0); // ก่อนนับซอมบี้ ฝูงที่กำลังบุกจะได้กลับเป็นตัวธรรมดาก่อน
   if (turn('zed') || turn('diff') || turn('spec') || turn('ghost')) {
     const z = g.zeds; if (!o.ghost) for (const q of [...z.list]) if (isGhost(q.kind)) z.drop(q);
-    if (!o.spec) z.thin(1e4, q => SPECIAL.has(q.kind)); const n = z.list.length, want = z.want; if (n > want * 1.15) z.thin(n - want); else if (n < want * .8) z.populate(want - n, 45);
+    if (!o.spec) z.thin(1e4, q => SPECIAL.has(q.kind)); balance(g);
   }
   if (turn('gang')) { if (o.gang) g.gang.back(); else g.gang.quit(); }
   if (turn('flood')) { if (o.flood) g.flood.again(); else g.flood.ebb(); }

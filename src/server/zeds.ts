@@ -42,7 +42,10 @@ export class Zeds {
   }
   /** ประชากรเริ่มต้น กระจายตามชนิดอาคารและถนน far = เติมระหว่างเกม ต้องห่างผู้เล่นอย่างน้อยเท่านี้ */
   populate(n: number, far = 0): void {
-    n = share(this.g, n, Math.max(24, far)); const wild = Math.round(n * WILD / (1 + WILD)); fill(this.g, wild, Math.max(24, far)); n -= wild;
+    n = share(this.g, n, Math.max(24, far)); const wild = Math.round(n * WILD / (1 + WILD)); fill(this.g, wild, Math.max(24, far)); this.downtown(n - wild, far);
+  }
+  /** วาง n ตัวในตัวเมืองเดิม */
+  downtown(n: number, far = 0): void {
     const w = this.g.w, bs = w.buildings.slice(0, w.core.b).map(b => ({ b, k: b.w * b.d * (b.kind.startsWith('house') ? .7 : b.kind === 'shack' ? .4 : ['clinic', 'police', 'market', 'mart'].includes(b.kind) ? 1.9 : 1.1) })), tot = bs.reduce((a, b) => a + b.k, 0);
     let made = 0; for (let t = 0; t < n * 14 && made < n; t++) {
       if (R() < .5) { let s = R() * tot, b: Building = bs[0].b; for (const q of bs) if ((s -= q.k) < 0) { b = q.b; break; } const x = Math.floor(rnd(b.x, b.x + b.w)), z = Math.floor(rnd(b.z, b.z + b.d)); if (!this.open(x, z) || !this.safe(x, z, Math.max(22, far))) continue; this.add(this.pickKind(placeOf(b.kind)), x + .5, z + .5); made++; }

@@ -108,10 +108,10 @@ export class Farm {
   /** ชั่วโมงที่ฝนตกล่าสุด */ private wetAt = -99;
   private spot(k: string): [number, number] | null {
     const { g } = this, w = g.w, by = WILDS[k].by; if (!this.near) { this.near = {}; for (const q in WILDS) this.near[q] = []; const of = new Map<number, string[]>(); for (const q in WILDS) for (const t of WILDS[q].by) { const i = OT(t); of.set(i, [...(of.get(i) ?? []), q]); } for (const o of w.objs.values()) for (const q of of.get(o.t) ?? []) this.near[q].push(o.id); }
-    // หกในสิบอยู่ในระยะที่เดินไปหาได้จากใครสักคน ที่เหลือกระจายทั่วแผนที่ ไม่โผล่ต่อหน้า
-    const p = R() < .6 && g.live.length ? g.live[Math.floor(R() * g.live.length)] : undefined, L = this.near[k], ok = (x: number, z: number): boolean => { if (!inMap(x, z)) return false; const i = idx(x, z), f = w.floor[i]; return (f === FL.grass || f === FL.dirt) && !w.bld[i] && !w.at[i]?.length && !w.block[i] && g.live.every(q => Math.hypot(q.x - x, q.z - z) > 13); };
-    for (let t = 0; t < 60; t++) {
-      let x: number, z: number; if (by.length) { const o = L.length ? w.objs.get(L[Math.floor(R() * L.length)]) : undefined; if (!o) continue; if (p && Math.hypot(o.x - p.x, o.z - p.z) > 75) continue; x = o.x + int(-1, 1); z = o.z + int(-1, 1); } else { x = Math.floor(p ? p.x + rnd(-70, 70) : rnd(4, MAP - 4)); z = Math.floor(p ? p.z + rnd(-70, 70) : rnd(4, MAP - 4)); if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => inMap(x + a, z + b) && (w.floor[idx(x + a, z + b)] === FL.water || w.floor[idx(x + a, z + b)] === FL.paddy))) continue; }
+    // หกในสิบอยู่ในระยะที่เดินไปหาได้จากใครสักคน ที่เหลือไกลออกไปอีกหน่อย แผนที่กว้างเท่าไรของป่ารอบตัวก็ไม่บางลง ไม่โผล่ต่อหน้า
+    const p = g.live[Math.floor(R() * g.live.length)], far = R() < .6 ? 75 : 210, L = this.near[k], ok = (x: number, z: number): boolean => { if (!inMap(x, z)) return false; const i = idx(x, z), f = w.floor[i]; return (f === FL.grass || f === FL.dirt) && !w.bld[i] && !w.at[i]?.length && !w.block[i] && g.live.every(q => Math.hypot(q.x - x, q.z - z) > 13); };
+    for (let t = 0; t < 120; t++) {
+      let x: number, z: number; if (by.length) { const o = L.length ? w.objs.get(L[Math.floor(R() * L.length)]) : undefined; if (!o) continue; if (p && Math.hypot(o.x - p.x, o.z - p.z) > far) continue; x = o.x + int(-1, 1); z = o.z + int(-1, 1); } else { x = Math.floor(p ? p.x + rnd(-far, far) : rnd(4, MAP - 4)); z = Math.floor(p ? p.z + rnd(-far, far) : rnd(4, MAP - 4)); if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => inMap(x + a, z + b) && (w.floor[idx(x + a, z + b)] === FL.water || w.floor[idx(x + a, z + b)] === FL.paddy))) continue; }
       if (ok(x, z)) return [x, z];
     } return null;
   }

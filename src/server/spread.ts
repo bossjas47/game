@@ -4,7 +4,7 @@ import { CORE, CX, FL, MAP, OLD, OPEN, shut } from '../shared/const';
 import { YARD, inCore } from '../shared/outer';
 import { PLANS, isHome } from '../shared/plans';
 import { idx, inMap, type Building, type World } from '../shared/world';
-import { placeOf } from '../shared/zombies';
+import { isGhost, placeOf } from '../shared/zombies';
 import type { Game } from './game';
 
 const R = Math.random, rnd = (a: number, b: number): number => a + R() * (b - a);
@@ -79,6 +79,11 @@ export function wilds(g: Game, k: number, n: number, far = 24): void {
 }
 /** แบ่ง n ตัวให้แผ่นดินใหม่ตามส่วน คืนจำนวนที่เหลือของแผ่นเดิม */
 export function share(g: Game, n: number, far: number): number { const S = 1 + WILD + LAND.slice(0, OPEN).reduce((a, b) => a + b, 0); let left = n; for (let k = 0; k < OPEN; k++) { const m = Math.round(n * LAND[k] / S); wilds(g, k, m, far); left -= m; } return left; }
+/** จำนวนเปลี่ยนตามกติกาใหม่: ลดหรือเติมแยกทีละพื้นที่ (ในเมือง รอบเมือง และแผ่นดินใหม่แต่ละผืน) ไม่มีที่ไหนโล่งหรือแน่นอยู่ที่เดียว */
+export function balance(g: Game): void {
+  const q = g.zeds, t = q.town(), at = (z: { x: number; z: number }): number => (inCore(z.x, z.z) ? 0 : 2 + (landOf(z.x, z.z) < 0 ? -1 : landOf(z.x, z.z))), n = [0, 0, ...LAND.map(() => 0)]; for (const z of q.list) if (!z.sg && !isGhost(z.kind)) n[at(z)]++;
+  for (let k = 0; k < 2 + OPEN; k++) { const want = Math.round(t * (k ? k > 1 ? LAND[k - 2] : WILD : 1)), lack = want - n[k]; if (n[k] > want * 1.15) q.thin(-lack, z => at(z) === k); else if (n[k] < want * .8) { if (!k) q.downtown(lack, 45); else if (k === 1) fill(g, lack, 45); else wilds(g, k - 2, lack, 45); } }
+}
 /** สัตว์ของแต่ละผืน: [ชนิด, กี่ตัว] เลขสัตว์มีไบต์เดียว ทั้งห้องจึงไม่เกิน 150 ตัวรวมของเดิม */
 const HERD: [number, number][][] = [[[DOG, 9], [CAT, 6], [HEN, 5]], [[DOG, 5], [CAT, 4], [HEN, 4]], [[DOG, 3], [HEN, 5], [ROOSTER, 2], [BUFFALO, 4], [DUCK, 5]]];
 export function stray(g: Game, k: number): void {
