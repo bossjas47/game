@@ -3,11 +3,13 @@ import { MAP } from '../shared/const';
 import { OBJS, OT, footprint } from '../shared/defs';
 import { BRUSH, COLORS, HOLD, NOTE_LEN, WRITES, asBuild, isFurn, layWhy, layerOf, nameOf, paintAt, tileOf, tileWhy } from '../shared/home';
 import { def, type Item, T } from '../shared/items';
+import type { Build } from '../shared/recipes';
 import { buildWhy } from '../shared/state';
 import { edgeKey, idx, inMap, type World } from '../shared/world';
-import { ui } from './icons';
+import { item, ui } from './icons';
 import type { App, Placing } from './main';
 import type { Target } from './near';
+import { pic } from './pics';
 import { Marks } from './render/home';
 import { $, el, esc } from './ui/dom';
 import type { Sim } from './world';
@@ -28,6 +30,10 @@ export class HomeUi {
   private start(t: number, n: string, x: Partial<Placing> & { r: number }): void { const { app } = this; if (app.sim.up) { app.hud.say('ลงจากหอคอยก่อน', 'warn'); return; } app.panels.close(); app.placing = { b: { ...asBuild(t), n: n + OBJS[t].n }, at: null, x: 0, z: 0, e: 0, why: '', ...x }; }
   /** ปุ่ม "วางลง" ในกระเป๋า */
   setBtn(i: Item): string { return `<button class="pri" data-hm="put${i.u}">วางลง</button>`; }
+  /** รูปในกระเป๋า: เครื่องเรือนที่ยกมาใช้รูปของตัวมันเอง */
+  face(i: Item): string { return (i.o && pic(this.app.view?.r, OBJS[i.o[0]]?.id ?? '').replace('"ob"', '"it ob"')) || item(i.t); }
+  /** รูปในหน้าก่อสร้าง */
+  pic(b: Build): string { return b.ic[0] === '@' ? '' : pic(this.app.view?.r, b.on === 'obj' ? b.out : b.id); }
   undoBtn(): string { return performance.now() - this.made < UNDO ? `<button class="mini" data-hm="undo">${ui('back')} ย้อนกลับชิ้นล่าสุด</button>` : ''; }
   press(a: string): boolean {
     if (!a.startsWith('hm:')) return false; const { app } = this, q = a.slice(3); app.snd.play('tap', .3);
@@ -63,8 +69,8 @@ export class HomeUi {
   /** แถบปุ่มของงานปูพื้น มุงหลังคา ทาสี */
   bar(p: Placing): string {
     const { app } = this, on = p.b.on, no = `<button data-a="unplace">${ui('x')}<b>${p.done ? 'เสร็จแล้ว' : 'ยกเลิก'}</b></button>`, go = (n: string): string => `<button class="go${p.why ? ' no' : ''}" data-a="place">${ui('check')}<b>${n}</b></button>`, top = (t: string, x = ''): string => `<div class="pl"><b>${esc(p.b.n)}</b><small class="${p.why ? 'bad' : ''}">${esc(p.why || t)}</small>${x}</div>`;
-    if (on === 'tile') { const n = p.l?.length ?? 0, k = tileOf(p.b), free = app.sim.opt.free; return top(`${n} ช่อง${free || !p.b.need.length ? '' : ' ใช้' + p.b.need.map(([i, c]) => def(T(i)).n + ' ' + c * n).join(' ')}`) + no + `<button data-a="rot">${ui('full')}<b>${SIZE[p.r & 3]}</b></button>` + go(k.k <= 0 ? 'รื้อ' : k.roof ? 'มุง' : 'ปู'); }
-    if (on === 'paint') return top(p.v === undefined ? (p.r & 1 ? 'ผนังแผ่นเดียว' : 'ผนังทั้งแนว') : p.v ? 'ข้างในทั้งหลัง' : 'ข้างนอกทั้งหลัง', `<span class="cws">${COLORS.map(([n, c], i) => `<button class="cw${i === this.c ? ' act' : ''}" data-a="hm:c${i}" style="background:#${c.toString(16).padStart(6, '0')}" aria-label="${n}"></button>`).join('')}<button class="cw un${this.c < 0 ? ' act' : ''}" data-a="hm:c-1" aria-label="สีเดิม">${ui('back')}</button></span>`) + no + (p.v === undefined ? `<button data-a="rot">${ui('full')}<b>${p.r & 1 ? 'แผ่นเดียว' : 'ทั้งแนว'}</b></button>` : '') + go('ทา');
+    if (on === 'tile') { const n = p.l?.length ?? 0, k = tileOf(p.b), free = app.sim.opt.free; return top(`${n} ช่อง${free || !p.b.need.length ? '' : ' ใช้' + p.b.need.map(([i, c]) => def(T(i)).n + ' ' + c * n).join(' ')}`) + '<span class="rw">' + no + `<button data-a="rot">${ui('full')}<b>${SIZE[p.r & 3]}</b></button>` + go(k.k <= 0 ? 'รื้อ' : k.roof ? 'มุง' : 'ปู') + '</span>'; }
+    if (on === 'paint') return top(p.v === undefined ? (p.r & 1 ? 'ผนังแผ่นเดียว' : 'ผนังทั้งแนว') : p.v ? 'ข้างในทั้งหลัง' : 'ข้างนอกทั้งหลัง', `<span class="cws">${COLORS.map(([n, c], i) => `<button class="cw${i === this.c ? ' act' : ''}" data-a="hm:c${i}" style="background:#${c.toString(16).padStart(6, '0')}" aria-label="${n}"></button>`).join('')}<button class="cw un${this.c < 0 ? ' act' : ''}" data-a="hm:c-1" aria-label="สีเดิม">${ui('back')}</button></span>`) + '<span class="rw">' + no + (p.v === undefined ? `<button data-a="rot">${ui('full')}<b>${p.r & 1 ? 'แผ่นเดียว' : 'ทั้งแนว'}</b></button>` : '') + go('ทา') + '</span>';
     return '';
   }
 

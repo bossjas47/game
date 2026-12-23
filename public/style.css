@@ -399,15 +399,16 @@ input[type=range]{width:min(320px,100%);height:34px;accent-color:#48b56e;touch-a
 @media (max-width:720px) and (min-aspect-ratio:1/1){.clk .wl b{display:none}}
 .hud.boat .car [data-d=lights],.hud.boat .car .cw,.hud.oar .car .fuel,.hud.oar .car [data-d=engine],.hud.boat .car [data-h=horn]{display:none}.mk .bt{color:#9fd8ff;font-size:14px}
 
-/* แต่งบ้าน: แถบสี กล่องเขียนป้าย และข้อความลอยเหนือป้าย */
+/* แต่งบ้าน: รูปย่อ แถบสี กล่องเขียนป้าย และข้อความลอยเหนือป้าย */
 .acts .cws{display:grid;grid-template-columns:repeat(6,38px);gap:5px;margin:5px 0 2px;justify-content:end}
-@media (orientation:landscape){.acts .cws{grid-template-columns:repeat(11,38px)}}
 .acts .cw{min-width:38px;min-height:38px;padding:0;justify-content:center;border-radius:8px;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.45)}
 .acts .cw.act{box-shadow:0 0 0 2.5px var(--line),inset 0 0 0 1.5px rgba(0,0,0,.45)}
+.acts .rw{display:flex;gap:7px;align-items:flex-end}
 .acts .cw.un{background:rgba(244,246,238,.16)}
-.ask{position:absolute;left:50%;top:calc(max(env(safe-area-inset-top),10px) + 44px);transform:translateX(-50%);width:min(360px,calc(100% - 24px));padding:12px 14px;border-radius:12px;background:rgba(13,20,16,.95);box-shadow:inset 0 0 0 1.5px rgba(244,246,238,.35),0 10px 30px rgba(0,0,0,.5);z-index:60;display:grid;gap:9px}
+.ask{pointer-events:auto;position:absolute;left:50%;top:calc(max(env(safe-area-inset-top),10px) + 44px);transform:translateX(-50%);width:min(360px,calc(100% - 24px));padding:12px 14px;border-radius:12px;background:rgba(13,20,16,.95);box-shadow:inset 0 0 0 1.5px rgba(244,246,238,.35),0 10px 30px rgba(0,0,0,.5);z-index:60;display:grid;gap:9px}
 .ask input{width:100%;min-height:44px;padding:6px 12px;border-radius:8px;border:1.5px solid rgba(244,246,238,.4);background:rgba(244,246,238,.08);color:inherit;font:600 17px/1.3 inherit;font-family:inherit}
 .ask div{display:flex;justify-content:flex-end;gap:8px}
 .ask button{min-height:44px;padding:4px 18px;border-radius:9px;background:rgba(244,246,238,.12);font-weight:600;font-size:16px}
 .ask .go{background:var(--sign);box-shadow:inset 0 0 0 2px var(--line)}
 .world .tag{position:absolute;left:0;top:0;max-width:210px;padding:2px 9px;border-radius:6px;background:rgba(240,232,212,.94);color:#1f3a2c;font-weight:700;font-size:14px;line-height:1.35;text-align:center;text-shadow:none;box-shadow:0 0 0 1.5px #2f5a44;pointer-events:none}
+.row .ob{width:48px;height:48px}
