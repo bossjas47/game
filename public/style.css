@@ -129,7 +129,7 @@ html:not(.touch) .quick{bottom:calc(var(--b) + 64px);right:50%;transform:transla
 .big{position:absolute;top:26%;left:50%;transform:translate(-50%,-12px);opacity:0;transition:.4s;text-align:center;width:92%}
 .big.on{opacity:1;transform:translate(-50%,0)}
 .big b{display:block;font:700 clamp(26px,5.5vw,44px)/1.2 Petch,Plex,sans-serif;text-shadow:0 2px 14px #000}
-.big span{font-size:16px}.big.bad b{color:#ff7a68}.big.good b{color:#b8f0c2}.big.ghost b{color:#bcd8ff}
+.big span{font-size:16px}.big.bad b{color:#ff7a68}.big.good b{color:#b8f0c2}.big.ghost b{color:#bcd8ff}.big.zone b{font-size:clamp(22px,4.2vw,34px);color:#ffe7ad}
 .cross{position:absolute;left:50%;top:50%;width:0;height:0}
 .cross::after{content:"";position:absolute;left:-13px;top:-13px;width:26px;height:26px;opacity:0;background:linear-gradient(45deg,transparent 46%,#fff 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#fff 46% 54%,transparent 54%);-webkit-mask:radial-gradient(circle,transparent 5px,#000 6px);mask:radial-gradient(circle,transparent 5px,#000 6px)}
 .cross.k1::after,.cross.k3::after,.cross.k2::after{opacity:.85}.cross.k2::after{filter:drop-shadow(0 0 0 red) hue-rotate(0);background:linear-gradient(45deg,transparent 44%,#ff5a48 44% 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,#ff5a48 44% 56%,transparent 56%)}
