@@ -61,7 +61,7 @@ export class Play {
   private busy(id: number): boolean { return this.d.some(q => q.st > 0 && (q.a === id || q.b === id)); }
   private challenge(p: Pl, id: number): void {
     const { g } = this, q = this.who(id); if (!q || q === p) return; if (this.busy(p.id) || this.busy(id)) { g.tell(p, 'กำลังประลองกันอยู่', 'warn'); return; } if (Math.hypot(q.x - p.x, q.z - p.z) > DUEL_R) { g.tell(p, `${q.name} อยู่ไกลไป เดินเข้าไปใกล้ก่อน`, 'warn'); return; } if (this.d.some(o => o.a === id && o.b === p.id)) { this.accept(p, id); return; } if (this.d.some(o => o.a === p.id && o.b === id)) return;
-    this.d = this.d.filter(o => o.a !== p.id); this.d.push({ a: p.id, b: id, st: 0, at: this.ms(25), h: [100, 100] }); g.tell(p, `ท้า ${q.name} แล้ว รอเขารับ`, 'info'); g.fx('wai', p.x, p.z, { p: p.id, r: 20 });
+    this.d = this.d.filter(o => o.a !== p.id); this.d.push({ a: p.id, b: id, st: 0, at: this.ms(25), h: [100, 100] }); g.tell(p, `ท้า ${q.name} แล้ว รอเขารับ`, 'info'); g.animate(p, ACT.wai, 1.2);
   }
   private accept(p: Pl, id: number): void {
     const { g } = this, D = this.d.find(q => q.st === 0 && q.a === id && q.b === p.id), a = this.who(id); if (!D || !a || this.busy(p.id) || this.busy(id)) return; if (Math.hypot(a.x - p.x, a.z - p.z) > DUEL_R || a.veh || p.veh || a.down > 0 || p.down > 0) { g.tell(p, 'ต้องยืนอยู่ใกล้กันทั้งคู่', 'warn'); return; } D.st = 1; D.at = this.ms(3.2); D.h = [100, 100]; this.d = this.d.filter(q => q === D || q.st > 0 || (q.a !== id && q.b !== id && q.a !== p.id && q.b !== p.id)); this.near(p.x, p.z, 40, `${a.name} กับ ${p.name} กำลังจะประลองกัน`, 'info');
@@ -123,7 +123,7 @@ export class Play {
   }
   /** เตะบอลไปทางที่หันอยู่ วิ่งเตะแรงกว่า ย่องเตะเบากว่า soft = มาจากปุ่มผลัก ไม่มีบอลก็ไม่ต้องบอกอะไร */
   kick(p: Pl, soft = false): void {
-    const { g } = this, b = this.balls.filter(q => !q.rest).sort((q, o) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(o.x - p.x, o.z - p.z))[0]; if (!b || Math.hypot(b.x - p.x, b.z - p.z) > KICK_R || p.veh || p.up || p.down > 0 || (!soft && g.time < p.cool)) return; const s = (p.fl & PF.sneak ? 5.5 : p.fl & PF.run ? 14 : 11) * rnd(.94, 1.06), a = p.a + rnd(-.05, .05); if (!soft) { p.cool = g.time + .4; g.stop(p); g.animate(p, ACT.muay, .4); } b.vx = Math.sin(a) * s; b.vz = Math.cos(a) * s; b.by = p.id; b.idle = 0; g.fx('ball', b.x, b.z, { b: 2, p: p.id, r: 32 });
+    const { g } = this, b = this.balls.filter(q => !q.rest).sort((q, o) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(o.x - p.x, o.z - p.z))[0]; if (!b || Math.hypot(b.x - p.x, b.z - p.z) > KICK_R + .15 + Math.min(.8, Math.hypot(b.vx, b.vz) * .15) || p.veh || p.up || p.down > 0 || (!soft && g.time < p.cool)) return; const s = (p.fl & PF.sneak ? 5.5 : p.fl & PF.run ? 14 : 11) * rnd(.94, 1.06), a = p.a + rnd(-.05, .05); if (!soft) { p.cool = g.time + .4; g.stop(p); g.animate(p, ACT.muay, .4); } b.vx = Math.sin(a) * s; b.vz = Math.cos(a) * s; b.by = p.id; b.idle = 0; g.fx('ball', b.x, b.z, { b: 2, p: p.id, r: 32 });
   }
 
   // ───────── เพลงและพลุ ─────────

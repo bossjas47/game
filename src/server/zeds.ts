@@ -117,6 +117,7 @@ export class Zeds {
     if (!far) { const cx = Math.floor(z.x), cz = Math.floor(z.z); for (let tz = Math.max(0, cz - 1); tz <= cz + 1 && tz < GH; tz++) for (let tx = Math.max(0, cx - 1); tx <= cx + 1 && tx < GH; tx++) for (let j = this.head[tz * GH + tx]; j >= 0; j = this.nxt[j]) { const o = this.list[j]; if (!o || o === z || o.st === ZT.down) continue; const ax = z.x - o.x, az = z.z - o.z, q = ax * ax + az * az, m = z.kind === ZS.brute || o.kind === ZS.brute ? .8 : .56; if (q < m * m && q > 1e-6) { const l = Math.sqrt(q), f = (m - l) * 3.2; vx += ax / l * f; vz += az / l * f; } } }
     if (vx || vz) {
       const ox = z.x, oz = z.z; [z.x, z.z] = w.move(z.x, z.z, vx * dt, vz * dt, .27); if (!isGhost(z.kind)) for (const v of g.vehs.values()) { if (Math.abs(v.v) > 1.5) continue; const c = carPush(v, z.x, z.z, .3, z.id & 1 ? 1 : -1); if (c) { const k = Math.hypot(vx, vz) * dt * .8; [z.x, z.z] = w.move(z.x, z.z, c[0] - z.x + c[2] * k, c[1] - z.z + c[3] * k, .27); } } const mv = Math.hypot(z.x - ox, z.z - oz);
+      if (g.shop.st && !isGhost(z.kind)) g.shop.bump(z, Math.hypot(vx, vz) * dt * .8);
       if (sp > .3 && mv < sp * dt * .25) { z.stuck += dt; if (z.stuck > 1.2) { z.stuck = 0; z.nav = 0; const a = rnd(0, TAU); z.wx = z.x + Math.sin(a); z.wz = z.z + Math.cos(a); if (z.mem > 0) z.nav = .6; if (z.sg) z.ob = this.blocker(z) || z.ob; } } else z.stuck = 0;
     }
     if (z.kind !== ZS.crawler) { const st = sp < .1 ? ZT.idle : sp > 1.75 ? ZT.run : ZT.walk; if (st !== z.st) { z.st = st; } }
