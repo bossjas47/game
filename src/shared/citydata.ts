@@ -124,7 +124,7 @@ const ONE: Record<string, Front> = {
   washhouse: { z: 1, n: ['ซักอบรีดหยดเดียว'], c: [0x2a7a9a], f: ['M...M', 'M...M', 'M...M', '.....', '.TT..', 'X...a'] },
   dentist: { z: 1.1, n: ['คลินิกทันตกรรม'], c: [0x1f7a6a], loot: { reception: 'office' }, f: ['m.ว.m', '..ว..', '.....', 'ธธธ..', '.....', 'p..YY'] },
   toyshop: { z: .9, n: ['ของเล่นเด็กดี'], c: [0xc8501e], loot: { mallshelf: 'sport' }, f: ['.....', 'ฬฬฬ..', '.....', 'ฬฬฬ..', '.....', 'X..หห'] },
-  herbal: { z: 1, n: ['ร้านยาจีนเต็กเฮง'], c: [0x8a2020], loot: { sacks: 'market' }, f: ['m...m', 'm...m', '.XX..', '.....', 'R...c', 'R....'] },
+  herbal: { z: 1, n: ['ร้านยาจีนเฮียหลี'], c: [0x8a2020], loot: { sacks: 'market' }, f: ['m...m', 'm...m', '.XX..', '.....', 'R...c', 'R....'] },
   liquor: { z: 1, n: ['ยี่ปั๊วเจ๊กี'], c: [0x3a5a8a], loot: { crate: 'cooler', boxes: 'shop' }, f: ['c...x', 'c...x', 'c...x', '.....', 'xx..C', 'X...C'] },
 };
 const TWO: Record<string, Front> = {
@@ -140,7 +140,7 @@ const plans: Record<string, Plan> = {};
 for (const k in ONE) for (const n of [0, 1] as const) { const q = ONE[k]; plans[k + n] = { rows: narrow(q.f, n), floor: 5, roof: 'flat', floors: 2, walls: SHOPW, roofs: ROOFG, inner: INN, names: q.n, signs: q.c, loot: q.loot, zomb: q.z }; }
 for (const k in TWO) { const q = TWO[k]; plans[k + 0] = { rows: wide(q.f), floor: 5, roof: 'flat', floors: 2, walls: SHOPW, roofs: ROOFG, inner: INN, names: q.n, signs: q.c, loot: q.loot, zomb: q.z }; }
 /** ห้องมั่นคงหลังร้านทองกับโรงรับจำนำ ล็อกทั้งสองฝั่ง */
-plans.goldsmith0 = { rows: K(['Ll..K', '....F', 'ป...e', 'ป.r..', '.....', 'จจจจ.', '.....', 'จจ.จจ', '.....', 'p...ฟ'], { 0: '-w-L-', 2: '---L-', 4: '---L-', 10: 'sssss' }, { 0: $('|', 10), 2: '|d        ', 5: $('|', 10) }), floor: 9, roof: 'flat', floors: 2, walls: SHOPW, roofs: ROOFG, inner: [0xe0c8a0], names: ['ห้างทองเยาวราช'], signs: [0xa01818], loot: { glasscab: 'drawer', desk: 'office' }, zomb: 1.2 };
+plans.goldsmith0 = { rows: K(['Ll..K', '....F', 'ป...e', 'ป.r..', '.....', 'จจจจ.', '.....', 'จจ.จจ', '.....', 'p...ฟ'], { 0: '-w-L-', 2: '---L-', 4: '---L-', 10: 'sssss' }, { 0: $('|', 10), 2: '|d        ', 5: $('|', 10) }), floor: 9, roof: 'flat', floors: 2, walls: SHOPW, roofs: ROOFG, inner: [0xe0c8a0], names: ['ห้างทองดงหลวง'], signs: [0xa01818], loot: { glasscab: 'drawer', desk: 'office' }, zomb: 1.2 };
 plans.pawn0 = { rows: K(['LlKO.e.ป.ป', '..........', 'b...r.xx.c', 'b.........', '..........', 'นนนนนนนนน.', '..........', '..........', 'ธธธ....จจ.', 'p........p'], { 0: '-w-w------', 2: '--oo-     ', 4: '--d----L--', 10: '-ssss-dd--' }, { 0: $('|', 10), 2: '|d        ', 5: '||||      ', 10: $('|', 10) }), floor: 5, roof: 'flat', floors: 2, walls: SHOPW, roofs: ROOFG, inner: INN, names: ['โรงรับจำนำเทศบาล'], signs: [0x2f4f7a], loot: { bankctr: 'cash', boxes: 'electronics' }, zomb: 1.4 };
 
 // ───────────── ที่อยู่อาศัย ─────────────
@@ -311,6 +311,7 @@ const loot: Pack['loot'] = {
   cafe: { rolls: [1, 4], none: .12, t: [['coffee', 14, 1, 4], ['water', 8], ['egg', 7, 2, 5], ['cracker_s', 7, 1, 2], ['choco', 6, 1, 2], ['soda', 6, 1, 3], ['cannedfruit', 4], ['pot', 2.5], ['lighter', 3]] },
   school: { rolls: [1, 3], none: .15, t: [['schoolbag', 8], ['tape', 9, 1, 2], ['battery', 8, 1, 4], ['flashlight', 5], ['mask', 6, 1, 2], ['raincoat', 5], ['screwdriver', 3], ['chips', 6, 1, 3], ['choco', 5], ['lighter', 3], ['cracker', 3, 1, 4]] },
   sport: { rolls: [1, 3], none: .15, t: [['bat', 6], ['helmet', 5], ['hikingbag', 3], ['schoolbag', 5], ['rope', 6], ['energy', 9, 1, 3], ['water', 6], ['bandage', 5, 1, 2], ['pakaoma', 4], ['jacket', 4], ['inhaler', 3], ['cracker', 2, 1, 3], ['battery', 4, 1, 3]] },
+  left: { rolls: [1, 1], none: .68, t: [['rag', 6, 1, 2], ['plasticbag', 6, 1, 2], ['bottle', 6], ['nails', 4, 3, 8], ['lighter', 2], ['cracker_s', 2], ['chips', 2], ['battery', 2], ['tape', 2]] },
   cheap: { rolls: [2, 4], none: .1, t: [['lighter', 7, 1, 2], ['tape', 7, 1, 2], ['battery', 7, 1, 4], ['flashlight', 5], ['screwdriver', 4], ['knife', 4], ['pot', 4], ['pan', 3], ['plasticbag', 6, 1, 2], ['bottle', 6, 1, 3], ['raincoat', 5], ['mask', 6, 1, 3], ['rope', 3], ['chips', 5, 1, 3], ['noodle', 6, 1, 4], ['pestle', 2]] },
   // ของในที่หมายใหญ่: ตู้เดียวกันแต่แน่นกว่าร้านห้องแถว (City เลือกใช้ให้เองตามชนิดตู้)
   plaza: { rolls: [4, 7], none: 0, t: [['noodle', 13, 3, 8], ['cannedfish', 11, 2, 5], ['cannedfruit', 7, 1, 4], ['chips', 8, 2, 5], ['cracker_s', 7, 1, 3], ['rice', 8, 1, 4], ['water', 10, 1, 3], ['soda', 6, 2, 5], ['energy', 6, 1, 4], ['choco', 6, 1, 4], ['coffee', 5, 1, 3], ['fishsauce', 4], ['ors', 4, 2, 5], ['coldmed', 4], ['mask', 4, 1, 3], ['battery', 5, 2, 6], ['flashlight', 3], ['lighter', 4], ['dogfood', 4, 1, 3], ['liquor', 3], ['hikingbag', 1]] },

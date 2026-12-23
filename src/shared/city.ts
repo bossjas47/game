@@ -35,10 +35,10 @@ export class City extends Ground {
   /** ชื่อร้านเดิมในอำเภอดงร้างแยกตามแบบ ใช้ซ้ำเพื่อไม่ให้ป้ายกินที่ */
   private signs = new Map<string, [string, number][]>();
   private bagS: string[] = []; private bagB: string[] = [];
-  /** อาคารที่กำลังสร้าง: โอกาสที่ตู้แต่ละใบถูกขนไปแล้ว (-1 คือที่หมายใหญ่) */
+  /** อาคารที่กำลังสร้าง: โอกาสที่ตู้แต่ละใบถูกค้นไปแล้วเหลือแต่เศษ (-1 คือที่หมายใหญ่ ของแน่นกว่าปกติ) */
   private gone = 0;
-  override build(kind: string, plan: Plan, x: number, z: number, front: number, mirror: boolean): Building { this.gone = RICH.has(kind) ? -1 : kind === 'techcol' ? .35 : /^(house|shack|row|flat|back|fisher)/.test(kind) ? this.r.pick([.3, .5, .65, .8]) : this.r.pick([0, 0, .25, .45, .7]); const b = super.build(kind, plan, x, z, front, mirror); this.gone = 0; return b; }
-  override obj(id: string, x: number, z: number, r = 0, v = this.r.int(0, 255), loot?: string): number { if (this.gone) { const c = OBJS[OT(id)].cont; if (c) { if (this.gone > 0) { if (this.r.chance(this.gone)) return -1; } else loot = FULL[loot ?? c] ?? loot; } } return super.obj(id, x, z, r, v, loot); }
+  override build(kind: string, plan: Plan, x: number, z: number, front: number, mirror: boolean): Building { this.gone = RICH.has(kind) ? -1 : kind === 'techcol' ? .35 : /^(goldsmith|pawn)/.test(kind) ? 0 : /^(house|shack|row|flat|back|fisher)/.test(kind) ? this.r.pick([.4, .55, .7, .85]) : this.r.pick([0, .3, .5, .7]); const b = super.build(kind, plan, x, z, front, mirror); this.gone = 0; return b; }
+  override obj(id: string, x: number, z: number, r = 0, v = this.r.int(0, 255), loot?: string): number { if (this.gone) { const c = OBJS[OT(id)].cont; if (c) { if (this.gone > 0) { if (this.r.chance(this.gone)) loot = 'left'; } else loot = FULL[loot ?? c] ?? loot; } } return super.obj(id, x, z, r, v, loot); }
 
   run(): void {
     const first = this.v0 = this.W.vehs.length; this.hz = HZ.map(z => z + this.L.dz);
