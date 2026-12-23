@@ -20,7 +20,7 @@ export const VF = { engine: 1, lights: 2, horn: 4, brake: 8 } as const;
 
 export interface SnapP { id: number; x: number; z: number; a: number; fl: number; held: number; act: number; hp: number; veh: number; seat: number; /** อยู่บนหอคอย */ up: boolean; /** บิต 1 มีแผลต้องทำ 2 ลากศพอยู่ 4 หนาวสั่นหรือป่วย 8 ขากะเผลก */ ail: number }
 export interface SnapV { id: number; x: number; z: number; a: number; v: number; steer: number; fl: number }
-export interface SnapZ { id: number; x: number; z: number; a: number; st: number; kind: number; blood: number; fire: boolean }
+export interface SnapZ { id: number; x: number; z: number; a: number; st: number; kind: number; blood: number; fire: boolean; /** ขาหัก ลากตัวอยู่กับพื้น */ low?: boolean }
 /** สัตว์: k ชนิด, v สีขน, st ท่า, y ความสูงจากพื้น, own เจ้าของ (หมาที่เชื่องแล้ว) */
 export interface SnapA { id: number; k: number; v: number; x: number; z: number; a: number; st: number; own: number }
 export interface Snap { time: number; ps: SnapP[]; vs: SnapV[]; zs: SnapZ[]; as: SnapA[] }
@@ -37,7 +37,7 @@ export function encodeSnap(time: number, ps: SnapP[], vs: SnapV[], zs: SnapZ[], 
   b[o++] = 1; d.setUint32(o, time >>> 0); o += 4; b[o++] = ps.length; b[o++] = vs.length; d.setUint16(o, zs.length); o += 2; b[o++] = as.length;
   for (const p of ps) { b[o] = p.id; d.setUint16(o + 1, pos(p.x)); d.setUint16(o + 3, pos(p.z)); b[o + 5] = q8(p.a); b[o + 6] = p.fl; b[o + 7] = p.held; b[o + 8] = p.act; b[o + 9] = Math.ceil(p.hp); b[o + 10] = p.veh; b[o + 11] = (p.seat & 7) | (p.up ? 8 : 0) | (p.ail << 4); o += 12; }
   for (const v of vs) { b[o] = v.id; d.setUint16(o + 1, pos(v.x)); d.setUint16(o + 3, pos(v.z)); d.setUint16(o + 5, q16(v.a)); d.setInt8(o + 7, s8(v.v * 6)); d.setInt8(o + 8, s8(v.steer * 100)); b[o + 9] = v.fl; o += 10; }
-  for (const z of zs) { d.setUint16(o, z.id); d.setUint16(o + 2, pos(z.x)); d.setUint16(o + 4, pos(z.z)); b[o + 6] = q8(z.a); b[o + 7] = (z.st & 15) | (z.kind << 4); b[o + 8] = (z.blood & 7) | (z.fire ? 8 : 0); o += 9; }
+  for (const z of zs) { d.setUint16(o, z.id); d.setUint16(o + 2, pos(z.x)); d.setUint16(o + 4, pos(z.z)); b[o + 6] = q8(z.a); b[o + 7] = (z.st & 15) | (z.kind << 4); b[o + 8] = (z.blood & 7) | (z.fire ? 8 : 0) | (z.low ? 16 : 0); o += 9; }
   for (const a of as) { b[o] = a.id; b[o + 1] = a.k | (a.v << 4); d.setUint16(o + 2, pos(a.x)); d.setUint16(o + 4, pos(a.z)); b[o + 6] = q8(a.a); b[o + 7] = a.st; b[o + 8] = a.own; o += 9; }
   return b;
 }
@@ -46,7 +46,7 @@ export function decodeSnap(b: Uint8Array): Snap {
   const ps: SnapP[] = [], vs: SnapV[] = [], zs: SnapZ[] = [], as: SnapA[] = [];
   for (let i = 0; i < np; i++, o += 12) ps.push({ id: b[o], x: d.getUint16(o + 1) / PU, z: d.getUint16(o + 3) / PU, a: b[o + 5] * A8, fl: b[o + 6], held: b[o + 7], act: b[o + 8], hp: b[o + 9], veh: b[o + 10], seat: b[o + 11] & 7, up: (b[o + 11] & 8) > 0, ail: b[o + 11] >> 4 });
   for (let i = 0; i < nv; i++, o += 10) vs.push({ id: b[o], x: d.getUint16(o + 1) / PU, z: d.getUint16(o + 3) / PU, a: d.getUint16(o + 5) / 65536 * Math.PI * 2, v: d.getInt8(o + 7) / 6, steer: d.getInt8(o + 8) / 100, fl: b[o + 9] });
-  for (let i = 0; i < nz; i++, o += 9) zs.push({ id: d.getUint16(o), x: d.getUint16(o + 2) / PU, z: d.getUint16(o + 4) / PU, a: b[o + 6] * A8, st: b[o + 7] & 15, kind: b[o + 7] >> 4, blood: b[o + 8] & 7, fire: (b[o + 8] & 8) > 0 });
+  for (let i = 0; i < nz; i++, o += 9) zs.push({ id: d.getUint16(o), x: d.getUint16(o + 2) / PU, z: d.getUint16(o + 4) / PU, a: b[o + 6] * A8, st: b[o + 7] & 15, kind: b[o + 7] >> 4, blood: b[o + 8] & 7, fire: (b[o + 8] & 8) > 0, ...(b[o + 8] & 16 ? { low: true } : {}) });
   for (let i = 0; i < na; i++, o += 9) as.push({ id: b[o], k: b[o + 1] & 15, v: b[o + 1] >> 4, x: d.getUint16(o + 2) / PU, z: d.getUint16(o + 4) / PU, a: b[o + 6] * A8, st: b[o + 7], own: b[o + 8] });
   return { time, ps, vs, zs, as };
 }
@@ -70,8 +70,9 @@ export interface Options {
   /** จำนวนซอมบี้ 0 = ไม่มี 1 = ปกติ */ zed: number; spec: boolean; ghost: boolean; /** ฝูงที่มาหาเอง 0 ไม่มา 1 ฝูงเล็ก 2 มีคืนบุกใหญ่ด้วย */ wave: number; gang: boolean; flood: boolean;
   /** ไฟฟ้าและประปา 0 ไม่มี 1 ดับในไม่กี่วัน 2 ใช้ได้ตลอด */ util: number; /** หิว กระหาย ง่วง เร็วกี่เท่า */ need: number; /** ฝีมือขึ้นเร็วกี่เท่า */ xp: number; /** ผักและสัตว์โตเร็วกี่เท่า */ grow: number;
   /** เริ่มที่ไหน ลำดับใน STARTS เลือกได้เฉพาะตอนเปิดห้องใหม่ */ home: number; /** ตายแล้วของติดตัวไป */ keep: boolean; /** ก่อสร้างไม่ใช้วัสดุ */ free: boolean; /** ผู้เล่นทำร้ายกันได้ */ pvp: boolean; /** รถขายของแวะมา */ shop: boolean;
+  /** ซอมบี้จับตัวได้ ต้องดิ้นหรือให้เพื่อนช่วยดึง */ grab: boolean;
 }
-export const DEFAULTS: Options = { diff: 1, infect: true, dayMin: 30, loot: 1, story: true, folk: true, zed: 1, spec: true, ghost: true, wave: 2, gang: true, flood: true, util: 1, need: 1, xp: 1, grow: 1, home: 0, keep: false, free: false, pvp: false, shop: true };
+export const DEFAULTS: Options = { diff: 1, infect: true, dayMin: 30, loot: 1, story: true, folk: true, zed: 1, spec: true, ghost: true, wave: 2, gang: true, flood: true, util: 1, need: 1, xp: 1, grow: 1, home: 0, keep: false, free: false, pvp: false, shop: true, grab: true };
 export const DIFF_N = ['สบาย ๆ กับเพื่อน', 'ปกติ', 'โหด'];
 
 /** แผล: p ส่วนร่างกาย, k ชนิด 1 ข่วน 2 ฉีก 3 กัด 4 ไหม้ 5 กระดูกหัก 6 แผลลึก, q คุณภาพผ้าพันแผลหรือเฝือก (0 = ยังไม่ทำ), c ฆ่าเชื้อแล้ว, h หายไปแล้วกี่ส่วน 0–1, i อักเสบ, d ผ้าสกปรก 0–1, s เย็บแล้ว */
@@ -118,6 +119,7 @@ export type S2C =
   | /** กิจกรรมกับเพื่อน */ { k: 'fun'; s: import('./play').FunS }
   | /** บ้านของเรา: พื้น หลังคา สี ป้าย ของที่ย้าย */ import('./home').HomeMsg
   | /** กติกาเมืองเปลี่ยน */ { k: 'opt'; opt: Options }
+  | /** เราโดนซอมบี้จับอยู่กี่ตัว (0 = หลุดแล้ว) g ดิ้นไปแล้วกี่ส่วนร้อย l โดนดึงขาจนล้ม */ { k: 'hold'; n: number; g?: number; l?: 1 }
   | /** เป้าหมายของทีมและหมุดบนแผนที่ */ { k: 'board'; s: BoardS }
   | { k: 'rtc'; from: number; d: unknown } | { k: 'ice'; s: Ice[] }
   | { k: 'mk'; b: number } | { k: 'pong'; t: number } | { k: 'err'; m: string } | /** ตัวละครนี้ไปเล่นที่อีกหน้าแล้ว หน้านี้ต้องหยุดต่อกลับ */ { k: 'out' };

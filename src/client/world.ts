@@ -19,6 +19,8 @@ import { edgeSolid, idx, inMap, World, type Obj } from '../shared/world';
 import { ZT, isGhost } from '../shared/zombies';
 import { depthAt, wade, type Tide } from '../shared/flood';
 import { boatDrive } from './boat';
+import { ACT2 } from '../shared/combat';
+import { Dash } from './dash';
 import { applyHome, type HomeMsg, type Redraw } from '../shared/home';
 import type { Keep, Look } from './render/chars';
 
@@ -47,6 +49,7 @@ const BAND: PubP[] = THUGS.map((w, i) => ({ id: BAND0 + i, name: w.n, prof: 0, l
 export interface Handlers { msg(m: S2C): void; ready(first: boolean): void; edge(e: number, from: number, to: number, k: number): void; obj(x: number, z: number): void; item(): void; crop(id: number): void; world(): void }
 /** ระยะเวลาของท่าที่เล่นครั้งเดียวจบ */
 const DUR: Record<number, number> = { [ACT.swing]: .62, [ACT.swing2]: .85, [ACT.stab]: .5, [ACT.shove]: .55, [ACT.stomp]: .7, [ACT.throw]: .7, [ACT.shoot]: .22, [ACT.reload]: 1.9, [ACT.climb]: 1.1, [ACT.hit]: .35, [ACT.punch]: .46, [ACT.muay]: .55, [ACT.drink]: 1.4, [ACT.wai]: 1.6, [ACT.wave]: 2.4, [ACT.point]: 2.4, [ACT.puke]: 1.8, [ACT.cough]: .8 };
+Object.assign(DUR, { [ACT2.dodge]: .42, [ACT2.wind]: 4, [ACT2.heavy]: .8, [ACT2.held]: 9, [ACT2.pull]: .65, [ACT2.trip]: 9 });
 export const actDur = (a: number): number => DUR[a] ?? 1;
 
 export class Sim implements State {
@@ -62,6 +65,7 @@ export class Sim implements State {
   /** ตัวเรา (คำนวณเองทันที ไม่รอเซิร์ฟเวอร์) */
   x = 0; z = 0; a = 0; vx = 0; vz = 0; ph = 0; fl = 0; dead = false; act = 0; actT = -9; actD = 1; cool = 0; stam = 100; /** ความนิ่งของมือตอนเล็ง */ steady = newSteady(); /** เซจนถึงเวลานี้เพราะเพิ่งโดนตี */ slowT = 0;
   private off = -Infinity; private jit = 40; private sent = { t: 0, x: 0, z: 0, a: 0, fl: 0 }; private carHit = 0; now = 0; job: { n: string; t: number; d: number } | null = null; ping = 0;
+  /** ก้าวหลบและตอนโดนจับ */ dodge = new Dash(this);
   /** บ้านของผู้เล่นเปลี่ยน ต้องวาดใหม่ตรงไหนบ้าง */ onHome: (m: HomeMsg, r: Redraw) => void = () => undefined;
   constructor(public send: (d: string | Uint8Array) => void, private h: Handlers) {}
   /** ส่งคำสั่ง โดยส่งตำแหน่งล่าสุดนำไปก่อน เซิร์ฟเวอร์จะได้วัดระยะจากจุดที่ยืนอยู่จริง ไม่ใช่จุดเมื่อครู่ */
@@ -98,7 +102,7 @@ export class Sim implements State {
       case 'hi': {
         const back = this.on && this.seed === m.seed; if (back || this.w.rev > this.w0) this.build(m.seed, true); else this.build(m.seed); const w = this.w; this.id = m.id; this.token = m.token; this.opt = m.opt; startAt(w, m.opt.home, m.seed); this.hour = m.hour; this.q = m.q; this.story = m.story; this.power = m.power; this.water = m.water; this.rain = m.rain; this.off = -Infinity;
         for (const id of m.del) w.removeObj(id); for (const o of m.add) w.addObj({ id: o[0], t: o[1], x: o[2], z: o[3], r: o[4], v: o[5] }); for (const [e, k, s] of m.edges) w.setEdge(e, k, s); this.os = new Map(m.os); this.eh = new Map(m.eh); this.siege = m.siege; this.up = m.up; this.lit = new Set(m.lit); this.items = new Map(m.items.map(i => [i.u, i])); this.fires = new Map(m.fires.map(f => [f.id, f])); this.corpses.clear(); this.who.clear(); for (const c of m.corpses) this.corpse(c, true);
-        this.vehs.clear(); for (const v of m.vehs) this.veh(v); this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.pls.clear(); this.zeds.clear(); this.beasts.clear(); this.x = m.x; this.z = m.z; this.dead = this.pub?.dead ?? false; this.job = null; this.act = 0; const first = !this.on; this.on = true; this.h.ready(first); break;
+        this.vehs.clear(); for (const v of m.vehs) this.veh(v); this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.pls.clear(); this.zeds.clear(); this.beasts.clear(); this.x = m.x; this.z = m.z; this.dead = this.pub?.dead ?? false; this.job = null; this.act = 0; this.dodge.clear(); const first = !this.on; this.on = true; this.h.ready(first); break;
       }
       case 'p': this.pubs.set(m.p.id, m.p); { const r = this.pls.get(m.p.id); if (r) r.lk = ''; } break;
       case 'bye': this.pubs.delete(m.id); this.pls.delete(m.id); break;
@@ -119,11 +123,12 @@ export class Sim implements State {
       case 'act': this.job = { n: m.n, t: this.now, d: m.d }; break; case 'act0': this.job = null; break;
       case 'fire+': this.fires.set(m.f.id, m.f); break; case 'fire-': this.fires.delete(m.id); break;
       case 'tide': this.tide = m.s; break;
+      case 'hold': this.dodge.hold(m.n, m.g, !!m.l); break;
       case 'opt': this.opt = m.opt; break; case 'board': this.board = m.s; break;
       case 'shop': this.shop = m.s; break;
       case 'fun': this.fun = m.s; break;
       case 'gang': this.gang = m.s; BAND[0].name = m.s.b; break;
-      case 'q': this.q = m.q; break; case 'st': this.story = m.s; break; case 'dead': this.dead = true; this.job = null; break; case 'pong': this.ping = Math.round(performance.now() - m.t); break;
+      case 'q': this.q = m.q; break; case 'st': this.story = m.s; break; case 'dead': this.dead = true; this.job = null; this.dodge.clear(); break; case 'pong': this.ping = Math.round(performance.now() - m.t); break;
       case 'fx': if (m.t === 'hurt' && m.p === this.id) { this.cool = Math.max(this.cool, this.now + .12); this.slowT = this.now + .55; } if (m.t === 'shot') { const r = this.pls.get(m.p ?? 0); if (r) r.rec = 1; } break;
     }
     this.h.msg(m);
@@ -155,6 +160,7 @@ export class Sim implements State {
   /** เดินตามปุ่ม: mx,mz ทิศในโลก ความแรง 0–1 */
   walk(dt: number, mx: number, mz: number, o: { run: boolean; sneak: boolean; aim: boolean; face: number | null }): void {
     this.me.wd = this.up || this.car ? 1 : wade(depthAt(this, this.x, this.z));
+    if (this.dodge.step(dt)) return;
     const ok = this.ghostOk() || (this.down && !this.dead); let m = Math.min(1, Math.hypot(mx, mz)), v = 0; if (!ok || this.car) { this.vx = this.vz = 0; return; }
     if (this.up) { this.vx = this.vz = 0; const to = o.face ?? (m > .08 ? angTo(mx, mz) : this.a); this.a += angDiff(this.a, to) * (1 - Math.exp(-dt * (o.face !== null ? 24 : 9))); this.stam = Math.min(100, this.stam + dt * 9); this.fl = (o.aim ? PF.aim : 0) | (o.sneak ? PF.sneak : 0); this.push(); return; }
     const run = o.run && !o.sneak && !o.aim && this.me.st > 1 && this.stam > 1 && m > .5 && !noRun(this.me), my = this.pls.get(this.id), hold = (this.now < this.slowT ? .55 : 1) * (my?.act === ACT.puke && this.now - my.actT < 1.8 ? .15 : 1); if (this.act === ACT.climb && this.now - this.actT < this.actD) m = 0;
@@ -164,10 +170,11 @@ export class Sim implements State {
   }
   back(): boolean { return this.vx * Math.sin(this.a) + this.vz * Math.cos(this.a) < -.25; }
   /** ซอมบี้ที่ยืนขวางเดินทะลุไม่ได้ */
-  private bump(dx: number, dz: number): [number, number] {
+  bump(dx: number, dz: number): [number, number] {
     for (const z of this.zeds.values()) { if (z.st === ZT.down || z.st === ZT.dead || isGhost(z.s.kind)) continue; const ex = z.x - this.x, ez = z.z - this.z, d = Math.hypot(ex, ez), R = z.s.kind === 10 ? .62 : .44; if (d >= R || d < .02) continue; const nx = ex / d, nz = ez / d, k = dx * nx + dz * nz; if (k > 0) { dx -= nx * k; dz -= nz * k; } } return [dx, dz];
   }
-  private push(): void {
+  /** ส่งตำแหน่งเดี๋ยวนี้ ไม่ต้องรอรอบ */ flush(): void { this.sent.t = -1; this.push(); }
+  push(): void {
     const s = this.sent, now = this.now, mv = Math.hypot(this.x - s.x, this.z - s.z) > .015, turn = Math.abs(angDiff(this.a, s.a)) > .06; if (now - s.t < (mv ? .075 : .1) || !(mv || turn || this.fl !== s.fl)) return; this.send(encodeMove(this.x, this.z, this.a, this.fl)); s.t = now; s.x = this.x; s.z = this.z; s.a = this.a; s.fl = this.fl;
   }
   /** หันไปทางนี้ทันทีเพื่อให้เซิร์ฟเวอร์รู้ก่อนโจมตี */

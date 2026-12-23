@@ -46,8 +46,9 @@ export class Play {
   /** เหวี่ยงอาวุธหรือหมัดโดนคนได้เฉพาะคู่ประลอง หรือเมื่อห้องเปิดให้ทำร้ายกัน k = แรงจากฝีมือ */
   struck(p: Pl, M: Melee, k: number): void {
     const { g } = this, foe = this.rival(p), hit = (q: Pl): boolean => { const d = Math.hypot(q.x - p.x, q.z - p.z); return d < M.range + .3 && (d < .5 || Math.abs(angDiff(p.a, angTo(q.x - p.x, q.z - p.z))) < .95) && g.w.reach(p.x, p.z, q.x, q.z); };
+    if (foe && g.combat.missed(foe, 'club')) return;
     if (foe) { if (foe.veh || foe.up || !hit(foe)) return; const D = this.d.find(q => q.st === 2 && (q.a === p.id || q.b === p.id))!, i = D.a === foe.id ? 0 : 1, n = clamp(M.dmg * k * .3 * rnd(.85, 1.15), 4, 20); D.h[i] = Math.max(0, Math.round(D.h[i] - n)); g.fx('hitb', foe.x, foe.z, { a: +angTo(foe.x - p.x, foe.z - p.z).toFixed(2), r: 40 }); g.to(p, { k: 'mk', b: D.h[i] ? 1 : 2 }); g.stop(foe); if (!D.h[i]) this.finish(D, p, foe); this.push(); return; }
-    if (!g.opt.pvp || p.id >= NPC0) return; let n = 0; for (const q of g.live) if (q !== p && !q.veh && !q.up && !this.rival(q) && hit(q)) { g.hurt(q, clamp(M.dmg * k * .36, 4, 30), M.dmg > 16 && M.kind !== 'blunt' ? 'blade' : 'club', `โดน ${p.name} ทำร้าย`, p.x, p.z); g.fx('hitb', q.x, q.z, { a: +angTo(q.x - p.x, q.z - p.z).toFixed(2) }); g.to(p, { k: 'mk', b: 1 }); if (++n >= M.multi) break; }
+    if (!g.opt.pvp || p.id >= NPC0) return; let n = 0; for (const q of g.live) if (q !== p && !q.veh && !q.up && !this.rival(q) && !g.combat.missed(q, 'club') && hit(q)) { g.hurt(q, clamp(M.dmg * k * .36, 4, 30), M.dmg > 16 && M.kind !== 'blunt' ? 'blade' : 'club', `โดน ${p.name} ทำร้าย`, p.x, p.z); g.fx('hitb', q.x, q.z, { a: +angTo(q.x - p.x, q.z - p.z).toFixed(2) }); g.to(p, { k: 'mk', b: 1 }); if (++n >= M.multi) break; }
   }
   /** กระสุนโดนคนเฉพาะห้องที่เปิดให้ทำร้ายกัน ในการประลองปืนไม่มีผล */
   shot(p: Pl, L: number[], dmg: number): void {

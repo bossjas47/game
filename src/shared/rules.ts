@@ -8,6 +8,7 @@ export const RULES: { n: string; l: Rule[] }[] = [
     { k: 'zed', n: 'ซอมบี้ในเมือง', o: [[0, 'ไม่มี'], [.35, 'น้อย'], [1, 'ปกติ'], [1.6, 'เยอะ']] },
     { k: 'diff', n: 'ความโหด', d: 'ซอมบี้อึด เร็ว และกัดแรงแค่ไหน', o: DIFF_N.map((n, i) => [i, i ? n : 'สบาย ๆ']) },
     { k: 'spec', n: 'ซอมบี้ตัวพิเศษ', d: 'ตัวใหญ่อึด ตัวกรีดร้อง ตัวคลานเร็ว', o: YES },
+    { k: 'grab', n: 'ซอมบี้จับตัวได้', d: 'โดนจับแล้วต้องดิ้น หรือให้เพื่อนช่วยดึงออก', o: [[true, 'จับได้'], [false, 'ไม่จับ']] },
     { k: 'ghost', n: 'ผีตอนกลางคืน', d: 'กระสือกับเปรต', o: YES },
     { k: 'wave', n: 'ฝูงมาหาถึงที่', d: 'คืนบุกใหญ่มาตีฐานทุก 4–5 วัน', o: [[0, 'ไม่มา'], [1, 'ฝูงเล็ก'], [2, 'มีคืนบุกใหญ่']] },
     { k: 'gang', n: 'กลุ่มโจร', d: 'ดักขอของบนถนนนอกเมือง และมาปล้นฐาน', o: YES },
@@ -43,6 +44,7 @@ export const PRESETS: Preset[] = [
   { id: 'toy', n: 'สนามเล่น', ic: 'build', d: 'ไม่มีซอมบี้ ไม่หิว สร้างได้ฟรีและเสร็จไว เอาไว้สร้างบ้านหรือเล่นกันเฉย ๆ', o: { ...CALM, diff: 0, infect: false, zed: 0, spec: false, ghost: false, wave: 0, gang: false, flood: false, util: 2, need: 0, grow: 4, xp: 4, keep: true, free: true } },
   { id: 'tale', n: 'ตามเนื้อเรื่อง', ic: 'paper', d: 'จดหมาย ภารกิจ คนขอความช่วยเหลือ และหนีไปกับเฮลิคอปเตอร์', o: {} },
 ];
+for (const p of PRESETS) if (p.id === 'farm' || p.id === 'toy') p.o.grab = false; // เมืองสบาย ๆ ซอมบี้ไม่จับตัว
 export const presetOpt = (p: Preset, dayMin = DEFAULTS.dayMin): Options => ({ ...DEFAULTS, ...p.o, dayMin });
 /** กติกาชุดนี้ตรงกับแบบเมืองไหน ปรับเองแล้วได้ undefined */
 export const presetOf = (o: Options): Preset | undefined => PRESETS.find(p => { const q = presetOpt(p, o.dayMin); return [...RULE.keys()].every(k => q[k] === o[k]); });

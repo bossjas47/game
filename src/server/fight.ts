@@ -1,6 +1,7 @@
 /** การต่อสู้ แผล ล้ม และตาย */
 import { headshot, kickOf, spreadOf } from '../shared/aim';
 import { BONES, WK, armBad, bleeding } from '../shared/body';
+import type { Blow } from '../shared/combat';
 import { ACT, E, PLAYER_R, angDiff, angTo, clamp, isWin } from '../shared/const';
 import { count, take } from '../shared/inv';
 import { T, def, hasTool, type Gun, type Item, type Melee } from '../shared/items';
@@ -39,6 +40,7 @@ export function hurt(g: Game, p: Pl, dmg: number, src: string, why: string, x: n
   if (p.id >= BAND0) { g.gang.hurt(p, dmg, why, x, z); return; }
   if (p.id >= NPC0) { g.folk.hurt(p, dmg, why, x, z); return; }
   if (g.play.spared(p, src, why, x, z)) return;
+  if (g.combat.missed(p, src)) return;
   if (p.dead || p.down > 0 || p.saved || g.time < p.prot || g.s.q.done) return; let part = pick(HIT[src] ?? HIT.zed); const A = armor(p, part), s = p.s, zed = src === 'zed' || src === 'legs' || src === 'brute'; if (p.sleep) g.wake(p); g.stop(p); letGo(g, p); s.hp = Math.max(0, s.hp - dmg * (1 - A.def)); s.pa = Math.min(100, s.pa + 10); p.gunS.t = 0; p.meKey = '';
   let k = injury(src, dmg); if (k && R() < A.bite * (zed || src === 'glass' ? 1 : .5)) { k = 0; g.fx('armor', p.x, p.z, { p: p.id }); }
   if (k === WK.frac) { if (part === 0 || part === 4) part = [2, 3, 5, 6][Math.floor(R() * 4)]; g.tell(p, `${BONES[part]}หัก! ต้องดามด้วยเฝือกไม้`, 'bad'); g.fx('snap', p.x, p.z, { p: p.id }); }
@@ -46,6 +48,7 @@ export function hurt(g: Game, p: Pl, dmg: number, src: string, why: string, x: n
     wound(p, part, k); if (k === WK.deep) g.tell(p, 'แผลลึกมาก เลือดทะลัก พันแผลก่อนแล้วต้องเย็บ', 'bad');
     if (zed && g.opt.infect && !p.infected && k !== WK.frac) { let c = [0, .02, .06, [.22, .42, .65][g.opt.diff], 0, 0, .08][k]; if (count(p.inv, 'takrut')) c *= .5; if (p.buff.luck > g.hour) c *= .6; if (R() < c) p.infected = true; else if (k === WK.bite && count(p.inv, 'takrut')) g.tell(p, 'ตะกรุดร้อนวาบที่หน้าอก…', 'good'); } if (k === WK.bite) g.tell(p, 'โดนกัด! รีบล้างแผลและพันแผล', 'bad');
   }
+  g.combat.jolt(p);
   g.book.hurt(p, dmg * (1 - A.def), k === WK.bite);
   g.fx('hurt', p.x, p.z, { p: p.id, a: +angTo(x - p.x, z - p.z).toFixed(2), b: Math.round(dmg) }); if (s.hp <= 0) down(g, p, why);
 }
@@ -79,6 +82,7 @@ export function fight(g: Game, p: Pl, m: C2S): void {
   if (k === 'shove') {
     p.cool = g.time + .62; const weak = p.s.st < 6; p.s.st = Math.max(0, p.s.st - 6 * (1 - fit * .04)); g.animate(p, boxer ? ACT.muay : ACT.shove, .55); g.after(.2, () => { if (p.dead || p.down > 0) return; let n = 0; for (const z of near(g, p, 1.35, .95)) { if (n++ >= (boxer ? 4 : 3)) break; g.zeds.damage(z, boxer ? 14 : 2, p, { kd: ((weak ? .1 : .3) + fit * .03 + (boxer ? .35 : 0)) * (1 - ab * .7), push: weak || ab > .4 ? 2 : 4.2, ax: z.x - p.x, az: z.z - p.z }); g.fx('thud', z.x, z.z); } if (n) { g.xp(p, 'melee', 1); g.to(p, { k: 'mk', b: 1 }); } g.zeds.noise(p.x, p.z, 5); }); return;
   }
+  if (g.combat.heavy(p, m, it)) return;
   const M: Melee = d?.melee ?? FIST, tired = p.s.st < M.stam, t = M.time * (tired ? 1.35 : 1) * (1 + ab * .7) / (1 + ml * .025), low = near(g, p, 1.05, .9)[0], stomp = low && low.st === ZT.down && !near(g, p, M.range, .8).some(z => z.st !== ZT.down);
   p.cool = g.time + t * .93; p.s.st = Math.max(0, p.s.st - M.stam * (1 - fit * .04)); g.animate(p, stomp ? ACT.stomp : M === FIST ? ACT.punch : M.kind === 'stab' ? ACT.stab : M.two ? ACT.swing2 : ACT.swing, t); g.fx('swing', p.x, p.z, { p: p.id, b: M.two ? 1 : 0, r: 24 }); g.after(t * .42, () => strike(g, p, M, stomp ? undefined : it, tired, stomp));
 }
@@ -86,17 +90,20 @@ export function fight(g: Game, p: Pl, m: C2S): void {
 function near(g: Game, p: Pl, range: number, half: number): Zed[] {
   const out: [number, Zed][] = []; for (const z of g.zeds.list) { const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz), rr = z.kind === ZS.brute ? .45 : z.kind === ZS.pret ? .5 : .28; if (d > range + rr || (d > .45 && Math.abs(angDiff(p.a, angTo(dx, dz))) > half) || g.w.ray(p.x, p.z, z.x, z.z, REACH) >= 0) continue; out.push([d + (z.st === ZT.down ? 1 : 0), z]); } return out.sort((a, b) => a[0] - b[0]).map(q => q[1]);
 }
-function strike(g: Game, p: Pl, M: Melee, it: Item | undefined, tired: boolean, stomp?: boolean): void {
+/** H = ตีหนัก (ดู combat.ts) */
+export function strike(g: Game, p: Pl, M: Melee, it: Item | undefined, tired: boolean, stomp?: boolean, H?: Blow): void {
   if (p.dead || p.down > 0) return; const ml = g.lv(p, 'melee'), ab = 1 - armBad(p.s) * (stomp ? 0 : .6), boxer = PROFS[p.prof].id === 'boxer', hits = near(g, p, M.range, clamp(M.arc * .66, .45, 1.1)).slice(0, M.multi + (ml >= 5 ? 1 : 0)); g.zeds.noise(p.x, p.z, 6); let best = 0;
   for (const [n, z] of hits.entries()) {
-    const back = z.tgt === 0 && (p.fl & PF.sneak) > 0, crit = back || R() < M.crit + ml * .012, dmg = (stomp ? 30 : M.dmg) * rnd(.85, 1.15) * (1 + ml * .06) * (M === FIST && boxer ? 1.9 : boxer ? 1.15 : 1) * (tired ? .6 : 1) * (crit ? 2.2 : 1) * (z.st === ZT.down ? 1.6 : 1) * (p.buff.drunk > g.hour ? 1.1 : 1) * (n ? .65 : 1) * ab * (p.s.bt < 35.9 ? .88 : 1);
-    const dead = g.zeds.damage(z, dmg, p, { kd: M.kd * (1 + ml * .04) * (crit ? 1.5 : 1), push: M.kind === 'stab' ? 1.2 : 2.6, ax: z.x - p.x, az: z.z - p.z, st: ((M === FIST ? .45 : M.kind === 'blunt' ? .72 : .6) + (M.two ? .1 : 0) + ml * .02) * (tired ? .6 : 1) * (n ? .6 : 1) + (crit ? .3 : 0) }); g.fx(z.kind === ZS.pret ? 'ghosthit' : M.kind === 'blunt' || stomp ? 'hitb' : 'hitc', z.x, z.z, { a: +angTo(z.x - p.x, z.z - p.z).toFixed(2) }); g.xp(p, 'melee', dead ? 9 : 2); if (back) g.xp(p, 'sneak', 8); best = Math.max(best, dead ? 2 : crit ? 3 : 1);
+    const back = z.tgt === 0 && (p.fl & PF.sneak) > 0, crit = back || R() < M.crit + ml * .012, dmg = (stomp ? 30 : M.dmg) * rnd(.85, 1.15) * (1 + ml * .06) * (M === FIST && boxer ? 1.9 : boxer ? 1.15 : 1) * (tired ? .6 : 1) * (crit ? 2.2 : 1) * (z.st === ZT.down ? 1.6 : 1) * (p.buff.drunk > g.hour ? 1.1 : 1) * (n ? .65 : 1) * ab * (p.s.bt < 35.9 ? .88 : 1) * (H?.dmg ?? 1);
+    const dead = g.zeds.damage(z, dmg, p, { kd: M.kd * (1 + ml * .04) * (crit ? 1.5 : 1) + (H?.kd ?? 0), push: (M.kind === 'stab' ? 1.2 : 2.6) * (H?.push ?? 1), ax: z.x - p.x, az: z.z - p.z, st: ((M === FIST ? .45 : M.kind === 'blunt' ? .72 : .6) + (M.two ? .1 : 0) + ml * .02) * (tired ? .6 : 1) * (n ? .6 : 1) + (crit ? .3 : 0) + (H?.st ?? 0) }); g.fx(z.kind === ZS.pret ? 'ghosthit' : M.kind === 'blunt' || stomp ? 'hitb' : 'hitc', z.x, z.z, { a: +angTo(z.x - p.x, z.z - p.z).toFixed(2) }); g.xp(p, 'melee', dead ? 9 : 2); if (back) g.xp(p, 'sneak', 8); best = Math.max(best, dead ? 2 : crit ? 3 : 1);
   }
   if (!hits.length) for (const b of g.beasts.list) if (!b.dead && ['hen', 'rooster', 'duck'].includes(BEAST[b.k]) && Math.hypot(b.x - p.x, b.z - p.z) < M.range + .25 && Math.abs(angDiff(p.a, angTo(b.x - p.x, b.z - p.z))) < .8) { g.beasts.hurt(b, M.dmg, p); best = 1; break; }
   if (!hits.length) g.shop.struck(p, M);
+  if (H) M = { ...M, dmg: M.dmg * H.dmg * (M === FIST && boxer ? 1.65 : 1), kd: M.kd + H.kd };
   g.play.struck(p, M, (1 + ml * .06) * (M === FIST && boxer ? 1.9 : boxer ? 1.15 : 1) * (tired ? .6 : 1) * ab);
   best = Math.max(best, g.gang.struck(p, M, (1 + ml * .06) * (M === FIST && boxer ? 1.9 : boxer ? 1.15 : 1) * (tired ? .6 : 1) * ab, M.crit + ml * .012, hits.length, M.multi + (ml >= 5 ? 1 : 0)));
-  if (best) { g.to(p, { k: 'mk', b: best }); if (it && def(it.t).melee?.cond && R() < .6 - ml * .035) { it.c = (it.c ?? 1) - 1; p.dInv = true; if (it.c <= 0) { p.inv.splice(p.inv.indexOf(it), 1); p.eq.main = 0; p.dPub = true; g.tell(p, `${def(it.t).n}พังแล้ว!`, 'bad'); g.fx('snap', p.x, p.z); } } }
+  if (best && H) g.fx('heavy', p.x + Math.sin(p.a) * .9, p.z + Math.cos(p.a) * .9, { a: +p.a.toFixed(2), p: p.id, r: 30 });
+  if (best) { g.to(p, { k: 'mk', b: best }); if (it && def(it.t).melee?.cond && R() < .6 - ml * .035 + (H?.wear ?? 0)) { it.c = (it.c ?? 1) - 1; p.dInv = true; if (it.c <= 0) { p.inv.splice(p.inv.indexOf(it), 1); p.eq.main = 0; p.dPub = true; g.tell(p, `${def(it.t).n}พังแล้ว!`, 'bad'); g.fx('snap', p.x, p.z); } } }
 }
 function reload(g: Game, p: Pl, it: Item, G: Gun): void {
   if (it.j) { clear(g, p, it); return; } const need = G.mag - (it.c ?? 0), have = count(p.inv, G.ammo); if (need <= 0) return; if (!have) { g.tell(p, `ไม่มี${def(T(G.ammo)).n}`, 'warn'); return; } const t = G.reload * (1 - g.lv(p, 'guns') * .045) * (1 + armBad(p.s)) * (p.s.pa > 70 ? 1.2 : 1); p.cool = g.time + t; g.animate(p, ACT.reload, t); g.fx('reload', p.x, p.z, { p: p.id, r: 14 }); g.to(p, { k: 'act', n: 'บรรจุกระสุน', d: t });
