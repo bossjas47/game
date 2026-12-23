@@ -82,6 +82,7 @@ export function zombieLook(kind: number, seed: number): Look {
     case 'rider': d.top = 'shirtL'; d.bottom = 'pants'; d.shoe = 'shoes'; pal[1] = pick([0x2f9a4a, 0xd8569a, 0xe8781e], 34); pal[5] = pal[1]; pat[1] = 4; if (h(35) < .6) d.hat = 'moto'; if (h(36) < .3) d.bag = 'bagS'; pal[7] = pal[1]; break;
     case 'patient': d.top = 'gown'; d.bottom = ''; d.shoe = ''; pal[1] = 0xa9c9c4; pat[1] = 0; break;
     case 'mechanic': d.top = 'shirtS'; d.bottom = 'pants'; d.shoe = 'boots'; pal[1] = 0x33507a; pal[2] = 0x33507a; pal[4] = 0x2e2119; pat[1] = 0; if (h(37) < .45) { d.hat = 'cap'; pal[5] = 0xb83228; } break;
+    case 'soldier': d.top = h(20) < .75 ? 'shirtL' : 'tee'; d.bottom = 'pants'; d.shoe = 'boots'; pal[1] = pick([0x5b6440, 0x666c48, 0x525c3c], 21); pal[2] = shade(pal[1], .92); pal[4] = 0x2a241c; pal[5] = 0x4c5636; pat[1] = 0; d.hat = h(22) < .45 ? 'hardhat' : h(22) < .8 ? 'cap' : ''; if (h(23) < .6) { d.gear.push('vest'); pal[6] = 0x474f34; } if (h(24) < .22) { d.bag = 'bagL'; pal[7] = 0x565e40; } break;
     default: sarong = h(39) < (fem ? .35 : .1); if (fem && !sarong && h(40) < .3) d.bottom = 'skirt'; if (h(41) < .14) d.hat = 'cap'; else if (h(42) < .14) d.bag = h(43) < .5 ? 'bagS' : 'yam'; if (!fem && h(44) < .08) { d.top = ''; d.bag = ''; }
   }
   if (sarong) { d.bottom = 'sarong'; pal[2] = pick(SK, 45); if (!fem) { pat[2] = 1; pal[2] = pick([0x8a3a3a, 0x3a5a8a, 0x5a7a4a], 46); } }

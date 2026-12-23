@@ -18,8 +18,12 @@ export const ZKINDS: ZKind[] = [
   // ผีไทย ออกเฉพาะกลางคืน
   { id: 'krasue', n: 'กระสือ', loot: '', hp: 1.8, female: 1 },
   { id: 'pret', n: 'เปรต', loot: '', hp: 99 },
+  // เพิ่มทีหลัง ต้องต่อท้ายเสมอ เลขชนิดอยู่ในเซฟและส่งผ่านเครือข่ายได้ไม่เกิน 15
+  { id: 'soldier', n: 'ทหาร', loot: 'c_soldier', hp: 1.7 },
 ];
-export const ZS = { brute: 10, screamer: 11, crawler: 12, krasue: 13, pret: 14 } as const;
+export const ZS = { brute: 10, screamer: 11, crawler: 12, krasue: 13, pret: 14, soldier: 15 } as const;
+/** ผีไทย ไม่ใช่ซอมบี้ */
+export const isGhost = (k: number): boolean => k === ZS.krasue || k === ZS.pret;
 /** ท่าของซอมบี้ที่ส่งผ่านเครือข่าย */
 export const ZT = { idle: 0, walk: 1, run: 2, attack: 3, stagger: 4, down: 5, getup: 6, bash: 7, crawl: 8, climb: 9, eat: 10, dead: 11, sit: 12, scream: 13 } as const;
 /** สัตว์ (ตรงกับชื่อโมเดล) */
@@ -40,5 +44,10 @@ export const ZPLACE: Record<string, [string, number][]> = {
   shop: [['villager', 6], ['vendor', 5], ['rider', 1], ['office', 1]],
   work: [['worker', 6], ['mechanic', 6], ['villager', 2]],
   field: [['farmer', 9], ['villager', 3]],
+  army: [['soldier', 14], ['nurse', .8], ['worker', .8], ['villager', 1]],
+  port: [['worker', 8], ['farmer', 4], ['vendor', 3], ['mechanic', 2], ['villager', 2]],
+  factory: [['worker', 11], ['office', 3], ['mechanic', 2]],
+  forest: [['villager', 6], ['farmer', 5], ['police', .5], ['patient', .5]],
 };
-export const placeOf = (kind: string): string => kind.startsWith('house') || kind === 'shack' ? 'house' : ZPLACE[kind] ? kind : ['workshop', 'hardware', 'warehouse', 'gasshop', 'canopy'].includes(kind) || kind.startsWith('motorshop') ? 'work' : kind === 'temple' || kind === 'sala' ? 'house' : 'shop';
+const OUT: Record<string, string> = { armyhq: 'army', barrack: 'army', armory: 'army', mess: 'army', infirm: 'army', motorpool: 'army', portwh: 'port', portoffice: 'port', icehouse: 'port', fishmkt: 'port', fisher: 'port', boatshop: 'port', mill: 'factory', lab: 'factory', store: 'factory', health: 'clinic', coop: 'shop', eatery: 'shop', barn: 'field', packing: 'field', hut: 'forest', kuti: 'forest', ranger: 'forest', sawmill: 'work', bunkb: 'forest' };
+export const placeOf = (kind: string): string => OUT[kind] ?? (kind.startsWith('house') || kind.startsWith('farm') || kind === 'shack' ? 'house' : ZPLACE[kind] ? kind : ['workshop', 'hardware', 'warehouse', 'gasshop', 'canopy'].includes(kind) || kind.startsWith('motorshop') ? 'work' : kind === 'temple' || kind === 'sala' ? 'house' : 'shop');

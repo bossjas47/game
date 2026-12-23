@@ -1,7 +1,9 @@
 /** โมเดลเฟอร์นิเจอร์ ต้นไม้ และของในเมืองทั้งหมด ปั้นด้วยโค้ด: จุดกำเนิดอยู่กลางฐาน หลังหัน -z หน้าหัน +z */
-import { Geo, M, GLOW, leafUV, lin, shade, mixHex } from './geo';
+import { Geo, M, GLOW, lin, shade, mixHex } from './geo';
 import { Rng } from '../../shared/rng';
 import { vehicleBody } from './vehicles';
+import { LEAF, bushy, foliage, longLeaf } from './leaves';
+import { OUTER } from './props2';
 import { DK, DOCS } from '../../shared/story';
 
 type Fn = (g: Geo, r: Rng, v: number) => void;
@@ -10,7 +12,6 @@ const PI = Math.PI;
 const WOODS = [0x8a5a33, 0xa8733f, 0x6f452a, 0xb98a55, 0x7d5636];
 const CLOTH = [0xb8473a, 0x3f6f9a, 0x4a7f5a, 0xc9a24a, 0x8a5a8f, 0xd8cfc0, 0x5a6a7a, 0xc77a4a];
 const GOODS = [0xd8412f, 0xf0c23a, 0x2f7ed8, 0x3fa05a, 0xf2f0e8, 0xe87a2a, 0x8a3fa0, 0x2fb0b0, 0xe85a8a, 0x6a4a2a];
-const LEAF = [0x46622f, 0x3c5a2b, 0x4f6b33, 0x5a7238];
 
 const legs = (g: Geo, w: number, d: number, h: number, t: number, c: number): void => {
   for (const x of [-1, 1]) for (const z of [-1, 1]) g.box(x * (w / 2 - t), 0, z * (d / 2 - t), t, h, t, c);
@@ -159,45 +160,6 @@ R.pole = (g, r, v) => {
   if (v % 3 === 1) { g.mat = M.plain; for (let i = 0; i < 5; i++) g.push().move((r.next() - .5) * .1, 4.4 + i * .05, .16).rotX(PI / 2).cyl(0, 0, 0, .18 + r.next() * .1, .03, 0x17181a, 9, .16, { cap: false }).pop(); }
 };
 R.lamp = g => { g.cut = 255; g.mat = M.metal; g.cyl(0, 0, 0, .1, .5, 0x7a8286, 8, .08); g.cyl(0, .5, 0, .06, 4.5, 0x8a9296, 7, .045); g.rod([0, 4.9, 0], [0, 5.2, 1.2], .035, 0x8a9296); g.box(0, 5.12, 1.35, .2, .09, .5, 0x6a7276); g.mat = M.plain; g.glow = GLOW.night; g.box(0, 5.1, 1.35, .14, .02, .4, 0xffd9a0, { lo: 1, bottom: true }); g.glow = 0; };
-/** ช่อใบแผ่ออกจากจุดเดียว (กอไผ่ ไม้กระถาง) */
-function bushy(g: Geo, r: Rng, x: number, y: number, z: number, s: number, c: number, n: number): void {
-  const m0 = g.mat; g.mat = M.card; for (let i = 0; i < n; i++) {
-    const a = i / n * PI * 2 + r.next() * .9, el = .15 + r.next() * .75, cx = Math.cos(a) * Math.cos(el), cy = Math.sin(el), cz = Math.sin(a) * Math.cos(el), l = s * (.95 + r.next() * .5), w = l * .46, sx = -Math.sin(a), sz = Math.cos(a), nx = -Math.cos(a) * Math.sin(el), ny = Math.cos(el), nz = -Math.sin(a) * Math.sin(el), col = lin(mixHex(c, 0x8a9a4c, r.next() * .4)), k = .82 + r.next() * .34, v = r.next() < .7 ? 2 : 0;
-    for (const f of [1, -1]) { let o = 0; for (let e = 0; e < 4; e++) { const su = (e === 1 || e === 2 ? 1 : -1) * f, sv = e > 1 ? 1 : 0; g.glow = leafUV(v, e === 1 || e === 2 ? 2 : 0, sv * 8); const q = g.v(x + sx * w * su + cx * l * sv, y + cy * l * sv - .1 * l * sv, z + sz * w * su + cz * l * sv, nx * .4, ny + .5, nz * .4, col, k * (sv ? 1.1 : .72), sv ? .62 : .3); if (!e) o = q; } g.i.push(o, o + 1, o + 2, o, o + 2, o + 3); }
-  } g.glow = 0; g.mat = m0;
-}
-/** พุ่มใบแบบก้อนเหลี่ยม */
-function clump(g: Geo, r: Rng, x: number, y: number, z: number, s: number, c: number, sy = .72): void {
-  const seg = 7, rows = 4, b = g.count; void b; const off = r.next() * 6.28;
-  const pt = (j: number, k: number): [number, number, number] => { const t = (j / rows) * PI, a = (k / seg) * PI * 2 + off, h = Math.imul(j * 7 + (k % seg) * 13 + 5, 2654435761) >>> 24, w = s * (.8 + h / 640); return [x + Math.sin(t) * Math.cos(a) * w, y - Math.cos(t) * w * sy, z + Math.sin(t) * Math.sin(a) * w]; };
-  for (let j = 0; j < rows; j++) for (let k = 0; k < seg; k++) { const a = pt(j, k), b2 = pt(j + 1, k), c2 = pt(j + 1, k + 1), d = pt(j, k + 1), l0 = .5 + .5 * (j / rows), l1 = .5 + .5 * ((j + 1) / rows), sw = .35; if (j === 0) g.tri(a, b2, c2, c, [l0, l1, l1], false, [sw, sw, sw]); else if (j === rows - 1) g.tri(a, b2, d, c, [l0, l1, l0], false, [sw, sw, sw]); else g.quad(a, b2, c2, d, c, [l0, l1, l1, l0], false, [sw, sw, sw, sw]); }
-}
-/** ทรงพุ่มจากแผ่นช่อใบซ้อนสองชั้นรอบแกนทึบ: แสงตกตามทรงกลมจึงดูนุ่ม โคนมืดยอดสว่าง */
-/** kinds = แบบช่อใบที่สุ่มใช้: 0 มะม่วง 1 ใบทั่วไป 2 ไผ่ 3 จามจุรี */
-function foliage(g: Geo, r: Rng, x: number, y: number, z: number, s: number, c: number, sy = .72, dens = 1, kinds: readonly number[] = [0, 0, 1]): void {
-  clump(g, r, x, y, z, s * .7, shade(c, .62), sy); const m0 = g.mat, size = Math.min(1.02, .5 + s * .4), n = Math.max(7, Math.round(26 * s * s / (size * size) * dens)); g.mat = M.card;
-  for (let i = 0; i < n; i++) {
-    const inner = i % 3 === 0, t = 1 - (i + .5) / n * 1.72, a = i * 2.39996 + r.next() * .8, q = Math.sqrt(Math.max(0, 1 - t * t)), R0 = s * (inner ? .66 : .82) * (.92 + r.next() * .2), nx = q * Math.cos(a), nz = q * Math.sin(a), px = x + nx * R0, py = y + t * R0 * sy, pz = z + nz * R0;
-    // แนวผิวของแผ่น: เอียงสุ่มจากแนวรัศมี ปลายช่อชี้ออกและห้อยลงเล็กน้อย
-    let fx = nx + (r.next() - .5) * .9, fy = t + .45 + (r.next() - .5) * .7, fz = nz + (r.next() - .5) * .9; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
-    const b = a + (r.next() - .5) * 1.7; let ux = Math.cos(b), uy = -.25, uz = Math.sin(b); const d = ux * fx + uy * fy + uz * fz; ux -= fx * d; uy -= fy * d; uz -= fz * d; const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
-    const rx = uy * fz - uz * fy, ry = uz * fx - ux * fz, rz = ux * fy - uy * fx, h = size * (.82 + r.next() * .4) * .5, col = lin(mixHex(c, r.next() < .07 ? 0xa08f48 : 0x6f8a44, r.next() * .42)), k = (inner ? .74 : 1) * (.74 + .42 * (t * .5 + .5)) * (.86 + r.next() * .3), v = kinds[Math.floor(r.next() * kinds.length)], ay = t + .3; let o = 0;
-    for (let e = 0; e < 4; e++) { const su = e === 1 || e === 2 ? 1 : -1, sv = e > 1 ? 1 : -1; g.glow = leafUV(v, e === 1 || e === 2 ? 2 : 0, e > 1 ? 8 : 0); const w = g.v(px + (rx * su + ux * (sv + .35)) * h, py + (ry * su + uy * (sv + .35)) * h, pz + (rz * su + uz * (sv + .35)) * h, nx + fx * .5, ay + fy * .5, nz + fz * .5, col, k * (sv > 0 ? 1.12 : .8), sv > 0 ? .3 : .24); if (!e) o = w; }
-    g.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
-  }
-  g.glow = 0; g.mat = m0;
-}
-/** ใบยาวโค้งหนึ่งใบ: ออกจากจุดเดียว ชูขึ้นแล้วโน้มลง พับกลางตามก้าน (ใบกล้วย ทางมะพร้าว) */
-function longLeaf(g: Geo, x: number, y: number, z: number, a: number, len: number, wide: number, el0: number, el1: number, fold: number, kind: number, c: number, k: number): void {
-  const m0 = g.mat, S = 4, col = lin(c), dx = Math.cos(a), dz = Math.sin(a), b = g.count; g.mat = M.card; let px = x, py = y, pz = z;
-  for (let i = 0; i <= S; i++) {
-    const t = i / S, el = el0 + (el1 - el0) * t ** 1.15, ce = Math.cos(el), se = Math.sin(el), W = wide * .5, dr = fold * (.35 + t) * W, sw = t * t * .85, l = k * (.72 + .36 * Math.sin(t * 2.4));
-    for (let u = 0; u < 3; u++) { const s = u - 1; g.glow = leafUV(kind, u, i * 2); g.v(px - dz * W * s * (1 - fold * .3), py - Math.abs(s) * dr, pz + dx * W * s * (1 - fold * .3), -dx * se * .8 - dz * s * fold * .8, ce * .9 + .35, -dz * se * .8 + dx * s * fold * .8, col, l * (s ? 1 : .92), sw); }
-    px += dx * ce * len / S; py += se * len / S; pz += dz * ce * len / S;
-  }
-  for (let i = 0; i < S; i++) for (let u = 0; u < 2; u++) { const o = b + i * 3 + u; g.i.push(o, o + 1, o + 4, o, o + 4, o + 3, o, o + 4, o + 1, o, o + 3, o + 4); }
-  g.glow = 0; g.mat = m0;
-}
 R.mango = (g, r, v) => { g.cut = 255; g.mat = M.bark; const h = 1.7 + (v % 5) * .12; g.cyl(0, 0, 0, .2, h, 0x6a5440, 7, .13); const c = LEAF[v % 4]; for (let i = 0; i < 3; i++) { const a = i * 2.1 + v; g.rod([0, h - .2, 0], [Math.cos(a) * .8, h + .8, Math.sin(a) * .8], .08, 0x6a5440, 5, .04); } g.mat = M.leaf; foliage(g, r, 0, h + 1.35, 0, 1.35, c); for (let i = 0; i < 5; i++) { const a = i * 1.26 + v; foliage(g, r, Math.cos(a) * 1.05, h + .85 + r.next() * .5, Math.sin(a) * 1.05, .85 + r.next() * .3, mixHex(c, 0x7a9a3a, r.next() * .35)); } if (v & 1) { g.mat = M.plain; for (let i = 0; i < 6; i++) { const a = r.next() * 6.28; g.ball(Math.cos(a) * 1.5, h + .35 + r.next() * .5, Math.sin(a) * 1.5, .07, 0xe8b034, 1.3, 5, 3); } } };
 R.raintree = (g, r, v) => { g.cut = 255; g.mat = M.bark; g.cyl(0, 0, 0, .46, 2.6, 0x5a4a3c, 9, .28); const c = LEAF[(v + 1) % 4]; for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28 + v, x = Math.cos(a) * 2.6, z = Math.sin(a) * 2.6; g.mat = M.bark; g.rod([0, 2.4, 0], [x, 4.4 + r.next() * .5, z], .16, 0x5a4a3c, 5, .06); g.mat = M.leaf; foliage(g, r, x, 5 + r.next() * .6, z, 1.7 + r.next() * .4, mixHex(c, 0x6a8a3a, r.next() * .4), .5, .6, [3, 3, 1]); } g.mat = M.leaf; foliage(g, r, 0, 5.8, 0, 2.3, c, .5, .6, [3, 3, 1]); };
 R.banana = (g, r, v) => {
@@ -278,6 +240,7 @@ R.stash = (g, r, v) => {
   const c = WOODS[v % 5]; g.push().rotY(-.2 + r.next() * .4); g.mat = M.plank; g.box(0, 0, 0, .66, .3, .44, c, { lo: .7 }); g.box(0, .3, 0, .7, .045, .48, shade(c, 1.12)); g.mat = M.metal; for (const x of [-.24, .24]) g.box(x, .04, .222, .05, .24, .012, 0x6a6e70); g.box(0, .24, .232, .09, .1, .02, 0xc9a24a); g.mat = M.fabric; g.box(-.13, .345, 0, .4, .014, .56, CLOTH[(v + 2) % 8], { lo: 1 }); g.box(-.13, .16, .262, .4, .19, .012, shade(CLOTH[(v + 2) % 8], .9), { lo: .85 }); g.box(.12, .345, 0, .035, .02, .5, 0xc9b482); g.box(.12, .02, .236, .035, .33, .014, 0xc9b482); g.pop();
 };
 
+Object.assign(R, OUTER);
 export const PROP_IDS = Object.keys(R);
 const cacheG = new Map<string, Geo>();
 /** โมเดลของวัตถุ (มีแคช) */

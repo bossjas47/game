@@ -4,6 +4,8 @@
  *   แถวคี่และคอลัมน์คี่ = ช่องพื้น ใส่ตัวอักษรของเฟอร์นิเจอร์หรือจุด
  * ด้านล่างของภาพคือหน้าอาคารเสมอ ตัวสร้างเมืองจะหมุน/กลับด้านให้เอง
  */
+import { MORE } from './plans2';
+
 export const LEGEND: Record<string, string> = {
   b: 'bed1', B: 'bed2', W: 'wardrobe', r: 'drawer', S: 'sofa', V: 'tv', T: 'table2', t: 'table1', h: 'stool', D: 'desk',
   F: 'fridge', K: 'counter', O: 'stove', s: 'sink', L: 'toilet', l: 'washb', J: 'tub', M: 'washer', p: 'plant', f: 'fan', A: 'altar',
@@ -13,6 +15,8 @@ export const LEGEND: Record<string, string> = {
   z: 'rug',
 };
 
+/** บ้านคนอยู่ ทั้งบ้านปูนในเมืองและบ้านไม้นอกเมือง */
+export const isHome = (kind: string): boolean => kind.startsWith('house') || kind.startsWith('farm') || kind === 'headman';
 export interface Plan {
   rows: string[]; floor: number; roof: 'gable' | 'hip' | 'flat' | 'temple' | 'shed' | 'canopy' | 'hall';
   floors?: number; walls: number[]; roofs: number[]; inner?: number[]; names?: string[]; signs?: number[];
@@ -564,6 +568,12 @@ for (const k of SHOPS) {
     };
   });
 }
+// บ้านไม้นอกเมืองใช้แปลนเดียวกับบ้านในเมือง
+const FARM = { walls: [0x9a7a56, 0x866848, 0xa88a62, 0x8f8468, 0x7c6a50], inner: [0xb8986c, 0xc0a478, 0xc9b48a], roofs: [0x8d6a52, 0x7a3b2c, 0x6f7a80, 0x9a6248, 0x3f6e55] };
+PLANS.farma = { ...PLANS.house1, ...FARM }; PLANS.farmb = { ...PLANS.house2, ...FARM }; PLANS.headman = { ...PLANS.house3, ...FARM, names: ['ที่ทำการผู้ใหญ่บ้าน'], signs: [0x2f5f3a] };
+PLANS.boatshop = { ...PLANS.workshop, walls: [0x8a9a98, 0x9a8a72], names: ['อู่ซ่อมเรือท่าดง'], signs: [0x1f4f6a] };
+PLANS.salab = { ...PLANS.sala, roofs: [0x7a3b2c, 0x8d6a52] };
+Object.assign(PLANS, MORE);
 for (const k in PLANS) {
   const r = PLANS[k].rows, w = r[0].length;
   if (w % 2 !== 1 || r.length % 2 !== 1) throw new Error(`plan ${k}: size ${w}x${r.length}`);

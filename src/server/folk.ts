@@ -10,7 +10,7 @@ import { Rng, hash } from '../shared/rng';
 import { EDGE_N, canPlank, mendOf } from '../shared/state';
 import { DOCS, NPC0, PAGES, PS, WHO, docAt, folkOps, type CallS, type FolkS } from '../shared/story';
 import { edgeClimb, edgeOpaque, edgeReach, edgeSolid, idx, inMap, type Obj } from '../shared/world';
-import { ZS, ZT } from '../shared/zombies';
+import { ZS, ZT, isGhost } from '../shared/zombies';
 import { linked } from './acts';
 import { rise } from './fight';
 import { FAR, Flows, MAN, WAY } from './flow';
@@ -166,7 +166,7 @@ export class Folk {
   // ───────── ต่อสู้ ─────────
   private guard(f: Man): void {
     const { g } = this, w = g.w, p = f.p; if (g.time < f.cool || (g.tickN + f.w) % 3) return; const gun = f.w === COP, L = f.s === PS.follow ? g.pls.get(f.l) : undefined, quiet = !!L && (L.fl & PF.sneak) > 0; let a: Zed | undefined, ad = 1.45, b: Zed | undefined, bd = p.up ? 17 : g.base.on ? 13 : 9.5;
-    for (const z of g.zeds.list) { if (z.kind >= ZS.krasue || z.st === ZT.down) continue; const dx = z.x - p.x, dz = z.z - p.z; if (dx > 17 || dx < -17 || dz > 17 || dz < -17) continue; const d = Math.hypot(dx, dz); if (!p.up && d < ad && (z.tgt || z.mem > 0 || d < .8) && w.ray(p.x, p.z, z.x, z.z, edgeReach) < 0) { a = z; ad = d; } if (gun && d < bd && (z.tgt || z.sg) && !(quiet && d > 3.5) && w.ray(p.x, p.z, z.x, z.z, p.up ? w.high : BULLET) < 0) { b = z; bd = d; } }
+    for (const z of g.zeds.list) { if (isGhost(z.kind) || z.st === ZT.down) continue; const dx = z.x - p.x, dz = z.z - p.z; if (dx > 17 || dx < -17 || dz > 17 || dz < -17) continue; const d = Math.hypot(dx, dz); if (!p.up && d < ad && (z.tgt || z.mem > 0 || d < .8) && w.ray(p.x, p.z, z.x, z.z, edgeReach) < 0) { a = z; ad = d; } if (gun && d < bd && (z.tgt || z.sg) && !(quiet && d > 3.5) && w.ray(p.x, p.z, z.x, z.z, p.up ? w.high : BULLET) < 0) { b = z; bd = d; } }
     if (a) { const z = a, ax = z.x - p.x, az = z.z - p.z; p.a = angTo(ax, az); f.cool = g.time + rnd(1.1, 1.4); f.hold = g.time + .4; g.animate(p, gun ? ACT.shove : def(p.inv[0].t).melee?.kind === 'stab' ? ACT.stab : ACT.swing, .6); g.fx('swing', p.x, p.z, { p: p.id, b: 0, r: 24 }); g.after(.24, () => { if (p.dead || p.down > 0 || !g.zeds.by.has(z.id) || Math.hypot(z.x - p.x, z.z - p.z) > 1.9) return; g.zeds.damage(z, gun ? 6 : rnd(16, 26), p, { kd: gun ? .5 : .28, push: 3.4, ax, az }); g.fx(gun ? 'thud' : 'hitb', z.x, z.z, { a: +angTo(ax, az).toFixed(2) }); }); return; }
     if (!b) return; if (f.ammo <= 0) { const n = f.s === PS.home ? this.grab('ammo9', 12) : 0; if (n) { f.ammo = n; f.cool = g.time + 1.8; f.hold = g.time + 1.7; g.animate(p, ACT.reload, 1.7); g.fx('reload', p.x, p.z, { p: p.id, r: 14 }); } else { f.cool = g.time + 5; this.say(f, 'กระสุนหมดแล้ว! ใส่ 9 มม. ไว้ในลังให้ผมด้วย', 90); } return; }
     const z = b, a0 = angTo(z.x - p.x, z.z - p.z); f.ammo--; p.a = a0; p.fl |= PF.aim; f.cool = g.time + rnd(.75, 1.1); f.hold = g.time + (p.up ? 0 : .35); g.animate(p, ACT.shoot, .22); g.fx('shot', p.x, p.z, { a: +a0.toFixed(2), i: PISTOL, p: p.id, l: [+z.x.toFixed(1), +z.z.toFixed(1)], r: 54 }); g.noise(p.x, p.z, 34); if (R() < clamp(1.05 - bd * .045, .35, .95)) { g.fx('hitg', z.x, z.z, { a: +a0.toFixed(2) }); g.zeds.damage(z, rnd(42, 64), p, { kd: .3, push: 2, ax: z.x - p.x, az: z.z - p.z, how: 'gun' }); }

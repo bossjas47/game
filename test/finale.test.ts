@@ -1,3 +1,4 @@
+import { MAP } from '../src/shared/const';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/server/game';
@@ -11,7 +12,7 @@ function party(n: number): { g: Game; bots: Bot[]; pl: Pl[] } {
 /** เดินเวลาจริง (วินาที) โดยกันซอมบี้ไม่ให้มายุ่งกับผล */
 const secs = (g: Game, s: number): void => { for (let i = 0; i < s * 20; i++) { for (const p of g.live) p.prot = g.time + 5; g.tick(); } };
 function radio(g: Game, b: Bot, p: Pl): void {
-  const o = g.w.objs.get(g.w.quest.radio)!; let at: [number, number] | null = null; for (let dz = -2; dz <= 3 && !at; dz++) for (let dx = -2; dx <= 3; dx++) { const x = o.x + dx + .5, z = o.z + dz + .5, i = Math.floor(z) * 256 + Math.floor(x); if (!g.w.block[i] && g.w.objDist(o, x, z) < 1.1 && g.w.reachObj(o, x, z)) { at = [x, z]; break; } } assert.ok(at, 'ยืนข้างวิทยุไม่ได้'); [p.x, p.z] = at;
+  const o = g.w.objs.get(g.w.quest.radio)!; let at: [number, number] | null = null; for (let dz = -2; dz <= 3 && !at; dz++) for (let dx = -2; dx <= 3; dx++) { const x = o.x + dx + .5, z = o.z + dz + .5, i = Math.floor(z) * MAP + Math.floor(x); if (!g.w.block[i] && g.w.objDist(o, x, z) < 1.1 && g.w.reachObj(o, x, z)) { at = [x, z]; break; } } assert.ok(at, 'ยืนข้างวิทยุไม่ได้'); [p.x, p.z] = at;
   const op = (n: string): void => b.cmd({ k: 'op', o: 'obj', id: o.id, op: n }); op('inspect'); secs(g, 4); assert.ok(g.s.q.at, 'ตรวจวิทยุแล้วต้องรู้ตำแหน่ง'); op('call'); secs(g, 1); assert.ok(!g.s.q.eta, 'ชิ้นส่วนไม่ครบแต่เรียกได้');
   for (let i = 0; i < 4; i++) { p.inv.push(g.item(QPARTS[i])); [p.x, p.z] = at; op('part:' + i); secs(g, 7); } assert.equal(g.s.q.parts, 15, 'ติดตั้งไม่ครบ'); g.s.power = true; [p.x, p.z] = at; op('call'); secs(g, 5); assert.ok(g.s.q.eta > g.hour, 'เรียก ฮ. ไม่ได้');
 }

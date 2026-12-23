@@ -8,7 +8,7 @@ import { FIRE_GROW, PF, type C2S } from '../shared/net';
 import { PROFS } from '../shared/recipes';
 import { NPC0 } from '../shared/story';
 import { edgeOpaque, edgeReach } from '../shared/world';
-import { BEAST, ZS, ZT } from '../shared/zombies';
+import { BEAST, ZS, ZT, isGhost } from '../shared/zombies';
 import { letGo } from './body';
 import type { Game } from './game';
 import type { Pl, Zed } from './types';
@@ -111,7 +111,7 @@ function toss(g: Game, p: Pl, m: C2S): void {
   let tx = num(m.x, p.x), tz = num(m.z, p.z); const dist = Math.hypot(tx - p.x, tz - p.z) || .01, max = Math.min(dist, p.up ? 19 : 15, wallAt(g, p.x, p.z, tx, tz, p.up ? g.w.high : edgeOpaque) - (dist > .5 ? .3 : 0)); tx = p.x + (tx - p.x) / dist * Math.max(.4, max); tz = p.z + (tz - p.z) / dist * Math.max(.4, max);
   if (--it.n <= 0) p.inv.splice(p.inv.indexOf(it), 1); p.dInv = p.dPub = true; p.a = angTo(tx - p.x, tz - p.z); p.cool = g.time + .8; g.animate(p, ACT.throw, .7); const fly = .35 + max * .06, id = d.throws, sx = p.x, sz = p.z; g.after(.3, () => g.fx('throw', sx, sz, { i: it.t, b: +fly.toFixed(2), l: [+tx.toFixed(1), +tz.toFixed(1)] }));
   g.after(.3 + fly, () => {
-    if (id === 'fire') { g.fire(tx, tz, 2.4, 13); g.fx('molotov', tx, tz); g.noise(tx, tz, 16); for (const z of [...g.zeds.list]) if (Math.hypot(z.x - tx, z.z - tz) < 2.4 && z.kind < ZS.krasue) { z.fire = 5; g.zeds.damage(z, 20, p); } }
+    if (id === 'fire') { g.fire(tx, tz, 2.4, 13); g.fx('molotov', tx, tz); g.noise(tx, tz, 16); for (const z of [...g.zeds.list]) if (Math.hypot(z.x - tx, z.z - tz) < 2.4 && !isGhost(z.kind)) { z.fire = 5; g.zeds.damage(z, 20, p); } }
     else if (id === 'noise') for (let i = 0; i < 9; i++) g.after(i * .3 + R() * .1, () => { g.fx('bang', tx, tz, { r: 70 }); if (i % 3 === 0) g.noise(tx, tz, 32, 5); });
     else { g.fx('stone', tx, tz); g.noise(tx, tz, 9, 2); const z = g.zeds.list.find(q => Math.hypot(q.x - tx, q.z - tz) < .5); if (z) g.zeds.damage(z, 9, p); }
   });
@@ -122,6 +122,6 @@ export function fires(g: Game, dt: number): void {
   if (!g.fires.size) return; const now = g.time * 1000;
   for (const [id, f] of g.fires) {
     if (f.t < now || g.rain > .8 && !g.w.indoor(f.x, f.z) && R() < dt * .4) { g.fires.delete(id); g.all({ k: 'fire-', id }); continue; } if (g.tickN % 6) continue; const rr = f.b ? f.r * Math.min(1, (now - f.b) / FIRE_GROW) : f.r; if (rr < .25) continue;
-    for (const z of g.zeds.list) if (z.kind < ZS.krasue && (z.x - f.x) ** 2 + (z.z - f.z) ** 2 < rr * rr) z.fire = Math.max(z.fire, 4); for (const p of g.live) if (!p.up && (p.x - f.x) ** 2 + (p.z - f.z) ** 2 < (rr + PLAYER_R * .3) ** 2) hurt(g, p, 3.5, 'burn', 'ไฟคลอก', f.x, f.z); for (const b of g.beasts.list) if (!b.dead && (b.x - f.x) ** 2 + (b.z - f.z) ** 2 < rr * rr) g.beasts.hurt(b, 8, null);
+    for (const z of g.zeds.list) if (!isGhost(z.kind) && (z.x - f.x) ** 2 + (z.z - f.z) ** 2 < rr * rr) z.fire = Math.max(z.fire, 4); for (const p of g.live) if (!p.up && (p.x - f.x) ** 2 + (p.z - f.z) ** 2 < (rr + PLAYER_R * .3) ** 2) hurt(g, p, 3.5, 'burn', 'ไฟคลอก', f.x, f.z); for (const b of g.beasts.list) if (!b.dead && (b.x - f.x) ** 2 + (b.z - f.z) ** 2 < rr * rr) g.beasts.hurt(b, 8, null);
   }
 }

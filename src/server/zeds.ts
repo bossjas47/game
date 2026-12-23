@@ -4,7 +4,7 @@ import { OBJS, carPush } from '../shared/defs';
 import { E, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { edgeClimb, edgeSolid, idx, inMap, type Building } from '../shared/world';
 import { VF } from '../shared/net';
-import { ZKINDS, ZPLACE, ZS, ZT, placeOf } from '../shared/zombies';
+import { ZKINDS, ZPLACE, ZS, ZT, placeOf, isGhost } from '../shared/zombies';
 import { FAR, Flows, WAY } from './flow';
 import type { Game } from './game';
 import type { Pl, Zed } from './types';
@@ -42,7 +42,7 @@ export class Zeds {
   noise(x: number, z: number, r: number, hold = 0): void {
     // ฝนและฟ้าร้องกลบเสียง กลางคืนเงียบเสียงเดินทางไกล กำแพงบ้านกั้นเสียงได้ส่วนหนึ่ง
     const { g } = this, loud = r >= 40, at = (a: number, b: number): number => (inMap(Math.floor(a), Math.floor(b)) ? g.w.bld[idx(Math.floor(a), Math.floor(b))] : 0), here = at(x, z); if (!loud) r *= (g.time < g.boom ? .45 : 1) * (1 - .35 * Math.min(1, g.rain)) * (1 + .12 * g.night);
-    for (const q of this.list) { if (q.kind >= ZS.krasue || (q.sg && q.ob && !q.tgt)) continue; const d = Math.hypot(q.x - x, q.z - z); if (d > r || (at(q.x, q.z) !== here && d * (loud ? 1.15 : 1.4) > r)) continue; if (q.tgt && q.mem > 2 && d > 4) continue; if (q.st === ZT.sit && d > r * .7) continue; const e = d * .12; q.gx = x + rnd(-e, e); q.gz = z + rnd(-e, e); q.mem = Math.max(q.mem, 7 + d * 1.2 + hold); q.nav = 0; if (q.st === ZT.sit || q.st === ZT.eat) this.set(q, ZT.idle); }
+    for (const q of this.list) { if (isGhost(q.kind) || (q.sg && q.ob && !q.tgt)) continue; const d = Math.hypot(q.x - x, q.z - z); if (d > r || (at(q.x, q.z) !== here && d * (loud ? 1.15 : 1.4) > r)) continue; if (q.tgt && q.mem > 2 && d > 4) continue; if (q.st === ZT.sit && d > r * .7) continue; const e = d * .12; q.gx = x + rnd(-e, e); q.gz = z + rnd(-e, e); q.mem = Math.max(q.mem, 7 + d * 1.2 + hold); q.nav = 0; if (q.st === ZT.sit || q.st === ZT.eat) this.set(q, ZT.idle); }
   }
   set(z: Zed, st: number): void { z.st = st; z.t = 0; }
   update(dt: number): void {
@@ -106,7 +106,7 @@ export class Zeds {
     // เว้นระยะกันเอง
     if (!far) { const cx = Math.floor(z.x), cz = Math.floor(z.z); for (let tz = Math.max(0, cz - 1); tz <= cz + 1 && tz < GH; tz++) for (let tx = Math.max(0, cx - 1); tx <= cx + 1 && tx < GH; tx++) for (let j = this.head[tz * GH + tx]; j >= 0; j = this.nxt[j]) { const o = this.list[j]; if (!o || o === z || o.st === ZT.down) continue; const ax = z.x - o.x, az = z.z - o.z, q = ax * ax + az * az, m = z.kind === ZS.brute || o.kind === ZS.brute ? .8 : .56; if (q < m * m && q > 1e-6) { const l = Math.sqrt(q), f = (m - l) * 3.2; vx += ax / l * f; vz += az / l * f; } } }
     if (vx || vz) {
-      const ox = z.x, oz = z.z; [z.x, z.z] = w.move(z.x, z.z, vx * dt, vz * dt, .27); if (z.kind < ZS.krasue) for (const v of g.vehs.values()) { if (Math.abs(v.v) > 1.5) continue; const c = carPush(v, z.x, z.z, .3, z.id & 1 ? 1 : -1); if (c) { const k = Math.hypot(vx, vz) * dt * .8; [z.x, z.z] = w.move(z.x, z.z, c[0] - z.x + c[2] * k, c[1] - z.z + c[3] * k, .27); } } const mv = Math.hypot(z.x - ox, z.z - oz);
+      const ox = z.x, oz = z.z; [z.x, z.z] = w.move(z.x, z.z, vx * dt, vz * dt, .27); if (!isGhost(z.kind)) for (const v of g.vehs.values()) { if (Math.abs(v.v) > 1.5) continue; const c = carPush(v, z.x, z.z, .3, z.id & 1 ? 1 : -1); if (c) { const k = Math.hypot(vx, vz) * dt * .8; [z.x, z.z] = w.move(z.x, z.z, c[0] - z.x + c[2] * k, c[1] - z.z + c[3] * k, .27); } } const mv = Math.hypot(z.x - ox, z.z - oz);
       if (sp > .3 && mv < sp * dt * .25) { z.stuck += dt; if (z.stuck > 1.2) { z.stuck = 0; z.nav = 0; const a = rnd(0, TAU); z.wx = z.x + Math.sin(a); z.wz = z.z + Math.cos(a); if (z.mem > 0) z.nav = .6; if (z.sg) z.ob = this.blocker(z) || z.ob; } } else z.stuck = 0;
     }
     if (z.kind !== ZS.crawler) { const st = sp < .1 ? ZT.idle : sp > 1.75 ? ZT.run : ZT.walk; if (st !== z.st) { z.st = st; } }
@@ -124,7 +124,7 @@ export class Zeds {
     if (best) {
       const fresh = z.tgt !== best.id; z.tgt = best.id; z.gx = best.x; z.gz = best.z; z.mem = 9; z.prey = 0; if (fresh) z.nav = 0;
       if (z.kind === ZS.screamer && fresh && z.cd <= 0 && bd > 3) { this.set(z, ZT.scream); z.cd = 11; z.a = angTo(best.x - z.x, best.z - z.z); g.fx('scream', z.x, z.z); this.noise(best.x, best.z, 46, 8); for (const p of ps) if (Math.hypot(p.x - z.x, p.z - z.z) < 14) p.s.pa = Math.min(100, p.s.pa + 22); return; }
-      if (fresh) { if (R() < .3) g.fx('groan', z.x, z.z); for (const o of this.list) if (o !== z && !o.tgt && o.kind < ZS.krasue && Math.abs(o.x - z.x) < 6 && Math.abs(o.z - z.z) < 6 && R() < .55) { o.gx = best.x; o.gz = best.z; o.mem = Math.max(o.mem, 6); } }
+      if (fresh) { if (R() < .3) g.fx('groan', z.x, z.z); for (const o of this.list) if (o !== z && !o.tgt && !isGhost(o.kind) && Math.abs(o.x - z.x) < 6 && Math.abs(o.z - z.z) < 6 && R() < .55) { o.gx = best.x; o.gz = best.z; o.mem = Math.max(o.mem, 6); } }
     } else {
       if (z.tgt && z.mem < 8) z.tgt = 0;
       if (!z.prey && z.mem <= 0 && R() < .3) { const b = g.beasts.nearest(z.x, z.z, 5); if (b && w.los(z.x, z.z, b.x, b.z)) { z.prey = b.id; z.mem = 4; z.gx = b.x; z.gz = b.z; } }
@@ -176,7 +176,7 @@ export class Zeds {
   }
   drop(z: Zed): void { const i = this.list.indexOf(z); if (i >= 0) this.list.splice(i, 1); this.by.delete(z.id); this.g.fx('ghostgone', z.x, z.z); }
   /** ทำบุญอุทิศส่วนกุศล ผีในรัศมีไปผุดไปเกิด */
-  bless(x: number, z: number, r: number): number { let n = 0; for (const q of [...this.list]) if (q.kind >= ZS.krasue && Math.hypot(q.x - x, q.z - z) < r) { this.drop(q); n++; } return n; }
+  bless(x: number, z: number, r: number): number { let n = 0; for (const q of [...this.list]) if (isGhost(q.kind) && Math.hypot(q.x - x, q.z - z) < r) { this.drop(q); n++; } return n; }
   /** ฝูงใหญ่กลางคืน: ป้อนเป้าหมายซ้ำจนกว่าจะเช้า */
   hordes(dt: number): void {
     if (!this.horde.size) return; this.hordeT -= dt; if (this.hordeT > 0) return; this.hordeT = 7; const ps = this.g.targets(); if (!ps.length || !this.g.isNight) { if (!this.g.isNight) this.horde.clear(); return; }

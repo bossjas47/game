@@ -2,7 +2,7 @@
 import { E, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { T } from '../shared/items';
 import { edgeSolid, idx, inMap } from '../shared/world';
-import { BA, BEAST, BEAST_N, ZS } from '../shared/zombies';
+import { BA, BEAST, BEAST_N, ZS, isGhost } from '../shared/zombies';
 import type { Game } from './game';
 import type { Beast, Pl, Zed } from './types';
 
@@ -35,7 +35,7 @@ export class Beasts {
   watch(_x: number, _z: number): void { /* เสียงทุบประตู: หมาที่เฝ้าบ้านเห่าอยู่แล้วเมื่อเห็นซอมบี้ */ }
   /** ควายตื่น: พุ่งไปทางที่ซอมบี้หนาแน่น ถ้าไม่มีก็หนีจากเสียง */
   private charge(b: Beast, x: number, z: number): void {
-    let bx = 0, bz = 0, n = 0; for (const q of this.g.zeds.list) { const d = Math.hypot(q.x - b.x, q.z - b.z); if (d < 24 && q.kind < ZS.krasue) { bx += q.x - b.x; bz += q.z - b.z; n++; } } const a = n ? angTo(bx, bz) + rnd(-.2, .2) : angTo(b.x - x, b.z - z) + rnd(-.5, .5); b.a = a; b.ch = rnd(4.5, 7); b.wx = b.x + Math.sin(a) * 40; b.wz = b.z + Math.cos(a) * 40; b.st = BA.run; this.g.fx('moo', b.x, b.z, { r: 70 }); this.g.fx('stampede', b.x, b.z, { r: 40 });
+    let bx = 0, bz = 0, n = 0; for (const q of this.g.zeds.list) { const d = Math.hypot(q.x - b.x, q.z - b.z); if (d < 24 && !isGhost(q.kind)) { bx += q.x - b.x; bz += q.z - b.z; n++; } } const a = n ? angTo(bx, bz) + rnd(-.2, .2) : angTo(b.x - x, b.z - z) + rnd(-.5, .5); b.a = a; b.ch = rnd(4.5, 7); b.wx = b.x + Math.sin(a) * 40; b.wz = b.z + Math.cos(a) * 40; b.st = BA.run; this.g.fx('moo', b.x, b.z, { r: 70 }); this.g.fx('stampede', b.x, b.z, { r: 40 });
   }
   private flee(b: Beast, x: number, z: number): void { const a = angTo(b.x - x, b.z - z) + rnd(-.7, .7), d = rnd(4, 8); b.wx = clamp(b.x + Math.sin(a) * d, 3, MAP - 3); b.wz = clamp(b.z + Math.cos(a) * d, 3, MAP - 3); b.sp = D[b.k][2]; b.d = 2.2; b.t = 0; if (b.st !== BA.run && R() < .6) this.g.fx(['yelp', 'hisscat', 'cluck', 'cluck', 'quack', 'moo'][b.k], b.x, b.z, { r: 26 }); }
   hurt(b: Beast, dmg: number, by: Pl | null): void {
@@ -67,19 +67,19 @@ export class Beasts {
   /** หมา: คืน true ถ้าจัดการท่าทางเองแล้ว */
   private dog(b: Beast, dt: number, think: boolean, near: Pl | undefined, nd: number, z: Zed | undefined, zd: number): boolean {
     const g = this.g, w = g.w, own = b.own ? g.pls.get(b.own) : undefined, [, walk, run] = D[0]; b.hun += g.rate * dt;
-    if (z && b.cd <= 0) { const ghost = z.kind >= ZS.krasue; b.cd = ghost ? 7 : rnd(1.6, 3); b.st = BA.call; b.t = 0; b.d = .9; b.a = angTo(z.x - b.x, z.z - b.z); g.fx(ghost ? 'howl' : 'bark', b.x, b.z, { r: 44, i: b.v }); if (!b.own) g.zeds.noise(b.x, b.z, 9); else if (own) { own.s.pa = Math.max(0, own.s.pa - 2); if (g.hour > (own.buff.dogw ?? 0)) { own.buff.dogw = g.hour + .3; g.tell(own, 'หมาเห่าเตือน มีบางอย่างเข้ามาใกล้', 'warn'); } } }
+    if (z && b.cd <= 0) { const ghost = isGhost(z.kind); b.cd = ghost ? 7 : rnd(1.6, 3); b.st = BA.call; b.t = 0; b.d = .9; b.a = angTo(z.x - b.x, z.z - b.z); g.fx(ghost ? 'howl' : 'bark', b.x, b.z, { r: 44, i: b.v }); if (!b.own) g.zeds.noise(b.x, b.z, 9); else if (own) { own.s.pa = Math.max(0, own.s.pa - 2); if (g.hour > (own.buff.dogw ?? 0)) { own.buff.dogw = g.hour + .3; g.tell(own, 'หมาเห่าเตือน มีบางอย่างเข้ามาใกล้', 'warn'); } } }
     if (own && !own.dead && own.conn) {
-      const d = Math.hypot(own.x - b.x, own.z - b.z); if (z && zd < 1.3 && b.ch <= 0 && z.kind < ZS.krasue) { b.ch = 1.8; g.zeds.damage(z, 14, own, { kd: .4, push: 1.2, ax: z.x - b.x, az: z.z - b.z }); g.fx('dogbite', z.x, z.z); } b.ch -= dt; if (b.st === BA.call && b.t < .8) return true; if (b.st === BA.eat && b.t < 3) return true;
+      const d = Math.hypot(own.x - b.x, own.z - b.z); if (z && zd < 1.3 && b.ch <= 0 && !isGhost(z.kind)) { b.ch = 1.8; g.zeds.damage(z, 14, own, { kd: .4, push: 1.2, ax: z.x - b.x, az: z.z - b.z }); g.fx('dogbite', z.x, z.z); } b.ch -= dt; if (b.st === BA.call && b.t < .8) return true; if (b.st === BA.eat && b.t < 3) return true;
       if (b.stay) { b.wx = b.hx; b.wz = b.hz; if (Math.hypot(b.x - b.hx, b.z - b.hz) < .6) { b.st = BA.sit; return true; } this.go(b, walk * 1.5, dt); return true; }
       if (own.veh) { const v = g.vehs.get(own.veh); if (v && d < 8 && Math.abs(v.v) < 2) { b.x = v.x; b.z = v.z; } if (d > 3) { b.x = own.x; b.z = own.z; } b.st = BA.sit; return true; }
       if (d > 26 || (d > 9 && b.stuck > 3)) { for (let t = 0; t < 12; t++) { const a = rnd(0, TAU), x = own.x + Math.sin(a) * 1.5, q = own.z + Math.cos(a) * 1.5; if (this.free(x, q) && w.clear(own.x, own.z, x, q)) { b.x = x; b.z = q; b.stuck = 0; break; } } return true; }
-      const prey = z && zd < 6 && own.s.hp > 0 && z.kind < ZS.krasue && z.tgt === own.id && d < 7; if (think) { if (prey && z) { b.wx = z.x; b.wz = z.z; } else if (d > 2.4) { if (w.clear(b.x, b.z, own.x, own.z)) { b.wx = own.x; b.wz = own.z; } else { const f = g.zeds.flows.to(own.x, own.z, g.time), x = Math.floor(b.x), q = Math.floor(b.z); let c = f.at(x, q), tx = own.x, tz = own.z; for (const [ax, az] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const n = f.peek(x + ax, q + az); if (n < c && w.ray(x + .5, q + .5, x + ax + .5, q + az + .5, edgeSolid) < 0) { c = n; tx = x + ax + .5; tz = q + az + .5; } } b.wx = tx; b.wz = tz; } } else { b.wx = b.x; b.wz = b.z; } }
+      const prey = z && zd < 6 && own.s.hp > 0 && !isGhost(z.kind) && z.tgt === own.id && d < 7; if (think) { if (prey && z) { b.wx = z.x; b.wz = z.z; } else if (d > 2.4) { if (w.clear(b.x, b.z, own.x, own.z)) { b.wx = own.x; b.wz = own.z; } else { const f = g.zeds.flows.to(own.x, own.z, g.time), x = Math.floor(b.x), q = Math.floor(b.z); let c = f.at(x, q), tx = own.x, tz = own.z; for (const [ax, az] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const n = f.peek(x + ax, q + az); if (n < c && w.ray(x + .5, q + .5, x + ax + .5, q + az + .5, edgeSolid) < 0) { c = n; tx = x + ax + .5; tz = q + az + .5; } } b.wx = tx; b.wz = tz; } } else { b.wx = b.x; b.wz = b.z; } }
       const m = Math.hypot(b.wx - b.x, b.wz - b.z); if (m < .3) { b.stuck = 0; if (b.st !== BA.sit && b.t > 3) { b.st = BA.sit; b.t = 0; } else if (b.st !== BA.sit) b.st = BA.idle; return true; } const x = b.x, q = b.z; this.go(b, prey || d > 6 || own.run ? run : Math.max(walk, 2.4), dt); if (Math.hypot(b.x - x, b.z - q) < .01) b.stuck += dt; else b.stuck = Math.max(0, b.stuck - dt * .5); return true;
     }
     if (z && zd < 4.5) { this.flee(b, z.x, z.z); return false; } if (b.st === BA.call && b.t < .8) return true; if (near && nd < 5 && !near.run && b.sp <= walk && think && R() < .05) { b.st = BA.sit; b.t = 0; b.d = 3; b.wx = b.x; b.wz = b.z; b.a = angTo(near.x - b.x, near.z - b.z); } return false;
   }
   private trample(b: Beast): void {
-    const g = this.g; if (this.n % 2) return; for (const q of [...g.zeds.list]) if (q.kind < ZS.krasue && Math.hypot(q.x - b.x - Math.sin(b.a) * .6, q.z - b.z - Math.cos(b.a) * .6) < 1.15 && q.cd < 50) { g.zeds.damage(q, 46, null, { kd: 1, push: 6, ax: q.x - b.x, az: q.z - b.z }); g.fx('carhit', q.x, q.z, { b: 6 }); }
+    const g = this.g; if (this.n % 2) return; for (const q of [...g.zeds.list]) if (!isGhost(q.kind) && Math.hypot(q.x - b.x - Math.sin(b.a) * .6, q.z - b.z - Math.cos(b.a) * .6) < 1.15 && q.cd < 50) { g.zeds.damage(q, 46, null, { kd: 1, push: 6, ax: q.x - b.x, az: q.z - b.z }); g.fx('carhit', q.x, q.z, { b: 6 }); }
     for (const p of g.live) if (!p.veh && Math.hypot(p.x - b.x - Math.sin(b.a) * .6, p.z - b.z - Math.cos(b.a) * .6) < .95 && g.time > p.prot) { g.hurt(p, 16, 'veh', 'ควายชน', b.x, b.z); p.prot = g.time + 1.2; }
   }
   /** เดินไปยังจุดหมาย */

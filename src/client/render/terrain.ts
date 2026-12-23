@@ -8,7 +8,7 @@ import { Merge } from './pack';
 import { ground, shell, tufts, walls, wires, type SignQuad } from './structure';
 import { edgeMeshes } from './edges';
 import { SignAtlas } from './signs';
-import { U, leafTexture, noiseTexture, swayDepth, uber } from './mats';
+import { AO_W, U, leafTexture, noiseTexture, swayDepth, uber } from './mats';
 
 const CN = MAP / CHUNK;
 interface Chunk { x: number; z: number; g: THREE.Group; ground?: THREE.Mesh; stat?: THREE.Mesh; props?: THREE.Mesh; sign?: THREE.Mesh; tuft?: THREE.Mesh; edge?: THREE.Mesh; glass?: THREE.Mesh; dP: boolean; dE: boolean; ready: boolean }
@@ -41,8 +41,10 @@ export class Terrain {
     s.add(wires(w, OT('pole'), c.x, c.z)); c.stat = this.mesh(c, this.geo(s), this.mMain, c.stat, true);
     c.sign = this.mesh(c, this.atlas.mesh(signs), this.mSign, c.sign, false);
     if (this.density > 0) { const t = new Merge(); t.add(tufts(w, c.x, c.z, this.density)); c.tuft = this.mesh(c, this.geo(t), this.mMain, c.tuft, false); }
-    c.ready = true;
+    c.ready = true; this.shade(c.x, c.z, c.x + CHUNK, c.z + CHUNK);
   }
+  /** คำนวณเงาซอกมุมใหม่ เฉพาะส่วนที่อยู่ในชิ้นที่วาดอยู่ ชิ้นอื่นใช้ที่เดียวกันในภาพ */
+  private shade(x0: number, z0: number, x1: number, z1: number): void { for (const c of this.chunks) if (c.ready && c.x < x1 && c.x + CHUNK > x0 && c.z < z1 && c.z + CHUNK > z0) aoArea(this.w, Math.max(x0, c.x), Math.max(z0, c.z), Math.min(x1, c.x + CHUNK), Math.min(z1, c.z + CHUNK)); }
   private props(c: Chunk): void {
     const { w } = this, m = new Merge(), seen = new Set<number>();
     for (let z = c.z; z < c.z + CHUNK; z++) for (let x = c.x; x < c.x + CHUNK; x++) for (const id of w.at[idx(x, z)] ?? []) {
@@ -58,7 +60,7 @@ export class Terrain {
     c.edge = this.mesh(c, this.geo(a), this.mMain, c.edge, true); c.glass = this.mesh(c, this.geo(b), this.mGlass, c.glass, false, false); if (c.glass) c.glass.renderOrder = 5; c.dE = false;
   }
   at(x: number, z: number): Chunk { return this.chunks[Math.min(CN - 1, Math.max(0, Math.floor(z / CHUNK))) * CN + Math.min(CN - 1, Math.max(0, Math.floor(x / CHUNK)))]; }
-  dirtyObj(x: number, z: number): void { this.at(x, z).dP = true; aoArea(this.w, x - 3, z - 3, x + 4, z + 4); }
+  dirtyObj(x: number, z: number): void { this.at(x, z).dP = true; this.shade(x - 3, z - 3, x + 4, z + 4); }
   dirtyEdge(e: number, openFrom?: number, openTo?: number): void {
     const i = e >> 1; this.at(i % MAP, (i / MAP) | 0).dE = true;
     if (openFrom !== undefined && openTo !== undefined && openFrom !== openTo) { this.anim.set(e, { v: openFrom, to: openTo }); this.animV.set(e, openFrom); }
@@ -69,12 +71,12 @@ export class Terrain {
       a.v += Math.sign(a.to - a.v) * Math.min(Math.abs(a.to - a.v), dt * 5.5); this.animV.set(e, a.v); const i = e >> 1; this.at(i % MAP, (i / MAP) | 0).dE = true;
       if (a.v === a.to) { this.anim.delete(e); this.animV.delete(e); }
     }
-    const R = this.radius * CHUNK + 4, todo: [number, Chunk][] = [];
+    const R = this.radius * CHUNK + 4, far = Math.min(R * 2, AO_W - CHUNK - R - 2), todo: [number, Chunk][] = [];
     for (const c of this.chunks) {
       const dx = Math.max(c.x - px, 0, px - c.x - CHUNK), dz = Math.max(c.z - pz, 0, pz - c.z - CHUNK), d = Math.hypot(dx, dz), vis = d < R * .8;
       c.g.visible = vis && c.ready;
       if (d < R && (!c.ready || c.dP || c.dE)) todo.push([d, c]);
-      if (d > R * 2 && c.ready) this.drop(c);
+      if (d > far && c.ready) this.drop(c);
     }
     todo.sort((a, b) => a[0] - b[0]); let left = todo.length;
     for (const [d, c] of todo) {
@@ -87,27 +89,28 @@ export class Terrain {
   private drop(c: Chunk): void { for (const k of ['ground', 'stat', 'props', 'sign', 'tuft', 'edge', 'glass'] as const) { const m = c[k]; if (m) { c.g.remove(m); m.geometry.dispose(); c[k] = undefined; } } c.ready = false; c.dP = c.dE = true; c.g.visible = false; }
   dispose(): void { for (const c of this.chunks) { this.drop(c); c.g.removeFromParent(); } for (const m of [this.mGround, this.mMain, this.mGlass, this.mSign, this.depth]) m.dispose(); this.atlas.tex.dispose(); U.uFloor.value?.dispose(); U.uAO.value?.dispose(); U.uNoise.value?.dispose(); }
   /** แผนที่เดิมแต่มีการแก้ไขสะสม: สร้างชิ้นใหม่โดยไม่ต้องคอมไพล์วัสดุซ้ำ */
-  refresh(): void { this.anim.clear(); this.animV.clear(); this.rebuildAll(); aoArea(this.w, 0, 0, MAP, MAP); }
+  refresh(): void { this.anim.clear(); this.animV.clear(); this.rebuildAll(); }
   rebuildAll(): void { for (const c of this.chunks) if (c.ready) this.drop(c); }
 }
 
-// ───── ภาพรวมทั้งแผนที่: เงาซอกมุม + พื้นที่ในร่ม + ชนิดพื้น ─────
-const AO = 1024, S = AO / MAP; let aoD: Uint8Array, aoTex: THREE.DataTexture;
+// ───── ภาพช่วยเชดเดอร์: เงาซอกมุม + พื้นที่ในร่ม (เฉพาะรอบตัว) และชนิดพื้น (ทั้งแผนที่) ─────
+const AO = 1024, S = AO / AO_W; let aoD: Uint8Array, aoTex: THREE.DataTexture, aoUp = false;
 export function mapTextures(w: World): void {
   const f = new Uint8Array(TILES); f.set(w.floor);
   const ft = new THREE.DataTexture(f, MAP, MAP, THREE.RedFormat); ft.magFilter = ft.minFilter = THREE.NearestFilter; ft.needsUpdate = true; ft.unpackAlignment = 1; U.uFloor.value = ft;
-  aoD = new Uint8Array(AO * AO * 4); aoTex = new THREE.DataTexture(aoD, AO, AO, THREE.RGBAFormat); aoTex.magFilter = THREE.LinearFilter; aoTex.minFilter = THREE.LinearFilter; U.uAO.value = aoTex;
-  aoArea(w, 0, 0, MAP, MAP);
+  aoD = new Uint8Array(AO * AO * 4).fill(255); for (let i = 1; i < aoD.length; i += 4) aoD[i] = 0;
+  aoTex = new THREE.DataTexture(aoD, AO, AO, THREE.RGBAFormat); aoTex.magFilter = aoTex.minFilter = THREE.LinearFilter; aoTex.wrapS = aoTex.wrapT = THREE.RepeatWrapping; aoTex.needsUpdate = true; aoUp = false; aoTex.onUpdate = () => { aoUp = true; }; U.uAO.value = aoTex;
 }
-export function aoArea(w: World, x0: number, z0: number, x1: number, z1: number): void {
-  x0 = Math.max(0, Math.floor(x0)); z0 = Math.max(0, Math.floor(z0)); x1 = Math.min(MAP, Math.ceil(x1)); z1 = Math.min(MAP, Math.ceil(z1));
-  const X0 = x0 * S, Z0 = z0 * S, X1 = x1 * S, Z1 = z1 * S;
-  for (let z = Z0; z < Z1; z++) for (let x = X0; x < X1; x++) { const i = (z * AO + x) * 4; aoD[i] = 255; aoD[i + 1] = w.bld[((z / S) | 0) * MAP + ((x / S) | 0)] ? 255 : 0; aoD[i + 3] = 255; }
+/** พื้นที่ที่ขอต้องอยู่ในชิ้นแผนที่ชิ้นเดียว */
+function aoArea(w: World, x0: number, z0: number, x1: number, z1: number): void {
+  x0 = Math.max(0, Math.floor(x0)); z0 = Math.max(0, Math.floor(z0)); x1 = Math.min(MAP, Math.ceil(x1)); z1 = Math.min(MAP, Math.ceil(z1)); if (x1 <= x0 || z1 <= z0) return;
+  const X0 = x0 * S, Z0 = z0 * S, X1 = x1 * S, Z1 = z1 * S, at = (x: number, z: number): number => ((z % AO) * AO + x % AO) * 4;
+  for (let z = Z0; z < Z1; z++) for (let x = X0; x < X1; x++) { const i = at(x, z); aoD[i] = 255; aoD[i + 1] = w.bld[((z / S) | 0) * MAP + ((x / S) | 0)] ? 255 : 0; }
   const box = (ax: number, az: number, bx: number, bz: number, r: number, k: number): void => {
     const xa = Math.max(X0, Math.floor((ax - r) * S)), xb = Math.min(X1, Math.ceil((bx + r) * S)), za = Math.max(Z0, Math.floor((az - r) * S)), zb = Math.min(Z1, Math.ceil((bz + r) * S));
-    for (let z = za; z < zb; z++) { const wz = (z + .5) / S, dz = wz < az ? az - wz : wz > bz ? wz - bz : 0; for (let x = xa; x < xb; x++) { const wx = (x + .5) / S, dx = wx < ax ? ax - wx : wx > bx ? wx - bx : 0, d = Math.sqrt(dx * dx + dz * dz) / r; if (d >= 1) continue; const i = (z * AO + x) * 4, t = 1 - d, v = 1 - k * t * t * (3 - 2 * t); aoD[i] = aoD[i] * v; } }
+    for (let z = za; z < zb; z++) { const wz = (z + .5) / S, dz = wz < az ? az - wz : wz > bz ? wz - bz : 0; for (let x = xa; x < xb; x++) { const wx = (x + .5) / S, dx = wx < ax ? ax - wx : wx > bx ? wx - bx : 0, d = Math.sqrt(dx * dx + dz * dz) / r; if (d >= 1) continue; const i = at(x, z), t = 1 - d, v = 1 - k * t * t * (3 - 2 * t); aoD[i] = aoD[i] * v; } }
   };
-  for (let z = Math.max(0, z0 - 1); z < Math.min(MAP, z1 + 1); z++) for (let x = Math.max(0, x0 - 1); x < Math.min(MAP, x1 + 1); x++) {
+  for (let z = Math.max(0, z0 - 3); z < Math.min(MAP, z1 + 3); z++) for (let x = Math.max(0, x0 - 3); x < Math.min(MAP, x1 + 3); x++) {
     const i = idx(x, z), kn = w.kN[i], kw = w.kW[i]; if (kn) box(x, z, x + 1, z, kn === 5 || kn === 12 ? .3 : .62, kn === 5 || kn === 12 ? .18 : .42); if (kw) box(x, z, x, z + 1, kw === 5 || kw === 12 ? .3 : .62, kw === 5 || kw === 12 ? .18 : .42);
     for (const id of w.at[i] ?? []) {
       const o = w.objs.get(id)!; if (o.x !== x || o.z !== z) continue; const d = OBJS[o.t], [cx, cz] = w.objCenter(o);
@@ -115,5 +118,7 @@ export function aoArea(w: World, x0: number, z0: number, x1: number, z1: number)
       else if (d.solid === 1) { const wx = (o.r & 1 ? d.d : d.w) / 2 - d.m, wz = (o.r & 1 ? d.w : d.d) / 2 - d.m; box(cx - wx, cz - wz, cx + wx, cz + wz, .34, .5); } else if (d.solid === 2) box(cx - d.m * .7, cz - d.m * .7, cx + d.m * .7, cz + d.m * .7, .34, .42);
     }
   }
+  // ส่งขึ้นการ์ดจอเฉพาะแถวที่เปลี่ยน ครั้งแรกส่งทั้งภาพ
+  if (aoUp) for (let z = Z0; z < Z1; z++) aoTex.addUpdateRange(at(X0, z), (X1 - X0) * 4);
   aoTex.needsUpdate = true;
 }

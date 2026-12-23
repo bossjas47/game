@@ -4,7 +4,7 @@ import { survive } from '../src/server/body';
 import { Game } from '../src/server/game';
 import type { Conn, Pl } from '../src/server/types';
 import { WK, airTemp, conditions, needOf, noRun, pace, stamCap } from '../src/shared/body';
-import { E, FL } from '../src/shared/const';
+import { E, FL, MAP } from '../src/shared/const';
 import { OBJS, OT, VEHS } from '../src/shared/defs';
 import { T } from '../src/shared/items';
 import { VF, type Wound } from '../src/shared/net';
@@ -45,7 +45,7 @@ test('ใช้ชีวิตปกติ 3 วันโดยไม่โด�
   const { g, p } = solo(); open(g, p); let lo = 99, hi = 0, co = 0, low = 100; live(g, 72, () => { const h = g.hod, k = g.time % 60; p.sleep = false; p.run = h > 7 && h < 18 && k < 5; p.spd = h > 7 && h < 18 ? (k < 5 ? 3.6 : k < 30 ? 1.6 : 0) : 0; p.s.hu = p.s.th = 70; p.s.re = 70; p.s.hp = Math.max(p.s.hp, 50); lo = Math.min(lo, p.s.bt); hi = Math.max(hi, p.s.bt); co = Math.max(co, p.s.co); low = Math.min(low, p.s.hp); }); console.log(`สามวันปกติ: อุณหภูมิตัว ${lo.toFixed(1)}–${hi.toFixed(1)} หวัดสูงสุด ${co.toFixed(0)} เลือดต่ำสุด ${low.toFixed(0)}`); assert.ok(lo > 36, `หนาวเอง ${lo}`); assert.ok(hi < 38, `ร้อนเอง ${hi}`); assert.ok(co < 12, `เป็นหวัดเอง ${co}`); assert.equal(p.dead, false);
 });
 test('เอื้อมผ่านกำแพงไม่ได้ แต่ข้ามรั้วเตี้ยได้', () => {
-  const { g, p, b } = solo(); const w = g.w; let n = 0; for (const o of w.objs.values()) { if (!OBJS[o.t].cont || !w.bld[o.z * 256 + o.x]) continue; for (const [dx, dz] of [[-1, 0], [0, -1]] as const) { const x = o.x + dx, z = o.z + dz, i = z * 256 + x; if (w.bld[i] || w.block[i] || w.floor[i] === FL.water) continue; const e = dx ? (o.z * 256 + o.x) * 2 + 1 : (o.z * 256 + o.x) * 2; if (w.getK(e) !== E.wall) continue; p.x = x + .5; p.z = z + .5; g.conts.delete('o' + o.id); p.cont = ''; b.cmd({ k: 'op', o: 'obj', id: o.id, op: 'cont' }); secs(g, 1.2); assert.equal(p.cont, '', `ค้น ${OBJS[o.t].n} ทะลุกำแพงได้`); if (++n >= 4) return; } } assert.ok(n > 0, 'หาตู้ติดผนังนอกไม่เจอ');
+  const { g, p, b } = solo(); const w = g.w; let n = 0; for (const o of w.objs.values()) { if (!OBJS[o.t].cont || !w.bld[o.z * MAP + o.x]) continue; for (const [dx, dz] of [[-1, 0], [0, -1]] as const) { const x = o.x + dx, z = o.z + dz, i = z * MAP + x; if (w.bld[i] || w.block[i] || w.floor[i] === FL.water) continue; const e = dx ? (o.z * MAP + o.x) * 2 + 1 : (o.z * MAP + o.x) * 2; if (w.getK(e) !== E.wall) continue; p.x = x + .5; p.z = z + .5; g.conts.delete('o' + o.id); p.cont = ''; b.cmd({ k: 'op', o: 'obj', id: o.id, op: 'cont' }); secs(g, 1.2); assert.equal(p.cont, '', `ค้น ${OBJS[o.t].n} ทะลุกำแพงได้`); if (++n >= 4) return; } } assert.ok(n > 0, 'หาตู้ติดผนังนอกไม่เจอ');
 });
 test('ศพเน่าทำให้ป่วย หน้ากากช่วยได้ ลากไปเผาแล้วหาย', () => {
   const run = (mask: boolean): number => { const { g, p } = solo(); open(g, p); const id = g.zeds.newId(); g.corpses.set(id, { id, x: p.x + 1, z: p.z, a: 0, kind: 0, seed: 1, t: 0, h: g.hour - 12 }); if (mask) p.inv.push(g.item('mask')); else p.inv = p.inv.filter(i => i.t !== T('mask')); live(g, 2, () => { p.s.hu = p.s.th = 80; }); return p.s.po; }; const a = run(false), b = run(true); assert.ok(a > 5, `ไม่ป่วยเลย ${a}`); assert.ok(b < a * .5, `หน้ากากไม่ช่วย ${b} กับ ${a}`);
@@ -68,5 +68,5 @@ test('โหลดเซฟรุ่นเก่าที่ยังไม่�
 });
 /** พาผู้เล่นไปที่โล่งบนดิน/หญ้า ไกลสิ่งของ */
 function open(g: Game, p: Pl): [number, number] {
-  const w = g.w; for (let r = 1; r < 90; r++) for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283, x = Math.floor(p.x + Math.sin(a) * r), z = Math.floor(p.z + Math.cos(a) * r); let ok = x > 6 && z > 6 && x < 250 && z < 250; for (let j = -4; j <= 4 && ok; j++) for (let i = -4; i <= 4; i++) { const q = (z + j) * 256 + x + i; if (w.bld[q] || w.at[q]?.length || w.block[q] || w.floor[q] === FL.water || w.floor[q] === FL.paddy || (!i && !j && w.floor[q] !== FL.grass && w.floor[q] !== FL.dirt)) { ok = false; break; } } if (ok) { p.x = x + .5; p.z = z + .5; return [p.x, p.z]; } } throw new Error('หาที่โล่งไม่เจอ');
+  const w = g.w; for (let r = 1; r < 90; r++) for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283, x = Math.floor(p.x + Math.sin(a) * r), z = Math.floor(p.z + Math.cos(a) * r); let ok = x > 6 && z > 6 && x < MAP - 6 && z < MAP - 6; for (let j = -4; j <= 4 && ok; j++) for (let i = -4; i <= 4; i++) { const q = (z + j) * MAP + x + i; if (w.bld[q] || w.at[q]?.length || w.block[q] || w.floor[q] === FL.water || w.floor[q] === FL.paddy || (!i && !j && w.floor[q] !== FL.grass && w.floor[q] !== FL.dirt)) { ok = false; break; } } if (ok) { p.x = x + .5; p.z = z + .5; return [p.x, p.z]; } } throw new Error('หาที่โล่งไม่เจอ');
 }

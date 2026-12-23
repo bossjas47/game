@@ -1,7 +1,7 @@
 /** วัสดุของสิ่งมีชีวิต: ขยับกระดูกบน GPU + ผิวจาก Blender + ลายผ้า เลือด คราบดิน */
 import * as THREE from 'three';
 import { RANGE } from './models';
-import { LITE } from './mats';
+import { AO_W, LITE } from './mats';
 
 /** ลำดับกระดูกของคน */
 export const B = { hips: 0, chest: 1, head: 2, armL: 3, foreL: 4, handL: 5, armR: 6, foreR: 7, handR: 8, thighL: 9, shinL: 10, footL: 11, thighR: 12, shinR: 13, footR: 14, jaw: 15 } as const;
@@ -57,7 +57,7 @@ vec3 charCol(){ vec4 t=texture(uAtlas,vec3(vT.xy,floor(vT.z+.5))); vec3 p=vL; fl
     if(bl>.01){ float m=texture2D(uNoise,vec2(atan(p.x,p.z)*.35,p.y)*2.3+sd*1.7).g*.7+n.r*.5+.14*(1.-smoothstep(0.,.3,abs(p.y-1.2)))*step(0.,p.z); c=mix(c,vec3(.115,.01,.008)*(.5+.9*n.b),smoothstep(1.12-bl*.6,1.2-bl*.53,m)*.92); } }
   return c; }`)
       .replace('#include <clipping_planes_fragment>', 'if(vF.x<.99&&vF.x<=ign(gl_FragCoord.xy)+.001) discard;')
-      .replace('#include <color_fragment>', 'diffuseColor.rgb=charCol(); float ind=texture2D(uAO,vW.xz/256.).g;')
+      .replace('#include <color_fragment>', `diffuseColor.rgb=charCol(); float ind=texture2D(uAO,vW.xz/${AO_W}.).g;`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=mix(1.,.82,ind)*mix(.7,1.,smoothstep(0.,.5,vL.y));')
       .replace('#include <opaque_fragment>', `outgoingLight=worldLight(outgoingLight,diffuseColor.rgb,normalize(vWN),1.);
 { vec3 V=normalize(cameraPosition-vW); float rim=pow(1.-max(dot(V,normalize(vWN)),0.),2.5);

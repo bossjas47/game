@@ -1,6 +1,6 @@
 /** ซอมบี้พิเศษและผีไทย: หน้าตา (โมเดลจาก art/creatures.py, art/ghosts.py) และท่าทางเฉพาะตัว */
 import { clamp, lerp } from '../../shared/const';
-import { ZKINDS, ZS, ZT } from '../../shared/zombies';
+import { ZKINDS, ZS, ZT, isGhost } from '../../shared/zombies';
 import type { Look } from './chars';
 import { poseZombie, type Pose, type ZAnim } from './pose';
 import { B } from './skin';
@@ -8,8 +8,8 @@ import { B } from './skin';
 /** ภาพผิวลงสีมาครบแล้ว จึงย้อมด้วยสีกลางที่ให้ผลเท่ากับไม่ย้อม */
 const PLAIN = 0xf1f1f1;
 const SCALE: Record<number, number> = { [ZS.brute]: 1.16, [ZS.screamer]: 1.02, [ZS.crawler]: 1, [ZS.krasue]: 1.08, [ZS.pret]: 1 };
-export const isSpecial = (kind: number): boolean => kind >= ZS.brute;
-export const specialLook = (kind: number, seed: number): Look => ({ m: ZKINDS[kind].id, parts: ['body'], pal: Array<number>(8).fill(PLAIN), pat: Array<number>(8).fill(0), hat: false, scale: (SCALE[kind] ?? 1) * (kind < ZS.krasue ? .97 + (seed % 7) * .01 : 1), fat: 1 });
+export const isSpecial = (kind: number): boolean => kind >= ZS.brute && kind !== ZS.soldier;
+export const specialLook = (kind: number, seed: number): Look => ({ m: ZKINDS[kind].id, parts: ['body'], pal: Array<number>(8).fill(PLAIN), pat: Array<number>(8).fill(0), hat: false, scale: (SCALE[kind] ?? 1) * (!isGhost(kind) ? .97 + (seed % 7) * .01 : 1), fat: 1 });
 /** หัวใจกระสือเต้นเป็นจังหวะ ใช้ทั้งขยายอวัยวะและแสง */
 export const beat = (t: number): number => { const q = (t * 1.15) % 1; return Math.exp(-(((q - .1) / .07) ** 2)) + .6 * Math.exp(-(((q - .32) / .08) ** 2)); };
 

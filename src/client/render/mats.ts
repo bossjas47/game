@@ -11,6 +11,8 @@ export const U = {
   uUnseen: { value: new THREE.Color(.42, .45, .52) }, uSky: { value: new THREE.Color(.5, .6, .7) }, uWind: { value: 1 }, uFlash: { value: 0 },
 };
 
+/** ภาพเงาซอกมุมกว้างกี่เมตรแล้ววนซ้ำ ใส่เฉพาะชิ้นแผนที่ที่วาดอยู่ */
+export const AO_W = 256;
 /** มือถือใช้เชดเดอร์ที่อ่านเท็กซ์เจอร์น้อยกว่า ต้องตั้งก่อนสร้างวัสดุ */
 export const LITE = { on: false };
 export const lite = (m: THREE.Material): void => { const q = m as { defines?: Record<string, string> }; const d = { ...(q.defines ?? {}) }; delete d.LITE; if (LITE.on) d.LITE = ''; q.defines = d; m.needsUpdate = true; };
@@ -235,7 +237,7 @@ vW = (modelMatrix * wq).xyz; vWN = normalize(mat3(modelMatrix) * wn); }`);
     if (o.ground) {
       f = f.replace('#include <color_fragment>', `float gloss; float ft = floor(vAux.x + .5);
 vec3 gc = vAux.z > .5 ? vCol * (.7 + .5 * texture2D(uNoise, vec2(vL.x + vL.z, vL.y) * .4).g) : ground(vL.xz, ft, gloss);
-vec4 aoT = texture2D(uAO, vW.xz / ${MAP}.); float ind = aoT.g;
+vec4 aoT = texture2D(uAO, vW.xz / ${AO_W}.); if (any(lessThan(vW.xz, vec2(0.))) || any(greaterThan(vW.xz, vec2(${MAP}.)))) aoT = vec4(1., 0., 0., 1.); float ind = aoT.g;
 gc *= mix(1., .62, uWet * (1. - ind)); diffuseColor.rgb = gc;`)
         .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= aoT.r * mix(1., .8, ind); reflectedLight.directDiffuse *= mix(1., aoT.r, .5);`)
         .replace('#include <opaque_fragment>', `{ float wet = max(gloss * .5, uWet * (1. - ind) * .8 * smoothstep(.35, .7, texture2D(uNoise, vL.xz * .08).r)); outgoingLight += uSky * wet * .16 * (1. - ind * .6); }
@@ -245,7 +247,7 @@ outgoingLight = worldLight(outgoingLight, diffuseColor.rgb, vWN, 0.); #include <
 #ifdef USE_INSTANCING_COLOR
 diffuseColor.rgb *= vColor;
 #endif
-float ind = texture2D(uAO, (vW.xz + vWN.xz * .25) / ${MAP}.).g; if (vW.y > 2.72) ind = 0.;
+float ind = texture2D(uAO, (vW.xz + vWN.xz * .25) / ${AO_W}.).g; if (vW.y > 2.72) ind = 0.;
 diffuseColor.rgb *= mix(1., .72, uWet * (1. - ind) * step(.3, vWN.y));
 { float g = vAux.z; float k = g < .5 || g > 3.5 ? 0. : g < 1.5 ? 1. : g < 2.5 ? uNight * uPower : uPower; totalEmissiveRadiance += diffuseColor.rgb * k * (g > 2.5 ? .9 : 2.4); }`)
         .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= mix(1., .82, ind);${o.transparent ? '' : ' if (vAux.x > 4.5 && vAux.x < 5.5 || vAux.x > 17.5) reflectedLight.directDiffuse += diffuseColor.rgb * .035;'}`)

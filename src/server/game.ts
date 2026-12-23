@@ -1,7 +1,7 @@
 /** โลกของเกม: เดินเวลา รับคำสั่ง ส่งสถานะ ใช้ได้ทั้ง Node, Cloudflare และในเบราว์เซอร์ */
 import { E, ES, FL, MAP, MAX_PLAYERS, SNAP_EVERY, SPEED, TICK_MS, VIEW_R, angDiff, angTo, clamp, metalOf, planksOf } from '../shared/const';
 import { OBJS, OT, VEHS, type VehDef } from '../shared/defs';
-import { generate } from '../shared/gen';
+import { generate } from '../shared/outer';
 import { capOf, fresh, moveSpeed, put, totalW } from '../shared/inv';
 import { LOOT, T, def, type Item } from '../shared/items';
 import { newSteady, stepSteady } from '../shared/aim';
@@ -13,7 +13,7 @@ import { SIG } from '../shared/sig';
 import { NPC0 } from '../shared/story';
 import { EDGE_HP, EDGE_N, canPlank, jarOf, layerHp, powered, type ObjState, type State } from '../shared/state';
 import { edgeSolid, idx, inMap, type Obj, type World } from '../shared/world';
-import { ZKINDS, ZS, ZT } from '../shared/zombies';
+import { ZKINDS, ZS, ZT, isGhost } from '../shared/zombies';
 import { act } from './acts';
 import { Base, SPOT, TOWER, FLAG, firstSiege, type SiegePlan } from './base';
 import { Beasts } from './beasts';
@@ -371,7 +371,7 @@ export class Game {
     try {
       const d = JSON.parse(str); if (d.ver !== 1 || !d.seed) return false; this.seed = d.seed; this.opt = { ...DEFAULTS, ...d.opt }; this.world(); const s = this.s; this.time = d.time; s.hour = d.hour; s.rain = d.rain; s.power = d.power; s.water = d.water; s.q = d.q; s.os = new Map(d.os); this.plan = { ...firstSiege(d.hour), ...d.plan }; this.nid = d.nid; this.uid = d.uid; this.hourN = d.hourN; this.rainTo = d.rainTo;
       this.edges = new Map(d.edges); for (const [e, [k, t]] of this.edges) this.w.setEdge(e, k, t); this.gone = new Set(d.gone); for (const id of this.gone) this.w.removeObj(id); for (const o of d.added as Obj[]) { this.added.set(o.id, o); this.w.addObj(o); } for (const [e, hp] of d.edgeHp as [number, number][]) this.wear(e, hp); this.lit = new Set(d.lit); this.questAt = new Map(d.questAt); this.conts = new Map(d.conts);
-      for (const i of d.items) this.items.set(i.u, i); for (const c of d.corpses) this.corpses.set(c.id, { h: d.hour, ...c }); for (const v of d.vehs) this.vehs.set(v.id, { bat: 80, ...v }); for (const p of d.pls) this.pls.set(p.id, { ...body0(), ...p, s: { ...BODY0, ...p.s, dg: undefined }, drag: 0, gunS: newSteady() }); this.zeds = new Zeds(this); for (const [kind, x, z, hp, id, who, loot] of d.zeds) if (kind < ZS.krasue) { const q = this.zeds.add(kind, x, z, { id, hp }); if (who) q.who = who; if (loot) q.loot = loot; }
+      for (const i of d.items) this.items.set(i.u, i); for (const c of d.corpses) this.corpses.set(c.id, { h: d.hour, ...c }); for (const v of d.vehs) this.vehs.set(v.id, { bat: 80, ...v }); for (const p of d.pls) this.pls.set(p.id, { ...body0(), ...p, s: { ...BODY0, ...p.s, dg: undefined }, drag: 0, gunS: newSteady() }); this.zeds = new Zeds(this); for (const [kind, x, z, hp, id, who, loot] of d.zeds) if (!isGhost(kind)) { const q = this.zeds.add(kind, x, z, { id, hp }); if (who) q.who = who; if (loot) q.loot = loot; }
       this.beasts = new Beasts(this); for (const b of d.beasts as Beast[]) { this.beasts.list.push(b); this.beasts.by.set(b.id, b); } this.base = new Base(this); for (const p of this.pls.values()) if (p.up && !this.w.objs.has(p.up)) p.up = 0;
       this.story = new Story(this); this.folk = new Folk(this); this.folk.load(d.folk); if (d.story) this.story.load(d.story); else this.story.place(); return true;
     } catch (e) { console.error('โหลดเซฟไม่ได้', e); for (const m of [this.pls, this.vehs, this.corpses, this.items, this.conts, this.edges, this.added, this.edgeHp, this.questAt]) m.clear(); this.gone.clear(); this.lit.clear(); return false; }

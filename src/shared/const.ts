@@ -1,4 +1,6 @@
-export const MAP = 256;            // ด้านละกี่ช่อง (1 ช่อง = 1 เมตร)
+export const MAP = 512;            // ด้านละกี่ช่อง (1 ช่อง = 1 เมตร)
+/** ตัวเมืองดงร้างกว้างเท่านี้ วางกลางแผนที่ เริ่มที่ช่อง CX ทั้งสองแกน */
+export const CORE = 256, CX = (MAP - CORE) / 2;
 export const CHUNK = 32;
 export const MAX_PLAYERS = 7;
 export const TICK_MS = 50;

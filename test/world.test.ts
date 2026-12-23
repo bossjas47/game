@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generate } from '../src/shared/gen';
+import { generate } from '../src/shared/outer';
 import { MAP, E, FL } from '../src/shared/const';
 import { idx, type World } from '../src/shared/world';
 import { OBJS } from '../src/shared/defs';

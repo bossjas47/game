@@ -3,7 +3,7 @@ import { newSteady, stepSteady } from '../shared/aim';
 import { BODY0, noRun } from '../shared/body';
 import { ACT, E, ES, MAP, PLAYER_R, TAU, angDiff, angTo, clamp, lerp } from '../shared/const';
 import { OBJS, VEHS, carPush } from '../shared/defs';
-import { generate } from '../shared/gen';
+import { generate } from '../shared/outer';
 import { capOf, moveSpeed, totalW } from '../shared/inv';
 import { def, type Item } from '../shared/items';
 import { DEFAULTS, PF, VF, encodeDrive, encodeMove, type C2S, type CorpseS, type Eq, type FireS, type GItem, type MeS, type Options, type PubP, type S2C, type SiegeS, type Snap, type SnapA, type SnapP, type SnapV, type SnapZ, type VehS } from '../shared/net';
@@ -11,7 +11,7 @@ import { PROFS, SKILL_KEYS, levelOf, type Skill } from '../shared/recipes';
 import type { Actor, ObjState, Quest, State } from '../shared/state';
 import { NO_STORY, NPC0, WHO, chapters, type Chapter, type FolkS, type StoryS } from '../shared/story';
 import { edgeSolid, idx, inMap, World, type Obj } from '../shared/world';
-import { ZT } from '../shared/zombies';
+import { ZT, isGhost } from '../shared/zombies';
 import type { Keep, Look } from './render/chars';
 
 /** ตำแหน่งที่เกลี่ยแล้ว จากสแนปช็อต 10 ครั้ง/วินาที */
@@ -142,7 +142,7 @@ export class Sim implements State {
   back(): boolean { return this.vx * Math.sin(this.a) + this.vz * Math.cos(this.a) < -.25; }
   /** ซอมบี้ที่ยืนขวางเดินทะลุไม่ได้ */
   private bump(dx: number, dz: number): [number, number] {
-    for (const z of this.zeds.values()) { if (z.st === ZT.down || z.st === ZT.dead || z.s.kind >= 13) continue; const ex = z.x - this.x, ez = z.z - this.z, d = Math.hypot(ex, ez), R = z.s.kind === 10 ? .62 : .44; if (d >= R || d < .02) continue; const nx = ex / d, nz = ez / d, k = dx * nx + dz * nz; if (k > 0) { dx -= nx * k; dz -= nz * k; } } return [dx, dz];
+    for (const z of this.zeds.values()) { if (z.st === ZT.down || z.st === ZT.dead || isGhost(z.s.kind)) continue; const ex = z.x - this.x, ez = z.z - this.z, d = Math.hypot(ex, ez), R = z.s.kind === 10 ? .62 : .44; if (d >= R || d < .02) continue; const nx = ex / d, nz = ez / d, k = dx * nx + dz * nz; if (k > 0) { dx -= nx * k; dz -= nz * k; } } return [dx, dz];
   }
   private push(): void {
     const s = this.sent, now = this.now, mv = Math.hypot(this.x - s.x, this.z - s.z) > .015, turn = Math.abs(angDiff(this.a, s.a)) > .06; if (now - s.t < (mv ? .075 : .1) || !(mv || turn || this.fl !== s.fl)) return; this.send(encodeMove(this.x, this.z, this.a, this.fl)); s.t = now; s.x = this.x; s.z = this.z; s.a = this.a; s.fl = this.fl;

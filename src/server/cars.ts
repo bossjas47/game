@@ -3,7 +3,7 @@ import { angDiff, angTo, clamp } from '../shared/const';
 import { OT, VEHS } from '../shared/defs';
 import { VF, type SnapV } from '../shared/net';
 import { edgeSolid, idx, inMap } from '../shared/world';
-import { ZS } from '../shared/zombies';
+import { ZS, isGhost } from '../shared/zombies';
 import type { Game } from './game';
 import type { Pl, Veh } from './types';
 
@@ -21,7 +21,7 @@ export function cars(g: Game, dt: number): void {
     if (v.fl & VF.engine) { v.fuel = Math.max(0, v.fuel - .0012 * dt * d.tank * .1); v.noise -= dt; if (v.noise <= 0) { v.noise = .8; g.noise(v.x, v.z, v.fl & VF.horn ? 46 : d.noise * (.45 + .55 * Math.min(1, Math.abs(v.v) / 8))); } if (g.tickN % 100 === v.id % 100) g.vehMsg(v); if (v.hp < d.hp * .25 && R() < dt * .03) { v.fl &= ~VF.engine; g.fx('carstop', v.x, v.z); g.tell(driver, 'เครื่องสะดุดแล้วดับไป รถต้องซ่อมแล้ว', 'bad'); g.vehMsg(v); } }
     const sp = Math.abs(v.v); if (sp < 2.2) continue; const tx = Math.floor(v.x), tz = Math.floor(v.z); if (!v.flat && inMap(tx, tz)) for (const id of g.w.at[idx(tx, tz)] ?? []) { const o = g.w.objs.get(id); if (o?.t === SPIKES) { burst(g, v); g.objHp(o, 30); break; } } const s = Math.sin(v.a), c = Math.cos(v.a), ahead = Math.sign(v.v);
     for (const z of [...g.zeds.list]) {
-      const dx = z.x - v.x, dz = z.z - v.z; if (dx * dx + dz * dz > 14) continue; const lx = dx * c - dz * s, lz = (dx * s + dz * c) * ahead; if (Math.abs(lx) > d.hw + .3 || lz < 0 || lz > d.hl + .45 || z.kind >= ZS.krasue || z.cd > 50) continue;
+      const dx = z.x - v.x, dz = z.z - v.z; if (dx * dx + dz * dz > 14) continue; const lx = dx * c - dz * s, lz = (dx * s + dz * c) * ahead; if (Math.abs(lx) > d.hw + .3 || lz < 0 || lz > d.hl + .45 || isGhost(z.kind) || z.cd > 50) continue;
       const heavy = z.kind === ZS.brute, dmg = sp * sp * 2.4 * d.mass, dead = g.zeds.damage(z, dmg, driver, { kd: 1, push: sp * .8, ax: dx + s * ahead * 2, az: dz + c * ahead * 2 }); g.fx('carhit', z.x, z.z, { a: +angTo(dx, dz).toFixed(2), b: Math.round(sp) }); g.hurtVeh(v, (heavy ? 26 : 5) * (d.mass < .4 ? 1.6 : 1)); if (dead) g.xp(driver, 'mech', 2); if (heavy || d.mass < .3) { v.v *= .4; g.vehMsg(v); if (d.mass < .3 && sp > 7 && R() < .35) { g.exitVeh(driver); g.hurt(driver, 9, 'fall', 'ตกมอเตอร์ไซค์', v.x, v.z); } }
     }
     for (const b of g.beasts.list) if (!b.dead) { const dx = b.x - v.x, dz = b.z - v.z, lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < d.hw + .25 && Math.abs(lz) < d.hl + .3 && b.cd < 40) g.beasts.hurt(b, sp * 9, null); }

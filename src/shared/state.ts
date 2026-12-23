@@ -1,5 +1,5 @@
 /** สถานะโลกที่เปลี่ยนระหว่างเล่น และรายการสิ่งที่ทำกับของรอบตัวได้ (ใช้ร่วมกันทั้งเซิร์ฟเวอร์และปุ่มบนหน้าจอ) */
-import { E, ES, FL, metalOf, planksOf } from './const';
+import { E, ES, FL, MAP, metalOf, planksOf } from './const';
 import { OBJS, OT, VEHS, footprint } from './defs';
 import { TOOL_N, count, needsMet } from './inv';
 import { T, def, hasTool, type Item } from './items';
@@ -44,8 +44,8 @@ const FRUIT: Record<string, [string, number, number, number, string]> = { mango:
 export const fruitOf = (id: string): [string, number, number, number, string] | undefined => FRUIT[id];
 const FOODY = new Set(['food', 'drink']);
 export const foodFor = (inv: readonly Item[]): Item | undefined => inv.find(i => { const d = def(i.t); return FOODY.has(d.cat) && !!d.eat; });
-const TREES = new Set(['mango', 'raintree', 'coconut', 'banana']);
-const METAL = new Set(['fridge', 'stove', 'sink', 'washer', 'cooler', 'vending', 'locker', 'filecab', 'toolcab', 'wreck', 'tuktuk', 'bike', 'barrier', 'medcab', 'hbed', 'noodlecart', 'cart', 'tv', 'pcdesk', 'fan']);
+const TREES = new Set(['mango', 'raintree', 'coconut', 'banana', 'teak']);
+const METAL = new Set(['fridge', 'stove', 'sink', 'washer', 'cooler', 'vending', 'locker', 'filecab', 'toolcab', 'wreck', 'tuktuk', 'bike', 'barrier', 'medcab', 'hbed', 'noodlecart', 'cart', 'tv', 'pcdesk', 'fan', 'army6', 'coach']);
 
 /** สิ่งก่อสร้างของป้อมฐาน */
 const BASE = new Set(['baseflag', 'spot', 'tower']);
@@ -181,7 +181,7 @@ export function buildWhy(s: State, me: Actor, b: Build, x: number, z: number, r:
   if (!needsMet(me.inv, b.need)) return 'วัสดุไม่พอ'; const w = s.w;
   if (b.on === 'edge') {
     const [mx, mz] = w.edgeMid(e), i = e >> 1; if (!(e >= 0) || i >= w.floor.length || Math.hypot(mx - px, mz - pz) > 2.7) return 'ไกลเกินไป'; const k = w.getK(e);
-    if (k !== E.none && k !== E.opening) return 'มีของกั้นอยู่แล้ว'; const j = e & 1 ? i - 1 : i - 256; if (j < 0 || w.floor[i] === FL.water || w.floor[j] === FL.water) return 'สร้างในน้ำไม่ได้'; return '';
+    if (k !== E.none && k !== E.opening) return 'มีของกั้นอยู่แล้ว'; const j = e & 1 ? i - 1 : i - MAP; if (j < 0 || w.floor[i] === FL.water || w.floor[j] === FL.water) return 'สร้างในน้ำไม่ได้'; return '';
   }
   const d = OBJS[OT(b.out)], [fw, fd] = footprint(d, r); if (Math.hypot(x + fw / 2 - px, z + fd / 2 - pz) > 3) return 'ไกลเกินไป';
   for (let q = z; q < z + fd; q++) for (let c = x; c < x + fw; c++) {

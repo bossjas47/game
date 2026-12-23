@@ -1,4 +1,5 @@
 /** เสียงคุย: ส่งต่อข้อความต่อสาย ซอมบี้ได้ยินเสียงพูด วิทยุสื่อสาร และเซิร์ฟเวอร์ช่วยต่อสาย */
+import { MAP } from '../src/shared/const';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loud, tune } from '../src/client/voice';
@@ -23,7 +24,7 @@ test('เพื่อนเห็นว่าใครเปิดไมค์ �
 });
 
 test('ซอมบี้ได้ยินเสียงพูด ตะโกนไปไกลกว่า ย่องแล้วเบาลง ปิดไมค์แล้วไม่ได้ยิน', () => {
-  const { g, bots: [a], run } = room(1), p = g.pls.get(a.id)!; const S = (g as unknown as { s: { hour: number; rain: number } }).s; S.hour = 34; S.rain = 0; let spot: [number, number] | undefined; for (let z = 20; z < 236 && !spot; z++) for (let x = 20; x < 236; x++) { let ok = true; for (let i = -1; i < 14 && ok; i++) if (g.w.bld[z * 256 + x + i] || !g.w.clear(x + .5, z + .5, x + i + .5, z + .5)) ok = false; if (ok) { spot = [x + .5, z + .5]; break; } } assert.ok(spot); const [x, z] = spot;
+  const { g, bots: [a], run } = room(1), p = g.pls.get(a.id)!; const S = (g as unknown as { s: { hour: number; rain: number } }).s; S.hour = 34; S.rain = 0; let spot: [number, number] | undefined; for (let z = 20; z < MAP - 20 && !spot; z++) for (let x = 20; x < MAP - 20; x++) { let ok = true; for (let i = -1; i < 14 && ok; i++) if (g.w.bld[z * MAP + x + i] || !g.w.clear(x + .5, z + .5, x + i + .5, z + .5)) ok = false; if (ok) { spot = [x + .5, z + .5]; break; } } assert.ok(spot); const [x, z] = spot;
   const hears = (d: number, l: number, o: { mic?: boolean; sneak?: boolean } = {}): boolean => { g.zeds.list.length = 0; p.x = x; p.z = z; p.fl = o.sneak ? PF.sneak : 0; p.vox = 0; p.voxN = 0; const q = g.zeds.add(0, x + d, z); q.mem = 0; q.tgt = 0; a.cmd({ k: 'mic', v: VO.hear | (o.mic === false ? 0 : VO.mic), s: 1 }); a.cmd({ k: 'vox', l }); const old = g.zeds.noise.bind(g.zeds); let got = false; g.zeds.noise = (nx, nz, r, h) => { const b = q.mem; old(nx, nz, r, h); if (q.mem > b && Math.hypot(nx - x, nz - z) < 1) got = true; if (q.mem > b && !got) q.mem = b; }; for (let i = 0; i < 6; i++) { p.x = x; p.z = z; p.fl = o.sneak ? PF.sneak : 0; q.x = x + d; q.z = z; q.st = 0; g.tick(); } g.zeds.noise = old as typeof g.zeds.noise; return got; };
   assert.equal(hears(4, 2), true, 'พูดปกติที่ 4 เมตร'); assert.equal(hears(9, 2), false, 'พูดปกติที่ 9 เมตร'); assert.equal(hears(9, 3), true, 'ตะโกนที่ 9 เมตร'); assert.equal(hears(4, 1), false, 'กระซิบที่ 4 เมตร'); assert.equal(hears(4, 2, { sneak: true }), false, 'ย่องอยู่ที่ 4 เมตร'); assert.equal(hears(4, 3, { mic: false }), false, 'ปิดไมค์อยู่');
   run(1.5); assert.equal(p.vox, 0, 'หยุดพูดแล้วต้องเงียบ');

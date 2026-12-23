@@ -14,6 +14,9 @@ export interface Room { i: number; b: number; kind: string; cx: number; cz: numb
 export interface VehSpawn { k: number; x: number; z: number; a: number; c: number }
 export interface Lamp { x: number; z: number; r: number; c: number; kind: 'street' | 'room'; b: number; room: number }
 
+/** ส่วนของแผนที่ที่ตัวสร้างเมืองเขียนลงไป ตารางเล็กระหว่างสร้างก็ใช้รูปนี้ */
+export type Land = Pick<World, 'floor' | 'kN' | 'kW' | 'sN' | 'sW' | 'bld' | 'room' | 'objs' | 'at' | 'buildings' | 'rooms' | 'lamps' | 'vehs' | 'spawn' | 'places' | 'quest' | 'marks' | 'getK' | 'setEdge' | 'addObj'>;
+
 export const N = MAP * MAP;
 export const idx = (x: number, z: number): number => z * MAP + x;
 export const inMap = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < MAP && z < MAP;
@@ -67,6 +70,10 @@ export class World {
   /** ป้ายชื่อสถานที่บนแผนที่ */
   places: { x: number; z: number; n: string; k: string }[] = [];
   quest = { radio: -1, helix: 0, heliz: 0 };
+  /** อาคาร รถ และไฟ กี่รายการแรกที่เป็นของตัวเมืองเดิม ที่เหลืออยู่รอบนอก */
+  core = { b: 0, v: 0, l: 0 };
+  /** แม่น้ำดง: ขอบตะวันตกและความกว้างของทุกแถว z (คำนวณจาก seed จึงตรงกันทุกเครื่อง) */
+  river = { a: new Int16Array(MAP), w: new Int16Array(MAP) };
   /** เส้นบนผิวถนน: x, z, กว้าง, ลึก, สี (0 ขาว 1 เหลือง) */
   marks: [number, number, number, number, number][] = [];
   /** เพิ่มทุกครั้งที่กำแพง/ประตู/ของเปลี่ยน เพื่อให้ส่วนอื่นรู้ว่าต้องคำนวณใหม่ */

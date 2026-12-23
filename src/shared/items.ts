@@ -250,5 +250,12 @@ export const LOOT: Record<string, Loot> = {
   c_farmer: { rolls: [0, 2], none: .25, t: [['pakaoma', 5], ['s_morning', 5, 2, 5], ['s_corn', 4, 2, 5], ['s_chili', 4, 2, 5], ['sickle', 2.5], ['rope', 2], ['banana', 4, 1, 3], ['lighter', 3]] },
   c_vendor: { rolls: [0, 2], none: .25, t: [['fishsauce', 4], ['chili', 4, 2, 5], ['plasticbag', 5], ['knife', 2], ['egg', 3, 1, 4], ['lighter', 3]] },
   c_rider: { rolls: [0, 2], none: .2, t: [['energy', 6], ['soda', 4], ['helmet', 4], ['noodlesoup', 1.5], ['water', 3], ['choco', 3]] },
+  // พื้นที่รอบนอก
+  army: { rolls: [1, 3], none: .22, t: [['cannedfish', 9, 2, 5], ['cannedfruit', 5, 1, 3], ['water', 8, 1, 2], ['bandage', 6, 1, 3], ['ammo9', 6, 6, 18], ['shell', 3, 4, 8], ['ammo308', 3, 3, 8], ['flashlight', 4], ['battery', 5, 1, 4], ['helmet', 4], ['vest', 2], ['gunkit', 2.5], ['rope', 3], ['knife', 3], ['firstaid', 2], ['walkie', 1.5], ['jacket', 4], ['raincoat', 3], ['shovel', 2]] },
+  ammo: { rolls: [2, 4], none: .08, t: [['ammo9', 12, 12, 30], ['shell', 9, 6, 16], ['ammo308', 8, 6, 16], ['gunkit', 6], ['vest', 4], ['pistol', 3], ['shotgun', 1.8], ['rifle', 1.6], ['walkie', 3]] },
+  cargo: { rolls: [1, 4], none: .2, t: [['rice', 7, 2, 4], ['cannedfish', 8, 3, 8], ['cannedfruit', 5, 2, 5], ['water', 6, 2, 5], ['noodle', 6, 4, 10], ['rope', 5, 1, 3], ['nails', 5, 20, 50], ['scrap', 5, 1, 4], ['wire', 4, 1, 3], ['elec', 4, 1, 4], ['gascan', 2.5], ['tire', 2], ['carbatt', 1.2], ['raincoat', 3, 1, 2], ['tape', 4, 1, 3], ['fishsauce', 4, 2, 5], ['generator', .4]] },
+  fishery: { rolls: [1, 3], none: .28, t: [['fish', 11, 1, 4], ['rope', 7, 1, 2], ['rod', 3.5], ['knife', 4], ['cleaver', 2], ['fishsauce', 5, 1, 3], ['raincoat', 3], ['gascan', 2.5], ['nails', 3, 5, 20], ['plasticbag', 4], ['flashlight', 2], ['bottle', 4, 1, 3], ['liquor', 2]] },
+  camp: { rolls: [1, 3], none: .25, t: [['cannedfish', 7, 1, 3], ['noodle', 6, 1, 3], ['water', 6], ['lighter', 5], ['flashlight', 5], ['battery', 4, 1, 2], ['rope', 5], ['knife', 4], ['machete', 2.5], ['bandage', 4, 1, 2], ['hikingbag', 1.4], ['raincoat', 4], ['torch', 3], ['pot', 2], ['axe', 1.2], ['stone', 3, 2, 5], ['ors', 3, 1, 2]] },
+  c_soldier: { rolls: [1, 2], none: .2, t: [['ammo9', 9, 3, 12], ['ammo308', 4, 2, 6], ['shell', 3, 2, 6], ['cannedfish', 5], ['knife', 3], ['bandage', 4], ['helmet', 2.5], ['vest', 1.3], ['pistol', 1], ['gunkit', 1], ['walkie', .8], ['lighter', 4], ['takrut', .5]] },
 };
 for (const k in LOOT) for (const r of LOOT[k].t) T(r[0]); // ตรวจ id ผิดตั้งแต่โหลด
