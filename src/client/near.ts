@@ -3,6 +3,7 @@ import { angDiff, angTo } from '../shared/const';
 import { OBJS, VEHS } from '../shared/defs';
 import { gangOps } from '../shared/gang';
 import { shopTarget } from './ui/shop';
+import { funTarget } from './ui/play';
 import { count } from '../shared/inv';
 import { def } from '../shared/items';
 import type { VehS } from '../shared/net';
@@ -47,6 +48,7 @@ export function targets(s: Sim): Target[] {
   if (waterNear(w, x, z)) add('water', 0, 'คลอง', x + Math.sin(s.a) * .8, .1, z + Math.cos(s.a) * .8, .4, waterOps(me), 1.2);
   const rm = inMap(tx, tz) ? w.room[idx(tx, tz)] : 0; if (rm) { const i = w.lamps.findIndex(l => l.kind === 'room' && l.room === rm); if (i >= 0) { const l = w.lamps[i], p = powered(s, x, z); add('lamp', i, 'ไฟห้อง', l.x, 2.2, l.z, 1, [op('lamp', s.lit.has(i) ? 'ปิดไฟห้อง' : 'เปิดไฟห้อง', p, 'ไฟดับอยู่')], 2); } }
   shopTarget(s, out);
+  funTarget(s, out);
   return out.sort((a, b) => a.score - b.score);
 }
 /** สั่งเซิร์ฟเวอร์ให้ทำ */

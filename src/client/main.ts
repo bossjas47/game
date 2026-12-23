@@ -25,6 +25,7 @@ import { $, clock, cls, el, esc } from './ui/dom';
 import { BookUi } from './ui/book';
 import { GangUi, nearest } from './ui/gang';
 import { ShopUi } from './ui/shop';
+import { FunUi } from './ui/play';
 import { Hud } from './ui/hud';
 import { Menu, code } from './ui/menu';
 import { Panels } from './ui/panels';
@@ -43,6 +44,7 @@ export class App {
   /** สมุดสถิติ */ book = new BookUi(this);
   /** กลุ่มโจร */ gang = new GangUi(this);
   /** รถพุ่มพวง */ shop = new ShopUi(this);
+  /** กิจกรรมกับเพื่อน */ fun = new FunUi(this);
   constructor() {
     const d: Settings = { gfx: 'auto', fps: 0, vol: .8, sens: 1, ui: 1, lum: 1, swap: false, vib: true, talk: 1, hear: true }; this.set = { ...d, ...store.get<Partial<Settings>>('set', {}) }; if (params.get('q')) this.set.gfx = params.get('q')!;
     this.sim = new Sim(q => this.link?.send(q), { msg: m => this.msg(m), ready: f => this.ready(f), world: () => { if (this.view) { this.view.setWorld(this.sim.w); this.scene!.reset(); } }, item: () => { if (this.scene) this.scene.itemsDirty = true; }, obj: (x, z) => this.view?.terrain.dirtyObj(x, z), crop: id => this.crop(id), edge: (e, from, to, k) => { const o = this.view?.terrain; if (!o) return; const kind = this.sim.w.getK(e); o.dirtyEdge(e, Sim.open(kind, from), Sim.open(kind, to)); if (k !== kind) { const i = e >> 1; o.dirtyObj(i % MAP, Math.floor(i / MAP)); } } });
@@ -124,6 +126,7 @@ export class App {
       case 'p': this.voice.sync(); if (panels.cur) panels.dirty(); break; case 'rtc': this.voice.signal(m.from, m.d); break; case 'ice': this.voice.servers(m.s); break;
       case 'morn': case 'book': this.book.msg(m); break;
       case 'shop': this.shop.msg(m); break;
+      case 'fun': this.fun.msg(); break;
       case 'act0': if (m.ok) snd.play('ok', .22); break; case 'q': panels.dirty(); if (!m.q.done && menu.page === 'end') { this.input.clear(); menu.go(''); } break; default: if (panels.cur) panels.dirty();
     }
   }
@@ -134,6 +137,7 @@ export class App {
 
   // ───────── คำสั่งจากปุ่ม ─────────
   press(a: string): void {
+    if (a.startsWith('fun:')) { this.fun.press(a); return; }
     const { sim: s, panels: p, snd } = this; switch (a) {
       case 'map': case 'team': case 'set': case 'bag': case 'craft': case 'body': case 'build': case 'quest': case 'more': p.toggle(a); return; case 'cancel': s.cmd({ k: 'cancel' }); s.job = null; return; case 'wake': s.cmd({ k: 'wake' }); return; case 'swap': this.hud.swap(); return; case 'respawn': this.menu.go('dead'); return; case 'next': this.next(); return;
       case 'book': this.book.open(); return;
@@ -186,7 +190,7 @@ export class App {
   // ───────── ต่อสู้ ─────────
   private get arm(): { it?: Item; gun?: Gun; thr: boolean; m: Melee } { const it = this.sim.held, d = it && def(it.t); return { it, gun: d?.gun, thr: !!d?.throws, m: d?.melee ?? FIST }; }
   /** ซอมบี้ที่ควรตีที่สุดในระยะ */
-  private target(R: number): RZ | undefined { return nearest(this.sim, R, this.zed(R)); }
+  private target(R: number): RZ | undefined { return this.fun.rival(R) ?? nearest(this.sim, R, this.zed(R)) ?? this.fun.foe(R); }
   private zed(R: number): RZ | undefined { const s = this.sim; let b: RZ | undefined, top = 1e9; for (const z of s.zeds.values()) { if (z.st === ZT.dead || !z.vis) continue; const dx = z.x - s.x, dz = z.z - s.z, d = Math.hypot(dx, dz); if (d > R) continue; const sc = d + Math.abs(angDiff(s.a, angTo(dx, dz))) * .55 + (z.st === ZT.down ? 1.1 : 0); if (sc < top) { top = sc; b = z; } } return b; }
   /** ระยะที่เล็งปืนให้เองได้ บนหอคอยไกลกว่า */
   private far(G: Gun): number { const up = this.sim.up; return Math.min(G.range * (up ? 1.2 : 1), up ? 26 : 20); }
@@ -237,6 +241,7 @@ export class App {
     this.book.frame(dt);
     this.gang.frame(dt);
     this.shop.frame();
+    this.fun.frame(dt);
     // ชื่อเขตตอนเข้าพื้นที่ใหม่
     if (s.on && !s.dead) { const a = this.zones.tick(w, s.x, s.z, performance.now(), () => !!document.querySelector('.big.on,.morn.on')); if (a) this.hud.big(a[0], a[1], 'zone'); }
     this.pingT -= dt; if (this.pingT < 0) { this.pingT = 5; s.cmd({ k: 'ping0', t: Math.round(performance.now()) }); const l = this.link; if (l && !l.local && performance.now() - l.last > 8500) { l.close(); this.lost(); } }

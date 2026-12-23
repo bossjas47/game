@@ -50,6 +50,7 @@ export const RECIPES: Recipe[] = [
   { id: 'grillduck', out: 'grillduck', n: 1, time: 6, need: [['duckm', 1]], heat: true, tab: 'cook', skill: 'cook', xp: 10 },
   { id: 'grillcorn', out: 'grillcorn', n: 1, time: 4, need: [['corn', 1]], heat: true, tab: 'cook', skill: 'cook', xp: 5 },
   { id: 'stirveg', out: 'stirveg', n: 1, time: 4, need: [['morning', 2], ['chili', 1], ['fishsauce', 1]], tools: ['cook'], heat: true, tab: 'cook', skill: 'cook', xp: 9 },
+  { id: 'firework', out: 'firework', n: 1, time: 8, need: [['ammo9', 8], ['bamboo', 1], ['rag', 1], ['tape', 1]], tab: 'craft' },
 ];
 
 export type BuildCat = 'house' | 'furn' | 'deco' | 'guard' | 'farm' | 'play';
@@ -80,6 +81,9 @@ export const BUILDS: Build[] = [
   { id: 'hishelf', n: 'ชั้นยกของหนีน้ำ', d: 'เก็บของได้ 60 กก. ของบนชั้นไม่โดนน้ำท่วมเลย', time: 6, need: [['plank', 4], ['nails', 8]], tools: ['hammer'], on: 'obj', out: 'hishelf', xp: 12, cat: 'furn', ic: 'shelf' },
   { id: 'sandbag', n: 'กระสอบทราย', d: 'วางในเขตฐาน 16 ม. รอบธง น้ำท่วมในฐานลดลงกองละ 3 ซม. สูงสุด 40 ซม.', time: 5, need: [['rag', 2]], tools: ['dig'], on: 'obj', out: 'sandbag', xp: 6, cat: 'guard', ic: 'sand' },
   { id: 'sandbag2', n: 'กระสอบทราย (ใช้มือโกย)', d: 'ไม่ต้องมีพลั่วแต่ช้ากว่า ได้ผลเท่ากัน น้ำท่วมในฐานลดลงกองละ 3 ซม.', time: 12, need: [['rag', 2]], on: 'obj', out: 'sandbag', xp: 6, cat: 'guard', ic: 'sand' },
+  { id: 'speaker', n: 'ลำโพงเปิดเพลง', d: 'เปิดเพลงให้ทุกคนฟัง เต้นข้าง ๆ แล้วหายเครียด แต่ซอมบี้แถวนั้นก็ได้ยิน', time: 6, need: [['plank', 1], ['elec', 2], ['wire', 1], ['battery', 2]], on: 'obj', out: 'speaker', xp: 10, cat: 'play', ic: 'music' },
+  { id: 'kickoff', n: 'จุดเขี่ยบอล', d: 'ได้ลูกบอลหนึ่งลูก เดินชนเพื่อเลี้ยง กดเตะเพื่อยิง', time: 3, need: [['rag', 3], ['tape', 1]], on: 'obj', out: 'kickoff', xp: 4, cat: 'play', ic: 'ball', one: true },
+  { id: 'goal', n: 'ประตูบอล', d: 'วางสองฝั่ง ห่างจากจุดเขี่ยไม่เกิน 40 ม. บอลเข้าแล้วนับคะแนนให้', time: 5, need: [['bamboo', 3], ['rope', 1]], on: 'obj', out: 'goal', xp: 6, cat: 'play', ic: 'goal' },
 ];
 /** ของที่ต้องใช้ตอกไม้กั้นประตู/หน้าต่าง ต่อ 1 แผ่น */
 export const BARRICADE: [string, number][] = [['plank', 1], ['nails', 2]];

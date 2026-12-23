@@ -24,6 +24,7 @@ import { B } from './render/skin';
 import { beat, isSpecial, poseSpecial, specialLook } from './render/specials';
 import { CAR_COLORS, HEADLIGHTS, TAILLIGHTS, heliBody, heliRotor, vehicleBody } from './render/vehicles';
 import { BULBS, truckBody } from './render/truck';
+import { Toys } from './render/toys';
 import { SH, TRUCK } from '../shared/shop';
 import type { Eye, View } from './render/view';
 import type { Sound } from './sound';
@@ -59,6 +60,8 @@ export class Scene {
   focus = { x: 0, y: 0, z: 0 }; private lead = [0, 0]; private stepSide = new Map<number, number>(); drawn = 0;
   /** ระยะที่กล้องขยับไปหาคนที่กำลังเจรจาด้วย (คุมจาก ui/gang.ts) */ lure = { on: false, x: 0, z: 0, k: 0 };
   constructor(public v: View, public s: Sim, public snd: Sound) { v.scene.add(this.root); }
+  /** ลูกบอล เส้นชัย และพลุ */ private _toys?: Toys;
+  get toys(): Toys { return (this._toys ??= new Toys(this.v, this.s, this.snd, this.root)); }
 
   private geo(k: string, f: () => Geo): THREE.BufferGeometry { let g = this.geos.get(k); if (!g) { g = f().build(); g.computeBoundingSphere(); this.geos.set(k, g); } return g; }
   /** ของในมือ */
@@ -194,6 +197,7 @@ export class Scene {
   private near(x: number, z: number, r = 1.2): RZ | undefined { let o: RZ | undefined, d = r; for (const q of this.s.zeds.values()) { const k = Math.hypot(q.x - x, q.z - z); if (k < d) { d = k; o = q; } } return o; }
   light(x: number, z: number, r: number, c: [number, number, number], life: number): void { this.flashes.push({ x, z, r, c, t: 0, life }); }
   event(m: Extract<S2C, { k: 'fx' }>): void {
+    if (this.toys.event(m, (x, z, r, c, t) => this.light(x, z, r, c, t), document.querySelector('.hud'))) return;
     const { v, s } = this, F = v.fx, x = m.x, z = m.z, y = v.w.groundY(x, z), a = m.a ?? 0, me = m.p === s.id, d = Math.hypot(x - s.x, z - s.z), dx = Math.sin(a), dz = Math.cos(a), hit = (n: number, big: number): void => { const q = this.near(x, z); if (q) q.flash = 1; F.blood(x, y + 1.15, z, dx, dz, n); if (Math.random() < big) F.decal(x + dx * .5 + (Math.random() - .5) * .5, y, z + dz * .5 + (Math.random() - .5) * .5, .4 + Math.random() * .7, 1); };
     switch (m.t) {
       case 'hitb': hit(7, .5); break; case 'hitc': hit(11, .8); break; case 'hitg': hit(13, .9); break; case 'ghosthit': { const q = this.near(x, z, 1.8); if (q) q.flash = 1; F.puff(x, y + 1.6, z, [.4, .5, .6], 5, .6); break; } case 'ghostgone': F.puff(x, y + 1.2, z, [.5, .6, .8], 18, 1.4); this.light(x, z, 9, [1, 1.6, 2.2], .5); break;
@@ -246,6 +250,7 @@ export class Scene {
     // ใกล้กล้องใช้โมเดลละเอียด ที่เหลือใช้โมเดลเบา
     const seen: [number, RZ][] = []; for (const z of s.zeds.values()) { if (s.now > z.chk) { z.chk = s.now + .1 + Math.random() * .08; z.vis = this.sees(eye, z.x, z.z, isGhost(z.s.kind) || z.s.fire); } z.alpha = clamp(z.alpha + (z.vis ? dt : -dt) * 6, 0, 1); if (z.alpha <= .01 || !this.onScreen(z.x, z.z)) continue; seen.push([(z.x - this.focus.x) ** 2 + (z.z - this.focus.z) ** 2, z]); }
     seen.sort((a, b) => a[0] - b[0]); const close = v.zoom < 24; if (my && !s.dead) this.player(my, dt, 0); for (const r of s.pls.values()) if (r.id >= NPC0) this.person(r, dt, close); else if (r !== my) this.player(r, dt, 0); this.papers(); seen.forEach(([, z], i) => this.zombie(z, dt, i < q.near && close ? 0 : 1)); this.corpses(q.near > 12 ? 20 : 8, dt); this.drawn = seen.length;
+    this.toys.draw(dt);
     for (const b of s.beasts.values()) if (this.onScreen(b.x, b.z, .4)) this.beast(b, dt, Math.hypot(b.x - this.focus.x, b.z - this.focus.z) < (q.near > 12 ? 16 : 8)); this.flock(dt); for (let i = this.nHeld; i < this.held.length; i++) this.held[i].m.visible = false; this.fires(dt); this.flying(dt); for (const l of this.spotL) { this.lights.push(l); if (v.isNight > .15) v.fx.glow(l.x + Math.sin(l.a!) * .2, v.w.groundY(l.x, l.z) + 1.6, l.z + Math.cos(l.a!) * .2, .85, [1.5, 1.42, 1.2], .55); } for (const l of this.lampL) this.lights.push(l); if (this.lights.length > q.lights + 8) this.lights.length = q.lights + 8;
     // ตัวละครบังลำแสงไฟฉาย
     const bl = v.fields.blockers; bl.length = 0; if (this.lights.some(l => l.half !== undefined)) { for (const [d, z] of seen) { if (d > 260 || bl.length > (q.lite ? 24 : 70)) break; if (z.st !== ZT.down) bl.push(z.x, z.z); } if (!q.lite) for (const r of s.pls.values()) if (r !== my) bl.push(r.x, r.z); }

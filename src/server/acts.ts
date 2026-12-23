@@ -4,6 +4,7 @@ import { ACT, E, ES, FL, MAP, angTo, clamp, metalOf, planksOf } from '../shared/
 import { OBJS, OT, VEHS, footprint } from '../shared/defs';
 import { BAND0 } from '../shared/gang';
 import { DRIVER } from '../shared/shop';
+import { BALL } from '../shared/play';
 import { KEEP, count, craftWhy, fresh, needsMet, put, take, totalW } from '../shared/inv';
 import { T, def, freshness, hasTool, maxC, type Item } from '../shared/items';
 import { VF, type C2S, type Wound } from '../shared/net';
@@ -95,6 +96,7 @@ function use(g: Game, p: Pl, u: number): void {
   if (d.id === 'battery') { const l = p.inv.filter(q => ['flashlight', 'walkie'].includes(def(q.t).id)).sort((a, b) => (a.c ?? 0) - (b.c ?? 0))[0]; if (!l) { g.tell(p, 'ไม่มีไฟฉายหรือวิทยุให้ใส่ถ่าน', 'warn'); return; } if ((l.c ?? 0) > 95) { g.tell(p, 'ถ่านที่ใส่อยู่ยังเต็ม', 'info'); return; } const t = def(l.t).id === 'walkie'; g.job(p, 'เปลี่ยนถ่าน' + def(l.t).n, 1.2, ACT.craft, () => { if (p.inv.includes(l) && one()) { l.c = 100; g.tell(p, t ? 'วิทยุถ่านเต็มแล้ว' : 'ไฟฉายสว่างเต็มที่แล้ว', 'good'); } }); return; }
   if (d.id === 'walkie') { if (!i.on && !((i.c ?? 0) > 0)) { g.tell(p, 'ถ่านหมด ต้องใส่ถ่านไฟฉายก่อน', 'warn'); return; } for (const q of p.inv) if (q.t === i.t && q !== i) delete q.on; if (i.on) delete i.on; else i.on = 1; p.dInv = true; g.fx('switch', p.x, p.z, { p: p.id, r: 8 }); g.tell(p, i.on ? 'เปิดวิทยุแล้ว ได้ยินเพื่อนที่ส่งวิทยุจากทั้งเมือง' : 'ปิดวิทยุแล้ว', 'info'); return; }
   if (d.id === 'pakaoma') { if ((i.c ?? 0) <= 0) { g.tell(p, 'ผ้าขาวม้าเปียกชุ่ม รอให้แห้งก่อน', 'warn'); return; } if (s.wt < 8) { g.tell(p, 'ตัวแห้งดีอยู่แล้ว', 'info'); return; } g.job(p, 'เช็ดตัว', 2, ACT.heal, () => { i.c = Math.max(0, (i.c ?? 1) - 1); s.wt = Math.max(0, s.wt - 60); p.dInv = true; p.meKey = ''; }); return; }
+  if (d.id === 'firework') { g.play.launch(p, one); return; }
   if (d.id === 'gunkit') { const w = own(p, p.eq.main); if (!w || !def(w.t).gun || def(w.t).id === 'slingshot') { g.tell(p, 'ถือปืนที่จะล้างก่อน', 'warn'); return; } if ((w.d ?? 0) < .05 && !w.j) { g.tell(p, 'ปืนยังสะอาดอยู่', 'info'); return; } g.job(p, 'ล้าง' + def(w.t).n, 6 / (1 + g.lv(p, 'guns') * .08), ACT.craft, () => { if (!p.inv.includes(w) || !one()) return; w.d = 0; delete w.j; g.xp(p, 'guns', 6); g.tell(p, 'ปืนสะอาดแล้ว โอกาสขัดลำแทบไม่มี', 'good'); }); return; }
   if (d.id === 'carbatt' || d.id === 'tire') { g.tell(p, 'ยืนข้างรถที่ต้องซ่อม แล้วเลือกจากปุ่มของรถ', 'info'); return; } if (d.id === 'mask') { g.tell(p, 'พกไว้ก็พอ จะสวมให้เองเมื่อจำเป็น', 'info'); return; } if (d.id === 'dirtyrag') { g.tell(p, 'ต้องต้มให้สะอาดก่อนถึงใช้พันแผลได้', 'warn'); return; }
   if (d.id === 'tape') { const w = own(p, p.eq.main), M = w && maxC(def(w.t)); if (!w || !M || def(w.t).gun || (w.c ?? 0) >= M) { g.tell(p, 'ถืออาวุธที่ชำรุดก่อน', 'warn'); return; } g.job(p, 'ซ่อม' + def(w.t).n, 3, ACT.craft, () => { if (one()) { w.c = Math.min(M, (w.c ?? 0) + Math.ceil(M * .35)); g.xp(p, 'build', 4); } }); return; }
@@ -168,6 +170,7 @@ function op(g: Game, p: Pl, kind: string, id: number, name: string): void {
   }
   if (kind === 'npc' && id >= BAND0) { g.gang.op(p, id, name); return; }
   if (kind === 'npc' && id === DRIVER) { g.shop.op(p, name); return; }
+  if (kind === 'beast' && id >= BALL) { g.play.kick(p); return; }
   if (kind === 'npc') { g.folk.op(p, id, name); return; }
   if (kind === 'beast') { const b = g.beasts.by.get(id); if (!b || b.dead) return; if (Math.hypot(b.x - p.x, b.z - p.z) > 2.6 || !g.w.reach(p.x, p.z, b.x, b.z)) { far(g, p); return; } const f = beastOps(me, b.k, b.own, p.id, b.stay).find(q => q.op === name); if (!f) return; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return; } facing(p, b.x, b.z);
     if (name === 'feed') { b.wx = b.x; b.wz = b.z; b.cd = 2; g.job(p, f.n, f.t, ACT.search, () => { const i = DOG_FOOD.find(q => count(p.inv, q)); if (!i || b.dead) return; take(p.inv, i, 1); p.dInv = true; g.beasts.feed(b, p, i); }); } else if (name === 'catch') g.job(p, f.n, f.t, ACT.search, () => g.beasts.grab(b, p)); else if (name === 'pet') { b.st = BA.sit; b.t = 0; b.cd = 3; g.job(p, f.n, f.t, ACT.search, () => { p.s.pa = Math.max(0, p.s.pa - 25); p.meKey = ''; g.book.add(p, 'pet'); g.fx('love', b.x, b.z, { i: b.k }); }); } else { b.stay = name === 'stay'; b.hx = b.x; b.hz = b.z; g.fx('whistle', p.x, p.z, { r: 24 }); g.tell(p, b.stay ? 'หมานั่งเฝ้าตรงนี้แล้ว' : 'หมาจะตามคุณไป', 'good'); } }
@@ -180,6 +183,7 @@ function objDo(g: Game, p: Pl, o: Obj, f: Op): void {
   if (k === 'dis' && ((o.t === FLAG && g.base.on) || (o.t === TOWER && g.live.some(q => q.up === o.id)))) { g.tell(p, o.t === FLAG ? 'กำลังโดนบุก ถอนธงไม่ได้' : 'มีคนอยู่บนหอคอย', 'warn'); return; }
   switch (k) {
     case 'climbt': g.base.climb(p, o, f.t); return;
+    case 'tune': case 'ballback': case 'ballzero': g.play.use(p, o, k, arg); return;
     case 'spot': { const q = st.spot ?? { on: false, a: 0 }; g.setOs(o.id, { ...st, spot: { ...q, on: !q.on } }); g.base.lamps(); g.fx('switch', o.x + .5, o.z + .5, { r: 14 }); return; }
     case 'spotr': go('หมุนไฟ', ACT.search, () => { const q = g.s.os.get(o.id)?.spot ?? { on: false, a: 0 }; g.setOs(o.id, { ...g.s.os.get(o.id), spot: { ...q, a: (q.a + 1) & 7 } }); g.base.lamps(); g.fx('click', o.x + .5, o.z + .5, { r: 10 }); }); return;
     case 'ofix': nailing(g, p, ...g.w.objCenter(o), f.t); go(f.n, ACT.craft, () => { if (!pay(p, MEND.wood)) return; g.objHp(o, -d.hp! * (.34 + g.lv(p, 'build') * .03)); g.xp(p, 'build', 6); }); return;
