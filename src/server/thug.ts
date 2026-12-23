@@ -137,6 +137,7 @@ export class Crew {
   /** ฟันลง: เป้าถอยทันก็พลาด */
   private cut(b: Bad, q: Pl, v: Veh | undefined): void {
     const { g } = this, p = b.p, t = this.arm(b)?.t ?? 0; if (v && !g.vd(v).open) { if (g.vehDist(v, p.x, p.z) < 1.1) { g.hurtVeh(v, 5); g.fx('bashv', p.x, p.z); } return; } const d = Math.hypot(q.x - p.x, q.z - p.z); if (d > 1.75 || q.up || g.w.ray(p.x, p.z, q.x, q.z, edgeReach) >= 0) return;
+    if (g.combat.missed(q, 'club')) return;
     const M = def(t).melee; this.harm(b, q, t === MACHETE ? rnd(12, 18) : def(t).gun ? rnd(6, 10) : t ? rnd(M && M.dmg > 36 ? 10 : 8, 15) : rnd(4, 7), t === MACHETE ? 'blade' : 'club');
   }
   private harm(b: Bad, q: Pl, dmg: number, src: 'gun' | 'blade' | 'club'): void {

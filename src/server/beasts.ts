@@ -1,9 +1,9 @@
 /** สัตว์: หมา แมว ไก่ เป็ด ควาย */
-import { CORE, CX, E, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
+import { CORE, CX, E, FL, MAP, OPEN, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { T } from '../shared/items';
 import { edgeSolid, idx, inMap } from '../shared/world';
 import { BA, BEAST, BEAST_N, ZS, isGhost } from '../shared/zombies';
-import { animals } from './spread';
+import { animals, stray } from './spread';
 import type { Game } from './game';
 import type { Beast, Pl, Zed } from './types';
 
@@ -17,12 +17,12 @@ export class Beasts {
   list: Beast[] = []; by = new Map<number, Beast>(); private n = 0;
   constructor(private g: Game) {}
   add(k: number, x: number, z: number): Beast | null {
-    if (this.list.length >= 120) return null; let id = 1; while (this.by.has(id)) id++; const b: Beast = { id, k, v: Math.floor(R() * D[k][4]), x, z, a: rnd(0, TAU), hx: x, hz: z, st: BA.idle, t: rnd(0, 3), d: rnd(2, 6), own: 0, hp: D[k][0], wx: x, wz: z, sp: 0, cd: 0, egg: rnd(2, 14), hun: 0, stay: false, dead: 0, ch: 0, stuck: 0 }; this.list.push(b); this.by.set(id, b); return b;
+    if (this.list.length >= 200) return null; let id = 1; while (this.by.has(id)) id++; const b: Beast = { id, k, v: Math.floor(R() * D[k][4]), x, z, a: rnd(0, TAU), hx: x, hz: z, st: BA.idle, t: rnd(0, 3), d: rnd(2, 6), own: 0, hp: D[k][0], wx: x, wz: z, sp: 0, cd: 0, egg: rnd(2, 14), hun: 0, stay: false, dead: 0, ch: 0, stuck: 0 }; this.list.push(b); this.by.set(id, b); return b;
   }
   private free(x: number, z: number, water = false): boolean { const tx = Math.floor(x), tz = Math.floor(z); if (!inMap(tx, tz)) return false; const i = idx(tx, tz), f = this.g.w.floor[i]; return !this.g.w.block[i] && (water || f !== FL.water); }
   /** กระจายสัตว์ตามบ้าน ทุ่งนา และถนน */
   populate(): void {
-    animals(this.g);
+    animals(this.g); for (let k = 0; k < OPEN; k++) stray(this.g, k);
     const w = this.g.w, homes = w.buildings.slice(0, w.core.b).filter(b => b.kind.startsWith('house') || b.kind === 'shack').sort(() => R() - .5), yard = (b: (typeof homes)[number]): [number, number] | null => { for (let t = 0; t < 30; t++) { const x = rnd(b.x - 4, b.x + b.w + 4), z = rnd(b.z - 4, b.z + b.d + 4); if (inMap(Math.floor(x), Math.floor(z)) && this.free(x, z) && !w.indoor(x, z) && w.floor[idx(Math.floor(x), Math.floor(z))] !== FL.asphalt) return [x, z]; } return null; };
     homes.slice(0, 7).forEach((b, i) => { const q = yard(b); if (!q) return; if (i < 4) this.add(ROOSTER, q[0], q[1]); for (let n = 0; n < 2 + (i & 1); n++) { const c = yard(b); if (c) this.add(HEN, c[0], c[1]); } }); homes.slice(7, 15).forEach(b => { const q = yard(b); if (q) this.add(CAT, q[0], q[1]); });
     const s = w.spawn; for (let t = 0, n = 0; t < 400 && n < 9; t++) { const near = n < 2, x = near ? s.x + rnd(-22, 22) : CX + rnd(40, 215), z = near ? s.z + rnd(-22, 22) : CX + rnd(24, 232); if (!inMap(Math.floor(x), Math.floor(z))) continue; const f = w.floor[idx(Math.floor(x), Math.floor(z))]; if ((f === FL.asphalt || f === FL.sidewalk || f === FL.concrete || f === FL.dirt) && this.free(x, z) && !w.indoor(x, z)) { this.add(DOG, x, z); n++; } }

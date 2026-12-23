@@ -6,6 +6,7 @@ import { OBJS, OT, footprint } from '../shared/defs';
 import { count } from '../shared/inv';
 import { T, def, type Gun, type Item, type Melee } from '../shared/items';
 import { VF, type S2C } from '../shared/net';
+import { mul } from '../shared/perks';
 import { PROFS, type Build } from '../shared/recipes';
 import { SIG } from '../shared/sig';
 import { buildOf, buildWhy } from '../shared/state';
@@ -17,6 +18,7 @@ import { makeIcons, ui } from './icons';
 import { Input, type Aim } from './input';
 import { offline, online, store, type Ev, type Link } from './link';
 import { HomeUi } from './home';
+import { MovesUi } from './ui/moves';
 import { emptied, perform, primary, type Target } from './near';
 import { loadArt, type Art } from './render/models';
 import { QUALITY, View, type Quality } from './render/view';
@@ -44,6 +46,7 @@ type Cont = Extract<S2C, { k: 'cont' }>;
 const FIST = def(T('fist')).melee!, TIERS = ['low', 'phone', 'medium', 'high'];
 /** ของใหม่เรียงตามเวลา เติมต่อท้ายเท่านั้น */
 const NEWS = ['ปรับกติกาเมืองเองได้แล้ว ที่หน้า ทีม', 'ตั้งเป้าหมายของทีมเอง แตะบรรทัดใต้นาฬิกา', 'ถ่ายรูปกับเพื่อนได้ ที่หน้า ทีม', 'ย้ายเครื่องเรือน มุงหลังคา ทาสีบ้านได้ ที่หน้า ก่อสร้าง', 'ทำนา เลี้ยงไก่ ตากปลา ดองผักได้แล้ว', 'รถพุ่มพวงแวะมาทุกสองวัน ฟังเสียงเพลงไว้', 'ประลอง แข่งรถ เตะบอลกับเพื่อน ที่หน้า ทีม'];
+NEWS.push('หลบได้แล้ว กดปุ่มตีค้างเพื่อตีหนัก โดนจับให้ดิ้นรัว ๆ', 'ทางหลวงฝั่งตะวันออกเปิดแล้ว ไปต่อถึงตัวจังหวัดได้', 'ยึดเมืองคืนทีละย่านได้ เผารังแล้วปิดทางเข้า ดูที่หน้า เป้าหมาย', 'เลือกความสามารถพิเศษได้ที่หน้า ร่างกาย และมีตู้เซฟกับห้องล็อกให้ลองเปิด');
 const params = new URLSearchParams(location.search), dev = params.has('dev');
 
 export class App {
@@ -55,6 +58,7 @@ export class App {
   /** รถพุ่มพวง */ shop = new ShopUi(this);
   /** กิจกรรมกับเพื่อน */ fun = new FunUi(this);
   /** แต่งบ้าน */ deco = new HomeUi(this);
+  /** หลบ ง้างตีหนัก และดิ้นหลุด */ moves = new MovesUi(this, { arm: () => this.arm, target: r => this.target(r), attack: (a, z) => this.attack(a, z), busy: t => this.busyCool(t), chase: t => { this.chase = t; } });
   constructor() {
     const d: Settings = { gfx: 'auto', fps: 0, vol: .8, sens: 1, ui: 1, lum: 1, swap: false, vib: true, talk: 1, hear: true }; this.set = { ...d, ...store.get<Partial<Settings>>('set', {}) }; if (params.get('q')) this.set.gfx = params.get('q')!;
     this.sim = new Sim(q => this.link?.send(q), { msg: m => this.msg(m), ready: f => this.ready(f), world: () => { if (this.view) { this.view.setWorld(this.sim.w); this.scene!.reset(); } }, item: () => { if (this.scene) this.scene.itemsDirty = true; }, obj: (x, z) => this.view?.terrain.dirtyObj(x, z), crop: id => this.crop(id), edge: (e, from, to, k) => { const o = this.view?.terrain; if (!o) return; const kind = this.sim.w.getK(e); o.dirtyEdge(e, Sim.open(kind, from), Sim.open(kind, to)); if (k !== kind) { const i = e >> 1; o.dirtyObj(i % MAP, Math.floor(i / MAP)); } } });
@@ -118,7 +122,7 @@ export class App {
   }
   /** ของใหม่ตั้งแต่ครั้งก่อนที่เล่น ขึ้นทีละบรรทัด ไม่เกินสี่เรื่องล่าสุด */
   private news(): void { NEWS.slice(Math.max(store.get('news', 0), NEWS.length - 4)).forEach((t, i) => setTimeout(() => { if (this.state === 'play' && !this.sim.dead) this.hud.say('ใหม่: ' + t, 'good'); }, 2500 + i * 5500)); }
-  private tips(): void { const tale = this.sim.opt.story, L = this.input.touch ? ['ลากนิ้วซ้ายเพื่อเดิน ลากจนสุดวงเพื่อวิ่ง', 'เข้าใกล้ตู้ ประตู หรือของ แล้วแตะปุ่มที่ขึ้นมา', 'แตะปุ่มใหญ่ทางขวาเพื่อตี ลากเพื่อเล็งเอง', tale ? 'ประกายจาง ๆ บนพื้นคือจดหมาย แตะเป้าหมายใต้นาฬิกาเพื่อดูภารกิจ' : 'อยากทำอะไรก็ได้ ปรับกติกาเมืองได้ที่หน้า ทีม'] : ['WASD เดิน · Shift วิ่ง · E โต้ตอบ', 'คลิกซ้ายตี · Space ผลัก · Tab เปิดกระเป๋า', tale ? 'ประกายจาง ๆ บนพื้นคือจดหมาย · L เปิดภารกิจ' : 'เมืองนี้อยากทำอะไรก็ได้ · L ตั้งเป้าหมาย · ปรับกติกาเมืองได้ที่หน้า ทีม']; L.forEach((t, i) => setTimeout(() => { if (this.state === 'play') this.hud.say(t, 'tip'); }, 1500 + i * 5200)); }
+  private tips(): void { const tale = this.sim.opt.story, L = this.input.touch ? ['ลากนิ้วซ้ายเพื่อเดิน ลากจนสุดวงเพื่อวิ่ง', 'เข้าใกล้ตู้ ประตู หรือของ แล้วแตะปุ่มที่ขึ้นมา', 'แตะปุ่มใหญ่ทางขวาเพื่อตี ลากเพื่อเล็งเอง', 'กดปุ่มตีค้างจนวงเต็มคือตีหนัก ซอมบี้เงื้อแขนให้แตะ หลบ', tale ? 'ประกายจาง ๆ บนพื้นคือจดหมาย แตะเป้าหมายใต้นาฬิกาเพื่อดูภารกิจ' : 'อยากทำอะไรก็ได้ ปรับกติกาเมืองได้ที่หน้า ทีม'] : ['WASD เดิน · Shift วิ่ง · E โต้ตอบ', 'คลิกซ้ายตี · Space ผลัก · Tab เปิดกระเป๋า', 'X หลบ · คลิกซ้ายค้างจนวงเต็มคือตีหนัก', tale ? 'ประกายจาง ๆ บนพื้นคือจดหมาย · L เปิดภารกิจ' : 'เมืองนี้อยากทำอะไรก็ได้ · L ตั้งเป้าหมาย · ปรับกติกาเมืองได้ที่หน้า ทีม']; L.forEach((t, i) => setTimeout(() => { if (this.state === 'play') this.hud.say(t, 'tip'); }, 1500 + i * 5200)); }
   private awake(): void { const w = (navigator as Navigator & { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock; if (w && !document.hidden) w.request('screen').then(l => { this.wake = l; }, () => undefined); }
   private visible(): void { const h = document.hidden; this.snd.suspend(h); this.input.clear(); this.last = 0; if (h || this.state === 'title') return; this.settle = 2; this.awake(); if (!this.local && (!this.link || performance.now() - this.link.last > 4000)) { this.tries = 0; this.connect(); } }
 
@@ -129,12 +133,14 @@ export class App {
   }
   // ───────── ข้อความจากเซิร์ฟเวอร์ ─────────
   private msg(m: S2C): void {
+    this.moves.msg(m);
     const { hud, snd, panels, menu, sim } = this; switch (m.k) {
       case 'room': if (this.stale(m.v)) return; this.info = m; if (m.again) { panels.forget(); this.voice.leave(); this.state = 'lobby'; hud.show(false); panels.close(); hud.clear(); store.del('tok.' + this.room); } if (this.state === 'play') { const t = this.token(); if (t) this.link?.send(JSON.stringify({ k: 'join', v: SIG, token: t.token, name: menu.me.name, prof: menu.me.prof, look: menu.me.look })); else this.state = 'lobby'; return; } void this.lobby(m); break;
       case 'out': this.drop(); this.state = 'title'; menu.go('title', 'ตัวละครนี้กำลังเล่นอยู่อีกหน้าหนึ่งหรืออีกเครื่อง ถ้าจะเล่นที่หน้านี้ แตะห้องเดิมแล้วเข้าเมือง'); break;
       case 'err': if (this.state === 'play') hud.say(m.m, 'bad'); else menu.fail(m.m); break; case 'fx': this.scene?.event(m); if (m.t === 'hurt' && m.p === sim.id && this.set.vib) navigator.vibrate?.(60); break; case 'heli': this.scene?.helicopter(m); break;
       case 'chat': if (m.id >= NPC0 && !m.sys) { if (!hud.speak(m.id, m.m)) hud.say(m.m, 'chat', m.n); snd.play('msg', .16); break; } hud.say(m.m, m.sys ?? 'chat', m.n); panels.chat.push({ n: m.n, m: m.m, id: m.id }); if (panels.chat.length > 60) panels.chat.shift(); snd.play('msg', .35); panels.dirty(); break; case 'ping': hud.ping(m.id, m.x, m.z, m.t); if (m.t < 10) snd.play('ping', .5); if (m.t < 8 && m.id !== sim.id) hud.say('ปักหมุดไว้', 'dim', sim.pubs.get(m.id)?.name ?? ''); break; case 'doc': panels.read(m.i); snd.play('page', .5); break;
-      case 'msg': hud.say(m.m, m.c ?? 'info'); if (m.c === 'bad') snd.play('no', .3); break; case 'big': hud.big(m.m, m.s, m.c ?? ''); snd.play(m.c === 'bad' ? 'stinger' : 'gong', .6); break; case 'mk': hud.hit(m.b); break;
+      case 'msg': hud.say(m.m, m.c ?? 'info'); if (m.c === 'bad') snd.play('no', .3); break; case 'big': hud.big(m.m, m.s, m.c ?? ''); snd.play(m.c === 'bad' ? 'stinger' : 'gong', .6); break; case 'mk': hud.hit(m.b); if (m.b === 2) this.sim.heat(); break;
+      case 'fresh': for (const id of m.o) emptied.delete('o' + id); break;
       case 'cont': if (!m.items) { this.cont = null; if (panels.cur === 'bag') panels.close(); break; } { const same = this.cont?.c === m.c; this.cont = m; const k = m.c; if (m.items.length) emptied.delete(k); else emptied.add(k); if (!same) panels.open('bag'); else panels.dirty(); } break;
       case 'dead': panels.close(); this.placing = null; this.input.clear(); this.watch = false; setTimeout(() => { if (sim.dead) menu.die(m); }, 1600); break; case 'end': panels.close(); setTimeout(() => { if (sim.q.done && this.state === 'play') menu.end(m); }, 2500); break; case 'tp': this.snap = true; this.watch = false; if (menu.page === 'dead') menu.go(''); break;
       case 'p': this.voice.sync(); if (panels.cur) panels.dirty(); break; case 'rtc': this.voice.signal(m.from, m.d); break; case 'ice': this.voice.servers(m.s); break;
@@ -153,6 +159,7 @@ export class App {
   press(a: string): void {
     if (a.startsWith('fun:')) { this.fun.press(a); return; }
     if (this.deco.press(a)) return;
+    if (this.moves.press(a)) return;
     const { sim: s, panels: p, snd } = this; switch (a) {
       case 'map': case 'team': case 'set': case 'bag': case 'craft': case 'body': case 'build': case 'quest': case 'more': p.toggle(a); return; case 'cancel': s.cmd({ k: 'cancel' }); s.job = null; return; case 'wake': s.cmd({ k: 'wake' }); return; case 'swap': this.hud.swap(); return; case 'respawn': this.menu.go('dead'); return; case 'next': this.next(); return;
       case 'book': this.book.open(); return; case 'photo': this.photo.open(); return;
@@ -165,6 +172,7 @@ export class App {
   held(k: string, on: boolean): void { if (k === 'horn') this.input.horn = on; else if (k === 'brake') this.input.brake = on; }
   private key(k: string): void {
     const { sim: s, panels: p } = this; if (this.state !== 'play') return; if (this.photo.on) { if (k === 'Escape' || k === 'KeyP') this.photo.close(); return; } if (k === 'KeyP') { this.photo.open(); return; } if (k === 'Escape') { if (this.placing) this.press('unplace'); else if (p.cur) p.close(); else if (s.job) this.press('cancel'); else if (!this.menu.page) p.open('set'); return; } if (this.menu.page) return;
+    if (this.moves.key(k)) return;
     const c = s.car, drive = c && s.seat === 0; switch (k) {
       case 'Tab': case 'KeyI': p.toggle('bag'); return; case 'KeyB': p.toggle('build'); return; case 'KeyK': p.toggle('craft'); return; case 'KeyM': p.toggle('map'); return; case 'KeyL': p.toggle('quest'); return; case 'KeyT': case 'Enter': p.toggle('team'); if (p.cur) setTimeout(() => $<HTMLInputElement>('.cht input', p.root)?.focus(), 60); return;
       case 'KeyH': if (drive) this.input.horn = true; else p.toggle('body'); return; case 'KeyE': if (s.me.sl) this.press('wake'); else if (this.placing) this.build(); else if (c) this.press('exit'); else { this.hud.refresh(); const t = this.hud.best; if (t) this.interact(t, primary(t).op); } return; case 'KeyG': p.toggle('more'); return; case 'KeyN': this.press('mic'); return; case 'KeyJ': this.press('air'); return;
@@ -218,21 +226,24 @@ export class App {
     const s = this.sim, k = this.arm; if (s.now < s.cool || !s.ghostOk()) return; const car = s.car; if (car && s.seat === 0) return; if (s.job) s.job = null; s.face(a);
     if (k.gun) { const c = k.it!.c ?? 0; if (k.it!.j) { this.unjam(a); return; } if (c <= 0) { this.reload(true); return; } s.cmd({ k: 'shoot', a: +a.toFixed(3) }); k.it!.c = c - 1; this.busyCool(k.gun.time); s.play(ACT.shoot, .22); s.steady.kick = Math.min(1.6, s.steady.kick + (def(k.it!.t).id === 'slingshot' ? .1 : kickOf(k.gun.two) * (1 + armBad(s.me)))); s.steady.t *= .55; const r = s.pls.get(s.id); if (r) r.rec = 1; return; }
     if (k.thr && (at || s.up || def(k.it!.t).id !== 'stone')) { const [x, y] = at ?? (z ? [z.x, z.z] : [s.x + Math.sin(a) * 6, s.z + Math.cos(a) * 6]); s.cmd({ k: 'throw', x: +x.toFixed(1), z: +y.toFixed(1) }); this.busyCool(.84); s.play(ACT.throw, .7); return; } if (car || this.high()) return;
-    const M = k.m, fist = M === FIST, t = M.time * (s.me.st < M.stam ? 1.35 : 1) * (1 + armBad(s.me) * .7) / (1 + s.lv('melee') * .025); let low = false, up = false; for (const q of s.zeds.values()) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (q.st === ZT.down && d < 1.3) low = true; else if (q.st !== ZT.down && q.st !== ZT.dead && d < M.range + .3) up = true; }
+    const M = k.m, fist = M === FIST, t = M.time * (s.me.st < M.stam ? 1.35 : 1) * (1 + armBad(s.me) * .7) / (1 + s.lv('melee') * .025) / s.pace; let low = false, up = false; for (const q of s.zeds.values()) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (q.st === ZT.down && d < 1.3) low = true; else if (q.st !== ZT.down && q.st !== ZT.dead && d < M.range + .3) up = true; }
     s.cmd({ k: 'atk', a: +a.toFixed(3) }); this.busyCool(t * .98); s.play(low && !up ? ACT.stomp : fist ? ACT.punch : M.kind === 'stab' ? ACT.stab : M.two ? ACT.swing2 : ACT.swing, t); this.snd.play(M.two ? 'swing1' : 'swing', .34, 0, t * .24, .95 + Math.random() * .1); this.chase = .5;
+    this.moves.low(z);
   }
   private shove(): void { const s = this.sim; if (s.now < s.cool || !s.ghostOk() || s.car || this.high()) return; const z = this.input.touch ? this.target(2.2) : undefined, a = z ? angTo(z.x - s.x, z.z - s.z) : s.a; s.face(a); s.job = null; s.cmd({ k: 'shove', a: +a.toFixed(3) }); this.busyCool(.65); s.play(PROFS[s.prof].id === 'boxer' ? ACT.muay : ACT.shove, .55); this.snd.play('swing', .24, 0, .06, .8); }
   /** ปืนขัดลำ: กระชากลำเลื่อน */
-  private unjam(a?: number): void { const s = this.sim, t = 1.15 * (1 - s.lv('guns') * .05) * (1 + armBad(s.me) * .6); s.cmd(a === undefined ? { k: 'reload' } : { k: 'shoot', a: +a.toFixed(3) }); this.busyCool(t + .15); s.play(ACT.reload, t); }
-  private reload(auto = false): void { const s = this.sim, k = this.arm; if (!k.gun || s.now < s.cool || !s.ghostOk()) return; if (k.it!.j) { this.unjam(); return; } const need = k.gun.mag - (k.it!.c ?? 0); if (need <= 0) return; if (!count(s.inv, k.gun.ammo)) { if (s.now > this.dry) { this.dry = s.now + 1.5; this.hud.say(`ไม่มี${def(T(k.gun.ammo)).n}แล้ว`, 'warn'); this.snd.play('click', .5); } this.busyCool(.35); return; } s.cmd({ k: 'reload' }); const t = k.gun.reload * (1 - s.lv('guns') * .045) * (1 + armBad(s.me)) * (s.me.pa > 70 ? 1.2 : 1); this.busyCool(t); s.play(ACT.reload, t); void auto; }
+  private unjam(a?: number): void { const s = this.sim, t = 1.15 * (1 - s.lv('guns') * .05) * (1 + armBad(s.me) * .6) * mul(s, 'load', .67); s.cmd(a === undefined ? { k: 'reload' } : { k: 'shoot', a: +a.toFixed(3) }); this.busyCool(t + .15); s.play(ACT.reload, t); }
+  private reload(auto = false): void { const s = this.sim, k = this.arm; if (!k.gun || s.now < s.cool || !s.ghostOk()) return; if (k.it!.j) { this.unjam(); return; } const need = k.gun.mag - (k.it!.c ?? 0); if (need <= 0) return; if (!count(s.inv, k.gun.ammo)) { if (s.now > this.dry) { this.dry = s.now + 1.5; this.hud.say(`ไม่มี${def(T(k.gun.ammo)).n}แล้ว`, 'warn'); this.snd.play('click', .5); } this.busyCool(.35); return; } s.cmd({ k: 'reload' }); const t = k.gun.reload * (1 - s.lv('guns') * .045) * (1 + armBad(s.me)) * (s.me.pa > 70 ? 1.2 : 1) * mul(s, 'load', .67); this.busyCool(t); s.play(ACT.reload, t); void auto; }
   /** ปล่อยนิ้วจากปุ่มโจมตี */
   private release(A: Aim): void {
+    if (this.state === 'play' && this.moves.loose(A)) return;
     const s = this.sim, k = this.arm; if (this.state !== 'play' || A.cancel) return; const ranged = !!k.gun || k.thr; if (A.man) { if (ranged) { const d = this.reach(A.a, 2 + A.d * 13); this.attack(A.a, undefined, k.thr ? [s.x + Math.sin(A.a) * d, s.z + Math.cos(A.a) * d] : undefined); } return; } if (this.grow) return; const z = this.target(k.gun ? this.far(k.gun) : k.thr && (s.up || def(k.it!.t).id !== 'stone') ? (s.up ? 17 : 13) : k.m.range + 2.4); this.attack(z ? angTo(z.x - s.x, z.z - s.z) : s.a, z);
   }
   private reach(a: number, d: number): number { const s = this.sim, dx = Math.sin(a), dz = Math.cos(a); for (let q = .5; q < d; q += .5) if (s.up ? s.w.ray(s.x, s.z, s.x + dx * q, s.z + dz * q, s.w.high) >= 0 : !s.w.los(s.x, s.z, s.x + dx * q, s.z + dz * q)) return Math.max(.5, q - .5); return d; }
   /** ตัดสินใจทิศหันหน้าและโจมตีจากปุ่มของเฟรมนี้ */
   private combat(dt: number): { face: number | null; aim: boolean; dir?: [number, number] } {
     const s = this.sim, I = this.input, v = this.view!, k = this.arm, ranged = !!k.gun || (k.thr && (s.up > 0 || def(k.it!.t).id !== 'stone')); this.aim.on = false; this.chase = Math.max(0, this.chase - dt); if (!s.ghostOk() || (s.car && s.seat === 0)) { this.scene!.guide(null); return { face: null, aim: false }; }
+    const rhythm = this.moves.combat(); if (rhythm) { this.scene!.guide(null); return rhythm; }
     if (!I.touch) {
       const [x, z] = v.pick(I.mouse.x, I.mouse.y, k.gun ? 1.1 : .2), a = angTo(x - s.x, z - s.z), d = Math.hypot(x - s.x, z - s.z), hot = !this.panels.cur && !this.placing, aim = hot && (I.mouse.r || (I.mouse.l && !!k.gun)); if (this.placing && I.mouse.l && s.now > s.cool) { I.mouse.l = false; this.build(); } if (hot && I.mouse.l) { if (k.thr) { I.mouse.l = false; this.attack(a, undefined, [s.x + Math.sin(a) * Math.min(d, 15), s.z + Math.cos(a) * Math.min(d, 15)]); } else this.attack(a); }
       this.aim.on = aim; this.aim.a = a; this.aim.gun = ranged; if (aim && k.gun) this.scene!.guide({ a, d: this.reach(a, Math.min(k.gun.range, 16)), r: 0 }); else if (aim && k.thr) this.scene!.guide({ a, d: this.reach(a, Math.min(d, 15)), r: def(k.it!.t).throws === 'fire' ? 2.4 : .6 }); else this.scene!.guide(null); return { face: I.run && Math.hypot(I.mx, I.mz) > .1 && !aim ? null : hot || I.mouse.r ? a : null, aim };
@@ -261,8 +272,9 @@ export class App {
     this.gang.frame(dt);
     this.shop.frame();
     this.fun.frame(dt);
+    this.moves.frame();
     // ชื่อเขตตอนเข้าพื้นที่ใหม่
-    if (s.on && !s.dead) { const a = this.zones.tick(w, s.x, s.z, performance.now(), () => !!document.querySelector('.big.on,.morn.on')); if (a) this.hud.big(a[0], a[1], 'zone'); }
+    if (s.on && !s.dead) { const a = this.zones.tick(w, s.x, s.z, performance.now(), () => !!document.querySelector('.big.on,.morn.on'), s.turf); if (a) this.hud.big(a[0], a[1], 'zone'); }
     this.pingT -= dt; if (this.pingT < 0) { this.pingT = 5; s.cmd({ k: 'ping0', t: Math.round(performance.now()) }); const l = this.link; if (l && !l.local && performance.now() - l.last > 8500) { l.close(); this.lost(); } }
   }
   private loop = (t: number): void => {

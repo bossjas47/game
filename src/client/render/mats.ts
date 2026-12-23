@@ -72,6 +72,7 @@ float cutA(vec3 w, float b){
     if(dot(w.xz-uPl.xz,cd)<-.12){
       vec2 q=w.xz+d.xz*((w.y-hp)/dy);
       float r=length(q-uPl.xz);
+      if(uPl.x>512.&&uPl.z<380.) r*=.5; // ตัวจังหวัดตึกสูงติดกัน เปิดช่องมองกว้างเป็นสองเท่า
       a=min(a,mix(1.,smoothstep(1.3,2.7,r),uHole));
     }
   }

@@ -3,6 +3,7 @@ import { clamp, lerp } from '../../shared/const';
 import { ZKINDS, ZS, ZT, isGhost } from '../../shared/zombies';
 import type { Look } from './chars';
 import { poseZombie, type Pose, type ZAnim } from './pose';
+import { poseGrip, poseGripLeg } from './pose2';
 import { B } from './skin';
 
 /** ภาพผิวลงสีมาครบแล้ว จึงย้อมด้วยสีกลางที่ให้ผลเท่ากับไม่ย้อม */
@@ -20,6 +21,7 @@ const ease = (k: number): number => k * k * (3 - 2 * k);
 
 export function poseSpecial(p: Pose, kind: number, a: ZAnim): void {
   if (kind === ZS.krasue) return krasue(p, a); if (kind === ZS.pret) return pret(p, a);
+  if (a.low && kind !== ZS.crawler) return poseZombie(p, a); if (a.st === ZT.hold) { if (kind === ZS.crawler) { crawler(p, a); return poseGripLeg(p, a); } poseZombie(p, a); if (kind === ZS.brute) { brute(p, a); poseGrip(p, a); } return; }
   if (kind === ZS.crawler && a.st !== ZT.dead && a.st !== ZT.down && a.st !== ZT.getup && a.st !== ZT.climb) return crawler(p, a);
   poseZombie(p, a.st === ZT.scream || (kind === ZS.brute && a.st === ZT.attack) ? { ...a, st: ZT.idle } : a); if (kind === ZS.brute) brute(p, a); else if (kind === ZS.screamer) screamer(p, a); else p.r[0] *= .97;
 }

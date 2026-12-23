@@ -3,7 +3,7 @@ import { TICK_MS } from '../shared/const';
 import { roomCode, type Ice } from '../shared/net';
 import { hashStr } from '../shared/rng';
 import { Game } from './game';
-import { isOld } from './grow';
+import { isMid, isOld } from './grow';
 import { relay } from './turn';
 import type { Conn } from './types';
 
@@ -37,12 +37,12 @@ export class Room {
   }
   private async load(code: string): Promise<Game> {
     if (this.g) return this.g; const n = await this.ctx.storage.get<number>('n') ?? 0; let s = ''; for (let i = 0; i < n; i++) s += await this.ctx.storage.get<string>('s' + i) ?? '';
-    if (s && isOld(s)) await this.keep(s);
+    if (s && isOld(s)) await this.keep(s, 'b'); else if (isMid(s)) await this.keep(s, 'c');
     try { this.g = new Game(code, hashStr(code + Date.now()), s || undefined); } catch (e) { console.error('เซฟเสีย เริ่มเมืองใหม่', e); this.g = new Game(code, hashStr(code + Date.now())); } this.g.ice = this.ice; this.saved = Date.now(); return this.g;
   }
-  /** เซฟจากแผนที่เก่ากำลังจะถูกแปลงแล้วเขียนทับ เก็บฉบับเดิมไว้หนึ่งชุด (b_n, b_s0…) เก็บไม่สำเร็จก็ยังเปิดห้องได้ */
-  private async keep(s: string): Promise<void> {
-    try { if (await this.ctx.storage.get<number>('b_n')) return; const o: Record<string, unknown> = { b_n: Math.ceil(s.length / PART) }; for (let i = 0; i * PART < s.length; i++) o['b_s' + i] = s.slice(i * PART, (i + 1) * PART); await this.ctx.storage.put(o); } catch (e) { console.error('สำรองเซฟเดิมไม่ได้', e); }
+  /** เซฟจากแผนที่เก่ากำลังจะถูกแปลงแล้วเขียนทับ เก็บฉบับเดิมไว้รุ่นละหนึ่งชุด (b_ = 256 เมตร, c_ = 512 เมตร) เก็บไม่สำเร็จก็ยังเปิดห้องได้ */
+  private async keep(s: string, k: 'b' | 'c'): Promise<void> {
+    try { if (await this.ctx.storage.get<number>(k + '_n')) return; const o: Record<string, unknown> = { [k + '_n']: Math.ceil(s.length / PART) }; for (let i = 0; i * PART < s.length; i++) o[k + '_s' + i] = s.slice(i * PART, (i + 1) * PART); await this.ctx.storage.put(o); } catch (e) { console.error('สำรองเซฟเดิมไม่ได้', e); }
   }
   private join(g: Game, ws: WS): void {
     const me = { at: Date.now(), c: { send: d => { try { ws.send(d); } catch { this.leave(ws); } }, close: why => { try { if (why) ws.send(JSON.stringify([{ k: 'err', m: why }])); ws.close(1000); } catch { /* หลุดไปแล้ว */ } this.leave(ws); } } as Conn }; this.open.set(ws, me); g.connect(me.c);

@@ -1,5 +1,5 @@
 /** จดหมายตามบ้าน: วางไว้ที่ไหน ใครเจอแล้วบ้าง กล่องที่ซ่อนไว้ และที่อยู่ของฉบับถัดไป */
-import { FL } from '../shared/const';
+import { FL, OPEN } from '../shared/const';
 import { OT } from '../shared/defs';
 import { put } from '../shared/inv';
 import { T, def, type Item } from '../shared/items';
@@ -32,10 +32,10 @@ export class Story {
     const out = (s: [number, number]): boolean => { const seen = new Set([idx(...s)]), q = [s]; for (let n = 0; n < q.length && n < 900; n++) { const [x, z] = q[n]; if (w.bld[idx(x, z)] !== b + 1) return true; for (const [nx, nz, e] of [[x - 1, z, idx(x, z) * 2 + 1], [x + 1, z, idx(x + 1, z) * 2 + 1], [x, z - 1, idx(x, z) * 2], [x, z + 1, idx(x, z + 1) * 2]] as const) if (free(nx, nz) && !seen.has(idx(nx, nz)) && MAN[w.getK(e) << 8 | w.getS(e)] >= 0) { seen.add(idx(nx, nz)); q.push([nx, nz]); } } return false; };
     for (const s of r.shuffle(all)) if (out(s)) return s; return null;
   }
-  /** อาคารแบบนี้ทั้งหมด หลังที่ยังไม่ได้ใช้มาก่อน */
+  /** อาคารแบบนี้ทั้งหมด หลังที่ยังไม่ได้ใช้มาก่อน จดหมายวางเฉพาะแผ่นเดิม (used) ส่วนคนที่มาหลบไปได้ทุกที่ที่เปิดแล้ว */
   houses(kinds: readonly string[], r: Rng, used?: Set<number>): number[] {
-    const { w } = this.g, home = w.bld[idx(Math.floor(w.spawn.x), Math.floor(w.spawn.z))] - 1, out: number[] = [];
-    for (const a of kinds) { if (a === 'spawn') { if (home >= 0) out.push(home); continue; } const l = r.shuffle(w.buildings.flatMap((b: Building, i) => (isKind(b.kind, a) && i !== home && !out.includes(i) && !inYard(b) ? [i] : []))); out.push(...l.filter(i => !used?.has(i)), ...l.filter(i => used?.has(i))); } return out;
+    const { w } = this.g, end = used ? w.lands[0].b : w.lands[OPEN]?.b ?? w.buildings.length, home = w.bld[idx(Math.floor(w.spawn.x), Math.floor(w.spawn.z))] - 1, out: number[] = [];
+    for (const a of kinds) { if (a === 'spawn') { if (home >= 0) out.push(home); continue; } const l = r.shuffle(w.buildings.flatMap((b: Building, i) => (i < end && isKind(b.kind, a) && i !== home && !out.includes(i) && !inYard(b) ? [i] : []))); out.push(...l.filter(i => !used?.has(i)), ...l.filter(i => used?.has(i))); } return out;
   }
   /** วางจดหมายทุกฉบับ เมืองเดียวกันได้ที่เดิมทุกครั้ง */
   place(): void {

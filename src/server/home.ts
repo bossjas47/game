@@ -10,6 +10,8 @@ import { buildWhy, gasOf, haste } from '../shared/state';
 import { idx, inMap, type Obj } from '../shared/world';
 import { FLAG, SPOT } from './base';
 import { text, type Game } from './game';
+import { can, mul } from '../shared/perks';
+import { oneIn } from './perks';
 import type { Pl } from './types';
 
 const int = (v: unknown, d = -1): number => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? n : d; };
@@ -56,7 +58,7 @@ export class Home {
     const f = this.full(b.on === 'edge'); if (f) this.g.tell(p, f, 'warn'); return !!f;
   }
   /** ของที่ผู้เล่นสร้างหรือย้ายเต็มห้องหรือยัง กันเซฟบวมและมือถือรับไม่ไหว */
-  private full(edge = false): string { const { g } = this; let n = g.added.size; if (n < MAX_OBJ && edge) for (const [k] of g.edges.values()) if (isMine(k)) n++; return n >= MAX_OBJ ? `ของที่สร้างในเมืองนี้เต็ม ${MAX_OBJ.toLocaleString('en')} ชิ้นแล้ว รื้อที่ไม่ใช้ก่อน` : ''; }
+  private full(edge = false): string { const { g } = this; let n = g.added.size - g.turf.props - (g.haul?.props ?? 0); if (n < MAX_OBJ && edge) for (const [k] of g.edges.values()) if (isMine(k)) n++; return n >= MAX_OBJ ? `ของที่สร้างในเมืองนี้เต็ม ${MAX_OBJ.toLocaleString('en')} ชิ้นแล้ว รื้อที่ไม่ใช้ก่อน` : ''; }
 
   // ───────── ย้าย ยก วางลง ─────────
   /** มีคนใช้ของชิ้นนี้อยู่ หรือของอยู่ในสภาพที่ขยับไม่ได้ */
@@ -97,10 +99,10 @@ export class Home {
 
   // ───────── ปูพื้น มุงหลังคา ─────────
   private tile(p: Pl, b: Build, x: number, z: number, r: number): void {
-    const { g } = this, w = g.w, calc = (): { l: number[]; why: string } => tileWhy(g.s, g.actor(p), b, x, z, r, p.x, p.z), a = calc(); if (a.why) { g.tell(p, a.why, 'warn'); return; } const { roof, k } = tileOf(b), t0 = Math.min(9, b.time * a.l.length ** .75), t = (g.opt.free ? haste(t0) : t0) / (1 + g.lv(p, 'build') * .09); face(p, x + .5, z + .5); if (p.job) g.stop(p);
-    if (b.tools?.includes('hammer')) for (let q = .4; q < t; q += .8) g.after(q, () => { if (p.job) { g.fx('hammer', p.x, p.z); g.zeds.noise(p.x, p.z, 11); } });
+    const { g } = this, w = g.w, calc = (): { l: number[]; why: string } => tileWhy(g.s, g.actor(p), b, x, z, r, p.x, p.z), a = calc(); if (a.why) { g.tell(p, a.why, 'warn'); return; } const { roof, k } = tileOf(b), t0 = Math.min(9, b.time * a.l.length ** .75), t = (g.opt.free ? haste(t0) : t0) / (1 + g.lv(p, 'build') * .09) / mul(p, 'hands', 1.5); face(p, x + .5, z + .5); if (p.job) g.stop(p);
+    if (b.tools?.includes('hammer')) for (let q = .4; q < t; q += .8) g.after(q, () => { if (p.job) { g.fx('hammer', p.x, p.z); g.zeds.noise(p.x, p.z, 11 * mul(p, 'hush', .5)); } });
     g.job(p, b.n, t, ACT.craft, () => {
-      const q = calc(); if (q.why) { g.tell(p, q.why, 'warn'); return; } const n = q.l.length, free = g.opt.free, was = q.l.map(i => (roof ? w.roof[i] : w.under.has(i) ? w.floor[i] : -1));
+      const q = calc(); if (q.why) { g.tell(p, q.why, 'warn'); return; } const n = q.l.length, free = g.opt.free || (k > 0 && can(p, 'thrift') && oneIn(3)), was = q.l.map(i => (roof ? w.roof[i] : w.under.has(i) ? w.floor[i] : -1));
       if (k > 0 && !free) for (const [i, c] of b.need) take(p.inv, i, c * n); p.dInv = true; if (b.xp) g.xp(p, 'build', b.xp * n); const flat = q.l.flatMap(i => [i, k]);
       if (k <= 0) { const back = new Map<string, number>(); was.forEach(o => { for (const [i, c] of BUILDS.find(f => f.out === (roof ? 'r' : 'f') + o)?.need ?? []) back.set(i, (back.get(i) ?? 0) + c * .5); }); if (!free) for (const [i, c] of back) if (c >= 1) g.give(p, g.item(i, Math.floor(c))); }
       this.set(roof ? { k: 'tile', r: flat } : { k: 'tile', f: flat }); if (roof && !k) this.bare(q.l); this.last.set(p.id, { t: g.time, x: p.x, z: p.z, need: k > 0 && !free ? b.need.map(([i, c]) => [i, c * n]) : [], tiles: { roof, l: q.l, was, k } }); g.fx('built', p.x, p.z);
@@ -135,8 +137,8 @@ export class Home {
 
   // ───────── ย้อนกลับชิ้นล่าสุด ─────────
   /** จำของที่เพิ่งสร้างไว้ และเก็บงานต่อท้ายการสร้าง */
-  built(p: Pl, b: Build, id: number): void {
-    const { g } = this, need = g.opt.free ? [] : b.need; if (b.on === 'edge') { this.last.set(p.id, { t: g.time, x: p.x, z: p.z, need, edge: id, kind: g.w.getK(id) }); return; } const o = g.w.objs.get(id); if (!o) return;
+  built(p: Pl, b: Build, id: number, saved = false): void {
+    const { g } = this, need = g.opt.free || saved ? [] : b.need; if (b.on === 'edge') { this.last.set(p.id, { t: g.time, x: p.x, z: p.z, need, edge: id, kind: g.w.getK(id) }); return; } const o = g.w.objs.get(id); if (!o) return;
     if (OBJS[o.t].cont && !g.conts.has('o' + id)) this.fresh(o, OBJS[o.t].heat ? 0 : undefined); if (o.t !== FLAG) this.last.set(p.id, { t: g.time, x: p.x, z: p.z, need, obj: id }); else this.last.delete(p.id);
   }
   private undo(p: Pl): void {

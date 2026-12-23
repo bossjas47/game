@@ -192,6 +192,7 @@ export function shell(w: World, b: Building, signs: SignQuad[]): Geo {
       for (const s of [1, -1]) g.rod([sx + .8, H - .25, s * (sz + .85)], [sx + .95, H + .15, s * (sz + 1.1)], .05, gold, 5, .012); g.pop(); }
     if (!al) g.rotY(-Math.PI / 2);
     if (!office) { g.mat = M.plaster; for (const s of [-1, 1]) for (let i = 0; i < 5; i++) g.cyl(s * (X + .55), 0, -Z + 1 + i * (D - 2) / 4, .16, H - .1, 0xf2efe6, 8, .14); g.mat = M.concrete; g.box(0, 0, Z + .5, 2.6, .12, 1, 0xd8cfb8); }
+  } else if (b.roof === 'own') { PACK_SHELLS[b.kind]?.(g, b, W, D, H, r, sign); g.pop(); g.cut = 0; return g;
   } else {
     // หลังคาดาดฟ้า + ชั้นบน
     const top = H * b.floors, slabC = shade(b.color, .8);

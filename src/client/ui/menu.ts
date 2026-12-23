@@ -10,6 +10,7 @@ import type { App } from '../main';
 import { HAIRS, SKINS, STYLES } from '../render/looks';
 import { $, cls, el, esc, put, taps } from './dom';
 import { pickRule, townName, townPick } from './rules';
+import { havens } from './turf';
 
 export interface Profile { name: string; prof: number; look: Look3 }
 export type RoomMsg = Extract<S2C, { k: 'room' }>;
@@ -23,7 +24,10 @@ const HOW: [string, string, [string, string, string][]][] = [
     ['sun', 'เล่นแบบไหนก็ได้', 'ตอนเปิดห้องเลือกแบบเมืองได้ อิสระ บ้านไร่ เอาชีวิตรอด สนามเล่น หรือตามเนื้อเรื่อง และเลือกได้ว่าจะเริ่มในตัวอำเภอ หมู่บ้าน ริมแม่น้ำ หรือป่าเขา ระหว่างเล่นเปลี่ยนได้ตลอดที่หน้า ทีม → กติกาเมือง จะปรับซอมบี้ ผี โจร น้ำหลาก ความหิว ทีละข้อก็ได้'],
     ['hand', 'เดินและวิ่ง', 'ลากนิ้วโป้งซ้ายเพื่อเดิน ลากออกไปจนสุดวงเพื่อวิ่ง (วิ่งแล้วเสียงดังและเหนื่อย)'],
     ['target', 'ตีและยิง', 'แตะปุ่มใหญ่ทางขวา เกมเล็งตัวใกล้สุดให้เอง ลากปุ่มเพื่อเล็งเอง ปล่อยเพื่อยิงหรือโยน ยืนนิ่งสักครู่กรวยเล็งจะแคบลงและยิงแม่นขึ้น ปืนที่ไม่ล้างจะขัดลำ ให้แตะปุ่ม “กระชาก”'],
+    ['dodge', 'หลบและตีหนัก', 'แตะ “หลบ” เพื่อพุ่งไปทางที่กำลังเดิน ยืนเฉยจะถอยห่างจากซอมบี้ให้เอง หลบตอนมันเงื้อแขนจะกัดไม่โดน กดปุ่มตีค้างจนวงเต็มแล้วปล่อยคือตีหนัก แรงขึ้นและล้มง่ายแต่เหนื่อยกว่า ย่องแล้วตีคือตีขา โดนซ้ำจนขาหักมันจะได้แต่ลากตัว'],
+    ['grab', 'โดนซอมบี้จับ', 'แตะ “ดิ้น” รัว ๆ จนหลุด อย่าปล่อยให้มันเข้าหลังหรือรุมตอนหมดแรง เพื่อนโดนจับให้รีบเข้าไปผลัก ตีตัวที่จับ หรือแตะ “ดึงเพื่อนออก” ไม่อยากให้มีก็ปิดได้ที่กติกาเมือง'],
     ['bag', 'หาของ', 'เดินเข้าใกล้ตู้ ประตู รถ หรือศพ แล้วแตะปุ่มที่ขึ้นมา แตะของบนพื้นเพื่อหยิบ'],
+    ['level', 'ความสามารถพิเศษ', 'ทำอะไรบ่อยก็เก่งเรื่องนั้น พอทักษะถึงระดับ 3, 6 และ 9 จะเลือกความสามารถพิเศษได้ระดับละหนึ่งอย่าง ปุ่ม “ร่างกาย” จะมีจุดเหลืองเมื่อมีให้เลือก เปลี่ยนใจได้วันละครั้ง ลองแบ่งกับเพื่อนว่าใครถนัดอะไร'],
     ['flag', 'เป้าหมายและหมุดของทีม', 'แตะบรรทัดใต้นาฬิกาเพื่อตั้งว่าทีมอยากทำอะไร ทุกคนเห็นตรงกัน ในแผนที่กด “ปักหมุด” แล้วตั้งชื่อที่ที่อยากจำ แตะหมุดแล้วกด “นำทาง” จะมีป้ายชี้ทางให้'],
   ]],
   ['food', 'เอาตัวรอด', [
@@ -33,7 +37,8 @@ const HOW: [string, string, [string, string, string][]][] = [
     ['skull', 'ศพ', 'ศพที่ทิ้งไว้เกินครึ่งวันจะเน่าและทำให้คนในบ้านป่วย ลากไปทิ้ง ฝัง หรือเผา'],
     ['key', 'รถ', 'รถบางคันยางแบนหรือแบตหมด หาอะไหล่มาเปลี่ยน หรือจอดเทียบอีกคันเพื่อพ่วงแบต ดูดน้ำมันจากรถคันอื่นได้'],
     ['moon', 'ก่อนมืด', 'ตอกไม้กั้นประตูหน้าต่างให้เรียบร้อย กลางคืนซอมบี้ดุขึ้นและอาจมีสิ่งอื่นออกมา'],
-    ['map', 'ออกนอกเมือง', 'นอกตัวอำเภอมีหมู่บ้าน ท่าเรือ โรงงาน ป่าเขา และค่ายทหารร้าง ยิ่งไกลของยิ่งดี แต่ค่ายทหารมีทหารติดเชื้อใส่เกราะ ไปด้วยรถและเผื่อเวลากลับก่อนมืด หนีบนิ้วในหน้าแผนที่เพื่อย่อดูทั้งอำเภอ'],
+    ['map', 'ออกนอกเมือง', 'นอกตัวอำเภอมีหมู่บ้าน ท่าเรือ โรงงาน ป่าเขา และค่ายทหารร้าง ขับทางหลวงไปทางตะวันออกราว 300 เมตรจะถึงตัวจังหวัด มีห้าง โรงพยาบาลใหญ่ และสถานีรถไฟ ของเยอะที่สุดและซอมบี้ก็แน่นที่สุด ไปด้วยรถและเผื่อเวลากลับก่อนมืด หนีบนิ้วในหน้าแผนที่เพื่อย่อดูทั้งหมด'],
+    ['lock', 'ของดีในที่อันตราย', 'หน้าเป้าหมายบอกว่าย่านไหนมีของดี ยิ่งอันตรายของยิ่งดี บางห้องปิดด้วยประตูเหล็ก เคาะฟังก่อนว่ามีตัวอยู่ข้างในไหม แล้วไขเงียบ ๆ ด้วยพวงกุญแจ หรือใช้ชะแลงงัดซึ่งดังไปไกล ตู้เซฟก็หมุนหารหัสหรืองัดได้ มีหูฟังแพทย์จะหมุนเร็วขึ้น ที่ไหนไม่มีใครผ่านไปราวสามวัน จะมีของกลับมาบ้าง'],
   ]],
   ['build', 'บ้านและทำมาหากิน', [
     ['build', 'สร้างและแต่งบ้าน', 'เปิดกระเป๋าแล้วกด ก่อสร้าง มีผนัง ประตู หน้าต่าง พื้น หลังคา เครื่องเรือน และของแต่งบ้าน ตู้เตียงที่มีอยู่แล้วในเมืองก็ยืนตรงหน้าแล้วแตะ “ย้าย” หรือ “ยกไปด้วย” ได้ ทาสีบ้านและเขียนป้ายเองได้ วางผิดกด “เลิกทำชิ้นล่าสุด”'],
@@ -49,6 +54,8 @@ const HOW: [string, string, [string, string, string][]][] = [
     ['book', 'สมุดสถิติ', 'หกโมงเช้าทุกวันมีสรุปว่าเมื่อวานใครจัดการซอมบี้มากสุด ใครตายบ่อยสุด และแจกฉายาให้ทุกคน เปิดดูตัวเลขทั้งหมดได้ในหน้าทีม'],
   ]],
   ['skull', 'ภัยในเมือง', [
+    ['shield', 'ยึดเมืองคืนทีละย่าน', 'แต่ละย่านมีรังซอมบี้ซ่อนอยู่ในตึกหลังหนึ่ง ฟังเสียงครางแล้วเดินหา เจอแล้วราดน้ำมัน 3 ลิตรและจุดไฟ พวกมันจะแห่มาสามระลอกระหว่างที่รังไหม้ จากนั้นตั้งด่านที่เสาป้ายเหลืองให้ครบทุกทางเข้า ย่านนั้นจะสงบ ไม่มีซอมบี้กลับเข้ามา และตั้งจุดพักทีมไว้นอนหรือเกิดใหม่ได้ ดูว่าเหลืออะไรบ้างที่แผนที่กับหน้าเป้าหมาย'],
+    ['horn', 'ฝูงเร่ร่อน', 'ตั้งแต่วันที่ 2 มีฝูงใหญ่เดินตามถนน และใหญ่ขึ้นทุกวัน ใครเห็นก่อน ตำแหน่งจะขึ้นในแผนที่ของทุกคน หลบให้มันผ่านไป หรือบีบแตรรถล่อไปที่อื่นก็ได้ บางครั้งมันมุ่งไปพังด่านของย่านที่ยึดคืนแล้ว เกมเตือนก่อนถึง ไปล่อมันออกหรือซ่อมด่านทีหลังได้'],
     ['mask', 'กลุ่มโจร', 'ตั้งแต่วันที่ 2 โจรจากโรงเลื่อยเก่าจะดักขอของบนถนนนอกเมือง วันต่อมาอาจมาถึงฐาน โดยวิทยุเตือนก่อนหนึ่งชั่วโมง เลือกจ่าย ต่อรอง หรือขู่กลับก็ได้ ถือปืนและมีเพื่อนอยู่ข้าง ๆ แล้วเขาจะเกรงใจกว่า ของที่โดนปล้นตามไปเอาคืนจากค่ายได้ และแลกของกันได้ที่ประตูค่าย'],
     ['boat', 'หน้าน้ำหลากและเรือ', 'ราววันที่ 6–7 แม่น้ำจะเอ่อท่วมบ้านริมน้ำ เกมเตือนล่วงหน้าข้างนาฬิกา ย้ายอาหารกับยาขึ้นที่สูงหรือสร้างชั้นยกของ วางกระสอบทรายในฐานให้น้ำลด เดินลุยน้ำจะช้าและรถดับ แต่พายเรือที่ผูกไว้ตามท่าเข้าไปตามถนนที่จมได้'],
     ['shield', 'ป้อมฐานและคืนบุกใหญ่', 'ปักธงฐานในบ้านที่เลือก ตอกไม้กั้นแล้วเสริมแผ่นเหล็กทับที่ประตูกับหน้าต่าง คืนวันที่ 4 ราวสองทุ่มครึ่งฝูงใหญ่จะบุกมา 3 รอบ รักษาธงไว้ให้ได้ถึงจบคืนแล้วจะมีลังรางวัล จากนั้นมาอีกทุก 4–5 วัน (เมืองแบบเอาชีวิตรอดและตามเนื้อเรื่อง) อยากลองกำแพงเมื่อไรก็เปิดหน้า ทีม แล้วกด “เรียกฝูงมาลองกำแพง”'],
@@ -60,7 +67,7 @@ const HOW: [string, string, [string, string, string][]][] = [
     ['heli', 'หนีออกจากเมือง', 'มีเฉพาะเมืองที่เปิดเนื้อเรื่อง หาเครื่องส่งวิทยุ รวบรวมชิ้นส่วน 4 ชิ้น เรียกเฮลิคอปเตอร์ แล้วรอดไปให้ถึงจุดรับ'],
   ]],
 ];
-const KEYS = 'คอมพิวเตอร์: WASD เดิน · Shift วิ่ง · C ย่อ · เมาส์เล็ง คลิกซ้ายตี คลิกขวาค้างเล็ง · Space ผลัก · E โต้ตอบ · R บรรจุกระสุน · F ไฟฉาย · Tab กระเป๋า · B สร้าง · H ร่างกาย · L เป้าหมายและภารกิจ · M แผนที่ · T แชท · Q สลับอาวุธ · N ไมค์ · J พูดวิทยุ · P ถ่ายรูป';
+const KEYS = 'คอมพิวเตอร์: WASD เดิน · Shift วิ่ง · C ย่อ · เมาส์เล็ง คลิกซ้ายตี ค้างจนวงเต็มแล้วปล่อยคือตีหนัก คลิกขวาค้างเล็ง · X หลบ · Space ผลัก กดรัว ๆ เพื่อดิ้นตอนโดนจับ · E โต้ตอบ · R บรรจุกระสุน · F ไฟฉาย · Tab กระเป๋า · B สร้าง · H ร่างกาย · L เป้าหมายและภารกิจ · M แผนที่ · T แชท · Q สลับอาวุธ · N ไมค์ · J พูดวิทยุ · P ถ่ายรูป';
 
 export class Menu {
   root: HTMLElement; page: Page = ''; me: Profile; opts: Options = presetOpt(PRESETS[0]); private town = 0; info?: RoomMsg; private inner: HTMLElement; private note = ''; private dead?: Extract<S2C, { k: 'dead' }>; private wait = false; private how: Page = 'title';
@@ -106,7 +113,9 @@ export class Menu {
 
   // ───────── ตาย / จบเกม ─────────
   die(m: Extract<S2C, { k: 'dead' }>): void { this.dead = m; this.go('dead'); }
-  private died(): string { const d = this.dead, P = PROFS[this.me.prof]; return `<div class="dd"><h1>คุณเสียชีวิต</h1><p class="why">${esc(d?.why ?? '')}</p><p>รอดมาได้ถึงวันที่ ${d?.day ?? 1} · จัดการซอมบี้ ${d?.kills ?? 0}</p><p class="tip">ของในตัวยังอยู่ที่ศพ กลับไปเก็บได้ แต่ถ้าโดนกัดมา ศพอาจลุกขึ้นมาเดินเสียก่อน</p><div class="profs">${PROFS.map((p, i) => `<button data-pf="${i}" class="${i === this.me.prof ? 'act' : ''}"><i style="background:${hex(p.shirt)};border-color:${hex(p.acc)}"></i><b>${p.n}</b></button>`).join('')}</div><p class="pdx">${esc(P.d)}</p><div class="row2"><button data-watch>${ui('eye')} ดูเพื่อนเล่น</button><button class="pri" data-re>เกิดใหม่เป็นคนใหม่</button></div></div>`; }
+  private died(): string { const d = this.dead, P = PROFS[this.me.prof]; return `<div class="dd"><h1>คุณเสียชีวิต</h1><p class="why">${esc(d?.why ?? '')}</p><p>รอดมาได้ถึงวันที่ ${d?.day ?? 1} · จัดการซอมบี้ ${d?.kills ?? 0}</p><p class="tip">ของในตัวยังอยู่ที่ศพ กลับไปเก็บได้ แต่ถ้าโดนกัดมา ศพอาจลุกขึ้นมาเดินเสียก่อน</p><div class="profs">${PROFS.map((p, i) => `<button data-pf="${i}" class="${i === this.me.prof ? 'act' : ''}"><i style="background:${hex(p.shirt)};border-color:${hex(p.acc)}"></i><b>${p.n}</b></button>`).join('')}</div><p class="pdx">${esc(P.d)}</p>${this.where()}<div class="row2"><button data-watch>${ui('eye')} ดูเพื่อนเล่น</button><button class="pri" data-re>เกิดใหม่เป็นคนใหม่</button></div></div>`; }
+  /** ที่เกิดใหม่: กับทีม หรือจุดพักในย่านที่ยึดคืนแล้ว */ private haven = 0;
+  private where(): string { const L = havens(this.app.sim); if (!L.length) return ''; if (!L.some(q => q[0] === this.haven)) this.haven = 0; return `<div class="hv"><span>เริ่มที่</span>${[[0, 'กับทีม'] as [number, string], ...L].map(([i, n]) => `<button data-hv="${i}" class="${i === this.haven ? 'act' : ''}">${esc(n)}</button>`).join('')}</div>`; }
   end(m: Extract<S2C, { k: 'end' }>): void {
     const ok = m.ps.some(p => p.saved), P = m.ppl.map(i => WHO[i]).filter(w => !!w), say: string[] = ok ? [m.ev >= PROOF ? LAST.truth : LAST.dark, ...(m.pg >= PAGES ? [LAST.serum] : [])] : [];
     this.go('end'); put(this.inner, `<div class="dd win"><div class="scroll"><h1>${ok ? 'หนีออกมาได้แล้ว' : 'ไม่มีใครรอด'}</h1><p>อยู่ในอำเภอร้าง ${m.day} วัน (${Math.floor(m.hours)} ชั่วโมงในเกม)</p>${say.map(t => `<p class="ep">${t}</p>`).join('')}<ul class="res">${m.ps.map(p => `<li class="${p.saved ? 'ok' : ''}"><b>${esc(p.name)}</b><span>${PROFS[p.prof].n}</span><em>ซอมบี้ ${p.kills}</em><strong>${p.saved ? 'รอดชีวิต' : 'ไม่รอด'}</strong>${this.app.book.tagOf(p.name)}</li>`).join('')}</ul>${ok && P.length ? `<h3>คนที่รอดมาด้วยกัน ${P.length} คน</h3><ul class="res fam">${P.map(w => `<li><b>${w.n}</b><span>${w.last}</span></li>`).join('')}</ul>` : ''}</div><footer><p class="pdx">อยู่ต่อแล้วฐาน ของ และทุกคนยังอยู่ครบ เรียก ฮ. ได้อีกครั้งในวันถัดไป</p><div class="fin"><button class="pri" data-stay>${ui('flag')} อยู่ต่อในเมืองนี้</button><button data-g="title">หน้าแรก</button><button data-again>เริ่มเมืองใหม่ด้วยกัน</button></div></footer></div>`);
@@ -117,7 +126,7 @@ export class Menu {
     if ((v = at('g'))) { if (v === 'last') void a.enter(store.get<string[]>('rooms', [])[0]); else if (v === 'solo') void a.solo(); else if (v === 'new') { const b = g.closest('button')!; if (b.dataset.sure) void a.solo(true); else { b.dataset.sure = '1'; b.querySelector('small')!.textContent = 'แตะอีกครั้งเพื่อลบเมืองเดิม'; } } else if (v === 'back') { const h = this.how; this.how = 'title'; if (a.state === 'play') this.go(''); else this.go(h); } else if (v === 'title') a.home(); else this.go(v as Page); return; }
     if (at('new') !== undefined) { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let c = ''; for (let i = 0; i < 5; i++) c += A[Math.floor(Math.random() * A.length)]; void a.enter(c); return; } if ((v = at('room'))) { void a.enter(v); return; } if (at('join') !== undefined) { this.join(); return; } if ((v = at('take'))) { this.join(+v); return; } if (at('inv') !== undefined) { void a.invite(); return; }
     if ((v = at('pf'))) { this.me.prof = +v; this.keep(); this.render(); return; } if ((v = at('lk'))) { this.me.look = { ...this.me.look, [v]: Number(at('v')) }; this.keep(); this.render(); return; } if ((v = at('rall'))) { this.town = +v; this.render(); if (!this.town) this.root.querySelector('.lob')?.scrollTo(0, 0); return; } const O = pickRule(g, this.opts); if (O) { this.opts = O; this.render(); return; }
-    if (at('re') !== undefined) { a.sim.cmd({ k: 'respawn', name: this.me.name, prof: this.me.prof, look: this.me.look }); return; } if (at('watch') !== undefined) { this.go(''); a.watch = true; return; } if (at('stay') !== undefined) { a.sim.cmd({ k: 'stay' }); return; } if (at('again') !== undefined) { const b = g.closest('button')!; if (b.dataset.sure) a.sim.cmd({ k: 'again' }); else { b.dataset.sure = '1'; b.textContent = 'แตะอีกครั้ง เมืองเดิมจะหายไป'; } return; } if (a.setClick(g)) this.render();
+    if (at('re') !== undefined) { a.sim.cmd({ k: 'respawn', name: this.me.name, prof: this.me.prof, look: this.me.look, ...(this.haven ? { at: this.haven } : {}) }); return; } if ((v = at('hv'))) { this.haven = +v; this.render(); return; } if (at('watch') !== undefined) { this.go(''); a.watch = true; return; } if (at('stay') !== undefined) { a.sim.cmd({ k: 'stay' }); return; } if (at('again') !== undefined) { const b = g.closest('button')!; if (b.dataset.sure) a.sim.cmd({ k: 'again' }); else { b.dataset.sure = '1'; b.textContent = 'แตะอีกครั้ง เมืองเดิมจะหายไป'; } return; } if (a.setClick(g)) this.render();
   }
   help(): void { this.how = ''; this.go('how'); }
 }
