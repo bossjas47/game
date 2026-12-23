@@ -2,6 +2,7 @@
 import { MAP, CHUNK, E, FL, FLOOR_Y, WALL_H } from '../../shared/const';
 import { World, idx, inMap, type Building } from '../../shared/world';
 import { Rng, hash, hash01 } from '../../shared/rng';
+import { isHome } from '../../shared/plans';
 import { Geo, M, GLOW, leafUV, lin, shade, mixHex } from './geo';
 
 const T = .06, CAP = 0x2b2723, H = WALL_H;
@@ -9,18 +10,21 @@ type Side = { c: number; m: number; ext: boolean; base: number };
 export interface SignQuad { text: string; color: number; w: number; h: number; x: number; y: number; z: number; rot: number; cut: number; glow: boolean }
 
 const BATH = 0xd9e6e8, KITCH = 0xe8e2d0;
+/** อาคารที่ผนังไม่ใช่ปูนฉาบ: ไม้กระดาน และสังกะสี */
+const PLANK = new Set(['shack', 'farma', 'headman', 'fisher', 'barn', 'hut', 'kuti', 'ranger', 'sawmill', 'bunkb', 'eatery', 'barrack']), STEEL = new Set(['warehouse', 'workshop', 'motorpool', 'portwh', 'mill', 'store', 'icehouse', 'boatshop', 'packing', 'fishmkt']);
+const wallOf = (b: Building): number => PLANK.has(b.kind) || (b.kind === 'farmb' && b.i % 3 > 0) ? M.plank : STEEL.has(b.kind) ? M.metal : M.plaster;
 /** สีผนังของด้านที่หันเข้าหาช่อง (x,z) */
 function side(w: World, x: number, z: number, bOther: number): Side {
   const b = inMap(x, z) ? w.bld[idx(x, z)] : 0;
   if (b) {
     const B = w.buildings[b - 1], rk = w.rooms[w.room[idx(x, z)] - 1]?.kind;
-    const mat = B.kind === 'shack' ? M.plank : B.kind === 'warehouse' || B.kind === 'workshop' ? M.metal : M.plaster;
+    const mat = wallOf(B);
     if (rk === 'bath') return { c: BATH, m: M.tile, ext: false, base: 0xa9bcc0 };
     if (rk === 'kitchen') return { c: mixHex(KITCH, B.inner, .4), m: M.plaster, ext: false, base: 0x9a8f7a };
-    return { c: B.inner, m: mat, ext: false, base: B.kind.startsWith('house') ? 0x6a4a30 : shade(B.inner, .6) };
+    return { c: B.inner, m: mat, ext: false, base: isHome(B.kind) ? 0x6a4a30 : shade(B.inner, .6) };
   }
   const B = w.buildings[(bOther || 1) - 1];
-  const mat = B.kind === 'shack' ? M.plank : B.kind === 'warehouse' || B.kind === 'workshop' ? M.metal : M.plaster;
+  const mat = wallOf(B);
   return { c: B.color, m: mat, ext: true, base: B.kind === 'temple' ? 0xc9a24a : shade(B.color, .55) };
 }
 /** แผ่นผนังในพิกัดท้องถิ่น: ยาวตามแกน x เริ่มที่ 0, ด้านหน้า +z */
@@ -112,8 +116,8 @@ const FRONT_ROT = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
 export function shell(w: World, b: Building, signs: SignQuad[]): Geo {
   const g = new Geo(), r = new Rng(hash(b.i * 977 + b.x * 31 + b.z)), cut = b.i;
   g.push(); const [W, D] = local(g, b); g.cut = cut;
-  const wall = b.kind === 'shack' ? M.plank : b.kind === 'warehouse' || b.kind === 'workshop' ? M.metal : M.plaster;
-  const rc = b.roofColor, isTile = b.roof === 'temple' || ((b.kind.startsWith('house') || b.roof === 'hip') && b.i % 3 !== 0 && b.roof !== 'shed'), rm = isTile ? M.tileroof : M.metalroof;
+  const wall = wallOf(b), home = isHome(b.kind);
+  const rc = b.roofColor, isTile = b.roof === 'temple' || ((home || b.roof === 'hip') && b.i % 3 !== 0 && b.roof !== 'shed'), rm = isTile ? M.tileroof : M.metalroof;
   const X = W / 2, Z = D / 2;
   const sign = (text: string, color: number, sw: number, sh: number, lx: number, y: number, lz: number, glow = false, turn = 0): void => {
     const a = FRONT_ROT[b.front], c = Math.cos(a), s = Math.sin(a);
@@ -153,18 +157,18 @@ export function shell(w: World, b: Building, signs: SignQuad[]): Geo {
     const veranda = b.kind === 'school', rise = Math.min(X, Z) * (veranda ? .42 : .62);
     gable(H, X, Z, rise, .55, W >= D, rc, b.color, b.kind === 'school' ? 0xe8e2d2 : shade(b.color, 1.05));
     if (veranda) { g.mat = M.concrete; for (let i = 0; i <= 13; i++) g.box(-X + .12 + (i / 13) * (W - .24), 0, Z - .12, .2, H, .2, 0xf0ead8); g.mat = M.wood; g.box(0, H - .22, Z - .12, W, .22, .12, 0xe8ddc0); }
-    if (b.kind.startsWith('house')) { if (r.chance(.5)) { g.mat = M.metal; g.rod([X * .5, H + rise, 0], [X * .5, H + rise + 1.5, 0], .02, 0x9aa0a4); for (let i = 0; i < 5; i++) g.rod([X * .5 - .45 + i * .05, H + rise + 1.1 + i * .07, 0], [X * .5 + .45 - i * .05, H + rise + 1.1 + i * .07, 0], .012, 0xb8bfc4, 3); } else dish(g, -X * .4, H + rise * .45, Z * .5); }
+    if (home) { if (r.chance(.5)) { g.mat = M.metal; g.rod([X * .5, H + rise, 0], [X * .5, H + rise + 1.5, 0], .02, 0x9aa0a4); for (let i = 0; i < 5; i++) g.rod([X * .5 - .45 + i * .05, H + rise + 1.1 + i * .07, 0], [X * .5 + .45 - i * .05, H + rise + 1.1 + i * .07, 0], .012, 0xb8bfc4, 3); } else dish(g, -X * .4, H + rise * .45, Z * .5); }
   } else if (b.roof === 'hip') {
-    if (b.kind === 'sala') { columns(H, 0xb8482e, .2, 2.5, M.wood); hip(H, X, Z, 1.7, .8, rc, 0xc9a24a); g.mat = M.plain; g.cyl(0, H + 1.7, 0, .06, .5, 0xd8a83a, 6, .01); } else { hip(H, X, Z, Math.min(X, Z) * .55, .6, rc, 0xd8cfb8); if (b.kind.startsWith('house') && r.chance(.6)) dish(g, X * .35, H + .8, Z * .55); }
+    if (b.kind === 'sala' || b.kind === 'salab') { columns(H, 0xb8482e, .2, 2.5, M.wood); hip(H, X, Z, 1.7, .8, rc, 0xc9a24a); g.mat = M.plain; g.cyl(0, H + 1.7, 0, .06, .5, 0xd8a83a, 6, .01); } else { hip(H, X, Z, Math.min(X, Z) * .55, .6, rc, 0xd8cfb8); if (home && r.chance(.6)) dish(g, X * .35, H + .8, Z * .55); }
   } else if (b.roof === 'shed') {
-    const rise = b.kind === 'shack' ? .8 : 1.1, ov = .5, y0 = H + .02, y1 = H + rise; g.mat = rm;
+    const rise = b.kind === 'shack' || b.kind === 'bunkb' ? .8 : 1.1, ov = .5, y0 = H + .02, y1 = H + rise; g.mat = rm;
     g.quad([-X - ov, y0 - .1, Z + ov + .3], [X + ov, y0 - .1, Z + ov + .3], [X + ov, y1, -Z - ov], [-X - ov, y1, -Z - ov], rc, [.9, .9, 1, 1]); g.quad([X + ov, y0 - .17, Z + ov + .3], [-X - ov, y0 - .17, Z + ov + .3], [-X - ov, y1 - .07, -Z - ov], [X + ov, y1 - .07, -Z - ov], shade(rc, .5));
     g.mat = M.plain; g.quad([-X - ov, y0 - .17, Z + ov + .3], [X + ov, y0 - .17, Z + ov + .3], [X + ov, y0 - .1, Z + ov + .3], [-X - ov, y0 - .1, Z + ov + .3], shade(rc, .7));
     g.mat = wall; const yb = y1 - rise * ov / (D + 2 * ov); g.quad([X, H, -Z], [-X, H, -Z], [-X, yb, -Z], [X, yb, -Z], b.color); g.tri([X, H, Z], [X, H, -Z], [X, yb, -Z], b.color); g.tri([-X, H, -Z], [-X, H, Z], [-X, yb, -Z], b.color);
     if (b.kind === 'shack') { g.mat = M.rust; g.box(-X * .3, H + .6, 0, 1, .04, 1.4, 0x9a6a4a); g.mat = M.plain; for (let i = 0; i < 3; i++) g.push().move(-X * .5 + i * 1.2, H + .3 + .25, Z * .2 - i * .4).rotY(i).wheel(0, .1, 0, .28, .16).pop(); }
   } else if (b.roof === 'hall') {
-    if (b.kind === 'market') columns(H, 0x8a9a96, .22, 4, M.metal);
-    gable(H, X, Z, Math.min(X, Z) * .36, .9, W >= D, rc, b.kind === 'market' ? shade(rc, .8) : b.color, shade(rc, .7));
+    const open = b.kind === 'market' || b.kind === 'fishmkt'; if (open) columns(H, 0x8a9a96, .22, 4, M.metal);
+    gable(H, X, Z, Math.min(X, Z) * .36, .9, W >= D, rc, open ? shade(rc, .8) : b.color, shade(rc, .7));
     g.mat = M.metal; const al = W >= D; g.box(0, H + Math.min(X, Z) * .36, 0, al ? W * .7 : 1.1, .45, al ? 1.1 : D * .7, shade(rc, .85)); g.box(0, H + Math.min(X, Z) * .36 + .45, 0, al ? W * .72 : 1.6, .06, al ? 1.6 : D * .72, rc);
   } else if (b.roof === 'canopy') {
     g.mat = M.metal; g.box(0, 3.9, 0, W + 1, .7, D + 1, 0xf0f0ec, { lo: .9, top: 0xb8bcba, bottom: true }); g.box(0, 4.05, 0, W + 1.04, .36, D + 1.04, rc, { lo: 1 }); g.mat = M.concrete; for (const x of [-X * .55, X * .55]) g.box(x, 0, 0, .4, 3.9, .4, 0xe0e0da);
@@ -226,9 +230,9 @@ export function shell(w: World, b: Building, signs: SignQuad[]): Geo {
       sign(b.sign, b.signColor!, W - .3, .78, 0, 3.18, Z + .2, true); g.mat = M.metal; g.box(0, 2.76, Z + .1, W - .2, .84, .14, 0x3a4246);
       if (r.chance(.35)) { const sx = X - .25; g.mat = M.metal; g.box(sx, 3.8, Z + .62, .14, .06, 1.1, 0x3a4246); g.box(sx, 3.0 + .82, Z + .72, .12, 1.0, .74, shade(b.signColor!, .8)); }
     } else if (b.kind === 'temple') { sign(b.sign, 0x8a2a1e, 2.6, .5, 0, 2.42, Z + .12); }
-    else if (b.kind === 'market') { sign(b.sign, b.signColor!, 7, 1.1, 0, H + .5, Z + 1.0); g.mat = M.metal; g.box(0, H - .08, Z + .92, 7.1, 1.16, .08, 0x3a4246); }
+    else if (b.kind === 'market' || b.kind === 'fishmkt') { sign(b.sign, b.signColor!, 7, 1.1, 0, H + .5, Z + 1.0); g.mat = M.metal; g.box(0, H - .08, Z + .92, 7.1, 1.16, .08, 0x3a4246); }
     else { const sw = Math.min(W - 1.5, 3 + b.sign.length * .34), flat = b.roof === 'flat', sh = Math.min(1.1, sw * .16), y = flat ? H * b.floors + .55 + sh / 2 : H + .28 + sh / 2, z = flat ? Z + .12 : Z + (b.roof === 'shed' ? .95 : .75); sign(b.sign, b.signColor!, sw, sh, 0, y, z, b.kind === 'mart' || b.kind === 'gasshop' || b.kind === 'clinic'); g.mat = M.metal; g.box(0, y - sh / 2 - .05, z - .07, sw + .1, sh + .1, .1, 0x3a4246); }
-    if (b.kind === 'clinic') { g.mat = M.plain; g.glow = GLOW.night; g.box(-X + 1.6, 3.4, Z + .06, .36, 1.2, .08, 0xd8322a, { lo: 1 }); g.box(-X + 1.6, 3.82, Z + .06, 1.2, .36, .09, 0xd8322a, { lo: 1 }); g.glow = 0; }
+    if (b.kind === 'clinic') { g.mat = M.plain; g.glow = GLOW.night; g.box(-X + 1.6, 3.4, Z + .06, .36, 1.2, .08, 0x1f9a5a, { lo: 1 }); g.box(-X + 1.6, 3.82, Z + .06, 1.2, .36, .09, 0x1f9a5a, { lo: 1 }); g.glow = 0; }
     if (b.kind === 'mart') { g.mat = M.plain; g.glow = GLOW.night; g.box(0, 2.42, Z + .12, W, .22, .12, b.signColor!, { lo: 1 }); g.box(0, 2.64, Z + .12, W, .08, .12, 0xf0ece0, { lo: 1 }); g.glow = 0; }
   }
   g.pop(); g.cut = 0;

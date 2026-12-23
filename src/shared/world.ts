@@ -13,6 +13,8 @@ export interface Building {
 export interface Room { i: number; b: number; kind: string; cx: number; cz: number; n: number }
 export interface VehSpawn { k: number; x: number; z: number; a: number; c: number }
 export interface Lamp { x: number; z: number; r: number; c: number; kind: 'street' | 'room'; b: number; room: number }
+/** ข้อความบนป้ายข้างทาง ทีละบรรทัด (ผูกกับเลขวัตถุ ป้ายถูกรื้อข้อความก็หายไปด้วย) */
+export interface Board { t: string[]; c: number }
 
 /** ส่วนของแผนที่ที่ตัวสร้างเมืองเขียนลงไป ตารางเล็กระหว่างสร้างก็ใช้รูปนี้ */
 export type Land = Pick<World, 'floor' | 'kN' | 'kW' | 'sN' | 'sW' | 'bld' | 'room' | 'objs' | 'at' | 'buildings' | 'rooms' | 'lamps' | 'vehs' | 'spawn' | 'places' | 'quest' | 'marks' | 'getK' | 'setEdge' | 'addObj'>;
@@ -74,6 +76,8 @@ export class World {
   core = { b: 0, v: 0, l: 0 };
   /** แม่น้ำดง: ขอบตะวันตกและความกว้างของทุกแถว z (คำนวณจาก seed จึงตรงกันทุกเครื่อง) */
   river = { a: new Int16Array(MAP), w: new Int16Array(MAP) };
+  /** ข้อความบนป้ายข้างทางและป้ายหมู่บ้าน */
+  boards = new Map<number, Board>();
   /** เส้นบนผิวถนน: x, z, กว้าง, ลึก, สี (0 ขาว 1 เหลือง) */
   marks: [number, number, number, number, number][] = [];
   /** เพิ่มทุกครั้งที่กำแพง/ประตู/ของเปลี่ยน เพื่อให้ส่วนอื่นรู้ว่าต้องคำนวณใหม่ */

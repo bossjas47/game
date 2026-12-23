@@ -1,7 +1,7 @@
 /** สร้างอำเภอดงร้างจาก seed — ฟังก์ชันนี้ต้องให้ผลเหมือนกันทุกเครื่อง ห้ามใช้ Math.random/เวลา/ตรีโกณ */
 import { CORE, E, ES, FL } from './const';
 import { OBJS, OT, footprint } from './defs';
-import { LEGEND, PLANS, SHOPS, type Plan } from './plans';
+import { LEGEND, PLANS, SHOPS, isHome, type Plan } from './plans';
 import { Rng, hash01 } from './rng';
 import type { Building, Land, Obj } from './world';
 
@@ -18,6 +18,8 @@ export class Grid implements Land {
   addObj(o: Obj): void { this.objs.set(o.id, o); const [w, h] = footprint(OBJS[o.t], o.r); for (let z = o.z; z < o.z + h; z++) for (let x = o.x; x < o.x + w; x++) if (x >= 0 && z >= 0 && x < this.S && z < this.S) (this.at[z * this.S + x] ??= []).push(o.id); }
 }
 
+/** ที่ที่ยังใช้หลอดไส้แสงเหลือง นอกจากบ้านคน */
+const WARM = ['shack', 'fisher', 'kuti', 'hut', 'ranger', 'eatery', 'salab', 'bunkb', 'sawmill', 'barn'];
 export class Gen {
   r: Rng;
   occ: Uint8Array; // 1 = จองแล้ว
@@ -552,6 +554,6 @@ export function finishRooms(w: Land, S: number): void {
       : has('bed1', 'bed2') ? 'bed' : has('shelf', 'cashier', 'cooler', 'rack', 'hshelf') ? 'shop' : has('desk', 'filecab') ? 'office' : has('sdesk') ? 'class' : 'room';
     w.rooms.push({ i: n, b, kind, cx: sx / cnt, cz: sz / cnt, n: cnt });
     const bk = w.buildings[b - 1].kind;
-    if (cnt >= 3) w.lamps.push({ x: sx / cnt, z: sz / cnt, r: Math.min(11, 4.2 + Math.sqrt(cnt) * .8), c: bk.startsWith('house') || bk === 'shack' ? 0xffd9a0 : 0xe6f2ff, kind: 'room', b, room: n });
+    if (cnt >= 3) w.lamps.push({ x: sx / cnt, z: sz / cnt, r: Math.min(11, 4.2 + Math.sqrt(cnt) * .8), c: isHome(bk) || WARM.includes(bk) ? 0xffd9a0 : 0xe6f2ff, kind: 'room', b, room: n });
   }
 }
