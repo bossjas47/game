@@ -6,7 +6,7 @@ import { BREW, DRY, FARM_TREES, WILDS } from './farmdata';
 import { TOOL_N, count, needsMet } from './inv';
 import { T, def, freshness, hasTool, type Item } from './items';
 import { levelOf, type Build, type Skill } from './recipes';
-import { SEA_Z, atPool, atSea } from './sea';
+import { bay } from './sea';
 import type { Actor, ObjState, Op, State } from './state';
 import { edgeSolid, idx, inMap, type Obj, type World } from './world';
 import { BEAST, BEAST_N } from './zombies';
@@ -50,17 +50,17 @@ export const SUN_R = 9, BAT_Q = 11, WELL_UP = 4;
 export const sunny = (s: State, x: number, z: number): boolean => { for (const [id, o] of s.os) if (o.sun?.on) { const g = s.w.objs.get(id); if (g && (g.x - x) ** 2 + (g.z - z) ** 2 < SUN_R * SUN_R) return true; } return false; };
 /** ลอบหนึ่งลูกจุกี่ตัว และเหยื่อที่ใส่ไว้ได้ */
 export const TRAP_N = 5, TRAP_B = 4;
-export type Shore = 'river' | 'canal' | 'paddy' | 'sea' | 'pool';
-export const SHORE_N: Record<Shore, string> = { river: 'แม่น้ำ', canal: 'คลอง', paddy: 'นาน้ำขัง', sea: 'ทะเล', pool: 'สระว่ายน้ำ' };
+export type Shore = 'river' | 'canal' | 'paddy' | 'sea' | 'pier' | 'pool' | 'shrimp';
+export const SHORE_N: Record<Shore, string> = { river: 'แม่น้ำ', canal: 'คลอง', paddy: 'นาน้ำขัง', sea: 'ทะเล', pier: 'ทะเล', pool: 'สระว่ายน้ำ', shrimp: 'บ่อกุ้ง' };
 /** อะไรอยู่ตรงไหน: [กลางวัน, กลางคืน] ยิ่งมากยิ่งเจอบ่อย */
-export const SHOAL: Record<Shore, Record<string, [number, number]>> = { river: { fish: [10, 6], prawn: [3, 9], catfish: [1, 4], snakehead: [2, 1] }, canal: { fish: [8, 4], snakehead: [5, 3], catfish: [3, 8], prawn: [1, 2] }, paddy: { crab: [7, 7], snakehead: [6, 2], catfish: [2, 7], fish: [2, 1] }, sea: { mackerel: [10, 5], seabass: [3, 3], squid: [1, 8], bluecrab: [3, 4] }, pool: {} };
+export const SHOAL: Record<Shore, Record<string, [number, number]>> = { river: { fish: [10, 6], prawn: [3, 9], catfish: [1, 4], snakehead: [2, 1] }, canal: { fish: [8, 4], snakehead: [5, 3], catfish: [3, 8], prawn: [1, 2] }, paddy: { crab: [7, 7], snakehead: [6, 2], catfish: [2, 7], fish: [2, 1] }, sea: { mackerel: [6, 3], seabass: [2, 2], squid: [1, 3], bluecrab: [6, 8] }, pier: { mackerel: [10, 5], seabass: [3, 4], squid: [1, 9], bluecrab: [1, 2] }, pool: {}, shrimp: { prawn: [9, 12], fish: [1, 1] } };
 /** ยืนอยู่ริมน้ำแบบไหน */
 export function shoreOf(w: World, x: number, z: number): Shore | '' {
-  let r: Shore | '' = ''; for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI * 2, d = i < 8 ? 1.1 : 0, tx = Math.floor(x + Math.sin(a) * d), tz = Math.floor(z + Math.cos(a) * d); if (!inMap(tx, tz)) continue; const f = w.floor[idx(tx, tz)]; if (f === FL.water) { const q = w.river.a[tz]; if (tz >= SEA_Z) { if (atSea(w, tx, tz)) return 'sea'; if (atPool(w, tx, tz)) return 'pool'; } return tx >= q && tx < q + w.river.w[tz] ? 'river' : 'canal'; } if (f === FL.paddy) r = 'paddy'; } return r;
+  let r: Shore | '' = ''; for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI * 2, d = i < 8 ? 1.1 : 0, tx = Math.floor(x + Math.sin(a) * d), tz = Math.floor(z + Math.cos(a) * d); if (!inMap(tx, tz)) continue; const f = w.floor[idx(tx, tz)]; if (f === FL.water) { const q = w.river.a[tz]; const s = bay(w, tx, tz); if (s) return s === 'sea' && w.floor[idx(Math.floor(x), Math.floor(z))] === FL.wood ? 'pier' : s; return tx >= q && tx < q + w.river.w[tz] ? 'river' : 'canal'; } if (f === FL.paddy) r = 'paddy'; } return r;
 }
 /** ปุ่มริมน้ำ: base = ปุ่มเดิมของคลอง (ตกปลา ตักน้ำ) */
 export function shoreOps(me: Actor, k: Shore, base: Op[]): Op[] {
-  const n = count(me.inv, 'worm'), fish = { ...base[0], n: (k === 'paddy' ? 'ตกปลาในนา' : 'ตกปลา') + (n ? ` (เหยื่อ ${n})` : '') }, dig = O('worm', 'ขุดไส้เดือน', 3.5, tool(me, 'dig'), need('dig')); if (k === 'pool') return base.slice(1).map(o => ({ ...o, n: o.n.replace('น้ำคลอง', 'น้ำในสระ') })); if (k === 'sea') return [{ ...fish, n: fish.n.replace('ตกปลา', 'ตกปลาทะเล') }, dig]; return k === 'paddy' ? [...(fish.ok ? [fish] : []), O('crabs', 'งมปูในนา', 5), dig] : [fish, ...base.slice(1), dig];
+  const n = count(me.inv, 'worm'), fish = { ...base[0], n: (k === 'paddy' ? 'ตกปลาในนา' : k === 'shrimp' ? 'ตกกุ้ง' : 'ตกปลา') + (n ? ` (เหยื่อ ${n})` : '') }, dig = O('worm', 'ขุดไส้เดือน', 3.5, tool(me, 'dig'), need('dig')); if (k === 'pool') return base.slice(1).map(o => ({ ...o, n: o.n.replace('น้ำคลอง', 'น้ำในสระ') })); if (k === 'sea' || k === 'pier') return [{ ...fish, n: fish.n.replace('ตกปลา', 'ตกปลาทะเล') }, ...(k === 'sea' ? [dig] : [])]; return k === 'paddy' ? [...(fish.ok ? [fish] : []), O('crabs', 'งมปูในนา', 5), dig] : [fish, ...base.slice(1), dig];
 }
 /** บิตใน v ของสัตว์: 4 = อยู่ประจำหรือเชื่องแล้ว, 8 = ลูกสัตว์ (ควาย = กำลังจูงอยู่) */
 export const VB = { tame: 4, young: 8, led: 8 } as const;

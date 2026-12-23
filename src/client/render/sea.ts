@@ -32,6 +32,8 @@ export function seaTexture(w: World): THREE.DataTexture {
   }
   img = D; const t = new THREE.DataTexture(D, W2, H2, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
+/** ประภาคารบนเกาะ: ที่ตั้ง และมีไฟไหม ตะเกียงหมุนเองทุกคืนไม่ขึ้นกับไฟของเมือง */
+export const beacon = (w: World): THREE.Vector3 => { const b = w.buildings.find(q => q.kind === 'lighthouse'); return b ? new THREE.Vector3(b.x + b.w / 2, b.z + b.d / 2, 1) : new THREE.Vector3(); };
 /** ห่างจากทะเลกี่เมตร (0 = อยู่กลางน้ำ) ไกลเกินได้ยินคืน FAR */
 const away = (x: number, z: number): number => (img && z >= SEA_Z ? img[(Math.min(H2 - 1, (z - SEA_Z) >> 1) * W2 + Math.max(0, Math.min(W2 - 1, x >> 1))) * 4 + 3] / 255 * FAR : FAR);
 /** เสียงคลื่นดังจากทิศที่ทะเลอยู่ เรียกทุกเฟรม */
@@ -42,8 +44,10 @@ export function surf(s: { loop(n: string, k: string, x: number, z: number, v: nu
 
 /** ต่อหน้าโค้ดพื้นใน mats.ts: ใช้เฉพาะแถว SEA_Z ลงไป คลองและบ่อเดิมจึงเหมือนเดิมทุกจุด */
 export const SEA_GLSL = /* glsl */`
-uniform sampler2D uSea;
+uniform sampler2D uSea; uniform vec3 uBeam;
 vec4 seaAt(vec2 p){ return texture2D(uSea,vec2(p.x/${MAP}.,(p.y-${SEA_Z}.)/${H}.)); }
+/** ลำแสงประภาคารสองข้างกวาดผ่านผิวน้ำกับหาด */
+vec3 sweep(vec2 p){ vec2 d=p-uBeam.xy; float r=length(d),a=uTime*.36,c=abs(dot(d,vec2(sin(a),cos(a))))/max(r,.1); return vec3(1.,.93,.72)*uBeam.z*uNight*smoothstep(.98,.9996,c)*smoothstep(235.,60.,r)*smoothstep(12.,40.,r); }
 const vec3 FOAM=vec3(.72,.76,.74);
 vec3 seaCol(vec2 p,vec4 q,vec4 n1,vec4 n2,vec4 n3){
   float t=uTime,d=q.r*32.-4.;
@@ -59,13 +63,13 @@ vec3 seaCol(vec2 p,vec4 q,vec4 n1,vec4 n2,vec4 n3){
   c*=.78+.34*w*a+.14*b; c+=uSky*(.04+.25*k*smoothstep(1.5,6.,d));
   float h=fract(d*.19+a*1.3+t*.1),f=smoothstep(0.,.05,h)*smoothstep(.42,.05,h)*smoothstep(10.5,3.,d)*smoothstep(.36,.62,b+.24*smoothstep(8.,2.,d)); // แถวคลื่นวิ่งเข้าหาฝั่ง
   f=max(f,.9*smoothstep(.8,.1,abs(d-1.3-.5*sin(t*.62+n1.g*5.)))); // ฟองขึ้นลงที่ริมหาด
-  return mix(c,FOAM,clamp(f*(.5+.65*n3.g),0.,.92));
+  c=mix(c,FOAM,clamp(f*(.5+.65*n3.g),0.,.92)); return c+sweep(p)*(.22+c*2.4);
 }
 vec3 inlet(vec2 p){ vec2 t=vec2(uTime*.02,uTime*.035); float a=texture2D(uNoise,p*.07+t).r+texture2D(uNoise,p*.19-t*1.4).g*.6; return mix(vec3(.028,.05,.035),vec3(.07,.1,.07),a*.6)+uSky*(.1+.5*pow(clamp(a*.72,0.,1.),5.)); }
 /** ทรายริมทะเล: แถบเปียกเข้มกับแผ่นน้ำที่ไหลขึ้นแล้วถอย */
 vec3 beach(vec2 p,vec3 c,vec4 n1,vec4 n3,inout float gloss){
   vec4 q=seaAt(p); float d=q.r*32.-4.,e=.4+.6*sin(uTime*.62+n1.g*5.),wet=smoothstep(-2.4,.2,d+(n1.r-.5)*1.6)*q.g,film=smoothstep(e-.08,e+.3,d)*q.g;
   c=mix(c,vec3(.22,.165,.1),smoothstep(-.08,-.5,vL.y)*.85*(1.-q.g)); c=mix(c,c*vec3(.6,.55,.49),wet*.8); gloss=.7*wet;
-  c=mix(c,vec3(.33,.31,.22),film*.6); return mix(c,FOAM,smoothstep(.24,.03,abs(d-e))*(.35+.7*n3.g)*q.g);
+  c=mix(c,vec3(.33,.31,.22),film*.6); c=mix(c,FOAM,smoothstep(.24,.03,abs(d-e))*(.35+.7*n3.g)*q.g); return c+c*sweep(p)*3.;
 }
 `;

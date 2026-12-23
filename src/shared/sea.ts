@@ -23,5 +23,6 @@ export function atSea(w: World, x: number, z: number): boolean {
   x = Math.floor(x); z = Math.floor(z); if (z < SEA_Z || z >= MAP || x < 0 || x >= MAP || w.floor[z * MAP + x] !== FL.water) return false;
   const s = sea(w); return s.m[(z - SEA_Z) * MAP + x] === 1 && (z >= s.mouth - 6 || x < w.river.a[z] - 60 || x > w.river.a[z] + w.river.w[z] + 3);
 }
-/** น้ำในสระว่ายน้ำ: ตักใช้ได้ แต่ไม่มีปลา */
-export const atPool = (w: World, x: number, z: number): boolean => w.places.some(p => p.k === 'pool' && Math.abs(p.x - x) < 16 && Math.abs(p.z - z) < 12);
+const by = (w: World, k: string, x: number, z: number, a: number, b: number): boolean => w.places.some(p => p.k === k && Math.abs(p.x - x) < a && Math.abs(p.z - z) < b);
+/** น้ำแถวนี้เป็นแบบไหน: ทะเล สระว่ายน้ำ (ตักใช้ได้ แต่ไม่มีปลา) บ่อกุ้ง ว่าง = แม่น้ำหรือคลองตามเดิม */
+export const bay = (w: World, x: number, z: number): 'sea' | 'pool' | 'shrimp' | '' => (z < SEA_Z ? '' : atSea(w, x, z) ? 'sea' : by(w, 'pool', x, z, 16, 12) ? 'pool' : by(w, 'shrimp', x, z, 96, 27) ? 'shrimp' : '');

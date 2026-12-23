@@ -10,7 +10,7 @@ export const U = {
   uPl: { value: new THREE.Vector3() }, uBld: { value: 0 }, uCut: { value: 0 }, uRect: { value: new THREE.Vector4() },
   uHole: { value: 1 }, uTime: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uPower: { value: 1 }, uSee: { value: 1 },
   uUnseen: { value: new THREE.Color(.42, .45, .52) }, uSky: { value: new THREE.Color(.5, .6, .7) }, uWind: { value: 1 }, uFlash: { value: 0 },
-  /** ระยะจากฝั่งทะเล (ดู sea.ts) */ uSea: { value: null as THREE.Texture | null },
+  /** ระยะจากฝั่งทะเล และที่ตั้งประภาคาร (ดู sea.ts) */ uSea: { value: null as THREE.Texture | null }, uBeam: { value: new THREE.Vector3() },
 };
 
 /** ภาพเงาซอกมุมกว้างกี่เมตรแล้ววนซ้ำ ใส่เฉพาะชิ้นแผนที่ที่วาดอยู่ */

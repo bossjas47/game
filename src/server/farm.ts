@@ -125,7 +125,7 @@ export class Farm {
   private haul(k: Shore): string { const t = Object.entries(SHOAL[k]), i = this.g.isNight ? 1 : 0; let q = R() * t.reduce((a, b) => a + b[1][i], 0); for (const [id, w] of t) if ((q -= w[i]) <= 0) return id; return 'fish'; }
   /** ปุ่มริมน้ำ คืน true ถ้าจัดการแล้ว */
   water(p: Pl, name: string): boolean {
-    if (name === 'fillc' && shoreOf(this.g.w, p.x, p.z) === 'sea') { this.g.tell(p, 'น้ำทะเลเค็ม ดื่มไม่ได้', 'warn'); return true; }
+    if (name === 'fillc' && /^(sea|pier)$/.test(shoreOf(this.g.w, p.x, p.z))) { this.g.tell(p, 'น้ำทะเลเค็ม ดื่มไม่ได้', 'warn'); return true; }
     if (name === 'fillc') return false; const { g } = this, k = shoreOf(g.w, p.x, p.z); if (!k) return true; const me = g.actor(p), f = shoreOps(me, k, waterOps(me)).find(q => q.op === name); if (!f) return true; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return true; } const lv = g.lv(p, 'farm') * .02 + (g.s.rain > .2 ? .08 : 0);
     if (name === 'worm') g.job(p, f.n, f.t, ACT.dig, () => { if (R() < .8) { g.give(p, g.item('worm', int(1, 3))); g.fx('dig', p.x, p.z); } else g.tell(p, 'ขุดแล้วไม่เจอสักตัว', 'info'); });
     else if (name === 'crabs') g.job(p, f.n, f.t, ACT.search, () => { g.fx('splash', p.x, p.z, { r: 14 }); if (R() < .5 + lv) { g.give(p, g.item('crab', int(1, 2))); g.xp(p, 'farm', 3); } else g.tell(p, 'ปูมุดรูหนีไปแล้ว', 'info'); });
@@ -133,7 +133,7 @@ export class Farm {
     return true;
   }
   /** ลอบที่วางทิ้งไว้ */
-  private traps(): void { const { g } = this; for (const [id, s] of g.s.os) { const t = s.trap; if (!t || t.c.length >= TRAP_N || R() > (t.b > 0 ? .26 : .12) * g.opt.grow) continue; const o = g.w.objs.get(id); if (!o) continue; const k = shoreOf(g.w, o.x + .5, o.z + .5) || 'canal'; g.setOs(id, { ...s, trap: { c: [...t.c, this.haul(k)], b: Math.max(0, t.b - 1) } }); } }
+  private traps(): void { const { g } = this; for (const [id, s] of g.s.os) { const t = s.trap; if (!t || t.c.length >= TRAP_N || R() > (t.b > 0 ? .26 : .12) * g.opt.grow) continue; const o = g.w.objs.get(id); if (!o) continue; const k = shoreOf(g.w, o.x + .5, o.z + .5) || 'canal'; if (k !== 'pool') g.setOs(id, { ...s, trap: { c: [...t.c, this.haul(k)], b: Math.max(0, t.b - 1) } }); } }
 
   // ───────── ไก่ เป็ด ควาย ─────────
   /** จำนวนตัวในเล้า ส่งให้ทุกคนเห็นเมื่อเปลี่ยน */
