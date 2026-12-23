@@ -1,11 +1,11 @@
-/** ทำมาหากินฝั่งเซิร์ฟเวอร์: นาข้าว ไม้ผล ปุ๋ย เล้าไก่ ควายที่เชื่องแล้ว ลอบ ราวตาก ไห และของป่า
+/** ทำมาหากินฝั่งเซิร์ฟเวอร์: นาข้าว ไม้ผล ปุ๋ย เล้าไก่ ควายที่เชื่องแล้ว ลอบ ราวตาก ไห ของป่า บ่อบาดาล และโซลาร์เซลล์
  *  ทุกอย่างคิดเป็นรายชั่วโมงเกม ไม่มีงานต่อ tick ที่ต้องไล่ดูทั้งแผนที่ */
 import { ACT, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { OBJS, OT } from '../shared/defs';
 import { BREW, DRY, FARM_BUILDS, FARM_TREES, WILDS } from '../shared/farmdata';
-import { COOP_E, COOP_F, COOP_M, COOP_N, COOP_R, DRY_H, FERT_H, FERT_UP, RACK_N, SHOAL, SUCKER, TRAP_B, TRAP_N, VB, WET_H, feedOf, herdOps, shoreOf, shoreOps, type Shore } from '../shared/farm';
+import { BAT_Q, COOP_E, COOP_F, COOP_M, COOP_N, COOP_R, DRY_H, FERT_H, FERT_UP, RACK_N, SHOAL, SUCKER, SUN_R, TRAP_B, TRAP_N, VB, WELL_UP, WET_H, feedOf, herdOps, shoreOf, shoreOps, type Shore } from '../shared/farm';
 import { count, needsMet, take } from '../shared/inv';
-import { T, def, type Item } from '../shared/items';
+import { T, def, type Item, type ItemDef } from '../shared/items';
 import { CROPS, PROFS } from '../shared/recipes';
 import { beastOps, fruitOf, waterOps, type ObjState, type Op } from '../shared/state';
 import { edgeSolid, idx, inMap, type Obj } from '../shared/world';
@@ -39,6 +39,8 @@ export class Farm {
     if (k) { g.setOs(id, { tree: { k, g: this.isFarmer(p) ? .1 : 0, w: .6 } }); g.xp(p, 'farm', 6); g.tell(p, `ปลูก${FARM_TREES[k].n}แล้ว รดน้ำบ้างจะโตไวขึ้น`, 'good'); }
     else if (bid === 'coop') { g.setOs(id, { coop: { n: 0, f: 0, e: 0, m: 0 } }); this.settle(id); g.tell(p, 'เล้าไก่เสร็จแล้ว จับไก่หรือเป็ดมาปล่อยแถวนี้ได้เลย', 'good'); }
     else if (bid === 'fishtrap') { g.setOs(id, { trap: { c: [], b: 0 } }); g.tell(p, 'วางลอบแล้ว ทิ้งไว้สักพักค่อยกลับมากู้', 'good'); }
+    else if (bid === 'well') { g.setOs(id, { jar: 12 }); g.big('ขุดเจอน้ำใต้ดินแล้ว', 'น้ำใส ดื่มได้เลยไม่ต้องต้ม และซึมขึ้นมาใหม่เรื่อย ๆ', 'good'); }
+    else if (bid === 'solar' || bid === 'batbox') { g.setOs(id, { sun: { on: false, q: 0 } }); this.power(true); g.tell(p, bid === 'solar' ? 'ตั้งแผงแล้ว กลางวันแดดดีจะมีไฟใช้รอบแผง' : 'ต่อกล่องแบตแล้ว ถ้ามีแผงโซลาร์ใกล้ ๆ กลางวันจะชาร์จเอง', 'good'); }
     else if (bid === 'riceplot') { g.setOs(id, { crop: { k: 'rice', g: this.isFarmer(p) ? .12 : 0, w: 1 } }); g.xp(p, 'farm', 6); }
   }
   /** ปุ่มของวัตถุ คืน true ถ้าจัดการแล้ว */
@@ -47,6 +49,7 @@ export class Farm {
     const [op, arg] = f.op.split(':'); if (op === 'hang') return this.hang(p, arg, os, go, o.id); if (op === 'brew') return this.brew(p, arg, os, go, o.id);
     switch (f.op) {
       case 'look': return true;
+      case 'sunsw': { const q = os().sun; if (!q) return true; g.setOs(o.id, { ...os(), sun: { ...q, off: !q.off } }); this.power(true); g.fx('switch', cx, cz, { r: 12 }); return true; }
       case 'unhang': return go(ACT.search, () => { this.unhang(p, os()); const { rack, ...rest } = os(); void rack; g.setOs(o.id, rest); });
       case 'unbrew': return go(ACT.search, () => { const { crock: q, ...rest } = os(), B = q && BREW[q.k]; if (!q || !B || q.h < B.hours) return; g.give(p, g.item(q.k, B.out)); g.setOs(o.id, rest); g.xp(p, 'cook', 14); g.tell(p, `ได้${def(T(q.k)).n}แล้ว`, 'good'); });
       case 'wild': return go(d.id === 'shoots' ? ACT.dig : ACT.search, () => { const W = WILDS[d.id]; g.delObj(o.id); g.give(p, g.item(W.out, int(...W.n) + (g.lv(p, 'farm') > 2 ? 1 : 0))); g.xp(p, 'farm', 5); if (d.id === 'antnest') { p.s.pn = Math.min(100, p.s.pn + 6); p.meKey = ''; g.tell(p, 'มดกัดยุบยับ แต่ได้ไข่มดแดงมาแล้ว', 'good'); } else if (R() < .25) g.give(p, g.item('worm', int(1, 2))); }, 'rustle');
@@ -66,6 +69,19 @@ export class Farm {
         if (d.id === 'sapling') return go(ACT.dig, () => { const t = os().tree, T = t && FARM_TREES[t.k]; g.delObj(o.id); if (T) g.give(p, g.item(T.seed)); }, 'dig');
     }
     return false;
+  }
+
+  // ───────── น้ำและไฟใช้เอง ─────────
+  /** แผงจ่ายไฟเมื่อมีแดด กล่องแบตชาร์จจากแผงใกล้ ๆ ตอนกลางวัน แล้วจ่ายตอนไม่มีแดด (now = คิดสถานะเฉย ๆ ไม่นับเวลา) */
+  private power(now = false): void {
+    const { g } = this, sun = g.hod >= 6.8 && g.hod < 17.6 && g.s.rain < .35, L: [number, Obj, ObjState][] = []; for (const [id, s] of g.s.os) if (s.sun) { const o = g.w.objs.get(id); if (o) L.push([id, o, s]); } const panels = L.filter(q => OBJS[q[1].t].id === 'solar');
+    for (const [id, o, s] of L) { const u = s.sun!, was = `${u.on}${Math.floor(u.q)}`; if (OBJS[o.t].id === 'solar') u.on = sun; else { const n = sun ? panels.filter(q => Math.hypot(q[1].x - o.x, q[1].z - o.z) <= SUN_R).length : 0; if (!now) u.q = +Math.max(0, Math.min(BAT_Q, u.q + (n ? 1.5 * n : u.off ? 0 : -1))).toFixed(2); u.on = !u.off && u.q > 0; } if (`${u.on}${Math.floor(u.q)}` !== was || now) g.setOs(id, s); }
+    if (L.length) g.base.lamps();
+  }
+  private wells(): void { const { g } = this; for (const [id, s] of g.s.os) { const o = g.w.objs.get(id); if (o && OBJS[o.t].id === 'well' && (s.jar ?? 0) < 40) g.setOs(id, { ...s, jar: Math.min(40, (s.jar ?? 0) + WELL_UP) }); } }
+  /** กินอาหารที่มีผลต่อไปอีกพักหนึ่ง */
+  ate(p: Pl, d: ItemDef, rot: boolean): void {
+    if (rot) return; const { g } = this, s = p.s; if (d.hot) { if (s.bt < 36.8) s.bt = Math.min(36.8, s.bt + .7); s.co = Math.max(0, s.co - 12); p.meKey = ''; } const b = d.buff; if (!b) return; p.buff[b[0]] = Math.max(p.buff[b[0]] ?? 0, g.hour + b[1]); p.meKey = ''; g.tell(p, b[0] === 'full' ? 'อิ่มอยู่ท้อง จะหิวช้าลงไปอีกหลายชั่วโมง' : 'มีแรงขึ้นมาก วิ่งได้นานกว่าเดิมพักใหญ่', 'good');
   }
 
   // ───────── ตากและหมัก ─────────
@@ -216,7 +232,8 @@ export class Farm {
       if (st.fert! > 0) { if (st.pick! > s.hour) st.pick! -= FERT_UP; st.fert!--; if (st.fert! <= 0) { delete st.fert; ch = true; } }
       if (ch) g.setOs(id, st);
     }
-    this.herd(); this.traps(); this.keep(); this.forage();
+    this.herd(); this.traps(); this.keep(); this.forage(); this.power(); this.wells();
+    for (const p of g.live) if (p.buff.full > s.hour) p.s.hu = Math.min(100, p.s.hu + 1.1 * g.opt.need); // อยู่ท้อง: ชั่วโมงละ 2.5 เหลือราว 1.4
     // ต้นที่โตเต็มที่กลายเป็นไม้ผลจริง ออกลูกชุดแรกในราวครึ่งวันถึงหนึ่งวัน
     for (const [o, k] of done) { g.delObj(o.id); const n = g.addObj(OT(k), o.x, o.z, o.r, o.v); g.setOs(n.id, { pick: s.hour + rnd(10, 22) / grow }); }
   }

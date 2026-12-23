@@ -89,6 +89,7 @@ function use(g: Game, p: Pl, u: number): void {
       const q = d.uses ? 1 : i.c ?? 1; if (!one()) return; const k = rot ? .4 : q; s.hu = clamp(s.hu + (e.h ?? 0) * k, 0, 100); s.th = clamp(s.th + (e.t ?? 0) * (rot ? .5 : 1), 0, 100); s.re = clamp(s.re + (e.rest ?? 0), 0, 100); s.st = clamp(s.st + (e.stam ?? 0), 0, 100); s.pa = clamp(s.pa + (e.panic ?? 0) * (rot ? 0 : q), 0, 100); if (d.id === 'energy') p.buff.energy = g.hour + 1.5; if (d.id === 'coffee') p.buff.energy = g.hour + .8;
       let c = e.sick ?? 0; if (rot) c = Math.max(c, 70); if (c && R() * 100 < c) { s.po = Math.min(100, s.po + rnd(26, 48)); g.tell(p, rot ? 'ของเน่าชัด ๆ ท้องไส้ปั่นป่วน' : 'กินดิบแล้วปวดท้อง', 'bad'); } if (HOT.has(d.id) && !rot) { if (s.bt < 36.8) s.bt = Math.min(36.8, s.bt + .6); s.co = Math.max(0, s.co - (d.id === 'tomyum' ? 14 : 5)); } p.meKey = ''; g.fx(d.cat === 'drink' ? 'drink' : 'eat', p.x, p.z, { p: p.id, r: 8 });
       g.book.ate(p, d, rot);
+      g.farm.ate(p, d, rot);
     }); return;
   }
   if (d.raw) { g.tell(p, 'ต้องปรุงให้สุกก่อน', 'warn'); return; } if (d.med) { heal(g, p, p.id, -1, u); return; }

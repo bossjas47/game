@@ -10,7 +10,7 @@ import { BEAST } from './zombies';
 import { edgeSolid, idx, inMap, type Obj, type World } from './world';
 import { BASE_R } from './const';
 import { FARM_FRUIT } from './farmdata';
-import { farmOps, farmWhy, plotOps, treeOps } from './farm';
+import { farmOps, farmWhy, plotOps, sunny, treeOps } from './farm';
 
 export interface ObjState {
   /** แปลงผัก: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ crop?: { k: string; g: number; w: number };
@@ -34,6 +34,7 @@ const O = (op: string, n: string, t = 0, ok = true, why = '', snd = 0): Op => ({
 export function powered(s: State, x: number, z: number): boolean {
   if (s.power) return true;
   for (const [id, o] of s.os) if (o.gen?.on) { const g = s.w.objs.get(id); if (g && (g.x - x) ** 2 + (g.z - z) ** 2 < 14 * 14) return true; }
+  if (sunny(s, x, z)) return true;
   return false;
 }
 export const ripe = (s: State, id: number): boolean => (s.os.get(id)?.pick ?? 0) <= s.hour;

@@ -5,15 +5,15 @@ import { Game } from '../src/server/game';
 import type { Pl } from '../src/server/types';
 import { FL, MAP } from '../src/shared/const';
 import { OBJS, OT } from '../src/shared/defs';
-import { BREW, FARM_CROPS, FARM_TREES, WILDS } from '../src/shared/farmdata';
+import { BREW, FARM_CROPS, FARM_RECIPES, FARM_TREES, WILDS } from '../src/shared/farmdata';
 import { shoreOf } from '../src/shared/farm';
 import { count } from '../src/shared/inv';
 import { ITEMS, T, def } from '../src/shared/items';
 import { BUILDS, CROPS, PROFS } from '../src/shared/recipes';
-import { buildWhy, objOps } from '../src/shared/state';
+import { buildWhy, objOps, powered } from '../src/shared/state';
 import type { Obj } from '../src/shared/world';
 import type { Bot } from './bots';
-import { heal, kit, open, secs, solo } from './kit';
+import { heal, join, kit, open, secs, solo } from './kit';
 
 /** ไม่ให้ฝน น้ำหลาก หรือฝูงซอมบี้มารบกวน */
 const calm = (g: Game): void => { const P = g.plan; P.horde = P.ghost = P.supply = P.siege = P.rainAt = P.powerOff = P.waterOff = P.wander = 1e9; g.flood.s.want = 1e9; g.s.rain = 0; g['rainTo'] = 0; };
@@ -25,7 +25,7 @@ const ops = (g: Game, p: Pl, o: Obj): ReturnType<typeof objOps> => objOps(g.s, g
 const act = (g: Game, b: Bot, id: number, op: string, s = 6): void => { b.cmd({ k: 'op', o: 'obj', id, op }); secs(g, s); };
 const n = (p: Pl, id: string): number => count(p.inv, id);
 /** สร้างผ่านข้อความจริงเหมือนกดบนหน้าจอ */
-const build = (g: Game, p: Pl, b: Bot, id: string, x: number, z: number, s = 40): Obj | undefined => { const i = BUILDS.findIndex(q => q.id === id), had = new Set(g.w.objs.keys()); b.cmd({ k: 'build', id: BUILDS[i].id, x, z, r: 0, e: -1 } as never); secs(g, s); return [...g.w.objs.values()].find(o => !had.has(o.id)); };
+const build = (g: Game, p: Pl, b: Bot, id: string, x: number, z: number, s = 40): Obj | undefined => { const i = BUILDS.findIndex(q => q.id === id), had = new Set(g.w.objs.keys()); b.cmd({ k: 'build', id: BUILDS[i].id, x, z, r: 0, e: -1 } as never); secs(g, s); return [...g.w.objs.values()].find(o => !had.has(o.id) && OBJS[o.t].id === BUILDS[i].out); };
 const rnd = (): number => Math.random() * 2 - 1;
 /** บันทึก โหลด แล้วบันทึกซ้ำ ของที่เลี้ยงและปลูกไว้ต้องเหมือนเดิมทุกอย่าง */
 const reload = (g: Game): Game => { const s = g.save(), h = new Game('BASE', 1, s), A = JSON.parse(s), Z = JSON.parse(h.save()); for (const k of ['os', 'added', 'conts', 'beasts', 'items']) assert.deepEqual(Z[k], A[k], k); return h; };
@@ -128,4 +128,30 @@ test('ของป่า: มีจำนวนจำกัด ขึ้นถ�
   for (let d = 0; d < 30; d++) { g.s.rain = d % 6 === 2 ? .5 : 0; g['rainTo'] = g.s.rain; for (let h = 0; h < 24; h++) { hrs(g, 1); g.plan.rainAt = 1e9; } for (const k of W) assert.ok(by(g, k).length <= WILDS[k].max, `${k} ${by(g, k).length}`); max = Math.max(max, all().length); } assert.ok(max <= 46); assert.ok(g.added.size - add0 <= 60, `ของเพิ่ม ${g.added.size - add0}`); assert.ok(g.s.os.size < 400);
   for (const o of all()) { const i = o.z * MAP + o.x, f = g.w.floor[i]; assert.ok((f === FL.grass || f === FL.dirt) && !g.w.bld[i] && !g.w.block[i]); } for (const o of by(g, 'greens')) assert.ok(shoreOf(g.w, o.x + .5, o.z + .5));
   kit(g, p, ['knife', 1], ['stick', 1]); for (const k of W) { const o = by(g, k)[0]; assert.ok(o, k); const c = [[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]].map(([a, c]) => [o.x + a + .5, o.z + c + .5]).find(([a, c]) => !g.w.block[Math.floor(c) * MAP + Math.floor(a)] && g.w.reachObj(o, a, c))!; p.x = c[0]; p.z = c[1]; heal(p); act(g, b, o.id, 'wild', 5); assert.ok(n(p, WILDS[k].out) >= 1, k); assert.ok(!g.w.objs.has(o.id)); } const r = reload(g); assert.equal([...r.s.os.values()].filter(q => q.wild).length, [...g.s.os.values()].filter(q => q.wild).length);
+});
+
+test('กับข้าวทุกอย่างทำได้จริงจากของที่บอก และบางอย่างมีผลต่อไปอีก', () => {
+  const { g, p, b, x, z } = yard(), fire = g.addObj(OT('campfire'), x + 1, z, 0, 0); let made = 0;
+  for (const r of FARM_RECIPES) { g.setOs(fire.id, { fire: 9 }); heal(p); kit(g, p, ...r.need, ['knife', 1], ['pot', 1], ['pan', 1], ...(r.water ? [['water', 1] as [string, number]] : [])); const had = n(p, r.out) - 0; for (const i of p.inv) if (def(i.t).uses && i.t !== T('water')) i.c = def(i.t).uses; b.cmd({ k: 'craft', id: r.id }); secs(g, r.time + 1); assert.equal(n(p, r.out), had + r.n, `${r.id} ทำไม่ได้`); made++; } assert.equal(made, FARM_RECIPES.length); console.log(`ทำได้ ${made} สูตร`);
+  const eat = (id: string): void => { kit(g, p, [id, 1]); use(g, p, b, id, 4); assert.equal(n(p, id), 0, id); }; heal(p); eat('krapao'); assert.ok(p.buff.energy > g.hour + .5); p.s.co = 40; eat('khaotom'); assert.ok(p.s.co < 32, `หวัดเหลือ ${p.s.co}`);
+  const hunger = (): number => { p.s.hu = 90; const h0 = g.s.hour; for (let i = 0; i < 4; i++) { g.s.hour += 1; g.tick(); } void h0; for (let i = 0; i < 20; i++) g.tick(); return 90 - p.s.hu; }; p.buff.full = 0; heal(p); const a = hunger(); eat('namphrik'); assert.ok(p.buff.full > g.hour + 9); const c = hunger(); assert.ok(c < a, `ปกติหิว ${a.toFixed(2)} อิ่มทน ${c.toFixed(2)}`);
+});
+test('บ่อบาดาล: ขุดนาน ใช้ของครบ น้ำซึมขึ้นเอง ดื่มได้เลย', () => {
+  const { g, p, b, x, z } = yard(); kit(g, p, ['shovel', 1], ['stone', 14], ['rope', 2], ['plank', 4], ['water', 1]); p.inv.find(i => i.t === T('water'))!.c = 0; const W = BUILDS.find(q => q.id === 'well')!; assert.equal(buildWhy(g.s, g.actor(p), W, x + 1, z, 0, -1, p.x, p.z), ''); b.cmd({ k: 'build', id: 'well', x: x + 1, z, r: 0, e: -1 }); secs(g, 20); assert.equal(by(g, 'well').length, 0, 'ต้องใช้เวลานาน'); secs(g, 30); const o = by(g, 'well')[0]; assert.ok(o); assert.equal(n(p, 'stone'), 0);
+  act(g, b, o.id, 'fill', 3); const w = p.inv.find(i => i.t === T('water'))!; assert.equal(w.c, 5); assert.notEqual(w.f, -1, 'น้ำบ่อต้องสะอาด'); const j = g.s.os.get(o.id)!.jar!; hrs(g, 3); assert.equal(g.s.os.get(o.id)!.jar, j + 12); hrs(g, 30); assert.equal(g.s.os.get(o.id)!.jar, 40, 'ไม่ล้นบ่อ'); p.x = x + .5; p.z = z + .5; p.s.th = 20; act(g, b, o.id, 'drink', 3); assert.ok(p.s.th > 60); assert.equal(p.s.po, 0);
+});
+test('โซลาร์เซลล์มีไฟตอนกลางวัน กล่องแบตเก็บไว้ใช้กลางคืน ฝนตกไม่มีไฟ', () => {
+  const { g, p, b, x, z } = yard(); g.s.power = false; g.s.hour = 24 + 8.2; g['hourN'] = 32; kit(g, p, ['screwdriver', 1], ['elec', 8], ['wire', 7], ['scrap', 5], ['carbatt', 1], ['plank', 2]); const near = (): boolean => powered(g.s, x + .5, z + .5); assert.ok(!near());
+  const s = build(g, p, b, 'solar', x + 1, z - 1, 22)!; assert.ok(s, 'ตั้งแผงไม่ได้'); assert.ok(near(), 'กลางวันต้องมีไฟทันที'); assert.ok(!powered(g.s, x + 14, z), 'ไกลเกินต้องไม่มีไฟ'); const q = build(g, p, b, 'batbox', x - 1, z, 14)!; assert.ok(q); hrs(g, 9); const S = (): { on: boolean; q: number; off?: boolean } => g.s.os.get(q.id)!.sun!; assert.ok(S().q >= 9, `ชาร์จได้ ${S().q}`); assert.ok(g.hod > 17 && g.hod < 18); hrs(g, 2); assert.ok(!g.s.os.get(s.id)!.sun!.on, 'กลางคืนแผงไม่จ่าย'); assert.ok(near(), 'กล่องแบตต้องจ่ายแทน');
+  act(g, b, q.id, 'sunsw', .5); assert.ok(!near(), 'ปิดแล้วต้องดับ'); const had = S().q; hrs(g, 2); assert.equal(S().q, had, 'ปิดไว้ไฟไม่หมด'); p.x = x + .5; p.z = z + .5; act(g, b, q.id, 'sunsw', .5); assert.ok(near()); const r = reload(g); assert.ok(powered(r.s, x + .5, z + .5)); hrs(g, 9); assert.ok(!near(), 'ใกล้เช้าไฟต้องหมด'); hrs(g, 4); assert.ok(near(), 'เช้าแล้วกลับมามีไฟ'); g.s.rain = .8; g['rainTo'] = .8; S().q = 0; hrs(g, 2); assert.ok(!near(), 'ฝนตกหนักไม่มีแดด');
+});
+test('เซฟเก่าที่ยังไม่มีของพวกนี้โหลดแล้วเล่นต่อได้', () => {
+  const { g, p } = solo(); calm(g); secs(g, 1); const d = JSON.parse(g.save()); for (const [, q] of d.os) for (const k of ['fert', 'tree', 'coop', 'trap', 'rack', 'crock', 'sun', 'wild', 'sk']) delete q[k]; for (const q of d.beasts) for (const k of ['coop', 'young', 'fedN', 'fedAt', 'lead', 'dung']) delete q[k]; for (const q of d.pls) delete q.buff.full; d.added = d.added.filter((o: Obj) => o.t < OT('sapling')); d.os = d.os.filter(([id]: [number]) => id < 100000 || d.added.some((o: Obj) => o.id === id));
+  const h = new Game('BASE', 1, JSON.stringify(d)); assert.equal(h.seed, g.seed); assert.equal(h.beasts.list.length, d.beasts.length); assert.equal([...h.pls.values()][0].name, p.name); h['hourly'](); h.tick(); assert.ok(h.save().length > 1000);
+});
+test('ฟาร์มใหญ่ 40 วันไม่มีอะไรโตไม่หยุด และเซิร์ฟเวอร์ยังเบา', () => {
+  const { g, p, b, x, z } = yard(9); void b; for (let i = 0; i < 6; i++) join(g, 'เพื่อน' + i); calm(g); g.opt.grow = 4; g.zeds.list.length = 0; g.zeds.by.clear(); const C = [coopAt(g, x + 3, z), coopAt(g, x - 5, z), coopAt(g, x, z + 4)]; for (const o of C) for (const k of [HEN, HEN, ROOSTER]) { const h = g.beasts.add(k, o.x - .5, o.z + .5)!; h.hx = h.x; } const cow = g.beasts.add(BUFFALO, x, z - 3)!; cow.v |= 4; cow.cd = 1e9;
+  for (let i = 0; i < 9; i++) g.setOs(g.addObj(OT('plot'), x - 4 + i, z - 6, 0, 0).id, { crop: { k: Object.keys(CROPS)[i % 8], g: .2, w: 1 }, fert: 40 }); for (let i = 0; i < 4; i++) g.setOs(g.addObj(OT('crock'), x - 4 + i, z - 8, 0, 0).id, { crock: { k: 'plara', h: 0 } }); const trap = g.addObj(OT('fishtrap'), x - 8, z, 0, 0); g.setOs(trap.id, { trap: { c: [], b: 4 } }); g.setOs(g.addObj(OT('sapling'), x + 6, z + 6, 0, 0).id, { tree: { k: 'banana', g: 0, w: 1 } });
+  const size: number[] = []; let hourT = 0; for (let d = 0; d < 40; d++) { for (let h = 0; h < 24; h++) { const t = performance.now(); hrs(g, 1); hourT = Math.max(hourT, d ? performance.now() - t : 0); for (const o of C) { const c = g.s.os.get(o.id)!.coop!; c.f = 20; } } size.push(g.save().length); assert.ok(g.beasts.list.length <= 120 && g.items.size <= 260, `สัตว์ ${g.beasts.list.length} ของพื้น ${g.items.size}`); }
+  assert.ok(g.beasts.list.filter(q => q.coop).length <= 24); assert.ok(size[39] < size[4] * 1.35 + 9000, `เซฟโตจาก ${size[4]} เป็น ${size[39]}`); let sum = 0, step = 0; for (let i = 0; i < 600; i++) { g.zeds.list.length = 0; const t = performance.now(); g.beasts.update(.05); sum += performance.now() - t; step++; } console.log(`เซฟวันที่ 5: ${size[4]} วันที่ 40: ${size[39]} ไบต์ ชั่วโมงที่ช้าสุด ${hourT.toFixed(1)} ms สัตว์ ${g.beasts.list.length} ตัวต่อ tick ${(sum / step).toFixed(3)} ms ของพื้น ${g.items.size} วัตถุเพิ่ม ${g.added.size}`); assert.ok(sum / step < 1.2); assert.ok(p.s.hp > 0);
 });

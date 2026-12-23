@@ -20,6 +20,7 @@ declare module './state' {
     /** ราวตาก: k จะได้อะไร, n กี่ชิ้น, h โดนแดดแล้วกี่ชั่วโมง, w เปียกฝนกี่ชั่วโมง, f ของสดที่แขวนไว้ */ rack?: { k: string; n: number; h: number; w: number; f: string[] };
     /** ไห: k กำลังหมักอะไร, h ผ่านไปกี่ชั่วโมง */ crock?: { k: string; h: number };
     /** ของป่า: ชั่วโมงเกมที่จะโรยไปเอง */ wild?: number;
+    /** แผงโซลาร์และกล่องแบต: on กำลังจ่ายไฟ, q ไฟที่เก็บไว้ (กล่องแบต), off ผู้เล่นปิดไว้ */ sun?: { on: boolean; q: number; off?: boolean };
   }
 }
 const lv = (me: Actor, s: Skill): number => levelOf(me.xp[s] ?? 0);
@@ -40,6 +41,10 @@ export const feedOf = (inv: Actor['inv']): [string, number] | undefined => FEED.
 /** ราวหนึ่งตากได้กี่ชิ้น ต้องโดนแดดกี่ชั่วโมง เปียกฝนกี่ชั่วโมงถึงเสีย */
 export const RACK_N = 5, DRY_H = 8, WET_H = 3;
 const many = (me: Actor, l: readonly string[]): number => l.reduce((a, i) => a + count(me.inv, i), 0);
+/** ไฟจากแผงและกล่องแบตไปได้กี่เมตร ความจุของกล่องแบตเป็นชั่วโมงเกม และน้ำซึมเข้าบ่อชั่วโมงละเท่าไร */
+export const SUN_R = 9, BAT_Q = 11, WELL_UP = 4;
+/** มีไฟจากแดดหรือแบตเตอรี่ใกล้ ๆ ไหม */
+export const sunny = (s: State, x: number, z: number): boolean => { for (const [id, o] of s.os) if (o.sun?.on) { const g = s.w.objs.get(id); if (g && (g.x - x) ** 2 + (g.z - z) ** 2 < SUN_R * SUN_R) return true; } return false; };
 /** ลอบหนึ่งลูกจุกี่ตัว และเหยื่อที่ใส่ไว้ได้ */
 export const TRAP_N = 5, TRAP_B = 4;
 export type Shore = 'river' | 'canal' | 'paddy';
@@ -66,6 +71,7 @@ export function plotOps(me: Actor, st: ObjState | undefined, r: Op[]): void {
 }
 export function treeOps(s: State, me: Actor, o: Obj, r: Op[]): void {
   const id = OBJS[o.t].id, st = s.os.get(o.id), k = SUCKER[id]; if (k) { const w = (st?.sk ?? 0) - s.hour; r.push(O('sucker', k.n, fast(me, 'farm', 4), tool(me, k.tool) && w <= 0, w > 0 ? 'เพิ่งเอาไป รออีกสองสามวัน' : need(k.tool), 4)); }
+  if (id === 'well') r.push(O('dis', 'กลบบ่อ', 8, tool(me, 'dig'), need('dig')));
   if (FED.has(id) && (st?.pick ?? 0) > s.hour + 6) manure(me, st, r, 'ใส่ปุ๋ยคอกที่โคนต้น');
 }
 /** ของทำมาหากินทั้งหมด คืน true ถ้าจัดปุ่มครบแล้ว */
@@ -98,6 +104,10 @@ export function farmOps(s: State, me: Actor, o: Obj, st: ObjState | undefined, r
     else { const N = def(T(q.k)).n, left = Math.ceil(BREW[q.k].hours - q.h); r.push(left <= 0 ? O('unbrew', `ตัก${N}ออกจากไห`, 1.8) : O('look', `${N}หมักอยู่ อีก ${left} ชม.`)); }
     r.push(O('dis', 'เก็บไห', 2)); return true;
   }
+  if (d.id === 'solar' || d.id === 'batbox') {
+    const q = st?.sun, open = tool(me, 'screw') || tool(me, 'wrench'); if (d.id === 'solar') r.push(O('look', q?.on ? 'กำลังจ่ายไฟรอบแผง' : 'ไม่มีแดด แผงไม่จ่ายไฟ')); else r.push(O('sunsw', `${q?.off ? 'เปิด' : 'ปิด'}ไฟจากแบต (เหลือ ${Math.round((q?.q ?? 0) / BAT_Q * 100)}%)`, .4));
+    r.push(O('dis', 'รื้อ' + d.n, fast(me, 'build', 5), open, 'ต้องมีประแจหรือไขควง')); return true;
+  }
   const w = WILDS[d.id]; if (w) { const t = d.id === 'shoots' ? tool(me, 'knife') || tool(me, 'dig') : d.id !== 'antnest' || has(me, 'stick') || has(me, 'bamboo'); r.push(O('wild', w.act, d.id === 'shoots' || d.id === 'antnest' ? 3.5 : 2, t, d.id === 'shoots' ? 'ต้องมีมีด จอบ หรือพลั่ว' : 'ต้องมีไม้ยาว ใช้ไม้ไผ่หรือกิ่งไม้ก็ได้', 2)); return true; }
   return false;
 }
@@ -115,7 +125,7 @@ export function farmWhy(s: State, b: Build, x: number, z: number, r: number, px:
   const soil = all(i => (w.floor[i] === FL.grass || w.floor[i] === FL.dirt) && !w.bld[i]);
   if (b.id === 'riceplot') return !all(i => w.floor[i] === FL.paddy) ? 'ต้องปลูกในนาที่มีน้ำขัง' : !free ? 'มีของวางอยู่แล้ว' : way();
   if (b.id === 'fishtrap') { const wet = (q: number, c: number): boolean => inMap(c, q) && (w.floor[idx(c, q)] === FL.water || w.floor[idx(c, q)] === FL.paddy); return !wet(z, x) ? 'ต้องวางในน้ำริมตลิ่งหรือในนา' : !free ? 'มีของวางอยู่แล้ว' : way(); }
-  if (b.out === 'sapling' && !soil) return 'ต้องเป็นพื้นดินหรือหญ้า'; if (b.id === 'coop' && !all(i => !w.bld[i])) return 'ต้องสร้างกลางแจ้ง';
+  if (b.out === 'sapling' && !soil) return 'ต้องเป็นพื้นดินหรือหญ้า'; if ((b.id === 'coop' || b.id === 'solar') && !all(i => !w.bld[i])) return b.id === 'solar' ? 'ต้องตั้งกลางแดด' : 'ต้องสร้างกลางแจ้ง'; if (b.id === 'well' && !soil) return 'ต้องขุดบนพื้นดินหรือหญ้ากลางแจ้ง';
   return undefined;
 }
 /** หน้าตาของวัตถุที่เปลี่ยนไปตามสถานะ: k แบบ, g ขั้น 0–1 (หน้าจอวาดใหม่เฉพาะตอนขั้นเปลี่ยน) */
@@ -124,6 +134,7 @@ export function lookOf(st: ObjState | undefined): { k: string; g: number } | und
   if (st.crop) return { k: st.crop.k, g: step(st.crop.g) }; if (st.tree) return { k: 't:' + st.tree.k, g: step(st.tree.g) };
   if (st.coop) return { k: 'c' + (st.coop.e >= 1 ? 1 : 0) + (st.coop.f > 0 ? 1 : 0), g: 0 };
   if (st.rack) return { k: 'd' + st.rack.n + ':' + st.rack.k, g: st.rack.h >= DRY_H ? 1 : 0 };
+  if (st.sun) return { k: 's' + (st.sun.on ? 1 : 0), g: Math.floor(st.sun.q / BAT_Q * 4) / 4 };
   if (st.trap) return { k: 'f' + Math.min(3, st.trap.c.length), g: 0 };
   return undefined;
 }
