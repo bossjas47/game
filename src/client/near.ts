@@ -1,5 +1,6 @@
 /** สิ่งรอบตัวที่ทำอะไรด้วยได้ เรียงจากน่าสนใจที่สุด */
 import { angDiff, angTo } from '../shared/const';
+import { ACT2, isHeld } from '../shared/combat';
 import { OBJS, VEHS } from '../shared/defs';
 import { gangOps } from '../shared/gang';
 import { shopTarget } from './ui/shop';
@@ -34,6 +35,7 @@ export function targets(s: Sim): Target[] {
   if (s.up) { const o = w.objs.get(s.up); if (o) { const [cx, cz] = w.objCenter(o); add('obj', o.id, 'หอคอย', cx + Math.sin(s.a) * 1.1, 2.6, cz + Math.cos(s.a) * 1.1, 0, [op('downt', 'ลงจากหอคอย')]); } return out; }
   // คนในเรื่อง: คนที่รอให้ช่วยขึ้นก่อน คนที่เดินตามอยู่ขึ้นเมื่อหันไปหา จะได้ไม่บังปุ่มประตูระหว่างทาง
   for (const p of s.pls.values()) { const f = s.folk(p.id); if (!f || p.s.up || p.s.veh) continue; const d = Math.hypot(p.x - x, p.z - z), n = s.pubOf(p.id)!.name; if (d > 2.4 || !w.reach(x, z, p.x, p.z)) continue; if (p.s.fl & 16) { if (d < 1.9) add('mate', p.id, n, p.x, 1, p.z, d, [op('revive', `ช่วย${n}`)], -4); continue; } const ops = folkOps(f, me2); add('npc', p.id, n, p.x, 1.35, p.z, d, ops, f.s === PS.call ? -3.2 : f.s === PS.stay ? -.2 : f.s === PS.follow ? (f.l === s.id ? 1 : .8) : ops[0].op === 'gift' && ops[0].ok ? -.4 : .45); }
+  for (const p of s.pls.values()) if (p.id !== s.id && p.id < NPC0 && isHeld(p.act)) { const d = Math.hypot(p.x - x, p.z - z); if (d < 2.35 && w.reach(x, z, p.x, p.z)) add('mate', p.id, `ช่วย${s.pubs.get(p.id)?.name ?? 'เพื่อน'}`, p.x, 1.2, p.z, d, [op('pull', 'ดึงเพื่อนออก')], -6); }
   for (const p of s.pls.values()) { if (p.id === s.id || p.id >= NPC0 || p.s.fl & 128 || p.s.up) continue; const d = Math.hypot(p.x - x, p.z - z); if (d > 2 || !w.reach(x, z, p.x, p.z)) continue; const n = s.pubs.get(p.id)?.name ?? 'เพื่อน'; if (p.s.fl & 16) { if (d < 1.9) add('mate', p.id, n, p.x, 1, p.z, d, [op('revive', `ช่วย ${n}`)], -4); } else if (d < 2 && ((p.s.hp < 82 || p.s.ail & 1) && CARE.some(i => count(s.inv, i) > 0))) add('mate', p.id, n, p.x, 1.3, p.z, d, [op('heal', `ทำแผลให้ ${n}`)], p.s.ail & 1 ? -.6 : -.2); else if (d < 2 && p.s.ail & 4 && CURE.some(i => count(s.inv, i) > 0)) add('mate', p.id, n, p.x, 1.3, p.z, d, [op('heal', `ป้อนยาให้ ${n}`)], .2); }
   // คนเฝ้าประตูค่ายโจร: แลกของ จ่ายค่าคุ้มครอง คุย
   const gm = s.gang.g ? s.pls.get(s.gang.g) : undefined; if (gm) { const d = Math.hypot(gm.x - x, gm.z - z); if (d < 2.5 && w.reach(x, z, gm.x, gm.z)) add('npc', gm.id, s.pubOf(gm.id)?.name ?? '', gm.x, 1.35, gm.z, d, gangOps(s.gang, s.seed, s.day, s.inv), -2.6); }
@@ -56,6 +58,7 @@ export function targets(s: Sim): Target[] {
 }
 /** สั่งเซิร์ฟเวอร์ให้ทำ */
 export function perform(s: Sim, t: Target, o: string): void {
+  if (o === 'pull') { if (s.now < s.cool) return; s.cmd({ k: 'pull', id: t.id }); s.cool = s.now + .7; s.play(ACT2.pull, .65); return; }
   switch (t.kind) { case 'item': s.cmd({ k: 'grab', u: t.id }); break; case 'mate': s.cmd(o === 'revive' ? { k: 'revive', id: t.id } : { k: 'heal', to: t.id }); break; case 'lamp': s.cmd({ k: 'lamp' }); break; default: s.cmd({ k: 'op', o: t.kind, id: t.id, op: o }); }
 }
 /** ปุ่มหลักของเป้าหมาย: อย่างแรกที่ทำได้และไม่ใช่การรื้อทิ้ง */

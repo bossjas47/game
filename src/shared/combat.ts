@@ -19,8 +19,8 @@ export function dodgeOf(s: MeS, load: number, cap: number, fit: number): Dash {
 /** ความเร็วระหว่างก้าวหลบ พุ่งแรงตอนต้นแล้วผ่อน: ส่วนของระยะทางที่ไปได้แล้วเมื่อผ่านไป k (0–1) */
 export const dashAt = (k: number): number => { const q = 1 - clamp(k, 0, 1); return 1 - q * q; };
 
-/** ง้างตีหนัก: กดเกิน tap วินาทีไม่นับเป็นการแตะ เริ่มง้างที่ show ง้างเต็มเมื่อผ่านไปอีก full วินาที lag = ยอมให้เน็ตแกว่งได้เท่านี้ */
-export const WIND = { tap: .35, show: .2, full: .55, lag: .1 };
+/** ง้างตีหนัก: กดเกิน tap วินาทีไม่นับเป็นการแตะ เริ่มง้างที่ show ง้างเต็มเมื่อผ่านไปอีก full วินาที lag = ยอมให้เน็ตแกว่งได้เท่านี้ keep = ท่าง้างค้างได้นานสุด */
+export const WIND = { tap: .35, show: .2, full: .55, lag: .1, keep: 6 };
 /** ผลของการตีหนัก คูณกับอาวุธเดิม (kd กับ st บวกเพิ่ม) rest = พักนานกว่าตีธรรมดากี่เท่า */
 export interface Blow { dmg: number; kd: number; push: number; st: number; wear: number }
 export const HEAVY: Blow & { stam: number; rest: number; at: number } = { dmg: 1.9, kd: .45, push: 1.9, st: .4, wear: .35, stam: 2, rest: 1.3, at: .28 };

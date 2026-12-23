@@ -56,7 +56,7 @@ export class Combat {
   // ───────── ง้างตีหนัก ─────────
   private windUp(p: Pl, off: boolean): void {
     const { g } = this, was = this.wind.has(p); this.wind.delete(p); if (off) { if (was && p.anim === ACT2.wind) p.anim = 0; return; } if (p.dead || p.down > 0 || p.sleep || p.veh || p.up || g.s.q.done || this.holds.has(p.id)) return;
-    const it = p.inv.find(i => i.u === p.eq.main), d = it && def(it.t); if (d?.gun || (d?.throws && d.id !== 'stone') || p.s.st < 4) return; g.stop(p); letGo(g, p); this.wind.set(p, Math.max(g.time, p.cool)); if (g.time >= p.cool) g.animate(p, ACT2.wind, 4);
+    const it = p.inv.find(i => i.u === p.eq.main), d = it && def(it.t); if (d?.gun || (d?.throws && d.id !== 'stone') || p.s.st < 4) return; g.stop(p); letGo(g, p); this.wind.set(p, Math.max(g.time, p.cool)); if (g.time >= p.cool) g.animate(p, ACT2.wind, WIND.keep);
   }
   /** โดนตีหรือล้ม ที่ง้างไว้ก็เสียจังหวะ */
   jolt(p: Pl): void { if (this.wind.delete(p) && p.anim === ACT2.wind) p.anim = 0; }
@@ -75,6 +75,8 @@ export class Combat {
     if (n >= (big ? LEGS.brute : LEGS.limb) * HARD.hp[g.opt.diff] && z.hp > dmg * LEGS.dmg) { this.lame(z); g.zeds.set(z, ZT.down); z.scared = rnd(1.3, 2.2); g.fx('legs', z.x, z.z, { r: 26 }); g.xp(by, 'melee', 3); }
     return dmg * LEGS.dmg;
   }
+  /** ย่อแล้วเหวี่ยงใส่ตัวที่รู้ตัวแล้ว คนอื่นเห็นเป็นท่าเหวี่ยงต่ำ */
+  duck(p: Pl, z?: Zed): void { if (z && p.fl & PF.sneak && z.tgt && !z.lame && z.st !== ZT.down && z.kind !== ZS.crawler && !isGhost(z.kind)) p.anim = ACT2.low; }
   /** ขาหัก: ลุกไม่ได้อีก ลากตัวไปช้า ๆ ตลอดชีวิต */
   lame(z: Zed): void { z.lame = true; z.sp = Math.min(z.sp, LEGS.speed); if (z.st !== ZT.down) this.g.zeds.set(z, ZT.crawl); }
 

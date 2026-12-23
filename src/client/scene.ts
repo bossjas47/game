@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { spreadOf } from '../shared/aim';
 import { rotten } from '../shared/body';
 import { ACT, FL, HOLD, MAP, SPOT_HALF, SPOT_R, TAU, TOWER_H, angDiff, angTo, clamp, lerp } from '../shared/const';
+import { ACT2 } from '../shared/combat';
 import { OBJS, OT, VEHS } from '../shared/defs';
 import { T as OTI, def } from '../shared/items';
 import { FIRE_GROW, PF, VF, type GItem, type Look3, type S2C } from '../shared/net';
@@ -40,6 +41,8 @@ import { depthAt } from '../shared/flood';
 export const LOCAL = new Set<number>([ACT.swing, ACT.swing2, ACT.stab, ACT.shove, ACT.stomp, ACT.throw, ACT.shoot, ACT.punch, ACT.muay]);
 /** ท่าที่ต้องวางอาวุธก่อน */
 const EMPTY = new Set<number>([ACT.search, ACT.craft, ACT.eat, ACT.drink, ACT.heal, ACT.revive, ACT.wai, ACT.wave, ACT.dance, ACT.sit, ACT.clap, ACT.ram, ACT.climb, ACT.puke, ACT.cough]);
+for (const a of [ACT2.pull, ACT2.trip]) EMPTY.add(a);
+for (const a of [ACT2.dodge, ACT2.wind, ACT2.heavy, ACT2.low, ACT2.pull]) LOCAL.add(a);
 const pa: PAnim = { speed: 0, ph: 0, sneak: 0, aim: 0, hold: 0, act: 0, at: 0, down: 0, dead: 0, seat: 0, sleep: 0, time: 0, seed: 0, limp: 0, back: 0, strafe: 0, recoil: 0, drag: 0, chill: 0 };
 const v3 = new THREE.Vector3(), m4 = new THREE.Matrix4();
 /** จับด้าม: ของทั่วไปชี้ไปข้างหน้า ปืนและไฟฉายชี้ไปตามแขน */
@@ -109,7 +112,7 @@ export class Scene {
   private sees(e: Eye | null, x: number, z: number, glow: boolean): boolean { if (!e) return true; const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (d > e.far) return false; if (!glow && d > e.near + .8 && Math.abs(angDiff(e.a, angTo(dx, dz))) > e.half + .12) return false; return d < .8 || (e.high ? this.v.w.ray(e.x, e.z, x, z, this.v.w.high) < 0 : this.v.w.los(e.x, e.z, x, z)); }
   private zombie(z: RZ, dt: number, lod: number): void {
     const { s, v } = this, c = v.chars, k = z.s.kind, who = s.who.get(z.id), sp = !who && isSpecial(k) && c.models.has(ZKINDS[k].id), t = s.now - z.stT, y = v.w.groundY(z.x, z.z); if (sp && !z.own) { z.own = true; z.look = undefined; }
-    const look = (z.look ??= who ? (who.c !== undefined ? npcLook(who.c) : playerLook(who.prof, who.look, {})) : sp ? specialLook(k, z.id) : zombieLook(k, z.id)), an = { st: z.st, t, speed: z.v, ph: z.ph, time: s.now + z.id * .7, seed: z.id + .37 }, hb = k === ZS.krasue ? beat(an.time) : 0; if (sp) { poseSpecial(c.pose, k, an); if (hb) look.fat = 1 + hb * .05; } else poseZombie(c.pose, an);
+    const look = (z.look ??= who ? (who.c !== undefined ? npcLook(who.c) : playerLook(who.prof, who.look, {})) : sp ? specialLook(k, z.id) : zombieLook(k, z.id)), an = { st: z.st, t, low: z.s.low, speed: z.v, ph: z.ph, time: s.now + z.id * .7, seed: z.id + .37 }, hb = k === ZS.krasue ? beat(an.time) : 0; if (sp) { poseSpecial(c.pose, k, an); if (hb) look.fat = 1 + hb * .05; } else poseZombie(c.pose, an);
     c.add(look, z.x, y, z.z, z.a, { alpha: z.alpha, flash: z.flash, zombie: k === ZS.krasue ? 1.6 + hb * .5 : sp && k === ZS.pret ? 2.2 : 1, dirt: sp ? .1 : .35 + (z.id % 7) * .07, blood: clamp((sp ? 0 : .16) + z.s.blood * .12, 0, isGhost(k) ? 0 : 1), seed: z.id }, lod); if (z.alpha > .5) c.shadows.put(z.x, y, z.z, k === ZS.brute || k === ZS.crawler ? .75 : k === ZS.pret ? .6 : z.st === ZT.down ? .7 : .44);
     if (z.s.fire) { v.fx.fire(z.x, y + .35, z.z, 1, dt, z.id, 4); if (this.lights.length < v.q.lights) this.glow(z.x, z.z, 5, 1.8, .85, .3); } if (k === ZS.krasue) this.lights.push({ x: z.x, z: z.z, r: 6.5 + hb * .6, c: [.95 + hb * .4, .14, .09] });
   }

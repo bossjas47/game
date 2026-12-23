@@ -85,6 +85,7 @@ export function fight(g: Game, p: Pl, m: C2S): void {
   if (g.combat.heavy(p, m, it)) return;
   const M: Melee = d?.melee ?? FIST, tired = p.s.st < M.stam, t = M.time * (tired ? 1.35 : 1) * (1 + ab * .7) / (1 + ml * .025), low = near(g, p, 1.05, .9)[0], stomp = low && low.st === ZT.down && !near(g, p, M.range, .8).some(z => z.st !== ZT.down);
   p.cool = g.time + t * .93; p.s.st = Math.max(0, p.s.st - M.stam * (1 - fit * .04)); g.animate(p, stomp ? ACT.stomp : M === FIST ? ACT.punch : M.kind === 'stab' ? ACT.stab : M.two ? ACT.swing2 : ACT.swing, t); g.fx('swing', p.x, p.z, { p: p.id, b: M.two ? 1 : 0, r: 24 }); g.after(t * .42, () => strike(g, p, M, stomp ? undefined : it, tired, stomp));
+  g.combat.duck(p, near(g, p, M.range, .8)[0]);
 }
 /** ซอมบี้ในระยะเอื้อม เรียงจากใกล้ไปไกล */
 function near(g: Game, p: Pl, range: number, half: number): Zed[] {

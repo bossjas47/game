@@ -22,7 +22,7 @@ export class Dash {
   /** หนึ่งเฟรม คืน true = เฟรมนี้ไม่ต้องเดินตามปุ่ม */
   step(dt: number): boolean {
     const s = this.s; if (this.held && (s.now > this.last + 7 || s.car || s.dead)) this.held = 0;
-    if (this.held) { s.vx = s.vz = 0; let z = null, b = 1.4; for (const q of s.zeds.values()) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < b) { b = d; z = q; } } if (z && !this.leg) s.a += angDiff(s.a, angTo(z.x - s.x, z.z - s.z)) * (1 - Math.exp(-dt * 9)); s.fl = 0; s.push(); return true; }
+    if (this.held) { s.vx = s.vz = 0; let z = null, b = 1.4; for (const q of s.zeds.values()) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < b) { b = d; z = q; } } if (z) s.a += angDiff(s.a, angTo(z.x - s.x, z.z - s.z)) * (1 - Math.exp(-dt * 9)); s.fl = 0; s.push(); return true; }
     const q = this.on; if (!q) return false; if (s.car || s.up || !s.ghostOk()) { this.on = null; return false; }
     let left = q.d * (dashAt((q.t + dt) / q.T) - dashAt(q.t / q.T)); const x0 = s.x, z0 = s.z; q.t += dt;
     while (left > 1e-4) {
