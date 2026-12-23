@@ -24,6 +24,8 @@ export interface Plan {
   loot?: Record<string, string>; zomb: number;
   /** ผนังไม่ใช่ปูนฉาบ · warm บ้านหรือห้องพัก: ไฟสีอุ่นและมีผ้าม่าน · glass ประตูหน้าเป็นกระจก */
   wall?: 'plank' | 'steel' | 'brick'; warm?: boolean; glass?: boolean;
+  /** มืดทั้งวัน ไม่มีไฟเพดาน (ถ้ำ) */
+  dark?: boolean;
 }
 const P = (s: string): string[] => s.split('\n').map(l => l.trimEnd()).filter(l => l.length);
 

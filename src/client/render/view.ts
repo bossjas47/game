@@ -11,6 +11,7 @@ import { Post } from './post';
 import { Beasts, Chars } from './chars';
 import { BEASTS, type Art, type Model } from './models';
 import { Fx } from './fx';
+import { PLANS } from '../../shared/plans';
 import { LITE, U, lite } from './mats';
 
 export interface Quality {
@@ -75,7 +76,13 @@ export class View {
     const isDay = h > 5.4 && h < 18.9, u = isDay ? (h - 5.4) / 13.5 : ((h < 12 ? h + 24 : h) - 18.9) / 10.5, el = isDay ? lerp(.3, 1.08, Math.sin(u * Math.PI)) : .95, az = (u - .5) * -2.3; v3.set(Math.sin(-az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el) * .62 + .16).normalize();
     this.sun.position.copy(v3).multiplyScalar(62); U.uNight.value = this.night > .35 ? 1 : 0; U.uPower.value = e.power ? 1 : 0; U.uWet.value += (Math.min(1, wet * 1.6) - U.uWet.value) * .01; U.uWind.value = 1 + wet * 1.6;
     U.uSky.value.copy(this.hemi.color).multiplyScalar(this.hemi.intensity / Math.PI); this.fx.amb.value.copy(this.hemi.color).multiplyScalar(this.hemi.intensity / Math.PI * .9).add(c2.copy(this.sun.color).multiplyScalar(this.sun.intensity * .13)); this.expo = lerp(1.38, 1.2, this.night);
+    const deep = this.cutB ? this.w.buildings[this.cutB - 1] : undefined; if (deep && PLANS[deep.kind]?.dark) this.gloom(U.uCut.value);
     U.uUnseen.value.setRGB(lerp(.56, .5, this.night), lerp(.6, .56, this.night), lerp(.68, .68, this.night)); (this.scene.background as THREE.Color).copy(U.uSky.value).multiplyScalar(this.bare ? 1.05 : .12);
+  }
+  /** ในถ้ำมืดทั้งวัน: แดดกับแสงฟ้าหรี่ลงพร้อมหลังคาที่เปิดออก ไฟฉายกับกองไฟจึงสว่างเท่ากลางคืน */
+  private gloom(k: number): void {
+    this.night = Math.max(this.night, k); this.sun.intensity *= 1 - k * .94; this.hemi.color.lerp(c2.set(.3, .36, .46), k); this.hemi.intensity = lerp(this.hemi.intensity, .62, k); this.expo = lerp(this.expo, 1.2, k);
+    U.uSky.value.copy(this.hemi.color).multiplyScalar(this.hemi.intensity / Math.PI); this.fx.amb.value.copy(this.hemi.color).multiplyScalar(this.hemi.intensity / Math.PI * .9);
   }
   get isNight(): number { return this.night; }
   render(dt: number, env: Env, focus: { x: number; y: number; z: number }, eye: Eye | null, lights: Light[], bld: number, snap = false): void {
