@@ -239,6 +239,7 @@ function vehDo(g: Game, p: Pl, v: Veh, f: Op): void {
 }
 /** สตาร์ท/ดับเครื่อง ไม่มีกุญแจต้องต่อสายตรง */
 function engine(g: Game, p: Pl): void {
+  if (p.seat === 0 && !p.job && g.flood.start(p)) return;
   const v = g.vehs.get(p.veh); if (!v || p.seat !== 0 || p.job) return; const set = (on: boolean): void => { v.fl = on ? v.fl | VF.engine | (g.night > .2 ? VF.lights : 0) : v.fl & ~(VF.engine | VF.lights); g.fx(on ? 'carstart' : 'carstop', v.x, v.z); g.vehMsg(v); if (on) g.zeds.noise(v.x, v.z, 14); }; if (v.fl & VF.engine) { set(false); return; }
   if (v.hp <= 0) { g.tell(p, 'รถพังยับ สตาร์ทไม่ติดแล้ว', 'bad'); return; } if (v.fuel <= 0) { g.tell(p, 'น้ำมันหมด', 'bad'); return; } const mech = g.lv(p, 'mech'), pro = PROFS[p.prof].id === 'mechanic', D = VEHS[v.k], kick = D.id === 'moto';
   // บิดกุญแจ: แบตต้องมีไฟ เครื่องโทรมต้องสตาร์ทหลายครั้ง

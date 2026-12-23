@@ -74,6 +74,9 @@ export const BUILDS: Build[] = [
   { id: 'baseflag', n: 'ธงฐาน', d: 'ปักให้รู้ว่าฐานอยู่ตรงนี้ ตายแล้วกลับมาเกิดที่ธง คืนบุกใหญ่ต้องรักษาไว้ให้ได้', time: 4, need: [['bamboo', 2], ['rag', 3]], on: 'obj', out: 'baseflag', xp: 8 },
   { id: 'spot', n: 'สปอตไลต์', d: 'ต้องอยู่ใกล้เครื่องปั่นไฟไม่เกิน 14 ม. ซอมบี้ที่โดนส่องเดินช้าลง กระสือไม่กล้าเข้า', time: 6, need: [['elec', 2], ['wire', 2], ['scrap', 2]], tools: ['screw'], on: 'obj', out: 'spot', xp: 16 },
   { id: 'tower', n: 'หอคอย', d: 'ปีนขึ้นไปเฝ้าและยิงข้ามรั้วได้ ขึ้นได้ 2 คน ต้องสร้างกลางแจ้ง', time: 12, need: [['plank', 8], ['nails', 16], ['rope', 2], ['bamboo', 4]], tools: ['hammer'], on: 'obj', out: 'tower', xp: 30 },
+  { id: 'hishelf', n: 'ชั้นยกของหนีน้ำ', d: 'เก็บของได้ 60 กก. ของบนชั้นไม่โดนน้ำท่วมเลย', time: 6, need: [['plank', 4], ['nails', 8]], tools: ['hammer'], on: 'obj', out: 'hishelf', xp: 12 },
+  { id: 'sandbag', n: 'กระสอบทราย', d: 'วางในเขตฐาน 16 ม. รอบธง น้ำท่วมในฐานลดลงกองละ 3 ซม. สูงสุด 40 ซม.', time: 5, need: [['rag', 2]], tools: ['dig'], on: 'obj', out: 'sandbag', xp: 6 },
+  { id: 'sandbag2', n: 'กระสอบทราย (ใช้มือโกย)', d: 'ไม่ต้องมีพลั่วแต่ช้ากว่า ได้ผลเท่ากัน น้ำท่วมในฐานลดลงกองละ 3 ซม.', time: 12, need: [['rag', 2]], on: 'obj', out: 'sandbag', xp: 6 },
 ];
 /** ของที่ต้องใช้ตอกไม้กั้นประตู/หน้าต่าง ต่อ 1 แผ่น */
 export const BARRICADE: [string, number][] = [['plank', 1], ['nails', 2]];

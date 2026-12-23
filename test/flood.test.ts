@@ -5,12 +5,14 @@ import { Flood } from '../src/server/flood';
 import { Game } from '../src/server/game';
 import type { Pl } from '../src/server/types';
 import { FL, MAP, PLAYER_R } from '../src/shared/const';
-import { BAG_MAX, LOW, PEAK, PH, RISE, depthAt, heights, levelAt, wade, type Tide } from '../src/shared/flood';
-import { moveSpeed } from '../src/shared/inv';
-import { encodeMove, type MeS, type S2C } from '../src/shared/net';
+import { OBJS, OT, VEHS } from '../src/shared/defs';
+import { BAG_CM, BAG_MAX, LOW, PEAK, PH, RISE, depthAt, heights, levelAt, soakIf, soaks, wade, type Tide } from '../src/shared/flood';
+import { count, moveSpeed } from '../src/shared/inv';
+import { T } from '../src/shared/items';
+import { VF, encodeMove, type MeS, type S2C } from '../src/shared/net';
 import { generate } from '../src/shared/outer';
 import { Bot } from './bots';
-import { join, solo } from './kit';
+import { heal, join, kit, solo } from './kit';
 
 /** ตั้งน้ำให้อยู่ที่ระดับนี้และทรงตัว */
 const hold = (g: Game, l: number): void => { g.flood.s = { want: 0, t0: g.hour - RISE - 1, pk: l, n: 0, said: 4 }; g.flood.step(); assert.equal(g.s.tide!.l, l); };
@@ -60,4 +62,27 @@ test('บันทึกตอนน้ำสูงสุดแล้วโห�
   const { g } = solo(); hold(g, 90); const s = g.save(), h = new Game('BASE', 1, s); assert.equal(h.s.tide!.l, 90); assert.deepEqual(h.flood.s, g.flood.s); assert.equal(JSON.stringify(JSON.parse(h.save()).flood), JSON.stringify(JSON.parse(s).flood)); assert.equal(h.s.tide!.p, PH.peak);
   for (const hour of [30, 300, 1111]) { const o = JSON.parse(s); delete o.flood; o.hour = o.hourN = hour; delete o.plan.siege; const q = new Game('BASE', 1, JSON.stringify(o)); assert.equal(q.hour, hour); assert.equal(q.s.tide!.l, LOW); const p: Pl = [...q.pls.values()][0]; q.live = [p]; let first = 0; for (let k = hour; k < hour + 24 * 12; k += .5) { q.s.hour = k; if (k > q.plan.siege + 9) q.plan.siege += 96; q.flood.update(.5); if (!first && q.s.tide!.l > LOW) first = k - hour; } assert.ok(first >= 48, `น้ำเริ่มขึ้นหลังโหลด ${first} ชม.`); assert.ok(first < 24 * 9); }
 });
-void BAG_MAX;
+/** ช่องว่างกลางแจ้งในเมืองที่น้ำลึกระหว่าง a ถึง b และรอบ ๆ ว่างพอวางของ */
+function pool(g: Game, a: number, b: number, n = 2): [number, number] { const w = g.w; for (let z = 150; z < 370; z++) for (let x = 290; x < 350; x++) { let ok = true; for (let j = -n; j <= n && ok; j++) for (let i = -n; i <= n; i++) { const q = (z + j) * MAP + x + i, d = depthAt(g.s, x + i + .5, z + j + .5); if (w.at[q] || w.block[q] || w.bld[q] || w.kN[q] || w.kW[q] || (w.floor[q] !== FL.grass && w.floor[q] !== FL.dirt && w.floor[q] !== FL.concrete) || d < a || d > b) { ok = false; break; } } if (ok) return [x, z]; } throw new Error(`ไม่มีที่ว่างที่น้ำลึก ${a}–${b}`); }
+/** เดินชั่วโมงเกมของโมดูลน้ำอย่างเดียว */
+const pass = (g: Game, hours: number): void => { for (let i = 0; i < hours * 2; i++) { g.s.hour += .5; for (let k = 0; k < 4; k++) g.flood.update(.5); } g['flush'](); };
+
+test('ของในตู้เตี้ยเสียทีละน้อย ของบนชั้นยกและบนที่สูงอยู่ครบ ของบนพื้นลอยหาย แปลงผักตาย กองไฟดับ', () => {
+  const { g, p, b } = solo(); hold(g, 88); g.flood.s.t0 = g.hour - RISE - 1; const [x, z] = pool(g, 35, 75), dry = pool({ ...g, s: { ...g.s } } as Game, 0, 0), put = (id: string, X: number, Z: number): string => { const o = g.addObj(OT(id), X, Z, 0); g.conts.set('o' + o.id, [g.item('rice', 20), g.item('para', 10), g.item('battery', 10), g.item('cannedfish', 6), g.item('plank', 5), g.item('water', 2)]); return 'o' + o.id; };
+  const low = put('pcrate', x, z), high = put('hishelf', x - 2, z + 2), far = put('pcrate', dry[0], dry[1]), n = (k: string, i: string): number => count(g.conts.get(k)!, i); assert.ok(soakIf(g.s, 88, g.w.objs.get(+low.slice(1))!) > 25); assert.equal(soakIf(g.s, 88, g.w.objs.get(+high.slice(1))!), 0); assert.ok(soaks(T('rice')) && soaks(T('para')) && soaks(T('s_corn')) && soaks(T('walkie')) && !soaks(T('cannedfish')) && !soaks(T('nails')) && !soaks(T('q_coil')));
+  const plot = g.addObj(OT('plot'), x + 1, z - 2, 0), fire = g.addObj(OT('campfire'), x + 2, z, 0); g.setOs(plot.id, { crop: { k: 'corn', g: .4, w: .5 } }); g.setOs(fire.id, { fire: 5 }); p.x = x + .5; p.z = z + 1.7; g.dropItem(g.item('nails', 5), x + .5, z + 1.5); g.dropItem(g.item('q_coil'), x + .5, z + 1.5); g.dropItem(g.item('nails', 5), dry[0] + .5, dry[1] + .5);
+  p.cont = low; b.msgs.length = 0; pass(g, 4); assert.ok(n(low, 'rice') > 8 && n(low, 'rice') < 20, `สี่ชั่วโมงแรกข้าวเหลือ ${n(low, 'rice')}`); assert.ok(b.msgs.some(m => m.k === 'cont' && m.items?.length), 'หน้าต่างที่เปิดอยู่ต้องเห็นของลดลง'); assert.ok(b.msgs.some(m => m.k === 'msg' && /เสียไปแล้ว/.test(m.m)), 'ต้องเตือน'); assert.ok(!g.s.os.get(plot.id)?.crop, 'ผักใต้น้ำต้องตาย'); assert.equal(g.s.os.get(fire.id)?.fire, 0);
+  pass(g, 20); assert.ok(n(low, 'rice') + n(low, 'para') + n(low, 'battery') < 14, `หนึ่งวันในน้ำเหลือ ${n(low, 'rice')} ${n(low, 'para')} ${n(low, 'battery')}`); assert.equal(n(low, 'cannedfish'), 6); assert.equal(n(low, 'plank'), 5); assert.equal(n(low, 'water'), n(high, 'water'));
+  for (const k of [high, far]) { assert.equal(n(k, 'rice'), 20); assert.equal(n(k, 'para'), 10); assert.equal(n(k, 'battery'), 10); } const L = [...g.items.values()]; assert.equal(L.filter(i => i.t === T('nails')).length, 1, 'ของบนพื้นที่จมน้ำต้องลอยไป'); assert.equal(L.filter(i => i.t === T('q_coil')).length, 1, 'ชิ้นส่วนภารกิจห้ามหาย');
+});
+test('กระสอบทรายวางได้เฉพาะในเขตฐาน กองละ 3 ซม. ไม่เกิน 40 ซม. และน้ำในฐานตื้นลงจริง', () => {
+  const { g, p, b } = solo(); hold(g, 88); const [x, z] = pool(g, 45, 80), at = (): number => depthAt(g.s, x + .5, z + .5), d0 = at(); p.x = x + .5; p.z = z + 1.5; heal(p); kit(g, p, ['rag', 60], ['shovel', 1]); p.prot = 1e9; const build = (X: number, Z: number): void => { b.cmd({ k: 'build', id: 'sandbag', x: X, z: Z, r: 0, e: -1 }); for (let i = 0; i < 160; i++) { g.zeds.list.length = 0; g.zeds.by.clear(); p.s.st = 100; g.tick(); } }; const bags = (): number => [...g.added.values()].filter(o => OBJS[o.t].id === 'sandbag').length;
+  build(x - 1, z); assert.equal(bags(), 0, 'ยังไม่มีฐานต้องวางไม่ได้'); g.addObj(OT('baseflag'), x + 1, z, 0); g.base.find(); g.flood.step(); b.msgs.length = 0; build(x - 1, z); assert.equal(bags(), 1); assert.equal(count(p.inv, 'rag'), 58); assert.equal(g.s.tide!.d, BAG_CM); assert.ok(b.msgs.some(m => m.k === 'msg' && /กันน้ำเข้าฐานได้ 3 ซม/.test(m.m))); assert.ok(Math.abs(d0 - at() - BAG_CM) < .01);
+  for (let i = 0; i < 20; i++) g.addObj(OT('sandbag'), x - 9 + (i % 5) * 3, z - 8 + Math.floor(i / 5), 0); g.flood.step(); assert.equal(g.s.tide!.d, BAG_MAX); assert.ok(Math.abs(d0 - at() - BAG_MAX) < .01, `ลดจาก ${d0} เหลือ ${at()}`); assert.ok(wade(at()) > wade(d0)); for (let i = 0; i < 3; i++) g.addObj(OT('sandbag'), x + 40, z + i, 0); g.flood.step(); assert.equal(g.s.tide!.d, BAG_MAX);
+  const s = g.save(), h = new Game('BASE', 1, s); assert.equal(h.s.tide!.d, BAG_MAX);
+});
+test('รถจอดในน้ำลึก: เครื่องดับ เสียหาย และสตาร์ทไม่ติดจนกว่าจะพ้นน้ำ', () => {
+  const { g, p, b } = solo(0); hold(g, 88); const v = [...g.vehs.values()].find(q => VEHS[q.k].id === 'pickup' || VEHS[q.k].id === 'sedan')!, [x, z] = pool(g, 45, 80, 1); v.x = x + .5; v.z = z + .5; v.key = true; v.bat = 90; v.fuel = 20; v.hp = VEHS[v.k].hp; v.seats[0] = p.id; p.veh = v.id; p.seat = 0; v.fl |= VF.engine; for (let i = 0; i < 30; i++) g.tick(); assert.ok(!(v.fl & VF.engine), 'เครื่องต้องดับ'); assert.ok(v.hp < VEHS[v.k].hp * .9); const hp = v.hp;
+  b.msgs.length = 0; for (let k = 0; k < 8; k++) { b.cmd({ k: 'engine' }); for (let i = 0; i < 60; i++) g.tick(); assert.ok(!(v.fl & VF.engine), 'สตาร์ทติดกลางน้ำ'); } assert.ok(b.msgs.some(m => m.k === 'msg' && /น้ำ/.test(m.m))); assert.equal(v.hp, hp);
+  hold(g, -30); for (let k = 0; k < 20 && !(v.fl & VF.engine); k++) { b.cmd({ k: 'engine' }); for (let i = 0; i < 60; i++) g.tick(); } assert.ok(v.fl & VF.engine, 'พ้นน้ำแล้วต้องสตาร์ทได้');
+});

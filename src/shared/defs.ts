@@ -128,7 +128,7 @@ O('stump', 'ตอไม้', 1, 1, .5, 2, .3, 'free');
 O('fern', 'กอเฟิร์น', 1, 1, .7, 0, 0, 'free');
 O('mound', 'จอมปลวก', 1, 1, 1.5, 2, .42, 'free');
 O('tent', 'เต็นท์', 2, 3, 1.5, 1, .15, 'free', { sleep: .85, cont: 'camp', cap: 20 });
-O('sandbag', 'กระสอบทราย', 2, 1, .9, 1, .14, 'free');
+O('sandbag', 'กระสอบทราย', 2, 1, .9, 1, .14, 'free', { hp: 420, dis: [['rag', 1]] });
 O('box20', 'ตู้คอนเทนเนอร์', 3, 6, 2.6, 1, .2, 'free', { cont: 'cargo', cap: 60 });
 O('army6', 'ซากรถทหาร', 3, 7, 2.9, 1, .22, 'free', { cont: 'army', cap: 60, dis: [['scrap', 6], ['wire', 2]] });
 O('coach', 'ซากรถบัส', 3, 9, 3, 1, .18, 'free', { cont: 'trunk', cap: 60, dis: [['scrap', 6], ['rag', 6]] });
@@ -140,6 +140,8 @@ O('hulk', 'เรือพัง', 2, 5, 1.1, 1, .2, 'free', { cont: 'fishery', 
 O('silo', 'ไซโลอาหารสัตว์', 4, 4, 10, 1, .2, 'free');
 O('pipe', 'ท่อน้ำทิ้งโรงงาน', 2, 4, 1.1, 1, .2, 'free');
 O('bollard', 'เสาผูกเรือ', 1, 1, .8, 2, .16, 'free');
+// หน้าน้ำหลาก
+O('hishelf', 'ชั้นยกของหนีน้ำ', 2, 1, 1.75, 1, .1, 'free', { cont: 'none', cap: 60, hp: 260, dis: wood(3, 4) });
 
 export const OBJS: readonly ObjDef[] = L;
 const idx = new Map(L.map((d, i) => [d.id, i]));

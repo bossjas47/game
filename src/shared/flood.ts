@@ -1,13 +1,14 @@
 /** ฤดูฝนและน้ำหลาก: ความสูงพื้นสมมุติของทุกช่อง ระดับน้ำตามปฏิทิน ความลึก และผลต่อการเดิน
  *  ใช้กติกาชุดเดียวกันทั้งเซิร์ฟเวอร์และเครื่องผู้เล่น ตัวเลขทุกตัวเป็นเซนติเมตร วัดจากริมตลิ่งแม่น้ำ */
 import { BASE_R, FL, FLOOR_Y, MAP, clamp, lerp } from './const';
-import { OT } from './defs';
+import { OBJS, OT } from './defs';
+import { def } from './items';
 import type { MeS } from './net';
 import { hash, hash01 } from './rng';
-import { idx, inMap, type World } from './world';
+import { idx, inMap, type Obj, type World } from './world';
 
-/** สถานะน้ำที่เซิร์ฟเวอร์ส่งให้ทุกคน: l ระดับน้ำ, d กระสอบทรายกันน้ำในเขตฐานได้กี่ ซม., x z ธงฐาน, p ช่วงของปฏิทิน (PH), at ชั่วโมงเกมที่จะเปลี่ยนช่วง */
-export interface Tide { l: number; d: number; x: number; z: number; p: number; at: number }
+/** สถานะน้ำที่เซิร์ฟเวอร์ส่งให้ทุกคน: l ระดับน้ำ, d กระสอบทรายกันน้ำในเขตฐานได้กี่ ซม., x z ธงฐาน, p ช่วงของปฏิทิน (PH), at ชั่วโมงเกมที่จะเปลี่ยนช่วง, m ระดับสูงสุดที่คาดไว้ของรอบนี้ (0 = ยังไม่มีข่าวหรือน้ำลดแล้ว) */
+export interface Tide { l: number; d: number; x: number; z: number; p: number; at: number; m: number }
 declare module './state' { interface State { /** น้ำหลาก ไม่มี = ระดับปกติ */ tide?: Tide } }
 declare module './net' { interface MeS { /** เดินได้เร็วกี่เท่าเมื่อลุยน้ำ แต่ละฝั่งคิดเองจากกติกาเดียวกัน ไม่ส่งผ่านเครือข่าย */ wd?: number } }
 
@@ -66,6 +67,15 @@ export function phaseAt(h: number, t0: number): [number, number] { const t = h -
 export const clash = (s: number, t0: number, pk: number): boolean => [-2, 3, 9].some(k => levelAt(s + k, t0, pk) > 28);
 /** เลือกชั่วโมงที่น้ำล้นตลิ่ง: ไม่เร็วกว่า want และช่วงน้ำสูงไม่ทับคืนบุกใหญ่ที่เริ่มชั่วโมง s (ครั้งถัดไปห่างอีกสี่ถึงห้าวัน) คืน 0 = รอให้คืนบุกนี้ผ่านไปก่อน */
 export const pickStart = (want: number, s: number, r: number): number => want <= s - 84 ? want : want <= s + 13 ? Math.max(want, s + 2 + r * 6) : 0;
+
+// ───────── ของที่โดนน้ำ ─────────
+const SEALED = new Set(['cannedfish', 'cannedfruit', 'fishsauce', 'coconut', 'pumpkin', 'betadine', 'saline', 'serum', 'inhaler', 'splint']), WIRED = new Set(['battery', 'elec', 'flashlight', 'walkie']);
+/** แช่น้ำแล้วเสีย: อาหารและยาที่ไม่ได้ปิดผนึก เมล็ดพันธุ์ ของใช้ไฟฟ้า */
+export const soaks = (t: number): boolean => { const d = def(t); return ((d.cat === 'food' || d.cat === 'med' || d.cat === 'seed') && !SEALED.has(d.id)) || WIRED.has(d.id); };
+/** ชั้นยกของสูงพ้นน้ำเสมอ */
+export const RACK = OT('hishelf');
+/** ที่เก็บของใบนี้แช่น้ำลึกกี่ ซม. ถ้าระดับน้ำเป็น l */
+export const soakIf = (s: Sea, l: number, o: Obj): number => { if (o.t === RACK || !OBJS[o.t].cont) return 0; const [x, z] = s.w.objCenter(o); return depthIf(s, l, x, z); };
 
 /** กระสอบทรายที่กองอยู่ในเขตฐานช่วยลดน้ำได้กี่ ซม. */
 export const BAG = OT('sandbag');

@@ -8,6 +8,7 @@ import { hash01 } from './rng';
 import { BARRICADE, BUILDS, CROPS, MEND, PLATE, REHANG, levelOf, type Build, type Prof, type Skill } from './recipes';
 import { BEAST } from './zombies';
 import { edgeSolid, idx, inMap, type Obj, type World } from './world';
+import { BASE_R } from './const';
 
 export interface ObjState {
   /** แปลงผัก: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ crop?: { k: string; g: number; w: number };
@@ -59,6 +60,8 @@ export function objOps(s: State, me: Actor, o: Obj): Op[] {
     r.push(O('dis', 'ถมแปลง', 2)); return r;
   }
   if (d.id === 'note') { r.push(O('read', 'อ่านจดหมาย', .6)); return r; }
+  if (d.id === 'hishelf') { r.push(O('cont', 'เปิดชั้นยกของ'), O('dis', 'รื้อชั้นยกของ', fast(me, 'build', 2.5), tool(me, 'hammer') || tool(me, 'pry') || tool(me, 'saw'), 'ต้องมีค้อน เลื่อย หรือชะแลง', 8)); return r; }
+  if (d.id === 'sandbag') { r.push(O('dis', 'รื้อกระสอบทราย', 2)); return r; }
   if (d.cont) r.push(O('cont', d.id === 'pcrate' ? 'เปิดลัง' : d.id === 'stash' ? 'เปิด' + d.n : 'ค้น' + d.n));
   if (d.id === 'gen') {
     const g = st?.gen ?? { f: 0, on: false }; r.push(O('gtoggle', g.on ? 'ดับเครื่องปั่นไฟ' : 'สตาร์ทเครื่องปั่นไฟ', 1, g.on || g.f > 0, 'น้ำมันหมด', 12));
@@ -184,6 +187,7 @@ export function buildWhy(s: State, me: Actor, b: Build, x: number, z: number, r:
     if (k !== E.none && k !== E.opening) return 'มีของกั้นอยู่แล้ว'; const j = e & 1 ? i - 1 : i - MAP; if (j < 0 || w.floor[i] === FL.water || w.floor[j] === FL.water) return 'สร้างในน้ำไม่ได้'; return '';
   }
   const d = OBJS[OT(b.out)], [fw, fd] = footprint(d, r); if (Math.hypot(x + fw / 2 - px, z + fd / 2 - pz) > 3) return 'ไกลเกินไป';
+  if (d.id === 'sandbag' && !(s.tide?.x && Math.hypot(x + .5 - s.tide.x, z + .5 - s.tide.z) <= BASE_R)) return 'ต้องวางในเขตฐาน ห่างธงไม่เกิน 16 ม.';
   for (let q = z; q < z + fd; q++) for (let c = x; c < x + fw; c++) {
     if (!inMap(c, q)) return 'นอกแผนที่'; const i = idx(c, q), f = w.floor[i]; if (w.at[i]) return 'มีของวางอยู่แล้ว'; if (f === FL.water || f === FL.paddy) return 'วางในน้ำไม่ได้';
     if (b.id === 'plot' && ((f !== FL.grass && f !== FL.dirt) || w.bld[i])) return 'ต้องเป็นพื้นดินหรือหญ้า'; if (b.id === 'jar' && w.bld[i]) return 'ต้องวางกลางแจ้งให้รับฝนได้'; if (b.id === 'gen' && w.bld[i]) return 'ต้องวางนอกบ้าน ควันพิษอันตราย'; if (b.id === 'tower' && w.bld[i]) return 'หอคอยต้องสร้างกลางแจ้ง'; if (b.out === 'campfire' && w.bld[i]) return 'ควันจะเต็มบ้าน ต้องก่อไฟข้างนอก';

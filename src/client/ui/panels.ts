@@ -15,6 +15,7 @@ import type { App } from '../main';
 import { store } from '../link';
 import { $, CATN, CATO, clock, cls, el, esc, kg, put, stats, taps, wear, wearText } from './dom';
 import { paper, questList } from './quest';
+import { damp, legend, sheet } from './flood';
 
 export type Tab = 'bag' | 'craft' | 'cook' | 'build' | 'body' | 'quest' | 'map' | 'team' | 'set' | 'more';
 const TABS: [Tab, string, string][] = [['bag', 'bag', 'กระเป๋า'], ['craft', 'craft', 'ประดิษฐ์'], ['cook', 'food', 'ทำอาหาร'], ['build', 'build', 'ก่อสร้าง'], ['body', 'body', 'ร่างกาย'], ['quest', 'quest', 'ภารกิจ'], ['map', 'map', 'แผนที่'], ['team', 'team', 'ทีม'], ['set', 'gear', 'ตั้งค่า']];
@@ -50,7 +51,8 @@ export class Panels {
   private tile(i: Item, w: string, tag = ''): string { const d = def(i.t), k = wear(i), hr = this.app.sim.hour, bad = d.spoil && i.f !== undefined && (hr - i.f) / d.spoil > .99; return `<button class="tile${this.sel === i.u ? ' sel' : ''}${bad ? ' rot' : ''}" data-i="${i.u}" data-w="${w}">${item(i.t)}${i.n > 1 ? `<em>×${i.n}</em>` : ''}${tag ? `<strong>${tag}</strong>` : ''}${k >= 0 && k < 1 ? `<u style="--v:${k.toFixed(2)}"></u>` : ''}<small>${esc(d.n)}</small></button>`; }
   private bag(): string {
     const { app } = this, s = app.sim, eq = s.eq, tag = (u: number): string => (u === eq.main ? 'ถือ' : u === eq.head || u === eq.body ? 'สวม' : u === eq.bag ? 'สะพาย' : ''), own = [...s.inv].sort((a, b) => +!!tag(b.u) - +!!tag(a.u) || rank(a) - rank(b)), c = app.cont, gnd = [...s.items.values()].filter(i => Math.hypot(i.x - s.x, i.z - s.z) < 1.85), other = c?.items ? [...c.items].sort((a, b) => rank(a) - rank(b)) : gnd, over = s.load > s.cap;
-    const col = c ? `<header><b>${esc(c.n)}</b><span>${kg(totalW(c.items ?? []))}/${c.cap} กก.</span>${other.length ? `<button class="mini" data-x-all>หยิบทั้งหมด</button>` : ''}</header>` : `<header><b>บนพื้นใกล้ตัว</b></header>`;
+    let col = c ? `<header><b>${esc(c.n)}</b><span>${kg(totalW(c.items ?? []))}/${c.cap} กก.</span>${other.length ? `<button class="mini" data-x-all>หยิบทั้งหมด</button>` : ''}</header>` : `<header><b>บนพื้นใกล้ตัว</b></header>`;
+    col += damp(app);
     return `<div class="cols"><section><header><b>กระเป๋า</b><span class="${over ? 'bad' : ''}">${kg(s.load)}/${kg(s.cap)} กก.</span></header><div class="grid scroll">${own.map(i => this.tile(i, 'own', tag(i.u) || (i.on ? 'เปิด' : ''))).join('') || '<p class="none">กระเป๋าว่างเปล่า</p>'}</div></section><section class="oth">${col}<div class="grid scroll">${other.map(i => this.tile(i, c ? 'cont' : 'gnd')).join('') || `<p class="none">${c ? 'ว่างเปล่า' : 'ไม่มีของวางอยู่'}</p>`}</div></section></div>${this.detail()}`;
   }
   private detail(): string {
@@ -98,6 +100,7 @@ export class Panels {
   private drawMap(): void {
     const c = this.body.querySelector('canvas'); if (!c) return; const { W, H, s, x0, z0 } = this.view(), r = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(W * r) || c.height !== Math.round(H * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); } const x = c.getContext('2d')!, S = this.app.sim; x.setTransform(r, 0, 0, r, 0, 0); x.fillStyle = '#26302a'; x.fillRect(0, 0, W, H); x.imageSmoothingEnabled = s < 5; x.drawImage(this.base(), -x0 * s, -z0 * s, MAP * s, MAP * s);
     const p = (wx: number, wz: number): [number, number] => [(wx - x0) * s, (wz - z0) * s], m = $('.mk', this.body), h: string[] = [], L = (wx: number, wz: number, k: string, n: string): void => { const [a, b] = p(wx, wz); if (a > -60 && b > -30 && a < W + 60 && b < H + 30) h.push(`<span class="${k}" style="left:${a.toFixed(0)}px;top:${b.toFixed(0)}px">${n}</span>`); };
+    const wet = sheet(S); if (wet) { x.imageSmoothingEnabled = true; x.drawImage(wet, -x0 * s, -z0 * s, MAP * s, MAP * s); h.push(legend(S)); }
     // เขตฐาน และทิศที่ฝูงใหญ่จะมา
     const fl = S.flag, sg = S.siege; if (fl) { const [a, b] = p(fl.x + .5, fl.z + .5); x.beginPath(); x.arc(a, b, BASE_R * s, 0, 6.29); x.fillStyle = 'rgba(240,120,70,.13)'; x.fill(); x.lineWidth = 2; x.setLineDash([6, 5]); x.strokeStyle = 'rgba(255,150,90,.85)'; x.stroke(); x.setLineDash([]); if (sg.d >= 0 && (sg.w || sg.at - S.hour < 14)) { const w = sg.d * Math.PI / 4; x.beginPath(); x.moveTo(a, b); x.arc(a, b, 58 * s, Math.PI / 2 - w - .36, Math.PI / 2 - w + .36); x.closePath(); x.fillStyle = 'rgba(214,50,42,.24)'; x.fill(); L(fl.x + Math.sin(w) * 46, fl.z + Math.cos(w) * 46, 'pl sg', `${ui('skull')}ฝูงใหญ่`); } L(fl.x + .5, fl.z + .5, 'pl bs', `${ui('flag')}ฐาน`); }
     const q = S.q; this.names(x, p, L); const rad = S.w.objs.get(S.w.quest.radio); if (rad) L(rad.x, rad.z, 'pl hot', `${ui('radio')}เครื่องส่งวิทยุ`); if (q.eta) L(S.w.quest.helix, S.w.quest.heliz, 'pl hot', `${ui('heli')}จุดรับ ฮ.`); for (const g of this.app.hud.pings) L(g.x, g.z, 'pin' + (g.t === 9 ? ' drop' : g.t === 10 ? ' sg' : ''), ui(g.t === 9 ? 'bag' : g.t === 10 ? 'skull' : 'target')); for (const v of S.vehs.values()) if (v.d.key) L(v.x, v.z, 'vh', ui('key'));
