@@ -15,6 +15,7 @@ import { ZS, ZT } from '../shared/zombies';
 import { makeIcons, ui } from './icons';
 import { Input, type Aim } from './input';
 import { offline, online, store, type Ev, type Link } from './link';
+import { HomeUi } from './home';
 import { emptied, perform, primary, type Target } from './near';
 import { loadArt, type Art } from './render/models';
 import { QUALITY, View, type Quality } from './render/view';
@@ -32,6 +33,8 @@ import { Sim, type RZ } from './world';
 
 export interface Settings { gfx: string; fps: number; vol: number; sens: number; ui: number; /** ความสว่าง */ lum: number; swap: boolean; vib: boolean; /** ความดังเสียงเพื่อนที่คุยผ่านไมค์ */ talk: number; /** ฟังเสียงเพื่อน */ hear: boolean }
 export interface Placing { b: Build; r: number; at: [number, number] | null; x: number; z: number; e: number; why: string; /** วางไปแล้วอย่างน้อยหนึ่งชิ้น */ done?: boolean }
+/** งานแต่งบ้าน: ชิ้นที่กำลังย้าย ของในกระเป๋าที่จะวาง ลายหรือด้านของสิ่งที่ทำ และช่องหรือผนังที่จะโดน */
+export interface Placing { mv?: number; u?: number; v?: number; l?: number[] }
 type Cont = Extract<S2C, { k: 'cont' }>;
 const FIST = def(T('fist')).melee!, TIERS = ['low', 'phone', 'medium', 'high'];
 const params = new URLSearchParams(location.search), dev = params.has('dev');
@@ -41,9 +44,11 @@ export class App {
   cont: Cont | null = null; placing: Placing | null = null; lastCool = 1; watch = false; private art?: Art; private artP?: Promise<Art>; private artK = 0; private canvas = $<HTMLCanvasElement>('#c'); private aim = { on: false, a: 0, gun: false }; private stay = 0; private stayT = 0; private free = true; private pushT = 0; private was: Sim['job'] = null; private chase = 0; private snap = true; private grow = 0; private last = 0; private tries = 0; private retry = 0; private pingT = 0; private info?: Extract<S2C, { k: 'room' }>; private icons = false; private serial = 0; private dry = 0; private wake?: { release(): Promise<void> };
   /** สมุดสถิติ */ book = new BookUi(this);
   /** กลุ่มโจร */ gang = new GangUi(this);
+  /** แต่งบ้าน */ deco = new HomeUi(this);
   constructor() {
     const d: Settings = { gfx: 'auto', fps: 0, vol: .8, sens: 1, ui: 1, lum: 1, swap: false, vib: true, talk: 1, hear: true }; this.set = { ...d, ...store.get<Partial<Settings>>('set', {}) }; if (params.get('q')) this.set.gfx = params.get('q')!;
     this.sim = new Sim(q => this.link?.send(q), { msg: m => this.msg(m), ready: f => this.ready(f), world: () => { if (this.view) { this.view.setWorld(this.sim.w); this.scene!.reset(); } }, item: () => { if (this.scene) this.scene.itemsDirty = true; }, obj: (x, z) => this.view?.terrain.dirtyObj(x, z), crop: id => this.crop(id), edge: (e, from, to, k) => { const o = this.view?.terrain; if (!o) return; const kind = this.sim.w.getK(e); o.dirtyEdge(e, Sim.open(kind, from), Sim.open(kind, to)); if (k !== kind) { const i = e >> 1; o.dirtyObj(i % MAP, Math.floor(i / MAP)); } } });
+    this.sim.onHome = (m, r) => this.view?.terrain.redo(r, m.k === 'home' || m.k === 'note' || (m.k === 'objm' && this.sim.w.notes.has(m.o[0])));
     this.voice = new Voice(this); const h = $('#ui'); this.hud = new Hud(this, h); this.panels = new Panels(this, h); this.menu = new Menu(this, h); this.input = new Input(this.hud.pad, { active: () => this.state === 'play' && !this.menu.page, down: k => this.key(k), up: k => { if (k === 'KeyH') this.input.horn = false; }, fire: a => this.release(a), tap: (x, y) => this.tap(x, y), hold: (x, y) => this.mark(x, y) }, () => this.view); this.input.bindAttack(this.hud.atk); this.apply();
     addEventListener('resize', () => this.size()); visualViewport?.addEventListener('resize', () => this.size()); document.addEventListener('visibilitychange', () => this.visible()); for (const n of ['pointerdown', 'touchend', 'click']) addEventListener(n, () => this.snd.unlock(), { passive: true }); addEventListener('pageshow', () => this.size()); addEventListener('focusout', () => setTimeout(() => { scrollTo(0, 0); h.scrollTop = 0; }, 80)); // แป้นพิมพ์บนจอดันหน้าเลื่อน ปิดแล้วต้องกลับที่เดิม
     this.menu.go('title'); this.load().catch(() => undefined); const c = code(params.get('room') ?? ''); if (c && !this.demo) void this.enter(c); else if (params.has('solo')) void this.solo(); requestAnimationFrame(this.loop);
@@ -131,6 +136,7 @@ export class App {
 
   // ───────── คำสั่งจากปุ่ม ─────────
   press(a: string): void {
+    if (this.deco.press(a)) return;
     const { sim: s, panels: p, snd } = this; switch (a) {
       case 'map': case 'team': case 'set': case 'bag': case 'craft': case 'body': case 'build': case 'quest': case 'more': p.toggle(a); return; case 'cancel': s.cmd({ k: 'cancel' }); s.job = null; return; case 'wake': s.cmd({ k: 'wake' }); return; case 'swap': this.hud.swap(); return; case 'respawn': this.menu.go('dead'); return; case 'next': this.next(); return;
       case 'book': this.book.open(); return;
@@ -150,6 +156,7 @@ export class App {
     }
   }
   interact(t: Target, op: string): void {
+    if (this.deco.tap(t, op)) return;
     const s = this.sim; this.snd.play('tap', .35); if (op === 'cook') { this.panels.open('cook'); return; } const o = t.ops.find(q => q.op === op); if (o && !o.ok) { this.hud.say(o.why || 'ทำไม่ได้ตอนนี้', 'warn'); this.snd.play('no', .35); return; } if (t.d > .3 && !s.car) s.face(angTo(t.x - s.x, t.z - s.z)); if (t.kind === 'mate' || op === 'cont' || op === 'sleep' || o?.t) { this.stay = op === 'cont' ? 2 : 1; this.stayT = s.now + .7; this.free = Math.hypot(this.input.mx, this.input.mz) < .15; this.pushT = 0; } perform(s, t, op);
   }
   /** จอยที่ดันค้างอยู่ตอนกดปุ่มต้องไม่ยกเลิกสิ่งที่เพิ่งสั่ง: งานสั้นทำจนจบ งานยาวหรือการนอนต้องปล่อยจอยแล้วดันใหม่จึงเลิก เปิดตู้แล้วก็ยังไม่เดินหนีจนกว่าจะปล่อยจอย คืน true ถ้าต้องยืนอยู่กับที่ */
@@ -170,14 +177,15 @@ export class App {
 
   // ───────── ก่อสร้าง ─────────
   place(id: string): void { const b = buildOf(id); if (!b) return; if (this.sim.up) { this.hud.say('ลงจากหอคอยก่อน', 'warn'); return; } this.panels.close(); this.placing = { b, r: 0, at: null, x: 0, z: 0, e: 0, why: '' }; this.snd.play('tap', .4); }
-  placeBar(): string { const p = this.placing!; return `<div class="pl"><b>${esc(p.b.n)}</b><small class="${p.why ? 'bad' : ''}">${esc(p.why || 'แตะพื้นเพื่อย้าย')}</small></div><button data-a="unplace">${ui('x')}<b>ยกเลิก</b></button>${p.b.on === 'edge' ? '' : `<button data-a="rot">${ui('rot')}<b>หมุน</b></button>`}<button class="go${p.why ? ' no' : ''}" data-a="place">${ui('check')}<b>วาง</b></button>`; }
+  placeBar(): string { const p = this.placing!, h = this.deco.bar(p); if (h) return h; return `<div class="pl"><b>${esc(p.b.n)}</b><small class="${p.why ? 'bad' : ''}">${esc(p.why || 'แตะพื้นเพื่อย้าย')}</small></div><button data-a="unplace">${ui('x')}<b>ยกเลิก</b></button>${p.b.on === 'edge' ? '' : `<button data-a="rot">${ui('rot')}<b>หมุน</b></button>`}<button class="go${p.why ? ' no' : ''}" data-a="place">${ui('check')}<b>วาง</b></button>`; }
   private ghost(): void {
     const p = this.placing, s = this.sim; if (!p) return; if (!s.ghostOk() || s.car || s.job) { this.scene!.ghost(null); if (!s.ghostOk() || s.car) this.placing = null; return; } if (!this.input.touch) p.at = this.view!.pick(this.input.mouse.x, this.input.mouse.y); const [x, z] = p.at && Math.hypot(p.at[0] - s.x, p.at[1] - s.z) < 4 ? p.at : [s.x + Math.sin(s.a) * 1.35, s.z + Math.cos(s.a) * 1.35], tx = Math.floor(x), tz = Math.floor(z);
+    if (this.deco.ghost(p, x, z)) return;
     if (p.b.on === 'edge') { const fx = x - tx, fz = z - tz, o: [number, number, number, boolean][] = [[fz, tx, tz, false], [1 - fz, tx, tz + 1, false], [fx, tx, tz, true], [1 - fx, tx + 1, tz, true]]; o.sort((a, b) => a[0] - b[0]); const [, ex, ez, west] = o[0]; p.e = edgeKey(ex, ez, west); p.why = buildWhy(s, s.actor, p.b, tx, tz, 0, p.e, s.x, s.z); const [mx, mz] = s.w.edgeMid(p.e); this.scene!.ghost({ id: p.b.id, edge: true, h: p.b.id === 'fence' ? 1 : p.b.id === 'door' ? 2.1 : 2.5, x: mx, z: mz, w: 1, d: 1, r: 0, west, ok: !p.why }); }
     else { const D = OBJS[OT(p.b.out)], [fw, fd] = footprint(D, p.r); p.x = Math.floor(x - (fw - 1) / 2); p.z = Math.floor(z - (fd - 1) / 2); p.why = buildWhy(s, s.actor, p.b, p.x, p.z, p.r, 0, s.x, s.z); this.scene!.ghost({ id: D.id, edge: false, h: 0, x: p.x + fw / 2, z: p.z + fd / 2, w: fw, d: fd, r: p.r, west: false, ok: !p.why }); }
     if (p.done && p.why.startsWith('วัสดุ')) this.press('unplace'); // ของหมดแล้ว เลิกวางเอง
   }
-  private build(): void { const p = this.placing, s = this.sim; if (!p) return; if (p.why) { this.hud.say(p.why, 'warn'); this.snd.play('no', .4); return; } s.cmd({ k: 'build', id: p.b.id, x: p.x, z: p.z, r: p.r, e: p.e }); this.snd.play('ok', .3); p.at = null; p.done = true; if (p.b.one) { this.placing = null; this.scene!.ghost(null); } }
+  private build(): void { const p = this.placing, s = this.sim; if (!p) return; if (p.why) { this.hud.say(p.why, 'warn'); this.snd.play('no', .4); return; } if (this.deco.send(p)) return; s.cmd({ k: 'build', id: p.b.id, x: p.x, z: p.z, r: p.r, e: p.e }); this.snd.play('ok', .3); p.at = null; p.done = true; if (p.b.one) { this.placing = null; this.scene!.ghost(null); } }
 
   // ───────── ต่อสู้ ─────────
   private get arm(): { it?: Item; gun?: Gun; thr: boolean; m: Melee } { const it = this.sim.held, d = it && def(it.t); return { it, gun: d?.gun, thr: !!d?.throws, m: d?.melee ?? FIST }; }
@@ -229,6 +237,7 @@ export class App {
     } else {
       const c = this.combat(dt); if (car) { s.x = car.x; s.z = car.z; if (c.face !== null) s.a = c.face; else s.a = car.a; } else { let mx = I.mx, mz = I.mz; if (c.dir && !(Math.hypot(mx, mz) > .1)) [mx, mz] = c.dir; if (this.still(dt, Math.hypot(I.mx, I.mz))) s.walk(dt, 0, 0, { run: false, sneak: I.sneak, aim: false, face: null }); else s.walk(dt, mx, mz, { run: I.run && !c.aim, sneak: I.sneak, aim: c.aim, face: c.face }); }
     }
+    this.deco.frame(dt);
     this.ghost(); this.snd.x = s.x; this.snd.z = s.z; this.snd.yaw = v.yaw; this.scene!.draw(dt, this.snap, this.aim); this.snap = false; this.hud.frame(dt); this.panels.frame(dt); const w = s.w; this.snd.tick(dt, { title: false, night: v.isNight, rain: s.rain, indoor: w.indoor(s.x, s.z) > 0, hour: s.hour, panic: s.me.pa, hp: s.me.hp, threat: this.hud.threat(), play: s.on && !s.dead });
     this.book.frame(dt);
     this.gang.frame(dt);

@@ -115,7 +115,7 @@ export const BUILDS: Build[] = [
   { id: 'rug3', n: 'เสื่อกก', d: 'ปูพื้น วางของทับได้', time: 3, need: [['bamboo', 1], ['rag', 1]], on: 'obj', out: 'rug3', xp: 3, cat: 'deco', ic: 'build' },
   { id: 'curtain', n: 'ผ้าม่าน', d: 'แขวนที่หน้าต่างหรือผนัง', time: 2, need: [['rag', 3]], on: 'obj', out: 'curtain', xp: 3, cat: 'deco', ic: 'build' },
   { id: 'frame', n: 'กรอบรูป', d: 'แขวนผนัง รูปไม่ซ้ำกัน', time: 2, need: [['plank', 1], ['nails', 1]], on: 'obj', out: 'frame', xp: 3, cat: 'deco', ic: 'build' },
-  { id: 'clock', n: 'นาฬิกาแขวน', d: 'แขวนผนัง เดินตรงเวลา', time: 3, need: [['elec', 1], ['battery', 1]], on: 'obj', out: 'clock', xp: 4, cat: 'deco', ic: 'build' },
+  { id: 'clock', n: 'นาฬิกาแขวน', d: 'แขวนผนังบ้าน', time: 3, need: [['elec', 1], ['battery', 1]], on: 'obj', out: 'clock', xp: 4, cat: 'deco', ic: 'build' },
   { id: 'plant', n: 'กระถางต้นไม้', d: 'ตั้งในบ้านหรือหน้าบ้าน', time: 2, need: [['stone', 1], ['stick', 1]], on: 'obj', out: 'plant', xp: 3, cat: 'deco', ic: 'food' },
   { id: 'pots', n: 'กระถางดอกไม้', d: 'ดอกไม้สามกระถาง', time: 3, need: [['stone', 3]], on: 'obj', out: 'pots', xp: 3, cat: 'deco', ic: 'food' },
   { id: 'lights', n: 'ไฟราว', d: 'สว่างเมื่อมีไฟฟ้า ขึงยาว 3 ช่อง', time: 4, need: [['wire', 1], ['elec', 1], ['bamboo', 2]], on: 'obj', out: 'lights', xp: 6, cat: 'deco', ic: 'sun' },

@@ -24,6 +24,7 @@ import { B } from './render/skin';
 import { beat, isSpecial, poseSpecial, specialLook } from './render/specials';
 import { CAR_COLORS, HEADLIGHTS, TAILLIGHTS, heliBody, heliRotor, vehicleBody } from './render/vehicles';
 import type { Eye, View } from './render/view';
+import { HomeLights } from './render/home';
 import type { Sound } from './sound';
 import type { RA, RP, RV, RZ, Sim } from './world';
 import { Water } from './render/flood';
@@ -56,6 +57,7 @@ export class Scene {
   private heli?: { m: THREE.Group; rotor: THREE.Mesh; x0: number; z0: number; x1: number; z1: number; d: number; t: number; land: boolean; idle: boolean }; private birds: Bird[] = []; private birdT = 0;
   focus = { x: 0, y: 0, z: 0 }; private lead = [0, 0]; private stepSide = new Map<number, number>(); drawn = 0;
   /** ระยะที่กล้องขยับไปหาคนที่กำลังเจรจาด้วย (คุมจาก ui/gang.ts) */ lure = { on: false, x: 0, z: 0, k: 0 };
+  /** ไฟตกแต่งบ้าน */ private deco = new HomeLights();
   constructor(public v: View, public s: Sim, public snd: Sound) { v.scene.add(this.root); }
 
   private geo(k: string, f: () => Geo): THREE.BufferGeometry { let g = this.geos.get(k); if (!g) { g = f().build(); g.computeBoundingSphere(); this.geos.set(k, g); } return g; }
@@ -161,6 +163,7 @@ export class Scene {
   /** หาโคมและกองไฟรอบตัว ทำทุก 0.3 วินาทีก็พอ */
   private scan(): void {
     const { s, v } = this, w = v.w, X = this.focus.x, Z = this.focus.z, l: [number, Light][] = [], night = v.isNight > .35; w.lamps.forEach((q, i) => { const d = Math.hypot(q.x - X, q.z - Z); if (d > 38) return; const on = q.kind === 'street' ? night && s.power : s.lit.has(i) && (s.power || powered(s, q.x, q.z)); if (!on) return; l.push([d, { x: q.x, z: q.z, r: q.r, c: [((q.c >> 16) & 255) / 255 * 1.1, ((q.c >> 8) & 255) / 255, (q.c & 255) / 255 * .9], key: i + 1 }]); }); l.sort((a, b) => a[0] - b[0]); this.lampL = l.slice(0, v.q.lights).map(q => q[1]);
+    const own = this.deco.scan(s, X, Z, night); if (own.length) this.lampL = [...l, ...own].sort((a, b) => a[0] - b[0]).slice(0, v.q.lights).map(q => q[1]);
     const on = new Set<number>(); this.spotL.length = 0;
     for (const [id, o] of s.os) if (o.spot) {
       const q = w.objs.get(id), d = q ? Math.hypot(q.x - X, q.z - Z) : 99; if (!q || d > 52) continue; on.add(id); const lit = o.spot.on && powered(s, q.x, q.z), a = o.spot.a * Math.PI / 4; let m = this.heads.get(id); if (!m) { m = new THREE.Mesh(); m.receiveShadow = true; this.root.add(m); this.heads.set(id, m); }
@@ -244,6 +247,7 @@ export class Scene {
     const bl = v.fields.blockers; bl.length = 0; if (this.lights.some(l => l.half !== undefined)) { for (const [d, z] of seen) { if (d > 260 || bl.length > (q.lite ? 24 : 70)) break; if (z.st !== ZT.down) bl.push(z.x, z.z); } if (!q.lite) for (const r of s.pls.values()) if (r !== my) bl.push(r.x, r.z); }
     this.bolt = Math.max(0, this.bolt - dt * 4.5);
     this.flood(dt, snap);
+    if (v.isNight > .15) this.deco.draw(v.fx);
     c.end(); v.beasts.end(); c.shadows.flush(!q.dyn); v.render(dt, { hour: s.hour, rain: s.rain, power: s.power, flash: this.bolt * (.6 + .4 * Math.sin(this.now * 60)) }, this.focus, eye, this.lights, v.w.indoor(s.x, s.z), snap);
   }
   // ───────── เส้นเล็งและเงาสิ่งก่อสร้าง ─────────

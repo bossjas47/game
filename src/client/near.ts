@@ -9,6 +9,7 @@ import { NPC0, PS, folkOps } from '../shared/story';
 import { EDGE_N, beastOps, corpseOps, donorFor, edgeOps, objOps, powered, vehOps, waterNear, waterOps, type Op } from '../shared/state';
 import { edgeKey, idx, inMap } from '../shared/world';
 import { BA, BEAST_N } from '../shared/zombies';
+import { tidy } from './home';
 import type { Sim } from './world';
 import { boatOps, isBoat } from '../shared/boat';
 
@@ -22,7 +23,7 @@ const CARE = ['bandage', 'rag', 'firstaid', 'betadine', 'suture', 'splint', 'sal
 export const emptied = new Set<string>();
 
 /** การรื้อทิ้ง ต้องกดเลือกเองจากรายการ ไม่ขึ้นเป็นปุ่มหลักถ้ายังมีอย่างอื่นให้ทำ */
-const LAST = new Set(['dis', 'chop', 'undo', 'unmetal', 'unplank']);
+const LAST = new Set(['dis', 'chop', 'undo', 'unmetal', 'unplank', 'mv', 'lift']);
 const pick = (ops: Op[]): Op => ops.find(o => o.ok && !LAST.has(o.op)) ?? ops.find(o => o.ok && o.op === 'unplank') ?? ops.find(o => !LAST.has(o.op)) ?? ops[0];
 
 export function targets(s: Sim): Target[] {
@@ -45,6 +46,7 @@ export function targets(s: Sim): Target[] {
   for (const b of s.beasts.values()) { if (b.s.st === BA.die) continue; const d = Math.hypot(b.x - x, b.z - z); if (d < 2.05 && w.reach(x, z, b.x, b.z)) { const ops = beastOps(me, b.s.k, b.s.own, s.id, b.s.st === BA.sit || b.s.st === BA.sleep); if (ops.length) add('beast', b.id, BEAST_N[b.s.k], b.x, .9, b.z, d, ops, .15); } }
   if (waterNear(w, x, z)) add('water', 0, 'คลอง', x + Math.sin(s.a) * .8, .1, z + Math.cos(s.a) * .8, .4, waterOps(me), 1.2);
   const rm = inMap(tx, tz) ? w.room[idx(tx, tz)] : 0; if (rm) { const i = w.lamps.findIndex(l => l.kind === 'room' && l.room === rm); if (i >= 0) { const l = w.lamps[i], p = powered(s, x, z); add('lamp', i, 'ไฟห้อง', l.x, 2.2, l.z, 1, [op('lamp', s.lit.has(i) ? 'ปิดไฟห้อง' : 'เปิดไฟห้อง', p, 'ไฟดับอยู่')], 2); } }
+  tidy(s, out);
   return out.sort((a, b) => a.score - b.score);
 }
 /** สั่งเซิร์ฟเวอร์ให้ทำ */

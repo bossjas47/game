@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { clamp, lerp, WALL_H } from '../../shared/const';
 import type { World } from '../../shared/world';
+import { ownRect } from './home';
+import { OWN } from '../../shared/home';
 import { Terrain } from './terrain';
 import { Fields, type Light } from './fields';
 import { Post } from './post';
@@ -55,7 +57,7 @@ export class View {
     this.terrain.dispose(); this.w = w; const t = new Terrain(this.scene, w); t.density = this.q.grass; t.radius = this.q.radius; this.terrain = t; this.fields.setWorld(w); this.fx.clear(); this.cutB = 0; U.uCut.value = 0; this.shKey = '';
   }
   setQuality(q: Quality): void {
-    const o = this.q; this.q = q; this.adapt = 1; this.terrain.radius = q.radius; if (o.grass !== q.grass) { this.terrain.density = q.grass; this.terrain.rebuildAll(); } LITE.on = q.lite; const t = this.terrain; for (const m of [t.mGround, t.mMain, t.mGlass, t.mSign]) lite(m); this.chars.lite(); this.beasts.lite();
+    const o = this.q; this.q = q; this.adapt = 1; this.terrain.radius = q.radius; if (o.grass !== q.grass) { this.terrain.density = q.grass; this.terrain.rebuildAll(); } LITE.on = q.lite; const t = this.terrain; for (const m of [t.mGround, t.mMain, t.mGlass, t.mSign, t.mNote]) lite(m); this.chars.lite(); this.beasts.lite();
     if (o.samples !== q.samples) { const b = this.post.fin.uniforms; this.post.dispose(); this.post = new Post(4, 4, q.samples); for (const k of ['hurt', 'panic', 'sick', 'dead', 'bri']) this.post.fin.uniforms[k].value = b[k].value; } this.shadows(); this.resize();
   }
   resize(): void {
@@ -81,6 +83,7 @@ export class View {
     // ตัดหลังคาอาคารที่อยู่ข้างใน
     const B = bld ? this.w.buildings[bld - 1] : undefined; if (bld && bld !== this.cutB) { if (this.cutB && U.uCut.value > .05 && !snap) U.uCut.value = Math.max(0, U.uCut.value - dt * 9); else { this.cutB = bld; U.uCut.value = snap ? 1 : 0; } } else U.uCut.value = clamp(U.uCut.value + (bld ? dt * 4.5 : -dt * 4.5), 0, 1); if (!bld && U.uCut.value === 0) this.cutB = 0;
     const C = this.cutB ? this.w.buildings[this.cutB - 1] : B; U.uBld.value = this.cutB; if (C) U.uRect.value.set(C.x, C.z, C.x + C.w, C.z + C.d); U.uPl.value.set(eye?.x ?? this.tx, focus.y, eye?.z ?? this.tz); U.uHole.value += ((eye && !bld ? 1 : 0) - U.uHole.value) * Math.min(1, dt * 7); U.uSee.value = eye ? 1 : 0;
+    if (this.cutB === OWN) ownRect(this.w, this.tx, this.tz, U.uRect.value);
     this.terrain.update(this.tx, this.tz, dt, snap ? 99 : 1);
     // เงาแดดตามผู้เล่น: แบบวาดทุกเฟรม หรือแบบเก็บไว้ใช้ซ้ำจนกว่าจะเดินไกลพอ (มือถือ)
     const s = this.q.dyn ? 68 / (this.q.shadow || 512) * 4 : 5, sx = Math.round(this.tx / s) * s, sz = Math.round(this.tz / s) * s, p = this.sun.position; if (!this.q.dyn && this.q.shadow) { const key = `${sx},${sz},${Math.round(p.x / 1.1)},${Math.round(p.z / 1.1)},${this.terrain.rev}`; if (key !== this.shKey) { this.shKey = key; this.r.shadowMap.needsUpdate = true; } }

@@ -1,6 +1,6 @@
 /** บ้านของเรา: ของที่ย้ายและยกกลับบ้านได้ ชั้นการวาง พื้น หลังคา สี และป้ายเขียนเอง (ใช้ร่วมกันทั้งเซิร์ฟเวอร์และหน้าจอ) */
 import { E, FL, MAP } from './const';
-import { OBJS, OT, footprint, type ObjDef } from './defs';
+import { OBJS, OT, footprint } from './defs';
 import { TOOL_N, count } from './inv';
 import { T, def, hasTool, type Item } from './items';
 import { BUILDS, type Build } from './recipes';
@@ -111,7 +111,7 @@ export const WRITES = new Set(['mysign', 'nboard']);
 const op = (o: string, n: string, t = 0): Op => ({ op: o, n, t, ok: true, why: '' });
 /** เติมปุ่มย้าย ยก และเขียนป้าย ไว้ก่อนปุ่มรื้อ */
 export function homeOps(s: State, me: Actor, o: Obj, r: Op[]): Op[] {
-  void s; void me; const d = OBJS[o.t], k = heavy(o.t); if (!k) return r; const add: Op[] = []; if (WRITES.has(d.id)) r.unshift(op('note', 'เขียน' + d.n)); add.push(op('mv', 'ย้าย' + d.n)); if (liftAs(o.t)) add.push(op('lift', d.jar ? `ยก${d.n}ไปด้วย (เทน้ำทิ้ง)` : `ยก${d.n}ไปด้วย`, .8 + k * .05));
+  void s; void me; const d = OBJS[o.t], k = heavy(o.t); if (!k) return r; const add: Op[] = []; if (WRITES.has(d.id)) r.unshift(op('note', d.id === 'nboard' ? 'เขียนกระดาน' : 'เขียนป้าย')); add.push(op('mv', 'ย้าย' + d.n)); if (liftAs(o.t)) add.push(op('lift', d.jar ? `ยก${d.n}ไปด้วย (เทน้ำทิ้ง)` : `ยก${d.n}ไปด้วย`, .8 + k * .05));
   const i = r.findIndex(q => q.op === 'dis'); if (i < 0) { r.push(...add); if (o.id >= 100000 && BUILDS.some(b => b.on === 'obj' && b.out === d.id) && d.id !== 'gen') r.push(op('dis', 'รื้อ' + d.n, 1.5)); } else r.splice(i, 0, ...add); return r;
 }
 /** เวลาที่ใช้ย้ายของ ตามน้ำหนัก */
@@ -142,4 +142,3 @@ export const TILES: readonly Build[] = BUILDS.filter(b => b.on === 'tile');
 export const isFurn = (i: Item): boolean => i.o !== undefined && !!OBJS[i.o[0]];
 export const FURN = ['furn_s', 'furn_m', 'furn_l'];
 export const furnItem = (o: Pick<Obj, 't' | 'v'>, u: number, st?: number): Item | null => { const a = liftAs(o.t); return a ? { u, t: T(a), n: 1, o: st === undefined ? [o.t, o.v] : [o.t, o.v, st] } : null; };
-export type { ObjDef };
