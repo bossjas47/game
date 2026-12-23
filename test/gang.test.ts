@@ -46,7 +46,7 @@ test('ดักบนถนนนอกเมือง: เตือนก่อ
   secs(g, 6); assert.equal(G.act?.st, 1); assert.equal(p.s.hp, 100, 'ระหว่างคุยห้ามทำร้าย'); assert.ok(G.men.every(m => m.st === B.stand));
   const had = D.p.map(([t]) => pcs(p.inv, t)); b.cmd({ k: 'deal', o: 'pay' }); secs(g, .3); D.p.forEach(([t, n], i) => assert.equal(pcs(p.inv, t), had[i] - n, `${def(t).n}ไม่หายจากกระเป๋า`)); D.p.forEach(([t]) => assert.equal(pcs(b.inv, t), pcs(p.inv, t), 'หน้าจอไม่รู้ว่าของหาย'));
   assert.equal(view(b).deal, undefined); assert.equal(view(b).a, GA.paid); assert.ok(view(b).to - g.hour > 20 && view(b).to - g.hour < 30); assert.ok(G.next > g.hour + 19); assert.equal(count(p.inv, 'serum'), 1);
-  for (let i = 0; i < 80 && G.men.length; i++) { p.x += 0; secs(g, 1); if (i === 20) { p.x -= 0; const m = G.men[0]?.p; if (m) { const d = Math.hypot(p.x - m.x, p.z - m.z) || 1; p.x += (p.x - m.x) / d * 14; p.z += (p.z - m.z) / d * 14; } } } assert.equal(G.men.length, 0, 'จ่ายแล้วต้องเดินจากไป'); assert.equal(G.act, null); assert.equal(p.s.hp, 100);
+  for (let i = 0; i < 80 && G.men.length; i++) { p.x += 0; secs(g, 1); if (i === 20) { p.x -= 0; const m = G.men[0]?.p; if (m) { const d = Math.hypot(p.x - m.x, p.z - m.z) || 1; p.x += (p.x - m.x) / d * 14; p.z += (p.z - m.z) / d * 14; } } } assert.equal(G.men.length, 0, 'จ่ายแล้วต้องเดินจากไป'); secs(g, .6); /* กลุ่มสรุปผลทุกครึ่งวินาที */ assert.equal(G.act, null); assert.equal(p.s.hp, 100);
   secs(g, .6); assert.ok(view(b).loot.length > 0 && view(b).at, 'ของที่จ่ายต้องไปอยู่ในค่าย'); G.next = 0; for (const m of [0, 1, 2]) { void m; p.spd = 2.3; G['scout'](g.hour); } assert.equal(G.act, null, 'จ่ายแล้วต้องไม่ดักซ้ำ');
 });
 

@@ -27,7 +27,7 @@ const VAL: Record<string, number> = {
   water: 10, soda: 15, energy: 18, coffee: 20, liquor: 130, rag: 3, dirtyrag: 1, bandage: 20, betadine: 60, para: 25, antibio: 130, firstaid: 380, inhaler: 25, serum: 2500, splint: 45, suture: 160, ors: 10, coldmed: 45, saline: 150, mask: 20,
   saw: 140, screwdriver: 60, flashlight: 120, battery: 20, lighter: 20, pot: 130, pan: 150, rod: 150, torch: 40, tape: 40, gascan: 380, hammer: 120, wrench: 130, crowbar: 200, generator: 4500, gunkit: 260, carbatt: 1200, tire: 700, walkie: 900,
   knife: 60, cleaver: 110, machete: 180, sickle: 90, axe: 280, hoe: 190, shovel: 200, pestle: 60, bat: 220, stick: 15, nailbat: 60, spear: 90, sword: 1800, pistol: 2800, shotgun: 3800, rifle: 5200, slingshot: 90, ammo9: 12, shell: 22, ammo308: 30, molotov: 120, cracker: 15,
-  plank: 18, bamboo: 12, nails: 1, scrap: 20, rope: 35, wire: 45, stone: 1, elec: 60, bottle: 3, s_morning: 3, s_chili: 4, s_corn: 4, s_pumpkin: 6, plasticbag: 2, yam: 90, schoolbag: 180, hikingbag: 700, helmet: 280, hardhat: 120, jacket: 240, vest: 1400, takrut: 500, pakaoma: 70, raincoat: 90,
+  plank: 18, bamboo: 12, nails: 1, scrap: 20, rope: 35, wire: 45, stone: 1, elec: 60, bottle: 3, s_morning: 3, s_chili: 4, s_corn: 4, s_pumpkin: 6, plasticbag: 2, yam: 90, schoolbag: 180, hikingbag: 700, helmet: 280, hardhat: 120, jacket: 240, vest: 1400, takrut: 500, pakaoma: 70, raincoat: 90, furn_s: 20, furn_m: 45, furn_l: 90,
 };
 /** ไม่มีราคากำหนดไว้: คิดจากหมวด [ราคาตั้งต้น, บาทต่อกิโล] */
 const BY: Record<string, [number, number]> = { food: [10, 45], drink: [10, 30], med: [35, 60], tool: [60, 35], mat: [3, 18], wear: [50, 45], seed: [4, 0], ammo: [10, 200], weapon: [60, 60], gun: [1500, 600], quest: [0, 0] };
