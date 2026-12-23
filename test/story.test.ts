@@ -30,9 +30,9 @@ function use(g: Game, p: Pl, b: Bot, o: Obj, op: string, t = 1): void { p.x = o.
 const say = (p: Pl, b: Bot, f: Man, op: string): void => { p.x = f.p.x; p.z = f.p.z; b.cmd({ k: 'op', o: 'npc', id: NPC0 + f.w, op }); };
 /** ผู้เล่นเดินไปที่ (x,z) เปิดประตูเอง ปีนหน้าต่างเอง */
 function walk(g: Game, p: Pl, x: number, z: number, sp = 4.2, max = 240): number {
-  const F = new Flow(g.w, 255, MAN).start(Math.floor(x), Math.floor(z), 0); let t = 0, ox = 0, oz = 0, side = 1; while (Math.hypot(p.x - x, p.z - z) > .6 && t < max) {
+  const F = new Flow(g.w, 255, MAN).start(Math.floor(x), Math.floor(z), 0); let t = 0, ox = 0, oz = 0, side = 1, jams = 0, at = ''; while (Math.hypot(p.x - x, p.z - z) > .6 && t < max) {
     if (!F.step(p.x, p.z, x, z)) break; if (WAY.e >= 0) { const k = g.w.getK(WAY.e), [mx, mz] = g.w.edgeMid(WAY.e); if (Math.hypot(mx - p.x, mz - p.z) < .8) { if (k === E.door || k === E.gate || k === E.shutter || k === E.pdoor) for (const q of linked(g, WAY.e)) g.setEdge(q, k, (g.w.getS(q) | ES.open) & ~ES.locked); else { const w = WAY.e & 1; p.x = w ? mx + (Math.floor(p.x) >= mx ? -.5 : .5) : mx; p.z = w ? mz : mz + (Math.floor(p.z) >= mz ? -.5 : .5); secs(g, 1); t += 1; } } }
-    const dx = WAY.x - p.x, dz = WAY.z - p.z, d = Math.hypot(dx, dz) || 1, m = Math.min(d, sp / 20); p.a = Math.atan2(dx, dz); p.fl = sp > 3 ? 4 : 0; p.run = sp > 3; const jam = Math.hypot(p.x - ox, p.z - oz) < .02, n = jam ? 6 : 1; if (jam) side = -side; ox = p.x; oz = p.z; for (let i = 0; i < n; i++) { [p.x, p.z] = g.w.move(p.x, p.z, (jam ? dz * side : dx) / d * m, (jam ? -dx * side : dz) / d * m, PLAYER_R); secs(g, .05); t += .05; } // เดินชนเสาเต็ม ๆ ก็เบี่ยงออกข้าง
+    const dx = WAY.x - p.x, dz = WAY.z - p.z, d = Math.hypot(dx, dz) || 1, m = Math.min(d, sp / 20); p.a = Math.atan2(dx, dz); p.fl = sp > 3 ? 4 : 0; p.run = sp > 3; const to = `${WAY.x},${WAY.z}`; if (to !== at) { at = to; jams = 0; } const jam = Math.hypot(p.x - ox, p.z - oz) < .02; if (jam) { side = -side; jams++; } const n = jam ? 3 + jams * 3 : 1; ox = p.x; oz = p.z; for (let i = 0; i < n; i++) { [p.x, p.z] = g.w.move(p.x, p.z, (jam ? dz * side : dx) / d * m, (jam ? -dx * side : dz) / d * m, PLAYER_R); secs(g, .05); t += .05; } // เดินชนเสาเต็ม ๆ ก็เบี่ยงออกข้าง ยังไม่พ้นก็เบี่ยงอีกฝั่งให้กว้างขึ้น
   } return t;
 }
 
