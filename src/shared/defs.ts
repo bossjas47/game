@@ -157,6 +157,7 @@ export interface VehDef {
   id: string; n: string; seats: [number, number, number][]; /** ครึ่งกว้าง ครึ่งยาว */ hw: number; hl: number;
   top: number; acc: number; turn: number; tank: number; use: number; hp: number; cap: number; noise: number; mass: number; open: boolean;
 }
+export interface VehDef { /** เรือ: ลอยได้เฉพาะบนน้ำ ไม่ใช้กุญแจ แบตเตอรี่ และยาง */ boat?: 'oar' | 'motor' }
 export const VEHS: VehDef[] = [
   { id: 'pickup', n: 'รถกระบะ', hw: .92, hl: 2.45, top: 15, acc: 5.5, turn: 1.5, tank: 60, use: .02, hp: 700, cap: 90, noise: 26, mass: 1, open: false,
     seats: [[-.42, .55, .45], [.42, .55, .45], [-.42, .75, -.75], [.42, .75, -.75], [-.42, .75, -1.35], [.42, .75, -1.35], [-.42, .75, -1.95], [.42, .75, -1.95]] },

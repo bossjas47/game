@@ -30,7 +30,7 @@ export const broken = (s: MeS, leg: boolean): Wound | undefined => s.w.find(w =>
 /** แขนและมือใช้งานได้แย่ลงแค่ไหน 0 = ปกติ 1 = ใช้ไม่ได้ */
 export function armBad(s: MeS): number { let a = 0; for (const w of s.w) if (w.p >= 2 && w.p <= 4) a += (w.k === WK.frac ? (w.q ? .32 : .6) : [0, .02, .08, .13, .12, 0, .2][w.k] * (w.q ? .6 : 1)) * (1 - w.h * .8); return Math.min(.8, a); }
 /** วิ่งไม่ได้เพราะขาหัก ลากศพ หรือเสียเลือดจนหน้ามืด */
-export const noRun = (s: MeS): boolean => !!s.dg || s.bl < 55 || !!broken(s, true);
+export const noRun = (s: MeS): boolean => !!s.dg || s.bl < 55 || !!broken(s, true) || (s.wd ?? 1) < .86;
 /** ความเร็วที่เหลือจากสภาพร่างกาย */
 export function pace(s: MeS): number {
   let leg = 0, brk = false; for (const w of s.w) if (w.p >= 5) { if (w.k === WK.frac) { brk = true; leg += (w.q ? .28 : .52) * (1 - w.h * .6); } else leg += (w.k === WK.scratch ? .05 : w.k === WK.deep ? .22 : .14) * (w.q ? .5 : 1) * (1 - w.h); }

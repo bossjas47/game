@@ -12,6 +12,7 @@ import type { Actor, ObjState, Quest, State } from '../shared/state';
 import { NO_STORY, NPC0, WHO, chapters, type Chapter, type FolkS, type StoryS } from '../shared/story';
 import { edgeSolid, idx, inMap, World, type Obj } from '../shared/world';
 import { ZT, isGhost } from '../shared/zombies';
+import { depthAt, wade, type Tide } from '../shared/flood';
 import type { Keep, Look } from './render/chars';
 
 /** ตำแหน่งที่เกลี่ยแล้ว จากสแนปช็อต 10 ครั้ง/วินาที */
@@ -44,6 +45,7 @@ export class Sim implements State {
   os = new Map<number, ObjState>(); eh = new Map<number, number>(); /** คืนบุกใหญ่ */ siege: SiegeS = { at: 0, w: 0, d: -1, left: 0, n: 0 }; /** ยืนอยู่บนหอคอยเลขนี้ */ up = 0; hour = 8; rain = 0; power = true; water = true; q: Quest = { parts: 0, eta: 0, done: false }; /** จดหมายที่เจอแล้ว ผู้รอดชีวิต และคนที่ขอความช่วยเหลืออยู่ */ story: StoryS = NO_STORY; rate = 0; lit = new Set<number>();
   pubs = new Map<number, PubP>(); pls = new Map<number, RP>(); zeds = new Map<number, RZ>(); beasts = new Map<number, RA>(); vehs = new Map<number, RV>(); corpses = new Map<number, RC>(); items = new Map<number, GItem>(); fires = new Map<number, FireS>(); /** หน้าตาของศพผู้เล่นที่ลุกขึ้นมาเป็นซอมบี้ */ who = new Map<number, NonNullable<CorpseS['p']>>();
   inv: Item[] = []; eq: Eq = { main: 0, head: 0, body: 0, bag: 0 }; xp = Object.fromEntries(SKILL_KEYS.map(k => [k, 0])) as Record<Skill, number>; me: MeS = { hp: 100, hu: 80, th: 80, re: 90, st: 100, pa: 0, pn: 0, si: 0, w: [], ...BODY0 };
+  /** น้ำหลาก */ tide?: Tide;
   /** ตัวเรา (คำนวณเองทันที ไม่รอเซิร์ฟเวอร์) */
   x = 0; z = 0; a = 0; vx = 0; vz = 0; ph = 0; fl = 0; dead = false; act = 0; actT = -9; actD = 1; cool = 0; stam = 100; /** ความนิ่งของมือตอนเล็ง */ steady = newSteady(); /** เซจนถึงเวลานี้เพราะเพิ่งโดนตี */ slowT = 0;
   private off = -Infinity; private jit = 40; private sent = { t: 0, x: 0, z: 0, a: 0, fl: 0 }; private carHit = 0; now = 0; job: { n: string; t: number; d: number } | null = null; ping = 0;
@@ -101,6 +103,7 @@ export class Sim implements State {
       case 'lit': if (m.on) this.lit.add(m.i); else this.lit.delete(m.i); break;
       case 'act': this.job = { n: m.n, t: this.now, d: m.d }; break; case 'act0': this.job = null; break;
       case 'fire+': this.fires.set(m.f.id, m.f); break; case 'fire-': this.fires.delete(m.id); break;
+      case 'tide': this.tide = m.s; break;
       case 'q': this.q = m.q; break; case 'st': this.story = m.s; break; case 'dead': this.dead = true; this.job = null; break; case 'pong': this.ping = Math.round(performance.now() - m.t); break;
       case 'fx': if (m.t === 'hurt' && m.p === this.id) { this.cool = Math.max(this.cool, this.now + .12); this.slowT = this.now + .55; } if (m.t === 'shot') { const r = this.pls.get(m.p ?? 0); if (r) r.rec = 1; } break;
     }
@@ -132,6 +135,7 @@ export class Sim implements State {
   }
   /** เดินตามปุ่ม: mx,mz ทิศในโลก ความแรง 0–1 */
   walk(dt: number, mx: number, mz: number, o: { run: boolean; sneak: boolean; aim: boolean; face: number | null }): void {
+    this.me.wd = this.up || this.car ? 1 : wade(depthAt(this, this.x, this.z));
     const ok = this.ghostOk() || (this.down && !this.dead); let m = Math.min(1, Math.hypot(mx, mz)), v = 0; if (!ok || this.car) { this.vx = this.vz = 0; return; }
     if (this.up) { this.vx = this.vz = 0; const to = o.face ?? (m > .08 ? angTo(mx, mz) : this.a); this.a += angDiff(this.a, to) * (1 - Math.exp(-dt * (o.face !== null ? 24 : 9))); this.stam = Math.min(100, this.stam + dt * 9); this.fl = (o.aim ? PF.aim : 0) | (o.sneak ? PF.sneak : 0); this.push(); return; }
     const run = o.run && !o.sneak && !o.aim && this.me.st > 1 && this.stam > 1 && m > .5 && !noRun(this.me), my = this.pls.get(this.id), hold = (this.now < this.slowT ? .55 : 1) * (my?.act === ACT.puke && this.now - my.actT < 1.8 ? .15 : 1); if (this.act === ACT.climb && this.now - this.actT < this.actD) m = 0;

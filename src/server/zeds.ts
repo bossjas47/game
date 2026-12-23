@@ -91,6 +91,7 @@ export class Zeds {
       if (z.t > 4 + (z.id % 7)) { z.t = 0; z.ex = -1; if (R() < .5) { const a = z.a + rnd(-1.6, 1.6), d = rnd(1, 5); z.wx = z.x + Math.sin(a) * d; z.wz = z.z + Math.cos(a) * d; if (!w.clear(z.x, z.z, z.wx, z.wz)) { z.wx = z.x; z.wz = z.z; } } }
       sp = z.kind === ZS.crawler ? .5 : .45;
     }
+    if (g.flood.wet) sp *= g.flood.slow(z.x, z.z); // ลุยน้ำช้าลงเท่ากับคน
     if (z.dz) sp *= .72; // แสงจ้าแยงตา เดินช้าลง
     // ขอบขวางทาง: ปีนหรือทุบ
     if (z.ex >= 0 && z.mem > 0) {
