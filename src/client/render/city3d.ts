@@ -17,6 +17,8 @@ const hull = (g: Geo, p: V3[], c: number): void => { for (let i = 0; i + 1 < p.l
 /** กระจกข้างสองบาน */
 const side = (g: Geo, w0: number, w1: number, y0: number, y1: number, l: [number, number, number, number][], c: number): void => { for (const s of [1, -1]) for (const [a, b, a1, b1] of l) { const q: V3[] = [[s * w0, y0, a], [s * w0, y0, b], [s * w1, y1, b1], [s * w1, y1, a1]]; if (s > 0) g.quad(q[1], q[0], q[3], q[2], c); else g.quad(q[0], q[1], q[2], q[3], c); } };
 const lampBox = (g: Geo, x: number, y: number, z: number, w: number, h: number, c: number): void => { g.mat = M.plain; g.box(x, y, z, w, h, .05, c, { lo: 1 }); };
+/** รอยไหม้บนพื้น ขอบไม่เรียบ สองชั้นเข้มไปหาจาง */
+const scorch = (g: Geo, r: Rng): void => { g.mat = M.plain; for (const [k, y, c] of [[1, .135, 0x35332f], [.74, .142, 0x211f1d]]) { const p = Array.from({ length: 11 }, (_, i): V3 => { const a = i * PI * 2 / 11, q = k * r.range(.8, 1.12); return [Math.sin(a) * 1.5 * q, y, Math.cos(a) * 2.5 * q]; }); p.forEach((a, i) => g.tri([0, y, 0], a, p[(i + 1) % 11], c)); } };
 /** รถเก๋งสามทรงกับกระบะ จอดทิ้งนานจนฝุ่นเกาะ burnt = ไหม้เหลือแต่โครง */
 const car = (g: Geo, r: Rng, v: number, burnt: boolean): void => {
   const c = burnt ? r.pick([0x3a2c26, 0x4a3a30, 0x2c2826, 0x5a4234]) : mixHex(PAINT[v & 7], 0x9a8f7a, .12 + (v >> 3) * .05), k = v % 3, y = burnt ? -.12 : 0, gl = burnt ? 0x0c0c0c : 0x1c2a30, m = burnt ? M.rust : M.metal; g.push().move(r.range(-.06, .06), y, 0).rotY(r.range(-.05, .05)); g.mat = m; if (!burnt) g.glow = GLOW.gloss;
@@ -24,7 +26,7 @@ const car = (g: Geo, r: Rng, v: number, burnt: boolean): void => {
   hull(g, [[-2, .3, .8], [-2.02, .82, .82], [back, .93, .82], [roof[0][0], roof[0][1], .64], [roof[1][0], roof[1][1], .64], [roof[2][0], roof[2][1], .8], [1.88, .8, .78], [2.02, .5, .76], [2, .3, .76]], c); g.glow = 0; g.mat = M.glass;
   side(g, .823, .66, .95, 1.36, k === 2 ? [[-.42, .74, -.3, .36]] : [[back + .18, -.42, roof[0][0] + .08, -.4], [-.34, .78, -.32, .24]], gl); const wz = roof[2][0], rz = roof[1][0]; g.quad([-.68, .97, wz + .01], [.68, .97, wz + .01], [.56, 1.4, rz + .06], [-.56, 1.4, rz + .06], gl); g.quad([.66, .97, back - .01], [-.66, .97, back - .01], [-.56, 1.37, roof[0][0] - .05], [.56, 1.37, roof[0][0] - .05], gl);
   if (k === 2) { g.mat = M.plain; g.quad([-.7, .935, -.62], [.7, .935, -.62], [.7, .935, -1.94], [-.7, .935, -1.94], 0x2a2a28); if (!burnt && v & 8) { g.mat = M.fabric; g.box(.1, .94, -1.3, 1, .32, .9, CLOTH[v & 7], { tx: .7, tz: .7 }); } }
-  if (burnt) { g.mat = M.rust; g.box(.3, .97, 1.35, 1.1, .05, .8, 0x2a2422); for (const [x, z] of [[-.74, 1.25], [.74, 1.25], [-.74, -1.3], [.74, -1.3]]) { g.push().move(x, .26, z).rotZ(PI / 2).cyl(0, -.07, 0, .22, .14, 0x4a3a30, 6, .22, { lo: 1 }).pop(); } g.mat = M.plain; g.quad([-1.3, .135, 2.4], [1.3, .135, 2.4], [1.3, .135, -2.4], [-1.3, .135, -2.4], 0x1c1a18); }
+  if (burnt) { g.mat = M.rust; g.box(.3, .97, 1.35, 1.1, .05, .8, 0x2a2422); for (const [x, z] of [[-.74, 1.25], [.74, 1.25], [-.74, -1.3], [.74, -1.3]]) { g.push().move(x, .26, z).rotZ(PI / 2).cyl(0, -.07, 0, .22, .14, 0x4a3a30, 6, .22, { lo: 1 }).pop(); } scorch(g, r); }
   else { lampBox(g, -.56, .62, 2, .3, .13, 0xe8e6d8); lampBox(g, .56, .62, 2, .3, .13, 0xe8e6d8); lampBox(g, -.58, .66, -2.01, .3, .13, 0x9a2018); lampBox(g, .58, .66, -2.01, .3, .13, 0x9a2018); g.mat = M.plain; g.box(0, .3, 2.03, 1.5, .16, .08, 0x33363a); for (const [x, z] of [[-.74, 1.25], [.74, 1.25], [-.74, -1.3], [.74, -1.3]]) tyre(g, x, v & 16 && z > 0 && x > 0 ? .24 : .31, z, .31, .2); }
   g.pop();
 };
