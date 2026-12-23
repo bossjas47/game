@@ -24,7 +24,7 @@ const BIG = ['furnit0', 'bigfood0', 'twenty0', 'autopart0', 'snooker0', 'sportsh
 
 /** ที่หมายใหญ่: ของครบทุกตู้และแน่นกว่าร้านทั่วไป ที่อื่นถูกคนขนไปก่อนบางส่วน */
 const RICH = new Set(['mall', 'cityhosp', 'railsta', 'traincar', 'sleepcar', 'busterm', 'citymkt', 'cityhall', 'citypol', 'bank', 'cinema', 'cityhotel', 'techshop', 'firesta', 'muaygym', 'hwstore']);
-const FULL: Record<string, string> = { shop: 'plaza', cooler: 'chill', fridge: 'chill', med: 'pharm', hardware: 'depot', tools: 'depot', clothes: 'style', wardrobe: 'style', electronics: 'gadget', market: 'fresh', office: 'clerk', desk: 'clerk', drawer: 'clerk', cargo: 'parcel', crate: 'parcel', boxes: 'parcel' };
+const FULL: Record<string, string> = { shop: 'plaza', med: 'pharm', hardware: 'depot', tools: 'depot', clothes: 'style', wardrobe: 'style', electronics: 'gadget', market: 'fresh', office: 'clerk', desk: 'clerk', drawer: 'clerk', cargo: 'parcel', crate: 'parcel', boxes: 'parcel' };
 
 export class City extends Ground {
   constructor(W: World, private L: Layout, seed: number, occ: Uint8Array) { super(W, MAP, seed, 0x51c17a11, FIRST, occ); this.gw = 3; }
