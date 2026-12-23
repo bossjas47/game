@@ -93,7 +93,7 @@ export class Hud {
   net(m: string): void { const n = $('.net', this.root); put(n, m ? `${ui('radio')}<span>${esc(m)}</span>` : ''); cls(n, 'on', !!m); }
   ping(id: number, x: number, z: number, t: number): void { this.marks = this.marks.filter(m => { if (m.id === id && (m.t < 8 ? t < 8 : m.t === t)) { m.e.remove(); return false; } return true; }); const e = el('div', 'ping' + (t === 8 ? ' help' : t === 9 ? ' drop' : t === 10 ? ' siege' : ''), `<i>${ui(t === 8 ? 'body' : t === 9 ? 'bag' : t === 10 ? 'skull' : 'target')}</i><span></span>`); $('.world', this.root).append(e); this.marks.push({ id, x, z, t, at: this.app.sim.now, e }); }
   get pings(): Mark[] { return this.marks; }
-  clear(): void { for (const m of this.marks) m.e.remove(); this.marks = []; for (const e of this.names.values()) e.remove(); this.names.clear(); this.words.clear(); for (const e of this.ways.values()) e.remove(); this.ways.clear(); this.tale = -1; $('.log', this.root).textContent = ''; }
+  clear(): void { for (const m of this.marks) m.e.remove(); this.marks = []; for (const e of this.names.values()) e.remove(); this.names.clear(); this.words.clear(); for (const e of this.ways.values()) e.remove(); this.ways.clear(); this.tale = -1; this.nav = 0; $('.log', this.root).textContent = ''; }
 
   // ───────── ทุกเฟรม ─────────
   frame(dt: number): void {

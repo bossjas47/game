@@ -69,9 +69,9 @@ export interface Options {
   /** จดหมาย ภารกิจ ซ่อมวิทยุ และตอนจบ */ story: boolean; /** คนวิทยุขอความช่วยเหลือ */ folk: boolean;
   /** จำนวนซอมบี้ 0 = ไม่มี 1 = ปกติ */ zed: number; spec: boolean; ghost: boolean; /** ฝูงที่มาหาเอง 0 ไม่มา 1 ฝูงเล็ก 2 มีคืนบุกใหญ่ด้วย */ wave: number; gang: boolean; flood: boolean;
   /** ไฟฟ้าและประปา 0 ไม่มี 1 ดับในไม่กี่วัน 2 ใช้ได้ตลอด */ util: number; /** หิว กระหาย ง่วง เร็วกี่เท่า */ need: number; /** ฝีมือขึ้นเร็วกี่เท่า */ xp: number; /** ผักและสัตว์โตเร็วกี่เท่า */ grow: number;
-  /** ตายแล้วของติดตัวไป */ keep: boolean; /** ก่อสร้างไม่ใช้วัสดุ */ free: boolean; /** ผู้เล่นทำร้ายกันได้ */ pvp: boolean; /** รถขายของแวะมา */ shop: boolean;
+  /** เริ่มที่ไหน ลำดับใน STARTS เลือกได้เฉพาะตอนเปิดห้องใหม่ */ home: number; /** ตายแล้วของติดตัวไป */ keep: boolean; /** ก่อสร้างไม่ใช้วัสดุ */ free: boolean; /** ผู้เล่นทำร้ายกันได้ */ pvp: boolean; /** รถขายของแวะมา */ shop: boolean;
 }
-export const DEFAULTS: Options = { diff: 1, infect: true, dayMin: 30, loot: 1, story: true, folk: true, zed: 1, spec: true, ghost: true, wave: 2, gang: true, flood: true, util: 1, need: 1, xp: 1, grow: 1, keep: false, free: false, pvp: false, shop: true };
+export const DEFAULTS: Options = { diff: 1, infect: true, dayMin: 30, loot: 1, story: true, folk: true, zed: 1, spec: true, ghost: true, wave: 2, gang: true, flood: true, util: 1, need: 1, xp: 1, grow: 1, home: 0, keep: false, free: false, pvp: false, shop: true };
 export const DIFF_N = ['สบาย ๆ กับเพื่อน', 'ปกติ', 'โหด'];
 
 /** แผล: p ส่วนร่างกาย, k ชนิด 1 ข่วน 2 ฉีก 3 กัด 4 ไหม้ 5 กระดูกหัก 6 แผลลึก, q คุณภาพผ้าพันแผลหรือเฝือก (0 = ยังไม่ทำ), c ฆ่าเชื้อแล้ว, h หายไปแล้วกี่ส่วน 0–1, i อักเสบ, d ผ้าสกปรก 0–1, s เย็บแล้ว */

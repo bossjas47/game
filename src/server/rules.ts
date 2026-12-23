@@ -10,7 +10,7 @@ const SPECIAL = new Set<number>([ZS.brute, ZS.screamer, ZS.crawler]);
 
 /** ผู้เล่นส่งกติกาชุดใหม่มา ส่งเฉพาะข้อที่เปลี่ยนก็ได้ */
 export function setRules(g: Game, p: Pl, v: unknown): void {
-  const was = { ...g.opt }, now = fixOpt(v, was), ch = changed(was, now); if (!ch.length) return;
+  const was = { ...g.opt }, now = { ...fixOpt(v, was), home: was.home }, ch = changed(was, now); if (!ch.length) return;
   Object.assign(g.opt, now); g.dirty = true; g.all({ k: 'opt', opt: g.opt }); shift(g, was);
   const a = presetOf(was), b = presetOf(now), L = ch.filter(k => RULE.has(k));
   if (b && b !== a) g.big(`เมืองแบบ “${b.n}”`, `${p.name} เปลี่ยนกติกาเมือง`, 'good');

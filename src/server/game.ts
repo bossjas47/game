@@ -33,6 +33,7 @@ import { isBoat } from '../shared/boat';
 import { NEWS, grow, settle } from './grow';
 import { Board } from './board';
 import { setRules } from './rules';
+import { startAt } from '../shared/start';
 import { dropAt, refill } from './spread';
 import { Book } from './book';
 
@@ -77,7 +78,7 @@ export class Game {
     this.gang = new Gang(this);
     this.board = new Board(this); this.ruleT = 0; if (!opt.util) { this.s.power = this.s.water = false; this.plan.powerOff = this.plan.waterOff = START_HOUR; }
   }
-  private world(): void { this.w = generate(this.seed); this.s = { w: this.w, os: new Map(), eh: new Map(), hour: START_HOUR, rain: 0, power: true, water: true, q: { parts: 0, eta: 0, done: false }, opt: this.opt }; }
+  private world(): void { this.w = generate(this.seed); startAt(this.w, this.opt.home, this.seed); this.s = { w: this.w, os: new Map(), eh: new Map(), hour: START_HOUR, rain: 0, power: true, water: true, q: { parts: 0, eta: 0, done: false }, opt: this.opt }; }
   /** ซ่อนชิ้นส่วนวิทยุ 4 ชิ้นไว้คนละสถานที่ */
   private hideParts(r: Rng): void {
     const plan: [string, string[], string[]][] = [['q_coil', ['workshop', 'motorshop0', 'motorshop1'], ['toolcab', 'workbench', 'hshelf', 'shelf', 'crate']], ['q_amp', ['school'], ['desk', 'drawer', 'filecab', 'locker', 'shelf', 'crate', 'boxes']], ['q_mic', ['police'], ['desk', 'filecab', 'locker', 'reception', 'drawer']], ['q_battery', ['warehouse', 'hardware'], ['crate', 'boxes', 'toolcab', 'workbench', 'hshelf', 'lumber', 'sacks']]];

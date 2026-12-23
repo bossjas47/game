@@ -5,7 +5,7 @@ import { Game } from '../src/server/game';
 import { NOTE } from '../src/server/story';
 import type { Conn, Pl } from '../src/server/types';
 import { GOALS, PINS } from '../src/shared/board';
-import { MAP } from '../src/shared/const';
+import { FL, MAP } from '../src/shared/const';
 import { OBJS } from '../src/shared/defs';
 import { LOW } from '../src/shared/flood';
 import { count } from '../src/shared/inv';
@@ -13,7 +13,10 @@ import { T } from '../src/shared/items';
 import { DEFAULTS, type Options, type S2C } from '../src/shared/net';
 import { PRESETS, RULE, RULES, fixOpt, presetOf, presetOpt, ruleText } from '../src/shared/rules';
 import { objOps } from '../src/shared/state';
+import { STARTS, startAt } from '../src/shared/start';
 import { DOCS, MK, PS } from '../src/shared/story';
+import { generate } from '../src/shared/outer';
+import { idx } from '../src/shared/world';
 import { ZS, isGhost } from '../src/shared/zombies';
 import { Bot } from './bots';
 import { fort, heal, join, kit, open, secs } from './kit';
@@ -124,4 +127,14 @@ test('เรียกฝูงมาเอง: ต้องอยู่ที่
   const st = (): Extract<S2C, { k: 'siege' }>['s'] => (kinds(b, 'siege').at(-1) as Extract<S2C, { k: 'siege' }>).s; assert.equal(st().own, 2); assert.equal(st().w, 0); assert.ok(st().d >= 0); assert.equal(g.zeds.list.length, 0); secs(g, 25, true); assert.equal(st().w, 1); const n = g.plan.sz.length; assert.ok(n >= 6 && n < 40, String(n)); const c = [p.x, p.z]; const d0 = g.zeds.list.map(z => Math.hypot(z.x - c[0], z.z - c[1])); assert.ok(Math.min(...d0) > 20); secs(g, 9, true); const d1 = g.zeds.list.filter(z => z.sg).map(z => Math.hypot(z.x - c[0], z.z - c[1])); assert.ok(d1.reduce((q, v) => q + v, 0) / d1.length < d0.reduce((q, v) => q + v, 0) / d0.length - 4, 'ต้องเดินมาหาฐาน');
   const kill = (): void => { for (const z of [...g.zeds.list]) g.zeds.kill(z, p, 'melee'); }; kill(); secs(g, 10, true); assert.equal(st().w, 2, 'เก็บหมดเร็วระลอกต่อไปมาเร็ว'); const h = new Game('RULE', 1, g.save()); assert.equal(h.plan.own, 2); assert.equal(h.plan.sz.length, g.plan.sz.length); kill(); secs(g, 1, true); assert.equal(st().own, undefined); assert.equal(g.base.on, false); assert.ok(bigs(b).includes('เอาอยู่!')); assert.equal(g.plan.sn, 0, 'ไม่นับเป็นคืนบุกใหญ่'); assert.equal(g.zeds.list.length, 0);
   b.cmd({ k: 'horde', n: 1 }); secs(g, 27, true); assert.ok(g.plan.sz.length > 0); g.base.fall(g.base.flag!); secs(g, 1, true); assert.equal(g.base.on, false); assert.equal(g.zeds.list.length, 0, 'เมืองไม่มีซอมบี้ แพ้แล้วฝูงต้องหายไป'); assert.ok(bigs(b).includes('ฐานแตกแล้ว!'));
+});
+
+test('เลือกจุดเริ่มต้นได้: อยู่ในบ้านของพื้นที่นั้น เดินออกไปถึงถนนได้ ไม่มีซอมบี้ใกล้ตัว และจำได้หลังโหลด', () => {
+  for (const seed of [3, 77, 901, 20260]) for (let k = 0; k < STARTS.length; k++) {
+    const { g, p, b } = room({ home: k }, seed), w = g.w, s = w.spawn, B = w.buildings[s.b - 1]; assert.ok(Math.hypot(p.x - s.x, p.z - s.z) < 3, `${seed}/${k} คนแรกต้องอยู่ที่จุดเริ่ม`); assert.equal(w.bld[idx(Math.floor(p.x), Math.floor(p.z))], s.b, 'ต้องอยู่ในบ้าน');
+    if (!k) { const o = generate(seed); assert.deepEqual(s, o.spawn, 'ตัวอำเภอต้องเริ่มที่เดิม'); } else assert.ok([/./, /^farm/, /^fisher$/, /^ranger$/][k].test(B.kind), `${seed}/${k} ${B.kind}`);
+    const c = generate(seed); startAt(c, k, seed); startAt(c, k, seed); assert.deepEqual(c.spawn, s, 'หน้าเว็บต้องได้จุดเดียวกัน'); const l = c.places.filter(q => q.k === 'home'); assert.equal(l.length, 1); assert.deepEqual([l[0].x, l[0].z], [s.x, s.z]);
+    assert.ok(g.zeds.list.every(z => Math.hypot(z.x - s.x, z.z - s.z) > 12), `${seed}/${k} มีซอมบี้ใกล้จุดเริ่ม`); const f = g.zeds.flows.big(p.x, p.z, g.time); let road = 0; for (let z = -70; z <= 70; z++) for (let x = -70; x <= 70; x++) { const X = Math.floor(s.x) + x, Z = Math.floor(s.z) + z; if (X > 0 && Z > 0 && X < MAP && Z < MAP && w.floor[idx(X, Z)] === FL.asphalt && f.at(X, Z) < 60000) road++; } assert.ok(road > 0, `${seed}/${k} เดินไปถนนไม่ได้`);
+    const { p: q } = join(g, 'เพื่อน'); assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < 6, 'เพื่อนต้องเกิดข้างกัน'); rule(g, b, { home: (k + 1) % 4 }); assert.equal(g.opt.home, k, 'เปลี่ยนกลางเกมไม่ได้'); const h = new Game('RULE', 1, g.save()); assert.deepEqual(h.w.spawn, s);
+  }
 });

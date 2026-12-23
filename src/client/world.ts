@@ -9,6 +9,7 @@ import { capOf, moveSpeed, totalW } from '../shared/inv';
 import { def, type Item } from '../shared/items';
 import { DEFAULTS, PF, VF, encodeDrive, encodeMove, type C2S, type CorpseS, type Eq, type FireS, type GItem, type MeS, type Options, type PubP, type S2C, type SiegeS, type Snap, type SnapA, type SnapP, type SnapV, type SnapZ, type VehS } from '../shared/net';
 import { PROFS, SKILL_KEYS, levelOf, type Skill } from '../shared/recipes';
+import { startAt } from '../shared/start';
 import type { Actor, ObjState, Quest, State } from '../shared/state';
 import { NO_BOARD, type BoardS } from '../shared/board';
 import { NO_STORY, NPC0, WHO, chapters, type Chapter, type FolkS, type StoryS } from '../shared/story';
@@ -89,7 +90,7 @@ export class Sim implements State {
     switch (m.k) {
       case 'room': this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.opt = m.opt; if (!this.on || m.again) { this.build(m.seed, !!m.again); if (!this.on) this.hour = m.hour; } if (m.again) { this.on = false; this.story = NO_STORY; this.board = NO_BOARD; } break;
       case 'hi': {
-        const back = this.on && this.seed === m.seed; if (back || this.w.rev > this.w0) this.build(m.seed, true); else this.build(m.seed); const w = this.w; this.id = m.id; this.token = m.token; this.opt = m.opt; this.hour = m.hour; this.q = m.q; this.story = m.story; this.power = m.power; this.water = m.water; this.rain = m.rain; this.off = -Infinity;
+        const back = this.on && this.seed === m.seed; if (back || this.w.rev > this.w0) this.build(m.seed, true); else this.build(m.seed); const w = this.w; this.id = m.id; this.token = m.token; this.opt = m.opt; startAt(w, m.opt.home, m.seed); this.hour = m.hour; this.q = m.q; this.story = m.story; this.power = m.power; this.water = m.water; this.rain = m.rain; this.off = -Infinity;
         for (const id of m.del) w.removeObj(id); for (const o of m.add) w.addObj({ id: o[0], t: o[1], x: o[2], z: o[3], r: o[4], v: o[5] }); for (const [e, k, s] of m.edges) w.setEdge(e, k, s); this.os = new Map(m.os); this.eh = new Map(m.eh); this.siege = m.siege; this.up = m.up; this.lit = new Set(m.lit); this.items = new Map(m.items.map(i => [i.u, i])); this.fires = new Map(m.fires.map(f => [f.id, f])); this.corpses.clear(); this.who.clear(); for (const c of m.corpses) this.corpse(c, true);
         this.vehs.clear(); for (const v of m.vehs) this.veh(v); this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.pls.clear(); this.zeds.clear(); this.beasts.clear(); this.x = m.x; this.z = m.z; this.dead = this.pub?.dead ?? false; this.job = null; this.act = 0; const first = !this.on; this.on = true; this.h.ready(first); break;
       }
