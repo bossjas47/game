@@ -1,7 +1,7 @@
 /** สำเนาของโลกฝั่งผู้เล่น: รับข้อมูลจากเซิร์ฟเวอร์ เดินล่วงหน้า และเกลี่ยการเคลื่อนไหวของคนอื่น */
 import { newSteady, stepSteady } from '../shared/aim';
 import { BODY0, noRun } from '../shared/body';
-import { ACT, E, ES, MAP, PLAYER_R, TAU, angDiff, angTo, clamp, lerp } from '../shared/const';
+import { ACT, E, ES, MAP, PLAYER_R, TAU, angDiff, angTo, clamp, isWin, lerp } from '../shared/const';
 import { OBJS, VEHS, carPush } from '../shared/defs';
 import { generate } from '../shared/outer';
 import { BAND0, NO_GANG, THUGS, type GangS } from '../shared/gang';
@@ -19,6 +19,7 @@ import { edgeSolid, idx, inMap, World, type Obj } from '../shared/world';
 import { ZT, isGhost } from '../shared/zombies';
 import { depthAt, wade, type Tide } from '../shared/flood';
 import { boatDrive } from './boat';
+import { applyHome, type HomeMsg, type Redraw } from '../shared/home';
 import type { Keep, Look } from './render/chars';
 
 /** ตำแหน่งที่เกลี่ยแล้ว จากสแนปช็อต 10 ครั้ง/วินาที */
@@ -61,6 +62,7 @@ export class Sim implements State {
   /** ตัวเรา (คำนวณเองทันที ไม่รอเซิร์ฟเวอร์) */
   x = 0; z = 0; a = 0; vx = 0; vz = 0; ph = 0; fl = 0; dead = false; act = 0; actT = -9; actD = 1; cool = 0; stam = 100; /** ความนิ่งของมือตอนเล็ง */ steady = newSteady(); /** เซจนถึงเวลานี้เพราะเพิ่งโดนตี */ slowT = 0;
   private off = -Infinity; private jit = 40; private sent = { t: 0, x: 0, z: 0, a: 0, fl: 0 }; private carHit = 0; now = 0; job: { n: string; t: number; d: number } | null = null; ping = 0;
+  /** บ้านของผู้เล่นเปลี่ยน ต้องวาดใหม่ตรงไหนบ้าง */ onHome: (m: HomeMsg, r: Redraw) => void = () => undefined;
   constructor(public send: (d: string | Uint8Array) => void, private h: Handlers) {}
   /** ส่งคำสั่ง โดยส่งตำแหน่งล่าสุดนำไปก่อน เซิร์ฟเวอร์จะได้วัดระยะจากจุดที่ยืนอยู่จริง ไม่ใช่จุดเมื่อครู่ */
   cmd(m: C2S): void { if (m.k !== 'ping0' && this.on && !this.dead && !this.car) { this.sent.t = -1; this.push(); } this.send(JSON.stringify(m)); }
@@ -103,6 +105,7 @@ export class Sim implements State {
       case 'inv': this.inv = m.inv; this.eq = m.eq; this.xp = m.xp; break;
       case 'me': this.me = m.s; if (Math.abs(m.s.st - this.stam) > 12) this.stam = m.s.st; break;
       case 'tp': this.x = m.x; this.z = m.z; if (m.a !== undefined) this.a = m.a; this.up = m.up ?? 0; this.dead = false; this.sent.x = m.x; this.sent.z = m.z; break;
+      case 'home': case 'tile': case 'paint': case 'note': case 'objm': this.onHome(m, applyHome(this.w, m)); break;
       case 'edge': { const from = this.w.getS(m.e), k0 = this.w.getK(m.e); this.w.setEdge(m.e, m.t, m.s); this.h.edge(m.e, k0 === m.t ? from : m.s, m.s, k0); break; }
       case 'eh': if (m.p < 100) this.eh.set(m.e, m.p); else this.eh.delete(m.e); break; case 'siege': this.siege = m.s; break;
       case 'obj+': { const o = m.o; this.w.addObj({ id: o[0], t: o[1], x: o[2], z: o[3], r: o[4], v: o[5] }); this.h.obj(o[2], o[3]); break; }
@@ -183,7 +186,7 @@ export class Sim implements State {
     const q = this.sent; if (this.now - q.t > .08 && (Math.abs(sp) > .02 || s.fl !== q.fl || hit)) { q.t = this.now; q.fl = s.fl; this.send(encodeDrive(s)); } return hit;
   }
   /** ประตูที่เปิดอยู่ วาดเอียง */
-  static open(k: number, s: number): number { return (k === E.door || k === E.pdoor || k === E.gate || k === E.shutter || k === E.window) && s & ES.open ? 1 : 0; }
+  static open(k: number, s: number): number { return (k === E.door || k === E.pdoor || k === E.gate || k === E.shutter || isWin(k)) && s & ES.open ? 1 : 0; }
   /** ธงฐานของเมืองนี้ */
   get flag(): Obj | undefined { this.look(); return this.fObj; }
   /** จดหมายและกล่องที่ซ่อนไว้ซึ่งยังวางอยู่ในเมือง */

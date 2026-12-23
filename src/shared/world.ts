@@ -1,4 +1,4 @@
-import { MAP, E, ES, FL, FLOOR_Y, PLAYER_R, metalOf, planksOf } from './const';
+import { MAP, E, ES, FL, FLOOR_Y, PLAYER_R, isWin, metalOf, planksOf } from './const';
 import { OBJS, footprint, type ObjDef } from './defs';
 
 export interface Obj {
@@ -39,13 +39,13 @@ export function edgeOpaque(k: number, s: number): boolean {
   switch (k) {
     case E.wall: case E.pwall: return true;
     case E.door: case E.shutter: case E.pdoor: return !(s & ES.open) || planksOf(s) > 1;
-    case E.window: case E.glass: return planksOf(s) > 2 || metalOf(s) > 1; // เหล็กชั้นเดียวยังเหลือช่องให้มองและยิงลอด
+    case E.window: case E.pwin: case E.glass: return planksOf(s) > 2 || metalOf(s) > 1; // เหล็กชั้นเดียวยังเหลือช่องให้มองและยิงลอด
     default: return false;
   }
 }
 /** ปีนข้ามได้: รั้วเตี้ย หรือหน้าต่างที่เปิด/แตกแล้ว */
 export const edgeClimb = (k: number, s: number): boolean =>
-  k === E.lowfence || (k === E.window && (s & (ES.open | ES.broken)) !== 0 && planksOf(s) === 0 && metalOf(s) === 0);
+  k === E.lowfence || (isWin(k) && (s & (ES.open | ES.broken)) !== 0 && planksOf(s) === 0 && metalOf(s) === 0);
 
 /** มือเอื้อมผ่านไม่ได้: กำแพง ประตูปิด กระจก รั้วสูง (ข้ามรั้วเตี้ยหรือหน้าต่างที่เปิดอยู่ได้) */
 export const edgeReach = (k: number, s: number): boolean => edgeSolid(k, s) && !edgeClimb(k, s) && k !== E.rail;
@@ -84,6 +84,10 @@ export class World {
   rev = 0;
   /** เพิ่มเฉพาะเมื่อทางเดินเปลี่ยน (ประตู กำแพง ของที่ขวางทาง) ซอมบี้จะได้ไม่หาทางใหม่ทุกครั้งที่มีของเล็ก ๆ เพิ่มมา */
   way = 0;
+  /** หลังคาที่ผู้เล่นมุงเอง (0 ไม่มี 1 สังกะสี 2 กระเบื้อง 3 จาก) และจำนวนช่องที่มุง ดู home.ts */
+  roof = new Uint8Array(N); roofs = 0;
+  /** พื้นเดิมใต้พื้นที่ปูเอง · สีของผนังไม้ (ขอบ → ลำดับสี) · สีของอาคาร [นอก, ใน, สีเดิมนอก, สีเดิมใน] · ข้อความบนป้ายที่เขียนเอง */
+  under = new Map<number, number>(); paint = new Map<number, number>(); tints = new Map<number, [number, number, number, number]>(); notes = new Map<number, string>();
 
   getK(e: number): number { return e & 1 ? this.kW[e >> 1] : this.kN[e >> 1]; }
   getS(e: number): number { return e & 1 ? this.sW[e >> 1] : this.sN[e >> 1]; }
@@ -224,7 +228,7 @@ export class World {
   }
   los(x0: number, z0: number, x1: number, z1: number): boolean { return this.ray(x0, z0, x1, z1, edgeOpaque) < 0; }
   /** ขอบนี้ติดตัวอาคาร (มีหลังคา) ไม่ใช่รั้วหรือกำแพงกลางแจ้ง */
-  roofed(e: number): boolean { const i = e >> 1, j = e & 1 ? i - 1 : i - MAP; return this.bld[i] > 0 || (j >= 0 && this.bld[j] > 0); }
+  roofed(e: number): boolean { const i = e >> 1, j = e & 1 ? i - 1 : i - MAP; return this.bld[i] > 0 || this.roof[i] > 0 || (j >= 0 && (this.bld[j] > 0 || this.roof[j] > 0)); }
   /** สิ่งที่บังคนบนหอคอย: รั้วกับกำแพงกลางแจ้งเตี้ยกว่า เหลือแต่ตัวอาคาร */
   readonly high = (k: number, s: number, e: number): boolean => edgeOpaque(k, s) && this.roofed(e);
   /** เดินเป็นเส้นตรงถึงกันได้โดยไม่ติดอะไร */
@@ -250,9 +254,11 @@ export class World {
   }
   /** ทางแคบช่องเดียวที่มีเสาหรือต้นไม้ปักกลาง ตัวคนลอดไม่ได้ */
   pinch(x: number, z: number): boolean { return this.post[idx(x, z)] > 0 && ((!this.side(x, z, x - 1, z) && !this.side(x, z, x + 1, z)) || (!this.side(x, z, x, z - 1) && !this.side(x, z, x, z + 1))); }
+  /** มีหลังคาเหนือช่องนี้: เลขอาคารในเมือง หรือ 253 = ใต้หลังคาที่ผู้เล่นมุงเอง */
   indoor(x: number, z: number): number {
     const tx = Math.floor(x), tz = Math.floor(z);
-    return inMap(tx, tz) ? this.bld[idx(tx, tz)] : 0;
+    if (!inMap(tx, tz)) return 0; const i = idx(tx, tz);
+    return this.bld[i] || (this.roof[i] ? 253 : 0);
   }
   /** วัตถุรอบจุดในรัศมีช่อง */
   near(x: number, z: number, r: number, fn: (o: Obj) => void): void {

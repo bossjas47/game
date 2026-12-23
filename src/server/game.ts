@@ -1,5 +1,5 @@
 /** โลกของเกม: เดินเวลา รับคำสั่ง ส่งสถานะ ใช้ได้ทั้ง Node, Cloudflare และในเบราว์เซอร์ */
-import { ACT, E, ES, FL, HOLD, MAP, MAX_PLAYERS, SNAP_EVERY, SPEED, TICK_MS, VIEW_R, angDiff, angTo, clamp, metalOf, planksOf } from '../shared/const';
+import { ACT, E, ES, FL, HOLD, MAP, MAX_PLAYERS, SNAP_EVERY, SPEED, TICK_MS, VIEW_R, angDiff, angTo, clamp, isWin, metalOf, planksOf } from '../shared/const';
 import { OBJS, OT, VEHS, type VehDef } from '../shared/defs';
 import { generate } from '../shared/outer';
 import { capOf, fresh, moveSpeed, put, totalW } from '../shared/inv';
@@ -23,6 +23,7 @@ import { Folk } from './folk';
 import { Gang } from './gang';
 import { Shop } from './shop';
 import { Play } from './play';
+import { Home } from './home';
 import { Story } from './story';
 import { dragStep, letGo, survive } from './body';
 import { fight, fires, hurt } from './fight';
@@ -49,9 +50,9 @@ interface Plan extends SiegePlan { powerOff: number; waterOff: number; rainAt: n
 
 export class Game {
   code: string; seed = 1; opt: Options = { ...DEFAULTS }; w!: World; s!: State; zeds!: Zeds; beasts!: Beasts; base!: Base; story!: Story; folk!: Folk; plan!: Plan;
-  gang!: Gang;
   /** รถพุ่มพวง */ shop!: Shop;
   /** กิจกรรมกับเพื่อน */ play!: Play;
+  gang!: Gang; /** ของที่ย้าย พื้น หลังคา สี ป้าย */ home!: Home;
   time = 0; tickN = 0; rate = 0;
   pls = new Map<number, Pl>(); conns = new Set<Conn>(); who = new Map<Conn, Pl>();
   vehs = new Map<number, Veh>(); corpses = new Map<number, Corpse>(); items = new Map<number, GItem>(); fires = new Map<number, FireS>(); conts = new Map<string, Item[]>();
@@ -83,6 +84,7 @@ export class Game {
     this.board = new Board(this); this.ruleT = 0; if (!opt.util) { this.s.power = this.s.water = false; this.plan.powerOff = this.plan.waterOff = START_HOUR; }
     this.shop = new Shop(this);
     this.play = new Play(this);
+    this.home = new Home(this);
   }
   private world(): void { this.w = generate(this.seed); startAt(this.w, this.opt.home, this.seed); this.s = { w: this.w, os: new Map(), eh: new Map(), hour: START_HOUR, rain: 0, power: true, water: true, q: { parts: 0, eta: 0, done: false }, opt: this.opt }; }
   /** ซ่อนชิ้นส่วนวิทยุ 4 ชิ้นไว้คนละสถานที่ */
@@ -179,6 +181,7 @@ export class Game {
     this.board.hello(p);
     this.shop.hello(p);
     this.play.hello(p);
+    this.home.hello(p);
   }
   respawn(p: Pl, m: C2S): void {
     if (!p.dead || this.s.q.done) return; const L = (m.look ?? p.look) as unknown as Record<string, unknown>, prof = Math.floor(num(m.prof, 0, PROFS.length - 1, p.prof)), look = { skin: Math.floor(num(L.skin, 0, 7)), hair: Math.floor(num(L.hair, 0, 9)), style: Math.floor(num(L.style, 0, 7)) }, name = text(m.name, 16) || p.name;
@@ -204,9 +207,9 @@ export class Game {
   dropItem(it: Item, x: number, z: number): void { const a = rnd(0, 6.28), d = rnd(.1, .55), ok = this.w.reach(x, z, x + Math.sin(a) * d, z + Math.cos(a) * d) ? d : 0, g: GItem = { ...it, x: +(x + Math.sin(a) * ok).toFixed(2), z: +(z + Math.cos(a) * ok).toFixed(2) }; if (this.items.size > 260) { const o = this.items.keys().next().value!; this.items.delete(o); this.all({ k: 'gi-', u: o }); } this.items.set(g.u, g); this.all({ k: 'gi+', i: g }); }
 
   // ───────── โลกเปลี่ยน ─────────
-  setEdge(e: number, k: number, s: number, pl = 0): void { if (pl) this.book.edge(pl, e, k, s); this.w.setEdge(e, k, s); this.edges.set(e, [k, s]); this.all({ k: 'edge', e, t: k, s, ...(pl ? { pl } : {}) }); }
+  setEdge(e: number, k: number, s: number, pl = 0): void { if (pl) this.book.edge(pl, e, k, s); this.w.setEdge(e, k, s); this.edges.set(e, [k, s]); this.all({ k: 'edge', e, t: k, s, ...(pl ? { pl } : {}) }); if (!k) this.home?.lost(e); }
   addObj(t: number, x: number, z: number, r: number, v = Math.floor(R() * 256)): Obj { const o: Obj = { id: this.nid++, t, x, z, r, v }; this.w.addObj(o); this.added.set(o.id, o); this.all({ k: 'obj+', o: [o.id, t, x, z, r, v] }); return o; }
-  delObj(id: number, brk = false): void { const o = this.w.removeObj(id); if (!o) return; this.base.gone(o); if (this.added.has(id)) this.added.delete(id); else this.gone.add(id); if (this.s.os.delete(id)) this.all({ k: 'os', id, s: null }); this.spill('o' + id, ...this.w.objCenter(o)); this.all({ k: 'obj-', id, ...(brk ? { brk } : {}) }); }
+  delObj(id: number, brk = false): void { const o = this.w.removeObj(id); if (!o) return; this.base.gone(o); this.home?.gone(o); if (this.added.has(id)) this.added.delete(id); else this.gone.add(id); if (this.s.os.delete(id)) this.all({ k: 'os', id, s: null }); this.spill('o' + id, ...this.w.objCenter(o)); this.all({ k: 'obj-', id, ...(brk ? { brk } : {}) }); }
   setOs(id: number, s: ObjState): void { this.s.os.set(id, s); this.all({ k: 'os', id, s }); }
   spill(key: string, x: number, z: number, keep = true): void { const c = this.conts.get(key); this.conts.delete(key); for (const p of this.pls.values()) if (p.cont === key) { p.cont = ''; this.to(p, { k: 'cont', c: key, n: '', cap: 0, items: null }); } if (c && keep) for (const i of c.slice(0, 14)) this.dropItem(i, x, z); }
   /** พลังของชั้นนอกสุด ไม่ระบุ = เต็ม บอกทุกคนเมื่อข้ามทีละ 10% */
@@ -223,7 +226,7 @@ export class Game {
     this.breakEdge(e); this.wear(e);
   }
   breakEdge(e: number): void {
-    const k = this.w.getK(e), s = this.w.getS(e), [mx, mz] = this.w.edgeMid(e); if (k === E.window || k === E.glass) { this.setEdge(e, k, (s | ES.broken) & ~ES.locked); this.fx('glass', mx, mz); this.zeds.noise(mx, mz, 12); }
+    const k = this.w.getK(e), s = this.w.getS(e), [mx, mz] = this.w.edgeMid(e); if (isWin(k) || k === E.glass) { this.setEdge(e, k, (s | ES.broken) & ~ES.locked); this.fx('glass', mx, mz); this.zeds.noise(mx, mz, 12); }
     else if (k === E.door || k === E.gate || k === E.shutter) { this.setEdge(e, k, (s | ES.broken | ES.open) & ~ES.locked); this.fx('break', mx, mz); } else { this.setEdge(e, E.none, 0); this.fx('break', mx, mz); }
     if (canPlank(k) || k === E.pwall) for (const p of this.live) if ((p.x - mx) ** 2 + (p.z - mz) ** 2 < 400) this.tell(p, `${EDGE_N[k] ?? 'กำแพง'}พังแล้ว!`, 'bad');
   }
@@ -357,13 +360,13 @@ export class Game {
     for (const [id, o] of s.os) {
       const b = this.w.objs.get(id); if (!b) { s.os.delete(id); continue; } let ch = false;
       if (o.crop) { const c = o.crop, C = CROPS[c.k]; if (c.g < 1 && c.w > .05) { const up = this.opt.grow / C.hours; c.g = Math.min(1, c.g + up); ch = Math.floor(c.g * 8) !== Math.floor((c.g - up) * 8) || c.g >= 1; } c.w = clamp(c.w - .035 + s.rain * .5, 0, 1); }
-      if (o.fire) { o.fire = Math.max(0, o.fire - 1 - s.rain * (this.w.bld[idx(b.x, b.z)] ? 0 : 2)); ch = o.fire === 0; }
+      if (o.fire) { o.fire = Math.max(0, o.fire - 1 - s.rain * (this.w.indoor(b.x, b.z) ? 0 : 2)); ch = o.fire === 0; }
       if (o.gen?.on) { o.gen.f = Math.max(0, o.gen.f - .8 - .25 * this.base.load(b)); ch = true; if (!o.gen.f) { o.gen.on = false; this.fx('genoff', b.x, b.z); } }
       if (ch) this.setOs(id, o);
     }
     // ผ้าขาวม้าผึ่งไว้ก็แห้งใช้ใหม่ได้
     for (const p of this.pls.values()) if (p.s.wt < 50) for (const i of p.inv) if (i.t === TOWEL && (i.c ?? 0) < 4) { i.c = (i.c ?? 0) + 1; p.dInv = true; }
-    if (s.rain > .2) for (const o of this.w.objs.values()) { const d = OBJS[o.t]; if (d.jar && !this.w.bld[idx(o.x, o.z)]) { const st = s.os.get(o.id), j = jarOf(s, o); if (j < d.jar) { const n = { ...st, jar: Math.min(d.jar, j + s.rain * 14) }; s.os.set(o.id, n); this.all({ k: 'os', id: o.id, s: n }); } } }
+    if (s.rain > .2) for (const o of this.w.objs.values()) { const d = OBJS[o.t]; if (d.jar && !this.w.indoor(o.x, o.z)) { const st = s.os.get(o.id), j = jarOf(s, o); if (j < d.jar) { const n = { ...st, jar: Math.min(d.jar, j + s.rain * 14) }; s.os.set(o.id, n); this.all({ k: 'os', id: o.id, s: n }); } } }
     // ตู้เย็นที่มีไฟช่วยถนอมอาหาร
     for (const [k, c] of this.conts) if (k[0] === 'o' && c.length) { const o = this.w.objs.get(+k.slice(1)); if (o && (OBJS[o.t].id === 'fridge' || OBJS[o.t].id === 'cooler') && powered(s, o.x, o.z)) for (const i of c) if (i.f !== undefined && i.f >= 0) i.f++; }
     if (this.hod > 6 && this.hod < 7 && this.day <= 3 && s.power && this.opt.story) this.say(['', 'เสียงตามสาย: “ขอให้พี่น้องอยู่แต่ในบ้าน ปิดประตูให้มิดชิด…”', 'เสียงตามสาย: “ใครมีวิทยุสื่อสารที่ว่าการอำเภอ… ช่วยเรียกกำลังเสริมด้วย…”', 'เสียงตามสาย: “…ซ่า… พวกมันเข้ามาแล้ว… ซ่า…”'][this.day], 'info');
@@ -444,6 +447,7 @@ export class Game {
       board: this.board.save(),
       shop: this.shop.save(),
       play: this.play.save(),
+      home: this.home.save(),
     });
   }
   private load(str: string): boolean {
@@ -451,6 +455,7 @@ export class Game {
       const d = JSON.parse(str); if (d.ver !== 1 || !d.seed) return false; this.seed = d.seed; this.opt = { ...DEFAULTS, ...d.opt }; this.world(); const s = this.s; this.time = d.time; s.hour = d.hour; s.rain = d.rain; s.power = d.power; s.water = d.water; s.q = d.q; s.os = new Map(d.os); this.plan = { ...firstSiege(d.hour), ...d.plan }; this.nid = d.nid; this.uid = d.uid; this.hourN = d.hourN; this.rainTo = d.rainTo;
       const old = grow(d); this.news = new Set(d.news);
       this.edges = new Map(d.edges); for (const [e, [k, t]] of this.edges) this.w.setEdge(e, k, t); this.gone = new Set(d.gone); for (const id of this.gone) this.w.removeObj(id); for (const o of d.added as Obj[]) { this.added.set(o.id, o); this.w.addObj(o); } for (const [e, hp] of d.edgeHp as [number, number][]) this.wear(e, hp); this.lit = new Set(d.lit); this.questAt = new Map(d.questAt); this.conts = new Map(d.conts);
+      this.home = new Home(this); this.home.load(d.home);
       for (const i of d.items) this.items.set(i.u, i); for (const c of d.corpses) this.corpses.set(c.id, { h: d.hour, ...c }); for (const v of d.vehs) this.vehs.set(v.id, { bat: 80, ...v }); for (const p of d.pls) this.pls.set(p.id, { ...body0(), ...p, s: { ...BODY0, ...p.s, dg: undefined }, drag: 0, gunS: newSteady() }); this.zeds = new Zeds(this); for (const [kind, x, z, hp, id, who, loot] of d.zeds) if (!isGhost(kind)) { const q = this.zeds.add(kind, x, z, { id, hp }); if (who) q.who = who; if (loot) q.loot = loot; }
       this.beasts = new Beasts(this); for (const b of d.beasts as Beast[]) { this.beasts.list.push(b); this.beasts.by.set(b.id, b); } this.base = new Base(this); for (const p of this.pls.values()) if (p.up && !this.w.objs.has(p.up)) p.up = 0;
       if (old) settle(this, d);

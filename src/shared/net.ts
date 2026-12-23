@@ -116,6 +116,7 @@ export type S2C =
   | /** กลุ่มโจร */ { k: 'gang'; s: GangS }
   | /** รถพุ่มพวง */ { k: 'shop'; s: import('./shop').ShopS }
   | /** กิจกรรมกับเพื่อน */ { k: 'fun'; s: import('./play').FunS }
+  | /** บ้านของเรา: พื้น หลังคา สี ป้าย ของที่ย้าย */ import('./home').HomeMsg
   | /** กติกาเมืองเปลี่ยน */ { k: 'opt'; opt: Options }
   | /** เป้าหมายของทีมและหมุดบนแผนที่ */ { k: 'board'; s: BoardS }
   | { k: 'rtc'; from: number; d: unknown } | { k: 'ice'; s: Ice[] }

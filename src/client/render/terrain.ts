@@ -8,16 +8,20 @@ import { Merge } from './pack';
 import { ground, shell, tufts, walls, wires, type SignQuad } from './structure';
 import { edgeMeshes } from './edges';
 import { SignAtlas } from './signs';
+import { NoteAtlas, roofs } from './home';
+import type { Redraw } from '../../shared/home';
 import { AO_W, U, leafTexture, noiseTexture, swayDepth, uber } from './mats';
 
 const CN = MAP / CHUNK;
 interface Chunk { x: number; z: number; g: THREE.Group; ground?: THREE.Mesh; stat?: THREE.Mesh; props?: THREE.Mesh; sign?: THREE.Mesh; tuft?: THREE.Mesh; edge?: THREE.Mesh; glass?: THREE.Mesh; road?: THREE.Mesh; dP: boolean; dE: boolean; ready: boolean }
+/** บ้านที่ผู้เล่นทำเอง: หลังคา ข้อความบนป้าย และพื้นที่เพิ่งปูใหม่ */
+interface Chunk { roof?: THREE.Mesh; note?: THREE.Mesh; dT?: boolean }
 export interface CropState { k: string; g: number }
 
 export class Terrain {
   chunks: Chunk[] = [];
   mGround = uber({ ground: true }); mMain = uber({}); mGlass: THREE.MeshLambertMaterial; mSign: THREE.MeshLambertMaterial; depth = swayDepth();
-  atlas: SignAtlas;
+  atlas: SignAtlas; /** ข้อความที่ผู้เล่นเขียน */ note = new NoteAtlas(); mNote = uber({ map: this.note.tex });
   /** ประตูที่กำลังขยับ */
   anim = new Map<number, { v: number; to: number }>(); private animV = new Map<number, number>();
   crops = new Map<number, CropState>();
@@ -41,11 +45,12 @@ export class Terrain {
     s.add(wires(w, OT('pole'), c.x, c.z)); c.stat = this.mesh(c, this.geo(s), this.mMain, c.stat, true);
     c.sign = this.mesh(c, this.atlas.mesh(signs), this.mSign, c.sign, false);
     if (this.density > 0) { const t = new Merge(); t.add(tufts(w, c.x, c.z, this.density)); c.tuft = this.mesh(c, this.geo(t), this.mMain, c.tuft, false); }
-    c.ready = true; this.shade(c.x, c.z, c.x + CHUNK, c.z + CHUNK);
+    this.top(c); c.ready = true; this.shade(c.x, c.z, c.x + CHUNK, c.z + CHUNK);
   }
   /** คำนวณเงาซอกมุมใหม่ เฉพาะส่วนที่อยู่ในชิ้นที่วาดอยู่ ชิ้นอื่นใช้ที่เดียวกันในภาพ */
   private shade(x0: number, z0: number, x1: number, z1: number): void { for (const c of this.chunks) if (c.ready && c.x < x1 && c.x + CHUNK > x0 && c.z < z1 && c.z + CHUNK > z0) aoArea(this.w, Math.max(x0, c.x), Math.max(z0, c.z), Math.min(x1, c.x + CHUNK), Math.min(z1, c.z + CHUNK)); }
   private props(c: Chunk): void {
+    if (c.dT) this.tiles(c); this.write(c);
     const { w } = this, m = new Merge(), seen = new Set<number>();
     for (let z = c.z; z < c.z + CHUNK; z++) for (let x = c.x; x < c.x + CHUNK; x++) for (const id of w.at[idx(x, z)] ?? []) {
       if (seen.has(id)) continue; seen.add(id); const o = w.objs.get(id)!; if (o.x !== x || o.z !== z) continue;
@@ -55,6 +60,18 @@ export class Terrain {
     }
     c.props = this.mesh(c, this.geo(m), this.mMain, c.props, true); c.dP = false;
     c.road = this.mesh(c, this.atlas.mesh(this.boards(c)), this.mSign, c.road, false);
+  }
+  /** หลังคาที่ผู้เล่นมุง แยกเมชไว้เพราะซ่อนตอนยืนข้างใต้ */
+  private top(c: Chunk): void { const m = new Merge(); m.add(roofs(this.w, c.x, c.z)); c.roof = this.mesh(c, this.geo(m), this.mMain, c.roof, true); c.dT = false; }
+  /** ปูพื้นหรือมุงหลังคาใหม่: วาดเฉพาะพื้น หญ้า และหลังคา */
+  private tiles(c: Chunk): void { const a = new Merge(), t = new Merge(); a.add(ground(this.w, c.x, c.z)); c.ground = this.mesh(c, this.geo(a), this.mGround, c.ground, false); if (this.density > 0) t.add(tufts(this.w, c.x, c.z, this.density)); c.tuft = this.mesh(c, this.geo(t), this.mMain, c.tuft, false); this.top(c); }
+  /** ข้อความบนป้ายที่ผู้เล่นเขียนเอง */
+  private write(c: Chunk): void { c.note = this.mesh(c, this.note.geo(this.w, c.x, c.z), this.mNote, c.note, false); }
+  /** บ้านของผู้เล่นเปลี่ยน: พื้น หลังคา สี ป้าย หรือของที่ย้าย */
+  redo(r: Redraw, notes: boolean): void {
+    if (r.tiles.length) { const f = U.uFloor.value as THREE.DataTexture | null, d = f?.image.data as Uint8Array | undefined; let x0 = MAP, z0 = MAP, x1 = 0, z1 = 0; for (const i of r.tiles) { const x = i % MAP, z = (i / MAP) | 0; if (d) d[i] = this.w.floor[i]; x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x + 1); z1 = Math.max(z1, z + 1); for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) { const c = this.at(x + a, z + b); c.dT = c.dP = true; } } if (f) f.needsUpdate = true; if ((x1 - x0) * (z1 - z0) < 4096) this.shade(x0, z0, x1, z1); else for (const i of r.tiles) this.shade(i % MAP, (i / MAP) | 0, i % MAP + 1, ((i / MAP) | 0) + 1); }
+    for (const [x, z] of r.at) this.dirtyObj(x, z); for (const e of r.edges) this.dirtyEdge(e); for (const b of r.blds) { const B = this.w.buildings[b]; for (const c of this.chunks) if (B && c.ready && c.x < B.x + B.w + 1 && c.x + CHUNK > B.x - 1 && c.z < B.z + B.d + 1 && c.z + CHUNK > B.z - 1) this.drop(c); }
+    if (notes) { if (this.note.sync(this.w)) { this.mNote.map = this.note.tex; } for (const c of this.chunks) if (c.ready) this.write(c); }
   }
   /** ข้อความบนป้ายข้างทางของชิ้นนี้ */
   private boards(c: Chunk): SignQuad[] {
@@ -97,8 +114,8 @@ export class Terrain {
     }
     return left;
   }
-  private drop(c: Chunk): void { for (const k of ['ground', 'stat', 'props', 'sign', 'tuft', 'edge', 'glass', 'road'] as const) { const m = c[k]; if (m) { c.g.remove(m); m.geometry.dispose(); c[k] = undefined; } } c.ready = false; c.dP = c.dE = true; c.g.visible = false; }
-  dispose(): void { for (const c of this.chunks) { this.drop(c); c.g.removeFromParent(); } for (const m of [this.mGround, this.mMain, this.mGlass, this.mSign, this.depth]) m.dispose(); this.atlas.tex.dispose(); U.uFloor.value?.dispose(); U.uAO.value?.dispose(); U.uNoise.value?.dispose(); }
+  private drop(c: Chunk): void { for (const k of ['ground', 'stat', 'props', 'sign', 'tuft', 'edge', 'glass', 'road', 'roof', 'note'] as const) { const m = c[k]; if (m) { c.g.remove(m); m.geometry.dispose(); c[k] = undefined; } } c.ready = false; c.dP = c.dE = true; c.g.visible = false; }
+  dispose(): void { for (const c of this.chunks) { this.drop(c); c.g.removeFromParent(); } for (const m of [this.mGround, this.mMain, this.mGlass, this.mSign, this.mNote, this.depth]) m.dispose(); this.atlas.tex.dispose(); this.note.tex.dispose(); U.uFloor.value?.dispose(); U.uAO.value?.dispose(); U.uNoise.value?.dispose(); }
   /** แผนที่เดิมแต่มีการแก้ไขสะสม: สร้างชิ้นใหม่โดยไม่ต้องคอมไพล์วัสดุซ้ำ */
   refresh(): void { this.anim.clear(); this.animV.clear(); this.rebuildAll(); }
   rebuildAll(): void { for (const c of this.chunks) if (c.ready) this.drop(c); }
@@ -116,7 +133,7 @@ export function mapTextures(w: World): void {
 function aoArea(w: World, x0: number, z0: number, x1: number, z1: number): void {
   x0 = Math.max(0, Math.floor(x0)); z0 = Math.max(0, Math.floor(z0)); x1 = Math.min(MAP, Math.ceil(x1)); z1 = Math.min(MAP, Math.ceil(z1)); if (x1 <= x0 || z1 <= z0) return;
   const X0 = x0 * S, Z0 = z0 * S, X1 = x1 * S, Z1 = z1 * S, at = (x: number, z: number): number => ((z % AO) * AO + x % AO) * 4;
-  for (let z = Z0; z < Z1; z++) for (let x = X0; x < X1; x++) { const i = at(x, z); aoD[i] = 255; aoD[i + 1] = w.bld[((z / S) | 0) * MAP + ((x / S) | 0)] ? 255 : 0; }
+  for (let z = Z0; z < Z1; z++) for (let x = X0; x < X1; x++) { const i = at(x, z); aoD[i] = 255; const j = ((z / S) | 0) * MAP + ((x / S) | 0); aoD[i + 1] = w.bld[j] || w.roof[j] ? 255 : 0; }
   const box = (ax: number, az: number, bx: number, bz: number, r: number, k: number): void => {
     const xa = Math.max(X0, Math.floor((ax - r) * S)), xb = Math.min(X1, Math.ceil((bx + r) * S)), za = Math.max(Z0, Math.floor((az - r) * S)), zb = Math.min(Z1, Math.ceil((bz + r) * S));
     for (let z = za; z < zb; z++) { const wz = (z + .5) / S, dz = wz < az ? az - wz : wz > bz ? wz - bz : 0; for (let x = xa; x < xb; x++) { const wx = (x + .5) / S, dx = wx < ax ? ax - wx : wx > bx ? wx - bx : 0, d = Math.sqrt(dx * dx + dz * dz) / r; if (d >= 1) continue; const i = at(x, z), t = 1 - d, v = 1 - k * t * t * (3 - 2 * t); aoD[i] = aoD[i] * v; } }

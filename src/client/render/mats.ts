@@ -57,6 +57,7 @@ float cutA(vec3 w, float b){
   }
   if(uCut>.001){
     if(abs(b-uBld)<.5&&w.y>2.74) a=1.-uCut;
+    if(abs(b-253.)<.5&&abs(uBld-253.)<.5&&all(greaterThan(w.xz,uRect.xy-.6))&&all(lessThan(w.xz,uRect.zw+.6))) a=1.-uCut;
     if(w.y>.45){
       vec2 q=w.xz+d.xz*((w.y-.45)/dy);
       vec2 lo=step(uRect.xy+.09,q), hi=step(q,uRect.zw-.09);

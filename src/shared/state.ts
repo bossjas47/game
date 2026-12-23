@@ -9,7 +9,8 @@ import { hash01 } from './rng';
 import { BARRICADE, BUILDS, CROPS, MEND, PLATE, REHANG, levelOf, type Build, type Prof, type Skill } from './recipes';
 import { BEAST } from './zombies';
 import { edgeSolid, idx, inMap, type Obj, type World } from './world';
-import { BASE_R } from './const';
+import { BASE_R, isWin } from './const';
+import { homeOps, layWhy, taken } from './home';
 
 export interface ObjState {
   /** แปลงผัก: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ crop?: { k: string; g: number; w: number };
@@ -52,7 +53,8 @@ const METAL = new Set(['fridge', 'stove', 'sink', 'washer', 'cooler', 'vending',
 
 /** สิ่งก่อสร้างของป้อมฐาน */
 const BASE = new Set(['baseflag', 'spot', 'tower']);
-export function objOps(s: State, me: Actor, o: Obj): Op[] {
+export const objOps = (s: State, me: Actor, o: Obj): Op[] => homeOps(s, me, o, baseOps(s, me, o));
+function baseOps(s: State, me: Actor, o: Obj): Op[] {
   const d = OBJS[o.t], st = s.os.get(o.id), r: Op[] = [];
   if (d.id === 'plot') {
     const c = st?.crop;
@@ -80,7 +82,7 @@ export function objOps(s: State, me: Actor, o: Obj): Op[] {
   if (BASE.has(d.id)) {
     const hp = Math.round((st?.hp ?? d.hp!) / d.hp! * 100), ham = tool(me, 'hammer'); if (d.id === 'tower') r.push(O('climbt', 'ปีนขึ้นหอคอย', 1.2));
     if (d.id === 'spot') { const p = powered(s, o.x, o.z), on = !!st?.spot?.on; r.push(O('spot', on ? 'ปิดสปอตไลต์' : 'เปิดสปอตไลต์', 0, on || p, 'ไม่มีไฟ วางใกล้เครื่องปั่นไฟไม่เกิน 14 ม.')); r.push(O('spotr', 'หมุนไฟไปอีกทาง', .3)); }
-    if (hp < 95) r.push(O('ofix', `ซ่อม${d.n} (${hp}%)`, fast(me, 'build', 2.5), ham && needsMet(me.inv, MEND.wood), ham ? 'ต้องมีไม้กระดาน 1 ตะปู 2' : 'ต้องมีค้อน', 10));
+    if (hp < 95) r.push(O('ofix', `ซ่อม${d.n} (${hp}%)`, fast(me, 'build', 2.5), s.opt.free || (ham && needsMet(me.inv, MEND.wood)), ham ? 'ต้องมีไม้กระดาน 1 ตะปู 2' : 'ต้องมีค้อน', 10));
     r.push(O('dis', d.id === 'baseflag' ? 'ถอนธงฐาน' : 'รื้อ' + d.n, d.id === 'tower' ? 5 : 2)); return r;
   }
   if (d.id === 'torchstand') { const f = st?.fire ?? 0; r.push(f > 0 ? O('douse', 'ดับคบ', .5) : O('light', 'จุดคบ', 1, tool(me, 'fire') && (has(me, 'rag') || f < 0), 'ต้องมีไฟแช็กกับเศษผ้า')); r.push(O('dis', 'รื้อ', 1.5)); return r; }
@@ -106,12 +108,12 @@ export function objOps(s: State, me: Actor, o: Obj): Op[] {
 }
 
 const DOORY = new Set<number>([E.door, E.pdoor, E.gate, E.shutter]);
-export const canPlank = (k: number): boolean => k === E.door || k === E.window || k === E.glass || k === E.shutter || k === E.pdoor || k === E.gate;
-export const EDGE_N: Record<number, string> = { [E.window]: 'หน้าต่าง', [E.door]: 'ประตู', [E.lowfence]: 'รั้วเตี้ย', [E.blockwall]: 'รั้วปูน', [E.shutter]: 'ประตูม้วน', [E.gate]: 'ประตูรั้ว', [E.glass]: 'กระจกหน้าร้าน', [E.rail]: 'ราวกั้น', [E.pwall]: 'ผนังไม้', [E.mesh]: 'รั้วตาข่าย', [E.pdoor]: 'ประตูไม้' };
+export const canPlank = (k: number): boolean => k === E.door || isWin(k) || k === E.glass || k === E.shutter || k === E.pdoor || k === E.gate;
+export const EDGE_N: Record<number, string> = { [E.window]: 'หน้าต่าง', [E.door]: 'ประตู', [E.lowfence]: 'รั้วเตี้ย', [E.blockwall]: 'รั้วปูน', [E.shutter]: 'ประตูม้วน', [E.gate]: 'ประตูรั้ว', [E.glass]: 'กระจกหน้าร้าน', [E.rail]: 'ราวกั้น', [E.pwall]: 'ผนังไม้', [E.mesh]: 'รั้วตาข่าย', [E.pdoor]: 'ประตูไม้', [E.pwin]: 'หน้าต่างไม้' };
 /** พลังของไม้กั้นหนึ่งแผ่น และแผ่นเหล็กหนึ่งชั้น */
 export const PLANK_HP = 90, METAL_HP = 400;
 /** พลังชีวิตของตัวประตู หน้าต่าง และผนังแต่ละแบบ */
-export const EDGE_HP: Record<number, number> = { [E.window]: 30, [E.door]: 160, [E.shutter]: 320, [E.gate]: 220, [E.glass]: 40, [E.pwall]: 320, [E.pdoor]: 200, [E.lowfence]: 90 };
+export const EDGE_HP: Record<number, number> = { [E.window]: 30, [E.door]: 160, [E.shutter]: 320, [E.gate]: 220, [E.glass]: 40, [E.pwall]: 320, [E.pdoor]: 200, [E.lowfence]: 90, [E.pwin]: 60 };
 /** เสริมแผ่นเหล็กได้: ประตู หน้าต่าง ผนังไม้ */
 export const canMetal = (k: number): boolean => canPlank(k) || k === E.pwall;
 /** พลังเต็มของชั้นนอกสุด: ไม้กั้น → แผ่นเหล็ก → ตัวประตูหรือผนัง */
@@ -119,29 +121,29 @@ export const layerHp = (k: number, s: number): number => (planksOf(s) ? PLANK_HP
 /** ชั้นนอกสุดซ่อมได้ไหม ต้องใช้อะไร */
 export function mendOf(k: number, s: number): { n: string; m: 'wood' | 'iron' } | null {
   if (!EDGE_HP[k] || !edgeSolid(k, s)) return null; if (planksOf(s)) return { n: 'ไม้กั้น', m: 'wood' }; if (metalOf(s)) return { n: 'แผ่นเหล็ก', m: 'iron' };
-  return k === E.window || k === E.glass || (k === E.lowfence && !(s & ES.locked)) ? null : { n: EDGE_N[k], m: k === E.shutter || k === E.gate ? 'iron' : 'wood' };
+  return isWin(k) || k === E.glass || (k === E.lowfence && !(s & ES.locked)) ? null : { n: EDGE_N[k], m: k === E.shutter || k === E.gate ? 'iron' : 'wood' };
 }
 const NEEDS = { plank: 'ต้องมีไม้กระดาน 1 ตะปู 2', plate: 'ต้องมีเศษเหล็ก 2 ตะปู 4', wood: 'ต้องมีไม้กระดาน 1 ตะปู 2', iron: 'ต้องมีเศษเหล็ก 1 ตะปู 2', wood2: 'ต้องมีไม้กระดาน 2 ตะปู 4', iron2: 'ต้องมีเศษเหล็ก 2 ตะปู 4' };
 export function edgeOps(s: State, me: Actor, e: number): Op[] {
-  const k = s.w.getK(e), t = s.w.getS(e), p = planksOf(t), mt = metalOf(t), r: Op[] = []; if (!k || k === E.wall || k === E.opening) return r; const n = EDGE_N[k] ?? '', ham = tool(me, 'hammer'), pry = tool(me, 'pry');
+  const k = s.w.getK(e), t = s.w.getS(e), p = planksOf(t), mt = metalOf(t), r: Op[] = []; if (!k || k === E.wall || k === E.opening) return r; const n = EDGE_N[k] ?? '', free = s.opt.free, ham = free || tool(me, 'hammer'), pry = tool(me, 'pry'), mat = (q: [string, number][]): boolean => free || needsMet(me.inv, q);
   // ชำรุดและมีของซ่อมครบ ให้ซ่อมเป็นปุ่มแรก ไม่อย่างนั้นปุ่มแรกคือเปิดประตูซึ่งอันตรายตอนโดนบุก
-  const hp = s.eh.get(e) ?? 100, fx = hp < 95 ? mendOf(k, t) : null, mend = fx && O('mend', `ซ่อม${fx.n} (${hp}%)`, fast(me, 'build', 2.2), ham && needsMet(me.inv, MEND[fx.m]), ham ? NEEDS[fx.m] : 'ต้องมีค้อน', 10); if (mend?.ok) r.push(mend);
+  const hp = s.eh.get(e) ?? 100, fx = hp < 95 ? mendOf(k, t) : null, mend = fx && O('mend', `ซ่อม${fx.n} (${hp}%)`, fast(me, 'build', 2.2), ham && mat(MEND[fx.m]), ham ? NEEDS[fx.m] : 'ต้องมีค้อน', 10); if (mend?.ok) r.push(mend);
   if (p) r.push(O('unplank', `งัดไม้กั้นออก (${p} แผ่น)`, fast(me, 'build', 2.5), pry || ham, 'ต้องมีชะแลงหรือค้อน', 9));
   else if (DOORY.has(k)) {
     if (t & ES.open) { if (!(t & ES.broken)) r.push(O('close', 'ปิด' + n, 0, true, '', k === E.shutter ? 12 : 3)); }
     else if (t & ES.locked) { r.push(O('pry', `งัด${n}`, k === E.shutter ? 6 : 4, pry, 'ล็อกอยู่ ต้องมีชะแลง', 9)); if (k !== E.shutter && k !== E.gate && !mt) r.push(O('kick', `ถีบ${n}`, 1, true, '', 17)); }
     else r.push(O('open', 'เปิด' + n, 0, true, '', k === E.shutter ? 12 : 3));
-  } else if (mt && (k === E.window || k === E.glass)) { /* ปิดด้วยแผ่นเหล็ก เปิดหรือปีนไม่ได้ */ } else if (k === E.window) {
+  } else if (mt && (isWin(k) || k === E.glass)) { /* ปิดด้วยแผ่นเหล็ก เปิดหรือปีนไม่ได้ */ } else if (isWin(k)) {
     if (t & (ES.open | ES.broken)) { r.push(O('climb', 'ปีนหน้าต่าง', 1.1)); if (!(t & ES.broken)) r.push(O('close', 'ปิดหน้าต่าง')); }
     else { r.push(t & ES.locked ? O('smash', 'ทุบกระจก', .6, true, '', 13) : O('open', 'เปิดหน้าต่าง')); if (!(t & ES.locked)) r.push(O('smash', 'ทุบกระจก', .6, true, '', 13)); }
   } else if (k === E.glass) { if (!(t & ES.broken)) r.push(O('smash', 'ทุบกระจก', .6, true, '', 18)); }
   else if (k === E.lowfence || k === E.rail) r.push(O('climb', 'ข้าม' + n, .9));
   else if (k === E.blockwall || k === E.mesh) r.push(O('climb', 'ปีน' + n, 2, true, '', 5));
-  if (canPlank(k) && p < 4 && !(DOORY.has(k) && t & ES.open && !(t & ES.broken))) r.push(O('plank', `ตอกไม้กั้น (${p}/4)`, fast(me, 'build', 3), ham && needsMet(me.inv, BARRICADE), ham ? NEEDS.plank : 'ต้องมีค้อน', 12));
-  if (canMetal(k) && mt < 2 && !(DOORY.has(k) && t & (ES.open | ES.broken))) r.push(O('metal', `เสริมแผ่นเหล็ก (${mt}/2)`, fast(me, 'build', 4), ham && needsMet(me.inv, PLATE), ham ? NEEDS.plate : 'ต้องมีค้อน', 13));
-  if (DOORY.has(k) && t & ES.broken && !p) { const m = k === E.shutter || k === E.gate ? 'iron' : 'wood'; r.push(O('rehang', `ตั้ง${n}ใหม่`, fast(me, 'build', 6), ham && needsMet(me.inv, REHANG[m]), ham ? NEEDS[`${m}2`] : 'ต้องมีค้อน', 12)); }
+  if (canPlank(k) && p < 4 && !(DOORY.has(k) && t & ES.open && !(t & ES.broken))) r.push(O('plank', `ตอกไม้กั้น (${p}/4)`, fast(me, 'build', 3), ham && mat(BARRICADE), ham ? NEEDS.plank : 'ต้องมีค้อน', 12));
+  if (canMetal(k) && mt < 2 && !(DOORY.has(k) && t & (ES.open | ES.broken))) r.push(O('metal', `เสริมแผ่นเหล็ก (${mt}/2)`, fast(me, 'build', 4), ham && mat(PLATE), ham ? NEEDS.plate : 'ต้องมีค้อน', 13));
+  if (DOORY.has(k) && t & ES.broken && !p) { const m = k === E.shutter || k === E.gate ? 'iron' : 'wood'; r.push(O('rehang', `ตั้ง${n}ใหม่`, fast(me, 'build', 6), ham && mat(REHANG[m]), ham ? NEEDS[`${m}2`] : 'ต้องมีค้อน', 12)); }
   if (mend && !mend.ok) r.push(mend); if (mt && !p) r.push(O('unmetal', `งัดแผ่นเหล็กออก (${mt} ชั้น)`, fast(me, 'build', 3), pry || ham, 'ต้องมีชะแลงหรือค้อน', 10));
-  if (!mt && (k === E.pwall || k === E.pdoor || (k === E.lowfence && t & ES.locked))) r.push(O('undo', 'รื้อ' + n, 3, ham || pry, 'ต้องมีค้อนหรือชะแลง', 8));
+  if (!mt && (k === E.pwall || k === E.pdoor || k === E.pwin || (k === E.lowfence && t & ES.locked))) r.push(O('undo', 'รื้อ' + n, 3, ham || pry, 'ต้องมีค้อนหรือชะแลง', 8));
   return r;
 }
 
@@ -195,9 +197,11 @@ export function buildWhy(s: State, me: Actor, b: Build, x: number, z: number, r:
   const d = OBJS[OT(b.out)], [fw, fd] = footprint(d, r); if (Math.hypot(x + fw / 2 - px, z + fd / 2 - pz) > 3) return 'ไกลเกินไป';
   if (d.id === 'sandbag' && !(s.tide?.x && Math.hypot(x + .5 - s.tide.x, z + .5 - s.tide.z) <= BASE_R)) return 'ต้องวางในเขตฐาน ห่างธงไม่เกิน 16 ม.';
   for (let q = z; q < z + fd; q++) for (let c = x; c < x + fw; c++) {
-    if (!inMap(c, q)) return 'นอกแผนที่'; const i = idx(c, q), f = w.floor[i]; if (w.at[i]) return 'มีของวางอยู่แล้ว'; if (f === FL.water || f === FL.paddy) return 'วางในน้ำไม่ได้';
+    if (!inMap(c, q)) return 'นอกแผนที่'; const i = idx(c, q), f = w.floor[i]; if (w.at[i] && taken(w, i, OT(b.out), r)) return 'มีของวางอยู่แล้ว'; if (f === FL.water || f === FL.paddy) return 'วางในน้ำไม่ได้';
+    if (w.roof[i]) { if (b.id === 'jar') return 'ต้องวางกลางแจ้งให้รับฝนได้'; if (b.id === 'gen') return 'ต้องวางนอกบ้าน ควันพิษอันตราย'; if (b.id === 'tower') return 'หอคอยต้องสร้างกลางแจ้ง'; if (b.out === 'campfire') return 'ควันจะเต็มบ้าน ต้องก่อไฟข้างนอก'; }
     if (b.id === 'plot' && ((f !== FL.grass && f !== FL.dirt) || w.bld[i])) return 'ต้องเป็นพื้นดินหรือหญ้า'; if (b.id === 'jar' && w.bld[i]) return 'ต้องวางกลางแจ้งให้รับฝนได้'; if (b.id === 'gen' && w.bld[i]) return 'ต้องวางนอกบ้าน ควันพิษอันตราย'; if (b.id === 'tower' && w.bld[i]) return 'หอคอยต้องสร้างกลางแจ้ง'; if (b.out === 'campfire' && w.bld[i]) return 'ควันจะเต็มบ้าน ต้องก่อไฟข้างนอก';
     if (d.solid && Math.abs(c + .5 - px) < .75 && Math.abs(q + .5 - pz) < .75) return 'ยืนขวางอยู่';
   }
+  const lay = layWhy(w, OT(b.out), x, z, r); if (lay) return lay;
   return w.ray(px, pz, x + fw / 2, z + fd / 2, edgeSolid) >= 0 ? 'มีกำแพงกั้น' : '';
 }

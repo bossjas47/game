@@ -24,7 +24,10 @@ export const FLOOR_Y = [0, 0, 0, 0, 0.1, 0.12, 0.12, -0.55, -0.12, 0.12, 0, 0.12
 export const E = {
   none: 0, wall: 1, window: 2, door: 3, opening: 4, lowfence: 5, blockwall: 6, shutter: 7,
   gate: 8, glass: 9, rail: 10, pwall: 11, mesh: 12, pdoor: 13,
+  pwin: 14,
 } as const;
+/** หน้าต่าง ทั้งของเมืองและที่ผู้เล่นสร้างเอง */
+export const isWin = (k: number): boolean => k === 2 || k === 14;
 /** บิตสถานะของขอบ: เปิด/แตก/ล็อก + จำนวนไม้ที่ตอกกั้น (3 บิต) + ชั้นแผ่นเหล็ก (2 บิต) */
 export const ES = { open: 1, broken: 2, locked: 4, plankShift: 3, plankMask: 7 << 3, metalShift: 6, metalMask: 3 << 6 } as const;
 export const planksOf = (s: number): number => (s & ES.plankMask) >> ES.plankShift;

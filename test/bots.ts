@@ -7,6 +7,7 @@ import { decodeSnap, encodeMove, type C2S, type Eq, type MeS, type S2C, type Sna
 import { needOf } from '../src/shared/body';
 import { SIG } from '../src/shared/sig';
 import type { Obj, World } from '../src/shared/world';
+import { applyHome } from '../src/shared/home';
 
 export class Bot {
   w!: World; id = 0; x = 0; z = 0; a = 0; tok = ''; inv: Item[] = []; eq: Eq = { main: 0, head: 0, body: 0, bag: 0 }; me: MeS | null = null; snap: Snap | null = null; dead = false; msgs: S2C[] = []; bytes = 0; bin = 0; snaps = 0; cont: { c: string; items: Item[] | null } | null = null; tps = 0; errs: string[] = []; hours = 0; private gx = 0; private gz = 0; private t = 0; seen = new Set<string>();
@@ -17,6 +18,7 @@ export class Bot {
     if (typeof d !== 'string') { this.bin += d.length; this.snaps++; this.snap = decodeSnap(d); return; } this.bytes += d.length; for (const m of JSON.parse(d) as S2C[]) {
       this.seen.add(m.k); if (this.msgs.length < 4000) this.msgs.push(m); switch (m.k) {
         case 'hi': this.w = generate(m.seed); for (const [e, k, s] of m.edges) this.w.setEdge(e, k, s); for (const id of m.del) this.w.removeObj(id); for (const o of m.add) this.w.addObj({ id: o[0], t: o[1], x: o[2], z: o[3], r: o[4], v: o[5] }); this.id = m.id; this.tok = m.token; this.x = m.x; this.z = m.z; this.gx = m.x; this.gz = m.z; this.dead = false; break;
+        case 'home': case 'tile': case 'paint': case 'note': case 'objm': applyHome(this.w, m); break;
         case 'edge': this.w.setEdge(m.e, m.t, m.s); break; case 'obj+': this.w.addObj({ id: m.o[0], t: m.o[1], x: m.o[2], z: m.o[3], r: m.o[4], v: m.o[5] }); break; case 'obj-': this.w.removeObj(m.id); break; case 'tp': this.x = m.x; this.z = m.z; this.dead = false; this.tps++; break; case 'inv': this.inv = m.inv; this.eq = m.eq; break; case 'me': this.me = m.s; break; case 'dead': this.dead = true; break; case 'cont': this.cont = { c: m.c, items: m.items }; break; case 'env': this.hours = m.hour; break; case 'err': this.errs.push(m.m); break;
       }
     }

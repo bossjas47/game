@@ -55,7 +55,7 @@ export function survive(g: Game, dt: number): void {
     // ── ติดเชื้อจากรอยกัด
     if (p.infected) { s.si += 2.5 * hr; if (s.si > 30 && !(p.buff.fever > 0)) { p.buff.fever = 1; g.tell(p, 'ตัวร้อนจี๋ แผลที่โดนกัดเริ่มดำ… ต้องหาเซรั่ม', 'bad'); } if (s.si >= 100) { die(g, p, 'ติดเชื้อ'); continue; } } else { s.si = Math.max(0, s.si - 1.5 * hr); if (s.si < 5) p.buff.fever = 0; }
     // ── ศพเน่ารอบตัว
-    let stink = 0; if (!p.veh) for (const c of g.corpses.values()) if (rotten(c.h, hour) && (c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 20 && g.w.bld[idx(Math.floor(c.x), Math.floor(c.z))] === g.w.bld[f0]) stink++;
+    let stink = 0; if (!p.veh) for (const c of g.corpses.values()) if (rotten(c.h, hour) && (c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 20 && g.w.indoor(c.x, c.z) === g.w.indoor(p.x, p.z)) stink++;
     if (stink) { const m = mask(p); if (m) { m.c = Math.max(0, (m.c ?? 0) - hr); if (m.c <= 0) { p.inv.splice(p.inv.indexOf(m), 1); g.tell(p, 'หน้ากากอนามัยหมดสภาพแล้ว', 'warn'); p.dInv = true; } } if (s.po < 60) s.po += Math.min(4, stink) * 7 * S * (m ? .2 : 1) * hr; s.pa = Math.min(60, Math.max(s.pa, s.pa + (m ? .3 : 1.4) * dt)); p.stink = hour + .02; } note(g, p, 'stink', stink > 0, stink === 0 && !(p.stink > hour), 'กลิ่นศพเน่าเหม็นจนคลื่นไส้ ลากไปทิ้ง ฝัง หรือเผาเสีย', 'warn');
     // ── ท้องเสีย
     if (s.po > 0) {

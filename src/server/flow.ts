@@ -9,12 +9,12 @@ const R0 = 40, R1 = 64, NB = 256, INF = 65535;
 function cost(k: number, s: number): number {
   if (!k || !edgeSolid(k, s)) return 0; const p = planksOf(s) * 22 + metalOf(s) * 45, c = (n: number): number => Math.min(240, n + p);
   if (edgeClimb(k, s)) return 26;
-  switch (k) { case E.window: case E.glass: return c(40); case E.door: case E.pdoor: return c(62); case E.gate: case E.shutter: return c(95); case E.pwall: return c(120); default: return -1; }
+  switch (k) { case E.window: case E.pwin: case E.glass: return c(40); case E.door: case E.pdoor: return c(62); case E.gate: case E.shutter: return c(95); case E.pwall: return c(120); default: return -1; }
 }
 /** คนเดินเรื่องเปิดปิดประตูเองได้ ปีนหน้าต่างกับรั้วได้ แต่ไม่ทุบของ */
 function costMan(k: number, s: number): number {
   if (!k || !edgeSolid(k, s)) return 0; if (planksOf(s) || metalOf(s)) return -1; const lock = s & ES.locked ? 45 : 0; if (edgeClimb(k, s)) return 34;
-  switch (k) { case E.door: case E.pdoor: case E.gate: return 8 + lock; case E.shutter: return 22 + lock * 2; case E.window: return 48 + lock; case E.rail: return 30; case E.blockwall: case E.mesh: return 90; default: return -1; }
+  switch (k) { case E.door: case E.pdoor: case E.gate: return 8 + lock; case E.shutter: return 22 + lock * 2; case E.window: case E.pwin: return 48 + lock; case E.rail: return 30; case E.blockwall: case E.mesh: return 90; default: return -1; }
 }
 /** คิดต้นทุนทุกแบบไว้ล่วงหน้า ชนิดขอบ × สถานะ 8 บิต */
 const table = (f: (k: number, s: number) => number): Int16Array => Int16Array.from({ length: 32 << 8 }, (_, i) => f(i >> 8, i & 255));

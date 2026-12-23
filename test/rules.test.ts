@@ -5,7 +5,7 @@ import { Game } from '../src/server/game';
 import { NOTE } from '../src/server/story';
 import type { Conn, Pl } from '../src/server/types';
 import { GOALS, PINS } from '../src/shared/board';
-import { FL, MAP } from '../src/shared/const';
+import { E, FL, MAP, metalOf, planksOf } from '../src/shared/const';
 import { OBJS } from '../src/shared/defs';
 import { LOW } from '../src/shared/flood';
 import { count } from '../src/shared/inv';
@@ -16,7 +16,7 @@ import { objOps } from '../src/shared/state';
 import { STARTS, startAt } from '../src/shared/start';
 import { DOCS, MK, PS } from '../src/shared/story';
 import { generate } from '../src/shared/outer';
-import { idx } from '../src/shared/world';
+import { edgeKey, idx } from '../src/shared/world';
 import { ZS, isGhost } from '../src/shared/zombies';
 import { Bot } from './bots';
 import { fort, heal, join, kit, open, secs } from './kit';
@@ -107,6 +107,12 @@ test('ปิดน้ำหลาก: น้ำที่ท่วมอยู่
 test('สร้างฟรี ผักโตเร็ว เรียนรู้เร็ว', () => {
   const { g, p, b } = room({ zed: 0, free: true, grow: 4, xp: 4 }); p.inv = []; p.dInv = true; const [x, z] = open(g, p, 4); b.x = p.x; b.z = p.z; secs(g, .2); const n = g.added.size; b.cmd({ k: 'build', id: 'plot', x: x + 1, z, r: 0, e: 0 }); secs(g, 8); assert.equal(g.added.size, n + 1, told(b).slice(-2).join()); const o = [...g.added.values()].at(-1)!; assert.equal(OBJS[o.t].id, 'plot'); const was = p.xp.fit; g.xp(p, 'fit', 5); assert.equal(p.xp.fit - was, 20);
   rule(g, b, { free: false }); b.cmd({ k: 'build', id: 'plot', x: x - 1, z, r: 0, e: 0 }); secs(g, 8); assert.equal(g.added.size, n + 1, 'ปิดแล้วต้องใช้วัสดุ');
+});
+
+test('สร้างฟรี: ตอกไม้ เสริมเหล็ก ซ่อมประตู ไม่ใช้ของ และรื้อแล้วไม่ได้ของคืน', () => {
+  const { g, p, b } = room({ zed: 0, free: true }); p.inv = []; p.dInv = true; const [x, z] = open(g, p, 4), e = edgeKey(x, z - 1, false), op = (q: string, t = 5): void => { b.cmd({ k: 'op', o: 'edge', id: e, op: q }); secs(g, t); }; g.setEdge(e, E.pdoor, 0); p.x = x + .5; p.z = z - .3; p.a = Math.PI; b.x = p.x; b.z = p.z; secs(g, .2);
+  op('plank'); assert.equal(planksOf(g.w.getS(e)), 1, told(b).slice(-2).join()); op('unplank'); assert.equal(planksOf(g.w.getS(e)), 0); op('metal'); assert.equal(metalOf(g.w.getS(e)), 1); op('unmetal'); assert.equal(metalOf(g.w.getS(e)), 0); for (let i = 0; i < 6; i++) g.hitEdge(e, 11); secs(g, .2); assert.ok(g.s.eh.has(e)); op('mend'); assert.equal(g.s.eh.has(e), false); op('undo'); assert.equal(g.w.getK(e), E.none); assert.deepEqual(p.inv, []);
+  g.setEdge(e, E.pdoor, 0); rule(g, b, { free: false }); op('plank'); assert.equal(planksOf(g.w.getS(e)), 0, 'ปิดแล้วต้องมีค้อนกับไม้');
 });
 
 test('เป้าหมายของทีม: ตั้ง ขีดว่าเสร็จ ยกขึ้นก่อน ลบ จำกัดจำนวน และอยู่ในเซฟ', () => {

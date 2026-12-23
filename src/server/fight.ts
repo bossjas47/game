@@ -1,7 +1,7 @@
 /** การต่อสู้ แผล ล้ม และตาย */
 import { headshot, kickOf, spreadOf } from '../shared/aim';
 import { BONES, WK, armBad, bleeding } from '../shared/body';
-import { ACT, E, PLAYER_R, angDiff, angTo, clamp } from '../shared/const';
+import { ACT, E, PLAYER_R, angDiff, angTo, clamp, isWin } from '../shared/const';
 import { count, take } from '../shared/inv';
 import { T, def, hasTool, type Gun, type Item, type Melee } from '../shared/items';
 import { FIRE_GROW, PF, type C2S } from '../shared/net';
@@ -112,7 +112,7 @@ function shoot(g: Game, p: Pl, it: Item, G: Gun, a: number): void {
     const b = a + gauss() * spread, dx = Math.sin(b), dz = Math.cos(b), x1 = p.x + dx * far, z1 = p.z + dz * far; let max = wallAt(g, p.x, p.z, x1, z1, test), left = 1 + (G.pierce ?? 0); const c: [number, Zed][] = [];
     for (const z of g.zeds.list) { const ex = z.x - p.x, ez = z.z - p.z, f = ex * dx + ez * dz; if (f < .2 || f > max) continue; const s = Math.abs(ex * dz - ez * dx); if (s < (z.kind === ZS.brute ? .52 : z.st === ZT.down || z.kind === ZS.crawler ? .3 : .36)) c.push([f, z]); } c.sort((q, r) => q[0] - r[0]);
     for (const [f, z] of c) { hit.set(z, (hit.get(z) ?? 0) + G.dmg * rnd(.85, 1.15) * (1 + lv * .05) * (f > G.range * .6 ? 1 - (f / G.range - .6) : 1) * (z.st !== ZT.down && R() < headshot(lv, p.gunS, aim, f / G.range) / (G.pellets ? 3 : 1) ? (heads.add(z), 3) : 1)); if (--left <= 0) { max = f; break; } }
-    const e = w.ray(p.x, p.z, p.x + dx * max, p.z + dz * max, (k, s) => (k === E.window || k === E.glass) && !(s & 3) && !edgeOpaque(k, s)); if (e >= 0 && !p.up) g.breakEdge(e); lines.push(+(p.x + dx * max).toFixed(1), +(p.z + dz * max).toFixed(1));
+    const e = w.ray(p.x, p.z, p.x + dx * max, p.z + dz * max, (k, s) => (isWin(k) || k === E.glass) && !(s & 3) && !edgeOpaque(k, s)); if (e >= 0 && !p.up) g.breakEdge(e); lines.push(+(p.x + dx * max).toFixed(1), +(p.z + dz * max).toFixed(1));
   }
   for (const [z, dmg] of hit) { const dead = g.zeds.damage(z, dmg, p, { kd: T0 ? .1 : G.pellets ? .7 : .35, push: G.pellets ? 4.5 : 2, ax: z.x - p.x, az: z.z - p.z, how: 'gun' }); g.fx(z.kind === ZS.pret ? 'ghosthit' : 'hitg', z.x, z.z, { a: +a.toFixed(2) }); g.xp(p, 'guns', dead ? 12 : 4); mark = Math.max(mark, dead ? 2 : heads.has(z) ? 3 : 1); }
   mark = Math.max(mark, g.gang.shot(p, lines, G.dmg * (1 + lv * .05), G.range, T0, hit.size > 0));
