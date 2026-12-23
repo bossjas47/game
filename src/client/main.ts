@@ -25,6 +25,7 @@ import { $, clock, cls, el, esc } from './ui/dom';
 import { Hud } from './ui/hud';
 import { Menu, code } from './ui/menu';
 import { Panels } from './ui/panels';
+import { Zones } from './ui/zone';
 import { Sim, type RZ } from './world';
 
 export interface Settings { gfx: string; fps: number; vol: number; sens: number; ui: number; /** ความสว่าง */ lum: number; swap: boolean; vib: boolean; /** ความดังเสียงเพื่อนที่คุยผ่านไมค์ */ talk: number; /** ฟังเสียงเพื่อน */ hear: boolean }
@@ -34,7 +35,7 @@ const FIST = def(T('fist')).melee!, TIERS = ['low', 'phone', 'medium', 'high'];
 const params = new URLSearchParams(location.search), dev = params.has('dev');
 
 export class App {
-  state: 'title' | 'lobby' | 'play' = 'title'; room = ''; demo = !!document.querySelector('meta[name=demo]'); set: Settings; snd = new Sound(); sim: Sim; view?: View; scene?: Scene; input: Input; hud: Hud; panels: Panels; menu: Menu; voice: Voice; link?: Link;
+  state: 'title' | 'lobby' | 'play' = 'title'; room = ''; demo = !!document.querySelector('meta[name=demo]'); set: Settings; snd = new Sound(); sim: Sim; view?: View; scene?: Scene; input: Input; hud: Hud; panels: Panels; menu: Menu; voice: Voice; link?: Link; zones = new Zones();
   cont: Cont | null = null; placing: Placing | null = null; lastCool = 1; watch = false; private art?: Art; private artP?: Promise<Art>; private artK = 0; private canvas = $<HTMLCanvasElement>('#c'); private aim = { on: false, a: 0, gun: false }; private stay = 0; private stayT = 0; private free = true; private pushT = 0; private was: Sim['job'] = null; private chase = 0; private snap = true; private grow = 0; private last = 0; private tries = 0; private retry = 0; private pingT = 0; private info?: Extract<S2C, { k: 'room' }>; private icons = false; private serial = 0; private dry = 0; private wake?: { release(): Promise<void> };
   constructor() {
     const d: Settings = { gfx: 'auto', fps: 0, vol: .8, sens: 1, ui: 1, lum: 1, swap: false, vib: true, talk: 1, hear: true }; this.set = { ...d, ...store.get<Partial<Settings>>('set', {}) }; if (params.get('q')) this.set.gfx = params.get('q')!;
@@ -90,6 +91,7 @@ export class App {
   private crop(id: number): void { const t = this.view?.terrain, o = this.sim.w.objs.get(id), c = this.sim.os.get(id)?.crop, had = t?.crops.get(id); if (!t) return; if (!c || !o) { if (t.crops.delete(id) && o) t.dirtyObj(o.x, o.z); return; } const g = c.g >= 1 ? 1 : Math.floor(c.g * 5) / 5; if (had && had.k === c.k && had.g === g) return; t.crops.set(id, { k: c.k, g }); t.dirtyObj(o.x, o.z); }
   /** เข้าเมืองสำเร็จ */
   private ready(first: boolean): void {
+    if (first) this.zones.reset();
     const s = this.sim, v = this.view!; store.set('tok.' + this.room, { id: s.id, name: s.pub?.name ?? '', token: s.token }); if (!this.local) store.set('rooms', [this.room, ...store.get<string[]>('rooms', []).filter(q => q !== this.room)].slice(0, 6)); this.tries = 0; this.hud.net(''); v.terrain.crops.clear(); for (const [id, o] of s.os) if (o.crop) v.terrain.crops.set(id, { k: o.crop.k, g: o.crop.g >= 1 ? 1 : Math.floor(o.crop.g * 5) / 5 }); v.terrain.refresh(); this.scene!.reset(); this.snap = true; this.state = 'play'; this.settle = 3; this.hud.show(true); emptied.clear(); this.voice.enter();
     if (first) { this.input.clear(); this.input.sneak = false; v.pitch = .93; v.yaw = v.yawTo = Math.PI / 4; v.zoom = v.zoomTo = this.input.touch ? 19 : 26; this.menu.go(s.dead ? 'dead' : ''); void this.art?.rest(); this.awake(); if (!store.get('seen', 0)) { store.set('seen', 1); this.tips(); } }
   }
@@ -218,6 +220,8 @@ export class App {
       const c = this.combat(dt); if (car) { s.x = car.x; s.z = car.z; if (c.face !== null) s.a = c.face; else s.a = car.a; } else { let mx = I.mx, mz = I.mz; if (c.dir && !(Math.hypot(mx, mz) > .1)) [mx, mz] = c.dir; if (this.still(dt, Math.hypot(I.mx, I.mz))) s.walk(dt, 0, 0, { run: false, sneak: I.sneak, aim: false, face: null }); else s.walk(dt, mx, mz, { run: I.run && !c.aim, sneak: I.sneak, aim: c.aim, face: c.face }); }
     }
     this.ghost(); this.snd.x = s.x; this.snd.z = s.z; this.snd.yaw = v.yaw; this.scene!.draw(dt, this.snap, this.aim); this.snap = false; this.hud.frame(dt); this.panels.frame(dt); const w = s.w; this.snd.tick(dt, { title: false, night: v.isNight, rain: s.rain, indoor: w.indoor(s.x, s.z) > 0, hour: s.hour, panic: s.me.pa, hp: s.me.hp, threat: this.hud.threat(), play: s.on && !s.dead });
+    // ชื่อเขตตอนเข้าพื้นที่ใหม่
+    if (s.on && !s.dead) { const a = this.zones.tick(w, s.x, s.z, performance.now(), () => !!document.querySelector('.big.on')); if (a) this.hud.big(a[0], a[1], 'zone'); }
     this.pingT -= dt; if (this.pingT < 0) { this.pingT = 5; s.cmd({ k: 'ping0', t: Math.round(performance.now()) }); const l = this.link; if (l && !l.local && performance.now() - l.last > 8500) { l.close(); this.lost(); } }
   }
   private loop = (t: number): void => {
