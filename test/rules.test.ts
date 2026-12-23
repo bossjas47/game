@@ -5,7 +5,7 @@ import { Game } from '../src/server/game';
 import { NOTE } from '../src/server/story';
 import type { Conn, Pl } from '../src/server/types';
 import { GOALS, PINS } from '../src/shared/board';
-import { E, FL, MAP, metalOf, planksOf } from '../src/shared/const';
+import { E, ES, FL, MAP, metalOf, planksOf } from '../src/shared/const';
 import { OBJS } from '../src/shared/defs';
 import { LOW } from '../src/shared/flood';
 import { count } from '../src/shared/inv';
@@ -138,6 +138,11 @@ test('เรียกฝูงมาเอง: ต้องอยู่ที่
 test('จุดเริ่มของห้องที่เปิดไว้ก่อนแผนที่ใหญ่ขึ้นอยู่ที่เดิม', () => {
   const was: Record<number, [number, number][]> = { 77: [[245.5, 453.5], [443.5, 427.5], [78.5, 176.5]], 901: [[269.5, 430.5], [450.5, 493.5], [86.5, 177.5]], 1234: [[303.5, 449.5], [447.5, 482.5], [80.5, 178.5]], 42: [[190.5, 449.5], [444.5, 460.5], [85.5, 179.5]], 3: [[284.5, 446.5], [442.5, 413.5], [87.5, 177.5]] };
   for (const [seed, L] of Object.entries(was)) L.forEach(([x, z], i) => { const w = generate(+seed); startAt(w, i + 1, +seed); assert.deepEqual([w.spawn.x, w.spawn.z], [x, z], `เมือง ${seed} จุดเริ่ม ${STARTS[i + 1].n}`); });
+});
+test('บ้านเริ่มต้นไม่มีประตูล็อก ทุกเมืองทุกจุดเริ่ม', () => {
+  let had = 0; for (let seed = 500; seed < 516; seed++) { const w = generate(seed); for (let k = 1; k < STARTS.length; k++) {
+    const N = w.sN.slice(), W = w.sW.slice(); startAt(w, k, seed); const B = w.buildings[w.spawn.b - 1]; for (let z = B.z; z <= B.z + B.d; z++) for (let x = B.x; x <= B.x + B.w; x++) { const i = idx(x, z); for (const [t, was, now] of [[w.kN, N, w.sN], [w.kW, W, w.sW]]) if (t[i] === E.door) { assert.ok(!(now[i] & ES.locked), `เมือง ${seed} ${STARTS[k].n} ประตูล็อก`); if (was[i] & ES.locked) had++; } }
+  } } assert.ok(had > 2, `เคยล็อกแค่ ${had} บาน ข้อนี้แทบไม่ได้ทดสอบอะไร`);
 });
 test('เลือกจุดเริ่มต้นได้: อยู่ในบ้านของพื้นที่นั้น เดินออกไปถึงถนนได้ ไม่มีซอมบี้ใกล้ตัว และจำได้หลังโหลด', () => {
   for (const seed of [3, 77, 901, 20260]) for (let k = 0; k < STARTS.length; k++) {
