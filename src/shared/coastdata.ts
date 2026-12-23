@@ -35,7 +35,7 @@ export const COAST: Pack = {
     O('spiral', 'บันไดวน', 2, 2, 2.6, 1, .16), O('spabed', 'เตียงนวด', 1, 2, .75, 1, .12, { sleep: .95, dis: [['plank', 2], ['rag', 3]] }), O('barcounter', 'เคาน์เตอร์บาร์', 2, 1, 1.1, 1, .05, { o: 'front', cont: 'bar', cap: 15, dis: wood(3, 4) }), O('hullcrate', 'ลังสินค้าใหญ่', 2, 1, 1.15, 1, .06, { cont: 'shipcargo', cap: 60, dis: wood(4, 6) }),
     O('bunk', 'เตียงสองชั้น', 1, 2, 1.7, 1, .06, { o: 'wall', sleep: .95, dis: wood(3, 4) }), O('bbq', 'เตาย่างถังแดง', 1, 1, 1, 1, .16, { heat: true, dis: [['scrap', 2]] }),
     // ปลายทางรถไฟ
-    O('track', 'รางรถไฟ', 3, 1, .15, 0, 0), O('buffer', 'แท่นกันรถไฟ', 3, 1, 1.2, 1, .1),
+    O('searail', 'รางรถไฟ', 3, 1, .15, 0, 0), O('railstop', 'แท่นกันรถไฟ', 3, 1, 1.2, 1, .1),
   ],
   items: [
     I('mackerel', 'ปลาทู', .3, 'food', ['fish', 0x7f9aa8, 0x3f5a6a], 35, { st: 6, spoil: 36, raw: true, eat: { h: 10, sick: 45, time: 2.5 }, d: 'ฝูงใหญ่ว่ายเลียบฝั่ง ตกได้ทั้งวัน' }),
@@ -47,7 +47,7 @@ export const COAST: Pack = {
     I('driedsquid', 'หมึกแห้ง', .12, 'food', ['squid', 0xc89a6a, 0x9a6a44], 55, { st: 10, spoil: 900, eat: { h: 16, t: -5, stam: 10, time: 2.5 }, d: 'เบา เก็บได้นาน เคี้ยวเพลินระหว่างทาง' }),
     I('steamcrab', 'ปูม้านึ่ง', .35, 'food', ['crab', 0xd8602a, 0xe8903a], 110, { st: 3, spoil: 34, eat: { h: 34, panic: -24, time: 3.5 }, d: 'เนื้อแน่นหวาน' }),
     I('grillbass', 'ปลากะพงเผาเกลือ', .9, 'food', ['fish', 0xd8d0c0, 0x9a8a6a], 130, { st: 2, spoil: 40, eat: { h: 52, panic: -16, time: 3.5 }, d: 'พอกเกลือเผา เนื้อยังฉ่ำ' }),
-    I('tomyum', 'ต้มยำทะเล', .7, 'food', ['bowl', 0xd8502a, 0xf0d8c0], 120, { st: 2, spoil: 34, hot: true, buff: ['energy', 1.2], eat: { h: 48, t: 24, rest: 10, panic: -22, time: 3.5 }, d: 'เปรี้ยวเผ็ดร้อน ไล่หวัดไล่หนาว' }),
+    I('tomtalay', 'ต้มยำทะเล', .7, 'food', ['bowl', 0xd8502a, 0xf0d8c0], 120, { st: 2, spoil: 34, hot: true, buff: ['energy', 1.2], eat: { h: 48, t: 24, rest: 10, panic: -22, time: 3.5 }, d: 'เปรี้ยวเผ็ดร้อน ไล่หวัดไล่หนาว' }),
   ],
   recipes: [
     C('friedmack', 2, 5, [['mackerel', 2]], { tools: ['cook'], heat: true, xp: 8, note: 'ทอดกรอบ เก็บได้สองสามวัน' }),
@@ -55,7 +55,7 @@ export const COAST: Pack = {
     C('grillsquid', 1, 3, [['driedsquid', 1]], { id: 'toastsquid', heat: true, xp: 5, note: 'ปิ้งหมึกแห้งให้หอม' }),
     C('steamcrab', 1, 5, [['bluecrab', 1]], { tools: ['boil'], heat: true, water: 1, xp: 9 }),
     C('grillbass', 1, 7, [['seabass', 1], ['salt', 1]], { heat: true, xp: 14, note: 'พอกเกลือแล้วเผาทั้งตัว ไม่ต้องใช้กระทะ' }),
-    C('tomyum', 2, 6, [['squid', 1], ['mackerel', 1], ['chili', 2], ['lime', 1]], { tools: ['boil'], heat: true, water: 2, xp: 18, note: 'ไล่หวัดและความหนาว มีแรงขึ้น' }),
+    C('tomtalay', 2, 6, [['squid', 1], ['mackerel', 1], ['chili', 2], ['lime', 1]], { tools: ['boil'], heat: true, water: 2, xp: 18, note: 'ไล่หวัดและความหนาว มีแรงขึ้น' }),
     C('khaotom', 2, 6, [['mackerel', 1], ['rice', 1]], { id: 'khaotomthu', tools: ['boil'], heat: true, water: 2, xp: 12, note: 'ใช้ปลาทูแทนปลาน้ำจืด' }),
   ],
   legend: { α: 'saltpile', β: 'boiler', γ: 'canpallet', δ: 'conveyor', ε: 'helm', ζ: 'spiral', η: 'spabed', θ: 'gen', λ: 'barcounter', μ: 'hullcrate', ξ: 'bunk', π: 'fishbox', σ: 'bbq', φ: 'netpile', ψ: 'crabpots' },

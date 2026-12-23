@@ -7,17 +7,16 @@ import { Game } from '../src/server/game';
 import type { Pl, Veh } from '../src/server/types';
 import { hump, under } from '../src/shared/arch';
 import { boatOps, fits, floats, isBoat, sail, type Hull } from '../src/shared/boat';
-import { CITY } from '../src/shared/citydata';
 import { Coast } from '../src/shared/coast';
 import { COAST } from '../src/shared/coastdata';
 import { E, FL, MAP, SHUT } from '../src/shared/const';
 import { OBJS, VEHS, footprint } from '../src/shared/defs';
 import { SHOAL, shoreOf, shoreOps } from '../src/shared/farm';
 import { DRY } from '../src/shared/farmdata';
-import { HILLS } from '../src/shared/hilldata';
-import { T } from '../src/shared/items';
+import { ITEMS, T } from '../src/shared/items';
 import { VF, encodeDrive } from '../src/shared/net';
 import { generate } from '../src/shared/outer';
+import { PACKS } from '../src/shared/packs';
 import { LEGEND, PLANS } from '../src/shared/plans';
 import { RECIPES } from '../src/shared/recipes';
 import { atSea, sea } from '../src/shared/sea';
@@ -78,7 +77,10 @@ test('ผังเหมือนเดิมทุกครั้ง และ�
 });
 
 test('แปลนถูกรูปแบบ ตัวอักษรไม่ชนกับผืนอื่น และป้ายไม่เกินที่แผ่นภาพรับไหว', () => {
-  const L = [CITY, COAST, HILLS].map(p => Object.entries(p.legend ?? {})), seen = new Map<string, string>(); for (const l of L) for (const [c, id] of l) { assert.ok(!seen.has(c), `ตัว ${c} ใช้ทั้ง ${seen.get(c)} และ ${id}`); seen.set(c, id); } for (const [c, id] of L[1]) { assert.equal(LEGEND[c], id); assert.ok(OBJS.some(o => o.id === id), id); }
+  // ชื่อทุกอย่างของชายทะเลต้องไม่ซ้ำกับของเดิมและผืนอื่น ไม่งั้นของคนละชิ้นจะทับกันเงียบ ๆ
+  const once = (w: string, all: string[], own: string[]): void => { assert.ok(own.length > 0, w); for (const k of own) assert.equal(all.filter(q => q === k).length, 1, `${w} ${k} ซ้ำ`); }, names = (l?: readonly { id: string }[]): string[] => (l ?? []).map(o => o.id), keys = (f: (p: (typeof PACKS)[number]) => object | undefined): string[] => PACKS.flatMap(p => Object.keys(f(p) ?? {}));
+  once('วัตถุ', names(OBJS), names(COAST.objs)); once('ของ', names(ITEMS), names(COAST.items)); once('สูตร', names(RECIPES as { id: string }[]), names(COAST.recipes as { id: string }[]).filter(Boolean)); for (const [w, f] of [['ตัวอักษร', p => p.legend], ['แปลน', p => p.plans], ['ตารางของ', p => p.loot], ['เขต', p => p.areas], ['ลำดับป้าย', p => p.rank]] as [string, (p: (typeof PACKS)[number]) => object | undefined][]) once(w, keys(f), Object.keys(f(COAST) ?? {}));
+  const L = Object.entries(COAST.legend!); for (const [c, id] of L) { assert.equal(LEGEND[c], id); assert.ok(OBJS.some(o => o.id === id), id); }
   for (const [k, p] of Object.entries(COAST.plans!)) { const n = p.rows[0].length; assert.equal(PLANS[k], p); assert.ok(n % 2 && p.rows.length % 2, k); p.rows.forEach((r, i) => { assert.equal(r.length, n, `${k} แถว ${i}`); for (let c = 0; c < n; c++) { const ch = r[c]; if (i % 2 && c % 2) assert.ok(ch === '.' || ch === ' ' || LEGEND[ch], `${k} ${i} ตัว ${ch}`); } }); for (const id of Object.values(p.loot ?? {})) assert.ok(typeof id === 'string'); }
   for (const seed of SEEDS) { const w = generate(seed), A = w.lands[1], B = w.lands[2], own = new Set<string>(), other = new Set<string>(); w.buildings.forEach((b, i) => { if (b.sign) (i >= A.b && i < B.b ? own : other).add(b.sign + '|' + b.signColor); }); for (const [id, b] of w.boards) for (const t of b.t) (id >= 50000 && id < 70000 ? own : other).add(t + '|' + b.c); const nu = [...own].filter(k => !other.has(k)).length; assert.ok(nu <= 45, `ป้ายใหม่ ${nu} แบบ`); }
 });
