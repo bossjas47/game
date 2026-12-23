@@ -1,5 +1,6 @@
 /** ชายทะเลและเกาะ (x < 512: z 512 ลงไป, x ≥ 512: z 640 ลงไป) ต้องให้ผลเหมือนกันทุกเครื่อง: ห้ามใช้ Math.random เวลา หรือตรีโกณ
  *  ตะวันตกไปตะวันออก: บ้านนาเกลือ นาเกลือ บ่อกุ้ง ป่าชายเลน บ้านปากน้ำ หาด รีสอร์ต โรงงานปลากระป๋อง สวนมะพร้าว แล้วค่อยลงเกาะ */
+import { COAST } from './coastdata';
 import { E, ES, FL, MAP, OLD } from './const';
 import { OBJS, footprint } from './defs';
 import { rect, type Front } from './gen';
@@ -18,12 +19,14 @@ export class Coast extends Ground {
   private v0 = 0;
   constructor(W: World, private L: Layout, seed: number, occ: Uint8Array) { super(W, MAP, seed, 0x2c0a57e7, FIRST, occ); this.gw = 3; }
   run(): void {
-    this.v0 = this.W.vehs.length; const b0 = this.W.buildings.length; this.hold(); this.arch(); this.street();
+    this.v0 = this.W.vehs.length; const b0 = this.W.buildings.length, p0 = this.W.places.length; this.hold(); this.arch(); this.street();
     this.salt(); this.shrimp(); this.farms(); this.bank(); this.mangroves();
     this.fishers(); this.resort(); this.beach(); this.roadside(); this.cannery(); this.palms();
     this.isleFish(); this.isleLight(); this.isleWild();
-    this.steps(b0); this.stray(); this.tidy(this.v0); this.nid = Math.max(this.nid, WILD); this.green();
+    this.steps(b0); this.stray(); this.tidy(this.v0); this.nid = Math.max(this.nid, WILD); this.green(); this.order(p0);
   }
+  /** เขตเล็กขึ้นป้ายก่อนเขตใหญ่ ยืนในลานโรงงานจึงไม่บอกว่าอยู่ที่หาด */
+  private order(p0: number): void { const l = this.W.places, size = (k: string): number => { const a = COAST.areas?.[k]; return a ? a[0] * a[1] : 1e6; }; l.push(...l.splice(p0).sort((a, b) => size(a.k) - size(b.k))); }
   /** รถทั้งผืนไม่เกิน 22 คัน เลขรถมีไบต์เดียวใช้ร่วมกันทั้งแผนที่ */
   protected override veh(k: number, x: number, z: number, a = 0): void { if (this.W.vehs.length - this.v0 < 22) super.veh(k, x, z, a); }
   /** ฝั่งแม่น้ำ: คอลัมน์แรกที่เป็นน้ำ และคอลัมน์แรกที่พ้นน้ำ */
