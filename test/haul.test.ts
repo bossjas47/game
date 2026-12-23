@@ -27,17 +27,17 @@ const cont = (b: Bot): Bot['cont'] => b.cont;
 const said = (b: Bot, s: string): boolean => b.msgs.some(m => m.k === 'msg' && m.m.includes(s));
 const pick = (g: Game, n = 1): V => vaults(g).filter(v => !v.on && v.n >= n && (([x, z]) => landOf(x, z) < 0)(step(v)))[0];
 
-test('ตู้เซฟกับห้องล็อก: มีครบทั้งอำเภอและตัวจังหวัด ไม่ล็อกที่ที่มีคนอยู่ ไม่ขังรังหรือของในเรื่อง', () => {
+test('ตู้เซฟกับห้องล็อก: มีครบทุกผืนของแผนที่ ไม่ล็อกที่ที่มีคนอยู่ ไม่ขังรังหรือของในเรื่อง', () => {
   for (const seed of [77, 901, 5]) {
-    const g = new Game('T', seed), w = g.w, L = (l: number): V[] => vaults(g).filter(v => { const [x, z] = w.edgeMid(v.e); return landOf(x, z) + 1 === l; }); assert.ok(L(0).length >= 6, `อำเภอมีห้องล็อก ${L(0).length}`); assert.ok(L(1).length >= 8, `ตัวจังหวัดมีห้องล็อก ${L(1).length}`);
+    const g = new Game('T', seed), w = g.w, L = (l: number): V[] => vaults(g).filter(v => { const [x, z] = w.edgeMid(v.e); return landOf(x, z) + 1 === l; }); assert.ok(L(0).length >= 6, `อำเภอมีห้องล็อก ${L(0).length}`); assert.ok(L(1).length >= 8, `ตัวจังหวัดมีห้องล็อก ${L(1).length}`); for (const l of [2, 3]) assert.ok(L(l).length >= 4, `ผืน ${l} มีห้องล็อก ${L(l).length}`);
     assert.ok([...g.added.values()].filter(o => o.t === SAFE && landOf(o.x, o.z) < 0).length >= 6, 'อำเภอมีตู้เซฟน้อยไป'); const S = safes(g); assert.ok(S.length >= 22 && S.length <= 60, `ตู้เซฟ ${S.length}`);
     for (const v of vaults(g)) {
       assert.ok(isSteel(w.getK(v.e), w.getS(v.e)) && w.getS(v.e) & ES.locked); assert.notEqual(v.b.i, w.spawn.b, 'บ้านเริ่มต้นโดนล็อก'); let box = 0; for (const i of v.cells) { assert.equal(w.room[i], v.r); for (const id of w.at[i] ?? []) { const o = w.objs.get(id)!; if (OBJS[o.t].cont) box++; assert.ok(o.t !== NEST && OBJS[o.t].id !== 'note' && !g.questAt.has(id), 'ขังรังหรือของในเรื่องไว้'); } } assert.ok(box, 'ห้องล็อกไม่มีที่เก็บของ');
       for (const i of v.cells) for (const e of [i * 2, i * 2 + 1, (i + MAP) * 2, (i + 1) * 2 + 1]) if (isWin(w.getK(e))) { const o = e & 1 ? (v.cells.includes(e >> 1) ? (e >> 1) - 1 : e >> 1) : (v.cells.includes(e >> 1) ? (e >> 1) - MAP : e >> 1); if (!v.cells.includes(o)) assert.equal(planksOf(w.getS(e)), 4, 'หน้าต่างห้องล็อกไม่ได้ตอกไม้'); }
     }
     for (const [i, v] of vaults(g).entries()) for (const u of vaults(g).slice(i + 1)) { const [a, b] = step(v), [c, d] = step(u); assert.ok(Math.hypot(a - c, b - d) > 20, 'ห้องล็อกอยู่ชิดกัน'); }
-    // ตู้เซฟที่วางเพิ่มเดินไปถึงได้จริง ประตูที่ล็อกธรรมดางัดได้จึงนับว่าผ่าน
-    const seen = new Uint8Array(MAP * MAP), Q = [idx(Math.floor(w.spawn.x), Math.floor(w.spawn.z))]; seen[Q[0]] = 1; for (let q = 0; q < Q.length; q++) { const i = Q[q]; for (const [d, e] of [[-MAP, i * 2], [MAP, (i + MAP) * 2], [-1, i * 2 + 1], [1, (i + 1) * 2 + 1]] as const) { const j = i + d; if (j < 0 || j >= MAP * MAP || seen[j] || w.block[j] || w.floor[j] === FL.water) continue; const k = w.getK(e); if (k && ![E.door, E.opening, E.gate, E.shutter].includes(k as 3) && edgeSolid(k, w.getS(e))) continue; if (isSteel(k, w.getS(e))) continue; seen[j] = 1; Q.push(j); } }
+    // ตู้เซฟที่วางเพิ่มเดินไปถึงได้จริง ประตูที่ล็อกธรรมดางัดได้จึงนับว่าผ่าน เกาะนับจากกลางเกาะเพราะไปถึงด้วยเรือ
+    const seen = new Uint8Array(MAP * MAP), Q = [w.spawn, ...w.places.filter(p => p.k.startsWith('isle'))].map(p => idx(Math.floor(p.x), Math.floor(p.z))); for (const i of Q) seen[i] = 1; for (let q = 0; q < Q.length; q++) { const i = Q[q]; for (const [d, e] of [[-MAP, i * 2], [MAP, (i + MAP) * 2], [-1, i * 2 + 1], [1, (i + 1) * 2 + 1]] as const) { const j = i + d; if (j < 0 || j >= MAP * MAP || seen[j] || w.block[j] || w.floor[j] === FL.water) continue; const k = w.getK(e); if (k && ![E.door, E.opening, E.gate, E.shutter].includes(k as 3) && edgeSolid(k, w.getS(e))) continue; if (isSteel(k, w.getS(e))) continue; seen[j] = 1; Q.push(j); } }
     for (const o of g.added.values()) if (o.t === SAFE) assert.ok([1, -1, MAP, -MAP].some(d => seen[idx(o.x, o.z) + d]), `ตู้เซฟ ${o.x},${o.z} ไปไม่ถึง`);
   }
 });

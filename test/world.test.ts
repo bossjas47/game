@@ -5,11 +5,11 @@ import { MAP, E, FL, shut } from '../src/shared/const';
 import { idx, type World } from '../src/shared/world';
 import { OBJS } from '../src/shared/defs';
 
-/** เดินได้ถึงช่องไหนบ้างจากจุดเกิด ถ้าเปิด/ทุบประตูได้ทุกบาน (climb = ยอมปีนรั้วตาข่ายกับกำแพงบล็อก) */
+/** เดินได้ถึงช่องไหนบ้างจากจุดเกิด ถ้าเปิด/ทุบประตูได้ทุกบาน (climb = ยอมปีนรั้วตาข่ายกับกำแพงบล็อก) เกาะนับจากกลางเกาะ เพราะไปถึงด้วยเรือ */
 export function reach(w: World, climb = false): Uint8Array {
   const pass = (k: number): boolean => (climb && (k === E.mesh || k === E.blockwall)) || k === E.none || k === E.door || k === E.opening || k === E.gate || k === E.shutter || k === E.glass || k === E.lowfence;
-  const seen = new Uint8Array(MAP * MAP), q = [idx(Math.floor(w.spawn.x), Math.floor(w.spawn.z))];
-  seen[q[0]] = 1;
+  const seen = new Uint8Array(MAP * MAP), q = [w.spawn, ...w.places.filter(p => p.k.startsWith('isle'))].map(p => idx(Math.floor(p.x), Math.floor(p.z)));
+  for (const i of q) seen[i] = 1;
   while (q.length) {
     const c = q.pop()!, x = c % MAP, z = (c / MAP) | 0;
     const go = (d: number, k: number): void => { if (!seen[d] && pass(k) && !w.block[d] && w.floor[d] !== FL.water) { seen[d] = 1; q.push(d); } };
@@ -34,8 +34,9 @@ test('ทุกห้องเดินเข้าได้ และที่�
     const w = generate(seed), seen = reach(w), over = reach(w, true), bad: string[] = [];
     for (const r of w.rooms) {
       if (shut(r.cx | 0, r.cz | 0)) continue; // เขตที่ยังปิดเดินไปไม่ได้อยู่แล้ว ตรวจในบททดสอบของผืนนั้น
-      let ok = false;
-      for (let i = 0; i < MAP * MAP && !ok; i++) if (w.room[i] === r.i && seen[i]) ok = true;
+      let ok = false, open = 0;
+      for (let i = 0; i < MAP * MAP && !ok; i++) if (w.room[i] === r.i) { if (seen[i]) ok = true; if (!w.block[i]) open++; }
+      if (!open && w.buildings[r.b - 1].kind.startsWith('cave')) continue; // เนื้อหินทึบรอบถ้ำ
       if (!ok) bad.push(`${w.buildings[r.b - 1].kind}:${r.kind}(${r.n}) @${r.cx | 0},${r.cz | 0} f${w.buildings[r.b - 1].front}`);
     }
     for (const o of w.objs.values()) {

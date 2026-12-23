@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Flood } from '../src/server/flood';
 import { Game } from '../src/server/game';
-import type { Pl } from '../src/server/types';
+import type { Pl, Veh } from '../src/server/types';
 import { FL, MAP, OLD, PLAYER_R } from '../src/shared/const';
 import { OBJS, OT, VEHS } from '../src/shared/defs';
 import { boatOps, fits, floats, isBoat, sail, type Hull } from '../src/shared/boat';
@@ -92,10 +92,12 @@ function helm(g: Game, b: Bot, v: { id: number } & Hull, to: [number, number], m
   const h: Hull = { k: v.k, x: v.x, z: v.z, a: v.a, v: 0, steer: 0 }; let t = 0, n = 0; for (; t < max && Math.hypot(to[0] - h.x, to[1] - h.z) > near; t += .02) { const q = Math.atan2(to[0] - h.x, to[1] - h.z) - h.a, d = Math.atan2(Math.sin(q), Math.cos(q)), on = (g.vehs.get(v.id)!.fl & VF.engine) > 0; sail(g.s, h, .02, Math.abs(d) > 1.4 ? .35 : 1, Math.max(-1, Math.min(1, d * 1.7)), false, on); if (++n % 4 === 0) b.send(encodeDrive({ id: v.id, x: h.x, z: h.z, a: h.a, v: h.v, steer: h.steer, fl: on ? VF.engine : 0 })); if (n % 5 === 0) { g.zeds.list.length = 0; g.zeds.by.clear(); g.tick(); } } const r = g.vehs.get(v.id)!; assert.ok(Math.hypot(r.x - h.x, r.z - h.z) < 1, `เซิร์ฟเวอร์เห็นเรือห่าง ${Math.hypot(r.x - h.x, r.z - h.z).toFixed(2)}`); return t;
 }
 const run = (g: Game, s: number): void => { for (let i = 0; i < s * 20; i++) { g.zeds.list.length = 0; g.zeds.by.clear(); g.tick(); } };
+/** เรือของอำเภอ ไม่นับเรือทะเลเลข 225–232 ซึ่งตรวจใน coast.test.ts */
+const river = (g: Game): Veh[] => [...g.vehs.values()].filter(v => isBoat(v.k) && !(v.id >= 225 && v.id <= 232));
 test('มีเรือแปดลำทุกเมืองทั้งห้องใหม่และเซฟเก่า จอดบนน้ำ ลงจากฝั่งได้ และเลขรถไม่ชนกัน', () => {
-  for (const seed of [77, 4242, 99, 5, 1234]) { const { g } = solo(0, seed), L = [...g.vehs.values()].filter(v => isBoat(v.k)); assert.equal(L.length, 8, `เมือง ${seed} มีเรือ ${L.length} ลำ`); assert.equal(L.filter(v => VEHS[v.k].id === 'longtail').length, 2);
+  for (const seed of [77, 4242, 99, 5, 1234]) { const { g } = solo(0, seed), L = river(g); assert.equal(L.length, 8, `เมือง ${seed} มีเรือ ${L.length} ลำ`); assert.equal(L.filter(v => VEHS[v.k].id === 'longtail').length, 2);
     for (const v of L) { assert.ok(v.id < 256 && v.id > 200); assert.ok(fits(g.s, v.k, v.x, v.z, v.a)); let ok = false; for (let z = Math.floor(v.z) - 5; z <= v.z + 5 && !ok; z++) for (let x = Math.floor(v.x) - 5; x <= v.x + 5; x++) if (g.w.floor[z * MAP + x] !== FL.water && !g.w.block[z * MAP + x] && g.vehDist(v, x + .5, z + .5) < 1.2 && g.w.reach(x + .5, z + .5, v.x, v.z)) { ok = true; break; } assert.ok(ok, `เมือง ${seed} เรือที่ ${v.x},${v.z} ลงจากฝั่งไม่ได้`); }
-    const o = JSON.parse(g.save()); delete o.flood; o.vehs = o.vehs.filter((v: { k: number }) => !isBoat(v.k)); const h = new Game('BASE', 1, JSON.stringify(o)); assert.equal([...h.vehs.values()].filter(v => isBoat(v.k)).length, 8); const k = new Game('BASE', 1, h.save()); assert.equal([...k.vehs.values()].filter(v => isBoat(v.k)).length, 8, 'โหลดซ้ำแล้วเรือต้องไม่งอก'); }
+    const o = JSON.parse(g.save()); delete o.flood; o.vehs = o.vehs.filter((v: { k: number }) => !isBoat(v.k)); const h = new Game('BASE', 1, JSON.stringify(o)); assert.equal(river(h).length, 8); const k = new Game('BASE', 1, h.save()); assert.equal(river(k).length, 8, 'โหลดซ้ำแล้วเรือต้องไม่งอก'); assert.equal(k.vehs.size, g.vehs.size, 'เรือทะเลก็ต้องไม่งอก'); }
 });
 test('ลงเรือพายจากฝั่ง ข้ามแม่น้ำ ขึ้นอีกฝั่ง ลงกลางน้ำไม่ได้ และพายขึ้นบกไม่ได้', () => {
   const { g, p, b } = solo(); const A = g.w.river.a, W = g.w.river.w, v = [...g.vehs.values()].find(q => VEHS[q.k].id === 'rowboat' && q.z > 380 && q.x < A[Math.floor(q.z)] + 4)!; assert.ok(v, 'ไม่มีเรือฝั่งตะวันตก'); let at: [number, number] | null = null; for (let z = Math.floor(v.z) - 3; z <= v.z + 3 && !at; z++) for (let x = Math.floor(v.x) - 4; x < v.x; x++) if (g.w.floor[z * MAP + x] !== FL.water && !g.w.block[z * MAP + x] && g.vehDist(v, x + .5, z + .5) < 1.3) { at = [x + .5, z + .5]; break; } assert.ok(at); [p.x, p.z] = at!; p.prot = 1e9;
