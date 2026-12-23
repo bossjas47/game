@@ -1,7 +1,7 @@
 /** การสู้แบบมีจังหวะฝั่งเซิร์ฟเวอร์: หลบ ง้างตีหนัก ตีขา ซอมบี้เข้ามาจับ ดิ้นหลุด และเพื่อนมาช่วยดึง
  *  สถานะทั้งหมดอยู่ได้ไม่กี่วินาทีจึงไม่เก็บลงเซฟ มีแต่ซอมบี้ขาหัก (Zed.lame) ที่จำไว้ตลอดชีวิตมัน */
 import { armBad } from '../shared/body';
-import { ACT2, DODGE, GRAB, HEAVY, LEGS, WIND, dodgeOf, isHeld } from '../shared/combat';
+import { ACT2, BITE, DODGE, GRAB, HEAVY, LEGS, WIND, dodgeOf, isHeld } from '../shared/combat';
 import { angDiff, angTo } from '../shared/const';
 import { totalW } from '../shared/inv';
 import { T, def, type Item } from '../shared/items';
@@ -50,6 +50,8 @@ export class Combat {
     const D = dodgeOf(p.s, totalW(p.inv, p.eq), g.cap(p), g.lv(p, 'fit')); g.stop(p); letGo(g, p); this.wind.delete(p); p.s.st = Math.max(0, p.s.st - D.st); this.safe.set(p, g.time + D.safe); this.next.set(p, g.time + D.rest); p.cool = Math.max(p.cool, g.time + D.t * .7);
     p.budget += D.d + .4; g.animate(p, ACT2.dodge, D.t + .1); g.fx('dodge', p.x, p.z, { p: p.id, r: 18, ...(Number.isFinite(a) ? { a: +a.toFixed(2) } : {}) }); g.zeds.noise(p.x, p.z, 3.5); if (R() < .2) g.xp(p, 'fit', 1);
   }
+  /** คนที่เคยกดหลบแล้วซอมบี้เงื้อนานขึ้นนิดหนึ่ง ชดเชยเวลาตอบสนองกับสายที่หน่วง */
+  grace(p: Pl): number { return this.next.has(p) ? BITE.late : 0; }
   /** กำลังหลบอยู่ การโจมตีระยะประชิดไม่โดน */
   missed(p: Pl, src: string): boolean { return this.g.time < (this.safe.get(p) ?? 0) && NEAR.has(src); }
 

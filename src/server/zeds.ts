@@ -1,5 +1,6 @@
 /** ซอมบี้และผี: การมองเห็น ได้ยิน เดินหาเหยื่อ พังประตู โจมตี */
 import { bleeding } from '../shared/body';
+import { BITE } from '../shared/combat';
 import { OBJS, carPush } from '../shared/defs';
 import { E, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { edgeClimb, edgeSolid, idx, inMap, type Building } from '../shared/world';
@@ -79,7 +80,7 @@ export class Zeds {
       case ZT.scream: if (z.t > 1.7) { this.set(z, base); } return;
       case ZT.attack: {
         const p = g.body(z.tgt); if (p) z.a += angDiff(z.a, angTo(p.x - z.x, p.z - z.z)) * Math.min(1, dt * 8);
-        if (!z.hit && z.t > .38) { z.hit = true; if (p) this.bite(z, p); } if (z.t > (z.kind === ZS.brute ? 1.25 : .95)) this.set(z, base); return;
+        if (!z.hit && z.t > BITE.at + (p ? g.combat.grace(p) : 0)) { z.hit = true; if (p) this.bite(z, p); } if (z.t > (z.kind === ZS.brute ? 1.25 : .95)) this.set(z, base); return;
       }
       case ZT.bash: if (z.t > .95) { this.set(z, base); z.nav = 0; } return;
     }

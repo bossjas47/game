@@ -29,7 +29,10 @@ export const HEAVY: Blow & { stam: number; rest: number; at: number } = { dmg: 1
 export const LEGS = { dmg: .55, kd: .42, gun: .5, limb: 58, brute: 190, speed: .6 };
 
 /** โดนจับ: โอกาสต่อการกัดหนึ่งครั้งตามความโหด กัดครั้งแรกเมื่อ กัดซ้ำทุก นานสุดกี่วินาที จับพร้อมกันได้กี่ตัว หลุดแล้วไม่โดนจับอีกกี่วินาที */
-export const GRAB = { p: [.1, .17, .25], first: 1.6, every: 1.5, max: 5, two: 2, calm: 4, tap: .085, need: 6.5 };
+export const GRAB = { p: [.12, .22, .32], first: 1.6, every: 1.5, max: 5, two: 2, calm: 4, tap: .085, need: 8 };
+
+/** ซอมบี้เงื้อนานเท่านี้ก่อนงับ คนที่ใช้การหลบได้เวลาเพิ่มอีก late วินาที เห็นแล้วกดหลบจึงทันแม้เน็ตหน่วง */
+export const BITE = { at: .38, late: .1 };
 
 /** เซฟเก่าที่ยังไม่มีกติกาข้อนี้: เมืองแบบที่ปิดไว้ให้ปิดตาม จะได้ยังตรงกับแบบเมืองเดิม */
 export const oldGrab = (o: Options): boolean => !PRESETS.some(p => p.o.grab === false && (() => { const q = presetOpt(p, o.dayMin); return [...RULE.keys()].every(k => k === 'grab' || q[k] === o[k]); })());
