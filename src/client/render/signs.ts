@@ -8,16 +8,17 @@ const CW = 512, CH = 86, COLS = 4;
 export class SignAtlas {
   tex: THREE.CanvasTexture; cell = new Map<string, number>(); rows: number;
   constructor(w: World) {
-    const list: { t: string; c: number }[] = [];
+    const list: { t: string; c: number; road?: boolean }[] = [];
     for (const b of w.buildings) if (b.sign) { const c = b.kind === 'temple' ? 0x8a2a1e : b.signColor!, k = b.sign + c; if (!this.cell.has(k)) { this.cell.set(k, list.length); list.push({ t: b.sign, c }); } }
+    for (const b of w.boards.values()) for (const t of b.t) { const k = t + b.c; if (!this.cell.has(k)) { this.cell.set(k, list.length); list.push({ t, c: b.c, road: true }); } }
     this.rows = Math.max(1, Math.ceil(list.length / COLS));
     const cv = document.createElement('canvas'); cv.width = CW * COLS; cv.height = CH * this.rows;
     const g = cv.getContext('2d')!; g.textAlign = 'center'; g.textBaseline = 'middle';
-    list.forEach(({ t, c }, i) => {
+    list.forEach(({ t, c, road }, i) => {
       const x = (i % COLS) * CW, y = Math.floor(i / COLS) * CH, hex = (n: number): string => '#' + n.toString(16).padStart(6, '0');
       g.save(); g.beginPath(); g.rect(x, y, CW, CH); g.clip();
-      const light = i % 4 === 2, bg = light ? '#ece5d2' : hex(c), fg = light ? hex(c) : i % 3 === 1 ? '#ffe27a' : '#fbf6e8';
-      g.fillStyle = bg; g.fillRect(x, y, CW, CH); g.strokeStyle = fg; g.globalAlpha = .8; g.lineWidth = 3; g.strokeRect(x + 6, y + 6, CW - 12, CH - 12); g.globalAlpha = 1;
+      const light = !road && i % 4 === 2, bg = light ? '#ece5d2' : hex(c), fg = light ? hex(c) : !road && i % 3 === 1 ? '#ffe27a' : '#fbf6e8';
+      g.fillStyle = bg; g.fillRect(x, y, CW, CH); g.strokeStyle = fg; g.globalAlpha = road ? 0 : .8; g.lineWidth = 3; g.strokeRect(x + 6, y + 6, CW - 12, CH - 12); g.globalAlpha = 1;
       let fs = 54; g.font = `700 ${fs}px "Chakra Petch", sans-serif`; const tw = g.measureText(t).width; if (tw > CW - 50) { fs = Math.floor(fs * (CW - 50) / tw); g.font = `700 ${fs}px "Chakra Petch", sans-serif`; }
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fillText(t, x + CW / 2 + 2, y + CH / 2 + 7); g.fillStyle = fg; g.fillText(t, x + CW / 2, y + CH / 2 + 4);
       // คราบสนิม/ฝุ่น
