@@ -164,7 +164,7 @@ w. Y Y . . . . . p|
 |W W . z z . . . a|
 +-+w+-+-+d+d+-+w+-+
 `) },
-    staffb: { floor: 11, roof: 'gable', walls: [0xc8c4b0, 0xb8c0b4], roofs: RUST, inner: [0xd0ccb8], zomb: 2, warm: true, names: ['บ้านพักพนักงาน'], signs: [0x5a5a4a],
+    staffb: { floor: 11, roof: 'gable', walls: [0xc8c4b0, 0xb8c0b4], roofs: RUST, inner: [0xd0ccb8], zomb: 2, warm: true,
       rows: box('-w-w-w-w-w-', ['|ย.ย.ย.ย.kkk|', '|ย.ย.ย.ย....|', '|...........d', 'w.TT.zz...KO|', '|.hh.zz....s|', '|WW.F..SS..V|'], '-w--d---w--') },
     genhut: { floor: 11, roof: 'flat', walls: [0xa8a89a], roofs: [0x7d868b], inner: [0xa8a89a], zomb: .2, loot: { crate: 'tools' },
       rows: box('-w--', ['|gg.u|', '|g...|', 'd....|', '|ว.yc|'], '-d--') },
@@ -194,7 +194,7 @@ d. . . . . . . .|
  k k . N N . 
 + + + + + + +
 `) },
-    beachshop: { floor: 11, roof: 'shed', walls: [0xd8c890, 0x8fb8b4, 0xd8a890, 0xb8c8a0], roofs: RUST, inner: [0xdcd4c0], zomb: 1.1, names: ['ห่วงยางให้เช่า', 'ของฝากชายทะเล', 'อาหารทะเลแห้ง'], signs: [0x1f6f8a, 0xb8481e], loot: { rack: 'clothes', stall: 'beachgoods', shelf: 'beachgoods', crate: 'fishery' },
+    beachshop: { floor: 11, roof: 'shed', walls: [0xd8c890, 0x8fb8b4, 0xd8a890, 0xb8c8a0], roofs: RUST, inner: [0xdcd4c0], zomb: 1.1, names: ['ห่วงยางให้เช่า', 'ของฝากชายทะเล', 'อาหารทะเลแห้ง'], signs: [0x1f6f8a], loot: { rack: 'clothes', stall: 'beachgoods', shelf: 'beachgoods', crate: 'fishery' },
       rows: box('-w--w-', ['|xc.CCF|', '|......d', '|a.H.H.|', '|a.H.H.w', '|......|', '|##...X|'], '-ssss-') },
     // ───── เกาะประภาคาร ─────
     lighthouse: { floor: 11, roof: 'flat', walls: [0xe8e6de], roofs: [0xb8b4a8], inner: [0xdedcd0], zomb: .4, warm: true, names: ['ประภาคารเกาะดง'], signs: [0x8a2a20], loot: { crate: 'keeper', locker: 'keeper' },

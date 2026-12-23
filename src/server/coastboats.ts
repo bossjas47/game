@@ -16,6 +16,6 @@ export function seaBoats(g: Game): number {
   let n = 0; for (let i = 0; i < AT.length; i++) if (g.vehs.has(FIRST + i)) n++; if (n) return n;
   AT.forEach(([at, boat, dx, dz], i) => {
     const p = g.w.places.find(q => q.n === at), k = VEHS.findIndex(d => d.boat === boat), d = VEHS[k]; if (!p || k < 0 || shut(Math.floor(p.x), Math.floor(p.z))) return; const m = moor(g, { w: g.w }, k, p.x + dx, p.z + dz, 14, true); if (!m) return; const id = FIRST + i;
-    g.vehs.set(id, { id, k, c: i, x: +m.x.toFixed(2), z: +m.z.toFixed(2), a: m.a, hp: d.hp, fuel: boat === 'motor' ? 7 + R() * 6 : 0, key: false, seats: d.seats.map(() => 0), fl: 0, bat: 0, flat: false, v: 0, steer: 0, budget: 0, noise: 0, smoke: 0 }); n++;
+    g.vehs.set(id, { id, k, c: i, x: +m.x.toFixed(2), z: +m.z.toFixed(2), a: m.a, hp: d.hp, fuel: boat === 'motor' ? 10 + R() * 6 : 0, key: false, seats: d.seats.map(() => 0), fl: 0, bat: 0, flat: false, v: 0, steer: 0, budget: 0, noise: 0, smoke: 0 }); n++;
   }); return n;
 }
