@@ -354,4 +354,4 @@ input[type=range]{width:min(320px,100%);height:34px;accent-color:#48b56e;touch-a
 .dmp{margin:0 0 6px;padding:5px 10px;border-radius:6px;font-size:13px;line-height:1.4;background:rgba(38,104,168,.5);color:#e6f3ff}.dmp.ok{background:rgba(47,138,82,.42)}
 .mk .wlg{left:12px;top:10px;transform:none;display:flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 9px;border-radius:6px;background:rgba(13,20,16,.75);color:var(--line)}.wlg:empty{display:none}.wlg i{width:16px;height:12px;border-radius:2px;background:#2c70b2}.wlg i.f{background:repeating-linear-gradient(135deg,#3c8cd2 0 3px,rgba(60,140,210,.2) 3px 6px)}
 @media (max-width:720px) and (min-aspect-ratio:1/1){.clk .wl b{display:none}}
-.hud.boat .car [data-d=lights],.hud.boat .car .cw,.hud.oar .car .fuel,.hud.oar .car [data-d=engine],.hud.oar .car [data-h=horn]{display:none}.mk .bt{color:#9fd8ff;font-size:14px}
+.hud.boat .car [data-d=lights],.hud.boat .car .cw,.hud.oar .car .fuel,.hud.oar .car [data-d=engine],.hud.boat .car [data-h=horn]{display:none}.mk .bt{color:#9fd8ff;font-size:14px}

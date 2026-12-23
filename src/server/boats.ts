@@ -40,8 +40,8 @@ export function sailTo(g: Game, v: Veh, x: number, z: number): boolean { if (flo
 export function land(g: Game, p: Pl): boolean {
   const v = g.vehs.get(p.veh); if (!v || !isBoat(v.k)) return false; const at = shore(g, v, 2.2) ?? bank(g, v.x, v.z); v.seats[p.seat] = 0; if (p.seat === 0) { v.fl &= ~(VF.engine | VF.horn); v.v = 0; } p.veh = 0; [p.x, p.z] = g.w.move(at[0], at[1], 0, 0, .27); p.budget = 4; g.to(p, { k: 'tp', x: p.x, z: p.z }); g.vehMsg(v); return true;
 }
-/** กดขึ้นฝั่งตอนอยู่กลางน้ำ คืน true ถ้ายังลงไม่ได้ */
-export function adrift(g: Game, p: Pl): boolean { const v = g.vehs.get(p.veh); if (!v || !isBoat(v.k) || shore(g, v, 2.2)) return false; g.tell(p, 'อยู่กลางน้ำ เทียบฝั่งหรือท่าน้ำก่อน', 'warn'); return true; }
+/** กดขึ้นฝั่ง คืน false ถ้าไม่ได้อยู่บนเรือ อยู่กลางน้ำหรือเรือยังแล่นเร็วจะยังไม่ให้ลง */
+export function disembark(g: Game, p: Pl): boolean { const v = g.vehs.get(p.veh); if (!v || !isBoat(v.k)) return false; if (Math.abs(v.v) > 4) g.tell(p, 'เรือยังแล่นเร็วอยู่', 'warn'); else if (!shore(g, v, 2.2)) g.tell(p, 'อยู่กลางน้ำ เทียบฝั่งหรือท่าน้ำก่อน', 'warn'); else { g.fx('splash', v.x, v.z, { r: 14 }); land(g, p); } return true; }
 /** ดึงเชือกสตาร์ทเรือหางยาว ไม่ต้องใช้กุญแจหรือแบตเตอรี่ คืน true ถ้าจัดการให้แล้ว */
 export function pull(g: Game, p: Pl): boolean {
   const v = g.vehs.get(p.veh); if (!v || !isBoat(v.k) || v.fl & VF.engine) return false; if (VEHS[v.k].boat === 'oar') return true; if (v.fuel <= 0) { g.tell(p, 'น้ำมันหมด', 'bad'); return true; }

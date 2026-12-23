@@ -15,7 +15,7 @@ import { burst } from './cars';
 import { rise } from './fight';
 import type { Game } from './game';
 import type { Pl, Veh } from './types';
-import { adrift, boatOp, pull } from './boats';
+import { boatOp, disembark, pull } from './boats';
 
 const R = Math.random, rnd = (a: number, b: number): number => a + R() * (b - a), int = (a: number, b: number): number => a + Math.floor(R() * (b - a + 1));
 const num = (v: unknown, d = 0): number => { const n = Number(v); return Number.isFinite(n) ? n : d; };
@@ -35,7 +35,7 @@ const pay = (p: Pl, need: [string, number][]): boolean => { if (!needsMet(p.inv,
 export function act(g: Game, p: Pl, m: C2S): void {
   if (p.dead || g.s.q.done) return; const u = num(m.u), id = Math.floor(num(m.id, -1));
   if (m.k === 'wake') { g.wake(p); return; } if (m.k === 'cancel') { g.stop(p); return; } if (m.k === 'close') { p.cont = ''; return; } if (p.down > 0) return; if (p.up && GROUND.has(m.k)) { g.tell(p, 'อยู่บนหอคอย ต้องลงไปก่อน', 'warn'); return; }
-  if (m.k === 'leave' && adrift(g, p)) return;
+  if (m.k === 'leave' && disembark(g, p)) return;
   switch (m.k) {
     case 'op': op(g, p, String(m.o), id, String(m.op)); return;
     case 'take': case 'put': case 'takeall': move(g, p, m.k, u, num(m.n, 0)); return;
