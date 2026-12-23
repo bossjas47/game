@@ -1,5 +1,6 @@
 /** รูปแบบข้อมูลที่ส่งระหว่างเซิร์ฟเวอร์กับผู้เล่น */
 import type { Item } from './items';
+import type { BookS, MornS } from './book';
 import type { Skill } from './recipes';
 import type { ObjState, Quest } from './state';
 import type { StoryS } from './story';
@@ -101,6 +102,7 @@ export type S2C =
   | { k: 'heli'; x0: number; z0: number; x1: number; z1: number; d: number; land?: boolean; t: number }
   | { k: 'q'; q: Quest } | { k: 'dead'; why: string; day: number; kills: number } | { k: 'end'; day: number; hours: number; ps: { name: string; prof: number; kills: number; saved: boolean }[]; /** คนในเรื่องที่รอดมาด้วยกัน หลักฐานกี่ชิ้น สูตรเซรั่มกี่หน้า */ ppl: number[]; ev: number; pg: number }
   | { k: 'st'; s: StoryS } | /** เปิดอ่านเอกสารนี้ */ { k: 'doc'; i: number }
+  | /** สรุปเช้าและฉายา old = ของเช้าที่แล้ว ส่งให้คนที่เพิ่งเข้ามา */ { k: 'morn'; m: MornS; old?: 1 } | /** สมุดสถิติที่ขอเปิดดู */ { k: 'book'; b: BookS }
   | { k: 'rtc'; from: number; d: unknown } | { k: 'ice'; s: Ice[] }
   | { k: 'mk'; b: number } | { k: 'pong'; t: number } | { k: 'err'; m: string } | /** ตัวละครนี้ไปเล่นที่อีกหน้าแล้ว หน้านี้ต้องหยุดต่อกลับ */ { k: 'out' };
 /** คำสั่งจากผู้เล่น */

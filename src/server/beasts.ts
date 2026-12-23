@@ -45,10 +45,10 @@ export class Beasts {
   }
   private drop(b: Beast): void { const i = this.list.indexOf(b); if (i >= 0) this.list.splice(i, 1); this.by.delete(b.id); }
   /** จับไก่/เป็ด */
-  grab(b: Beast, p: Pl): void { const g = this.g; if (b.dead || !this.by.has(b.id) || Math.hypot(b.x - p.x, b.z - p.z) > 1.7 || R() > .5 + (p.fl & 2 ? .3 : 0) + g.lv(p, 'sneak') * .04 + (b.st === BA.sleep ? .4 : 0)) { this.flee(b, p.x, p.z); g.tell(p, 'หลุดมือไปแล้ว ลองย่องเข้าไปใกล้ ๆ', 'warn'); return; } this.drop(b); g.give(p, g.item(b.k === DUCK ? 'duckm' : 'chicken')); g.fx(b.k === DUCK ? 'quack' : 'cluck', p.x, p.z); g.tell(p, `จับ${BEAST_N[b.k]}ได้แล้ว`, 'good'); g.xp(p, 'sneak', 5); }
+  grab(b: Beast, p: Pl): void { const g = this.g; if (b.dead || !this.by.has(b.id) || Math.hypot(b.x - p.x, b.z - p.z) > 1.7 || R() > .5 + (p.fl & 2 ? .3 : 0) + g.lv(p, 'sneak') * .04 + (b.st === BA.sleep ? .4 : 0)) { this.flee(b, p.x, p.z); g.tell(p, 'หลุดมือไปแล้ว ลองย่องเข้าไปใกล้ ๆ', 'warn'); return; } this.drop(b); g.give(p, g.item(b.k === DUCK ? 'duckm' : 'chicken')); g.fx(b.k === DUCK ? 'quack' : 'cluck', p.x, p.z); g.tell(p, `จับ${BEAST_N[b.k]}ได้แล้ว`, 'good'); g.book.add(p, 'hen'); g.xp(p, 'sneak', 5); }
   feed(b: Beast, p: Pl, item: string): void {
     const g = this.g; b.st = BA.eat; b.t = 0; b.d = 3; b.hun = 0; b.hp = Math.min(D[0][0], b.hp + 30); g.fx('eatdog', b.x, b.z, { r: 14 }); if (b.own) { g.tell(p, 'หมากินอย่างเอร็ดอร่อย', 'good'); return; } if (this.list.filter(q => q.own === p.id && !q.dead).length >= 2) { g.tell(p, 'คุณมีหมาตามอยู่ 2 ตัวแล้ว', 'warn'); return; }
-    if (item === 'dogfood' || R() < .7) { b.own = p.id; b.stay = false; g.say(`${p.name} ได้ “${DOGN[b.id % DOGN.length]}” มาเป็นเพื่อน`, 'good'); g.fx('love', b.x, b.z, { i: 0 }); } else g.tell(p, 'มันกินแล้ว แต่ยังไม่ไว้ใจ ให้อีกสักครั้ง', 'info');
+    if (item === 'dogfood' || R() < .7) { b.own = p.id; b.stay = false; g.book.add(p, 'dog'); g.say(`${p.name} ได้ “${DOGN[b.id % DOGN.length]}” มาเป็นเพื่อน`, 'good'); g.fx('love', b.x, b.z, { i: 0 }); } else g.tell(p, 'มันกินแล้ว แต่ยังไม่ไว้ใจ ให้อีกสักครั้ง', 'info');
   }
   update(dt: number): void {
     this.n++; const g = this.g, ps = g.live; for (let i = this.list.length - 1; i >= 0; i--) {

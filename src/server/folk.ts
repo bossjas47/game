@@ -75,6 +75,7 @@ export class Folk {
   private gift(f: Man, p: Pl): void {
     const { g } = this, W = WHO[f.w].want[f.q], d = def(T(W.i)); if (d.uses) for (let k = 0; k < W.n; k++) p.inv.splice(p.inv.findIndex(i => i.t === T(W.i) && (i.c ?? 1) > 0), 1); else if (!take(p.inv, W.i, W.n)) return;
     f.q = -1; f.qn++; f.qt = g.hour + rnd(14, 22); f.hun = false; this.say(f, W.ok, 2); for (const i of pile(g, W.give)) g.give(p, i); g.xp(p, W.sk, 60); p.dInv = p.dPub = true; g.fx('love', f.p.x, f.p.z, { r: 24 }); g.tell(p, 'ได้ ' + W.give.map(([i, n]) => def(T(i)).n + (n > 1 ? ' ×' + n : '')).join(', '), 'good'); g.story.push(); g.dirty = true;
+    g.book.add(p, 'favour');
   }
 
   // ───────── เจ็บและตาย ─────────
@@ -142,6 +143,7 @@ export class Folk {
   }
   /** ถึงฐานแล้ว */
   private settle(f: Man): void {
+    if (!f.came) this.g.book.brought(f);
     const { g } = this, W = WHO[f.w], fresh = !f.came; f.came = true; f.s = PS.home; f.l = 0; f.idle = 3; f.hx = f.p.x; f.hz = f.p.z; f.day = Math.max(f.day, g.hod < 15 ? g.day - 1 : g.day); f.ate = Math.max(f.ate, g.hod >= 11 ? g.day : g.day - 1); if (f.q < 0) f.qt = Math.max(f.qt, g.hour + rnd(2, 4)); this.say(f, fresh ? W.home : any(['กลับถึงบ้านแล้ว', 'ถึงแล้ว เหนื่อยชะมัด', 'ที่นี่ปลอดภัยกว่าข้างนอกเยอะ'])); g.story.push(); g.dirty = true; if (!fresh) return;
     g.big(`${W.n}มาอยู่ที่ฐานแล้ว`, W.job, 'good'); for (const q of g.live) if (Math.hypot(q.x - f.p.x, q.z - f.p.z) < 40) { g.xp(q, 'sneak', 40); g.xp(q, 'fit', 20); q.s.pa = Math.max(0, q.s.pa - 40); q.meKey = ''; } if (W.doc) { const i = docAt(W.doc); g.after(5, () => { if (g.story.docs.some(q => q[0] === i)) return; this.say(f, 'เก็บสิ่งนี้ไว้ด้วย มันสำคัญมาก'); g.story.learn(i, W.n); g.say(`${W.n} มอบ “${DOCS[i].t}” ให้ อ่านได้ในแท็บภารกิจ`, 'good'); }); }
   }

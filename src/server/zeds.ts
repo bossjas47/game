@@ -153,6 +153,7 @@ export class Zeds {
     if (z.st !== ZT.down && R() < (o.kd ?? 0) * (heavy ? .1 : 1)) { this.set(z, ZT.down); z.scared = rnd(1.6, 3); } else if (jolt && z.st !== ZT.down && z.st !== ZT.climb && (!heavy || R() < .25)) this.set(z, ZT.stagger); return false;
   }
   kill(z: Zed, by: Pl | null, how: string): void {
+    if (z.kind === ZS.krasue && by) this.g.book.ghost(by);
     const i = this.list.indexOf(z); if (i >= 0) this.list.splice(i, 1); this.by.delete(z.id); this.horde.delete(z.id); if (z.kind === ZS.krasue) { this.g.fx('ghostgone', z.x, z.z); if (by) { by.kills++; this.g.xp(by, 'melee', 60); this.g.say(`${by.name} ไล่กระสือไปได้`, 'good'); } return; }
     this.g.zedDead(z, by, how);
   }
