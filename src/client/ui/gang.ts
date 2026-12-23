@@ -1,6 +1,6 @@
 /** หน้าจอของเรื่องกลุ่มโจร: กล่องจ่าย/ต่อรอง/ขู่ เครื่องหมายว่ากำลังโดนเล็ง ข้อความใต้นาฬิกา ป้ายในแผนที่ และช่องในหน้าภารกิจ */
 import { angDiff, angTo, clamp } from '../../shared/const';
-import { BAND0, FEE_H, GA, MEN, ODDS, THUGS, armed, bill, cow, fee, isBand, sway, swaps, type DealS, type Side } from '../../shared/gang';
+import { BAND0, FEE_H, GA, MEN, ODDS, THUGS, armed, bill, cow, fee, isBand, pcs, sway, swaps, type DealS, type Side } from '../../shared/gang';
 import { T, def, type Item } from '../../shared/items';
 import { PF } from '../../shared/net';
 import { YARD, inYard } from '../../shared/outer';
@@ -41,9 +41,9 @@ export class GangUi {
   frame(dt: number): void {
     const { app } = this, s = app.sim, d = this.deal; if (!this.box.isConnected) app.hud.root.append(this.box); if (!!d !== this.was) { this.was = !!d; cls(this.box, 'on', !!d); cls(app.hud.root, 'dealing', !!d); if (d) { this.t = 0; this.hail(d); this.spin(d); } else app.shift(); } this.aims(); this.look(d, dt);
     if (!d) return; const t = Math.max(0, (d.e - s.server) / 1000); ($('u', this.box)).style.transform = `scaleX(${Math.min(1, t / (d.r ? KNOCK : WAIT)).toFixed(3)})`; cls(this.box, 'late', t < 8); this.t -= dt; if (this.t > 0) return; this.t = .2;
-    const H = innerHeight, q = side(s, d.n), c = cow(q), who = d.to === s.id || d.r ? '' : s.pubs.get(d.to)?.name ?? '', more = d.n - 1;
+    const H = innerHeight, q = side(s, d.n), c = cow(q), who = d.to === s.id || d.r ? '' : s.pubs.get(d.to)?.name ?? '', more = d.n - 1, /** เพื่อนโดนเรียก เราจ่ายแทนได้เมื่อมีของครบอยู่กับตัว */ pays = !who || d.p.every(([i, n]) => pcs(s.inv, i) >= n);
     put($('.dh', this.box), `${ui('mask')}<p><b>${esc(boss(d.by, s))}</b>${more > 0 ? `<span>กับอีก ${more} คน</span> ` : ''}<span>${d.r ? 'ขอของในฐาน' : who ? `ขอจาก${esc(who)}` : 'ขอค่าผ่าน'}</span></p><ul style="--n:${d.p.length || 2}"${d.p.length > 3 ? ' class="n4"' : ''}>${d.p.map(([i, n]) => `<li><p>${item(i)}<b>×${n}</b></p><small>${esc(def(i).n)}</small></li>`).join('') || '<li><small>กำลังดูของ…</small></li>'}</ul><time>${Math.ceil(t)}</time>`);
-    put($('.dc3', this.box), `<button class="go" data-a="deal:pay">${ui('give')}<b>จ่าย<small>${d.r ? 'จากลังที่ฐาน' : who ? `ออกให้${esc(who)}` : 'แล้วผ่านไปได้'}</small></b></button><button class="${d.h ? '' : 'no'}" data-a="${d.h ? 'deal:haggle' : ''}">${ui('chat')}<b>ต่อรอง<small>${d.h ? ODDS(sway(q)) : 'ต่อไปแล้ว'}</small></b></button><button class="bad" data-a="deal:fight">${ui('push')}<b>${c > 0 ? 'ขู่กลับ' : 'ไม่จ่าย'}<small>${c > 0 ? ODDS(c) : 'ต้องสู้กัน'}</small></b></button>`); this.top = this.box.offsetTop || H;
+    put($('.dc3', this.box), `<button class="${pays ? 'go' : 'no'}" data-a="${pays ? 'deal:pay' : ''}">${ui('give')}<b>จ่าย<small>${d.r ? 'จากลังที่ฐาน' : !who ? 'แล้วผ่านไปได้' : pays ? `ออกให้${esc(who)}` : `ของอยู่กับ${esc(who)}`}</small></b></button><button class="${d.h ? '' : 'no'}" data-a="${d.h ? 'deal:haggle' : ''}">${ui('chat')}<b>ต่อรอง<small>${d.h ? ODDS(sway(q)) : 'ต่อไปแล้ว'}</small></b></button><button class="bad" data-a="deal:fight">${ui('push')}<b>${c > 0 ? 'ขู่กลับ' : 'ไม่จ่าย'}<small>${c > 0 ? ODDS(c) : 'ต้องสู้กัน'}</small></b></button>`); this.top = this.box.offsetTop || H;
   }
   /** มุมกล้องเดิมก่อนโดนเรียก มุมที่หันไป และค่าที่เราตั้งไว้ล่าสุด (ผู้เล่นหมุนเองเมื่อไรก็เลิกยุ่ง) */
   private eye: { was: number; to: number; last: number } | null = null; private rest = 0; /** ขอบบนของกล่อง (พิกเซล) */ private top = 999;
