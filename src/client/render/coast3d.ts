@@ -4,17 +4,12 @@ import type { Rng } from '../../shared/rng';
 import { GLOW, M, mixHex, shade, type Geo } from './geo';
 import { LEAF, bushy, foliage } from './leaves';
 import type { Props, Shapes, Shells } from './packs3d';
-import { boatHull } from './props2';
+import { boatHull, stone } from './props2';
 
 const PI = Math.PI, R: Props = {};
 type V3 = [number, number, number];
 const WET = [0x5c5a52, 0x4f4d47, 0x6b675c, 0x565c5a], BOATC = [0x2f7a9a, 0x3f8a5a, 0xc8b04a, 0xb8483a, 0xd8d2c0, 0x4a5a9a], ROPE = 0xb89a62;
 
-/** ก้อนหินกลมมนไม่เท่ากัน ด้านล่างเข้มเพราะเปียก */
-function boulder(g: Geo, r: Rng, x: number, z: number, sx: number, h: number, sz: number, c: number, y0 = 0, seg = 8): void {
-  const m0 = g.mat; g.mat = M.concrete; const off = r.next() * 6.28, prof: [number, number][] = [[1.02, 0], [.98, .34], [.78, .72], [.4, .96], [.001, 1]], jit = Array.from({ length: seg }, () => .84 + r.next() * .3), P = (j: number, k: number): V3 => { const a = (k / seg) * PI * 2 + off, q = prof[j][0] * jit[k % seg]; return [x + Math.cos(a) * q * sx, y0 + prof[j][1] * h * (j === 2 || j === 3 ? .9 + jit[(k + j) % seg] * .1 : 1), z + Math.sin(a) * q * sz]; };
-  for (let j = 0; j < 4; j++) for (let k = 0; k < seg; k++) { const l = [.5, .72, .95, 1.05, 1.1]; if (j === 3) g.tri(P(3, k), P(4, k), P(3, k + 1), c, [l[3], l[4], l[3]]); else g.quad(P(j, k + 1), P(j, k), P(j + 1, k), P(j + 1, k + 1), c, [l[j], l[j], l[j + 1], l[j + 1]]); } g.mat = m0;
-}
 const rope = (g: Geo, x: number, y: number, z: number, r: number, n = 3): void => { const m0 = g.mat; g.mat = M.fabric; for (let i = 0; i < n; i++) g.lathe(x, y + i * .055, z, [[r * .62, 0], [r, .02], [r, .05], [r * .62, .07]], shade(ROPE, .84 + i * .08), 8); g.mat = m0; };
 /** ร่มผ้าใบสลับสี */
 function parasol(g: Geo, x: number, y: number, z: number, q: number, c: number, c2 = 0xf0ece0): void { const m0 = g.mat; g.mat = M.fabric; const n = 8; for (let i = 0; i < n; i++) { const a = i / n * PI * 2, b = (i + 1) / n * PI * 2, k = i % 2 ? c2 : c, A: V3 = [x + Math.cos(a) * q, y, z + Math.sin(a) * q], B: V3 = [x + Math.cos(b) * q, y, z + Math.sin(b) * q]; g.tri(B, A, [x, y + .46, z], k, [.86, .86, 1.04], true); g.quad([A[0], y - .13, A[2]], [B[0], y - .13, B[2]], B, A, shade(k, .9), [1, 1, 1, 1], true); } g.mat = m0; }
@@ -37,8 +32,8 @@ R.mangrove2 = (g, r, v) => {
 };
 R.seabush = (g, r, v) => { g.mat = M.leaf; const c = [0x6f8f44, 0x7a9a4c, 0x64853e][v % 3]; foliage(g, r, 0, .32, 0, .46, c, .68, 1.2, [1, 0]); foliage(g, r, .3, .22, .16, .34, shade(c, 1.1), .7, 1.1, [1]); if (v & 1) foliage(g, r, -.3, .22, -.1, .32, shade(c, .92), .7, 1, [1, 0]); g.mat = M.plain; for (let i = 0; i < 6; i++) { const a = r.next() * 6.28; g.ball(Math.cos(a) * .36, .4 + r.next() * .2, Math.sin(a) * .36, .035, v & 2 ? 0xf4f0f4 : 0xb0c86a, 1, 4, 3); } };
 R.drift = (g, r, v) => { g.mat = M.bark; const c = [0xb0a48e, 0x9c917e, 0xc0b49c][v % 3]; g.rod([-1.3, .1, .1], [.1, .18, -.05], .13, c, 6, .11); g.rod([.1, .18, -.05], [1.25, .34, .16], .11, c, 6, .045); g.rod([.2, .18, -.05], [.62, .52, -.3], .055, shade(c, .94), 5, .02); g.rod([-.75, .12, .08], [-1.05, .4, .34], .05, shade(c, .92), 4, .018); if (v & 4) { g.mat = M.leaf; bushy(g, r, -.2, .1, .22, .22, 0x5a6a3a, 5); } };
-R.surfrock = (g, r, v) => { const c = WET[v % 4]; boulder(g, r, v & 1 ? -.45 : .45, .05, .86, .78 + (v % 3) * .16, .78, c); boulder(g, r, v & 1 ? .72 : -.72, .1, .6, .5, .62, shade(c, 1.1), 0, 7); boulder(g, r, v & 2 ? .2 : -.15, .66, .34, .26, .28, shade(c, .92), 0, 6); };
-R.searock = (g, r, v) => { const c = WET[(v + 1) % 4]; g.cut = 0; boulder(g, r, 0, 0, .92, 1.5 + (v % 3) * .25, .86, c, -.45, 9); boulder(g, r, v & 1 ? .62 : -.62, .5, .5, .95, .46, shade(c, 1.08), -.4, 7); g.mat = M.plain; g.lathe(0, .3, 0, [[1.22, 0], [1.02, .03], [.9, .02]], 0xdfe8e6, 10); };
+R.surfrock = (g, r, v) => { const c = WET[v % 4]; stone(g, r, v & 1 ? -.45 : .45, .05, .84, .8 + (v % 3) * .16, .76, c, .12, 9); stone(g, r, v & 1 ? .76 : -.76, .1, .56, .5, .6, shade(c, 1.1), .1, 8); stone(g, r, v & 2 ? .2 : -.15, .66, .32, .27, .28, shade(c, .92), 0, 6); };
+R.searock = (g, r, v) => { const c = WET[(v + 1) % 4]; g.cut = 0; stone(g, r, 0, 0, .92, 1.15 + (v % 3) * .25, .86, c, .1, 10); stone(g, r, v & 1 ? .66 : -.66, .5, .5, .6, .46, shade(c, 1.08), .05, 7); g.mat = M.plain; g.lathe(0, .02, 0, [[1.28, 0], [1.08, .03], [.9, .02]], 0xdfe8e6, 11); };
 R.beachset = (g, r, v) => { const c = [0x2f7ab0, 0xc8402e, 0x2f9a6a, 0xd8902a, 0x7a4a9a][v % 5], t = [0xf0e8d0, 0x8ac0c8, 0xe8b0a0][v % 3]; g.cut = 0; g.mat = M.metal; g.rod([0, 0, -.35], [.06, 2.05, -.35], .024, 0xd0d4d6, 5); parasol(g, .06, 1.86, -.35, 1.12, c); lounger(g, -.52, .1, t); if (v % 7) lounger(g, .56, .1, t); g.mat = M.plain; g.cyl(.02, 0, .25, .17, .32, 0xe8e2d2, 7); if (v & 2) { g.cyl(.02, .32, .25, .035, .16, 0x5a8a3a, 5); g.cyl(.1, .32, .2, .04, .1, 0xd8e8ec, 6); } void r; };
 R.deckchair = (g, r, v) => { lounger(g, 0, .02, [0xe8dfc8, 0x6fb0bc, 0xd8a08a, 0xf0ece4][v % 4]); if (v & 1) { g.mat = M.fabric; g.box(.02, .3, .3, .42, .03, .5, [0xd84a3a, 0x3a7ab0, 0xe8c04a][v % 3]); } void r; };
 R.kayak = (g, r, v) => { g.push().move(0, .04, 0).rotZ(v & 1 ? .16 : -.1); boatHull(g, 2.8, .66, .3, BOATC[v % 6], 0xd8d2c0, 0xf0ece0); g.pop(); g.mat = M.wood; g.rod([.3, .28, -.7], [.36, .32, .8], .018, 0xb08a58, 4); g.box(.35, .3, .86, .13, .02, .3, 0xc8a878); void r; };
