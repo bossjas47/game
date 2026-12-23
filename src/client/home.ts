@@ -34,7 +34,7 @@ export class HomeUi {
   face(i: Item): string { return (i.o && pic(this.app.view?.r, OBJS[i.o[0]]?.id ?? '').replace('"ob"', '"it ob"')) || item(i.t); }
   /** รูปในหน้าก่อสร้าง */
   pic(b: Build): string { return b.ic[0] === '@' ? '' : pic(this.app.view?.r, b.on === 'obj' ? b.out : b.id); }
-  undoBtn(): string { return performance.now() - this.made < UNDO ? `<button class="mini" data-hm="undo">${ui('back')} ย้อนกลับชิ้นล่าสุด</button>` : ''; }
+  undoBtn(): string { return performance.now() - this.made < UNDO ? `<button class="mini" data-hm="undo">${ui('back')}<b>เลิกทำชิ้นล่าสุด</b></button>` : ''; }
   press(a: string): boolean {
     if (!a.startsWith('hm:')) return false; const { app } = this, q = a.slice(3); app.snd.play('tap', .3);
     if (q === 'undo') { app.sim.cmd({ k: 'undo' }); this.made = -1e9; app.panels.dirty(); } else if (q[0] === 'c') this.c = +q.slice(1); else if (q.startsWith('put')) { const i = app.sim.inv.find(k => k.u === +q.slice(3)); if (i && isFurn(i)) this.start(i.o![0], 'วาง', { u: i.u, v: i.o![1], r: 0 }); } return true;
