@@ -58,7 +58,7 @@ export const COAST: Pack = {
     C('tomyum', 2, 6, [['squid', 1], ['mackerel', 1], ['chili', 2], ['lime', 1]], { tools: ['boil'], heat: true, water: 2, xp: 18, note: 'ไล่หวัดและความหนาว มีแรงขึ้น' }),
     C('khaotom', 2, 6, [['mackerel', 1], ['rice', 1]], { id: 'khaotomthu', tools: ['boil'], heat: true, water: 2, xp: 12, note: 'ใช้ปลาทูแทนปลาน้ำจืด' }),
   ],
-  legend: { ฮ: 'saltpile', อ: 'boiler', ฬ: 'canpallet', ห: 'conveyor', ส: 'helm', ษ: 'spiral', ศ: 'spabed', ว: 'gen', ล: 'barcounter', ร: 'hullcrate', ย: 'bunk', ภ: 'fishbox', ม: 'bbq', ฟ: 'netpile', พ: 'crabpots' },
+  legend: { α: 'saltpile', β: 'boiler', γ: 'canpallet', δ: 'conveyor', ε: 'helm', ζ: 'spiral', η: 'spabed', θ: 'gen', λ: 'barcounter', μ: 'hullcrate', ξ: 'bunk', π: 'fishbox', σ: 'bbq', φ: 'netpile', ψ: 'crabpots' },
   plans: {
     // ───── หมู่บ้านประมง ─────
     stilt: { floor: 6, roof: 'gable', walls: SEAW, roofs: RUST, inner: WOODI, zomb: 1.1, wall: 'plank', warm: true, loot: { crate: 'fishery' },
@@ -90,12 +90,12 @@ w. z z . . .d
 +-+w+-+d+-+-+
  . . . . . j 
 + + + + + + +
- ฟ ฟ . . . c 
+ φ φ . . . c 
 + + + + + + +
 `) },
     // ───── นาเกลือ บ่อกุ้ง ─────
     saltbarn: { floor: 1, roof: 'gable', walls: WOODW, roofs: RUST, inner: WOODI, zomb: 1, wall: 'plank', names: ['ยุ้งเกลือ'], signs: [0x5a4a3a], loot: { crate: 'hardware', sacks: 'saltheap' },
-      rows: box('--w--w--w--', ['|ฮฮ.ฮฮ.RR..c|', '|ฮฮ.ฮฮ.R...u|', 'w...........w', 'd...........d', '|RR.RR.xx.gg|', '|R..R..x..g.|'], '--ooo--ooo-') },
+      rows: box('--w--w--w--', ['|αα.αα.RR..c|', '|αα.αα.R...u|', 'w...........w', 'd...........d', '|RR.RR.xx.gg|', '|R..R..x..g.|'], '--ooo--ooo-') },
     shrimpshed: { floor: 11, roof: 'shed', walls: [0x9aa8a4, 0xa8a898], roofs: [0x5f7a80, 0x7d868b], inner: [0xb0b4ac], zomb: 1.2, wall: 'steel', names: ['โรงเก็บอาหารกุ้ง'], signs: [0x2a6a7a], loot: { sacks: 'none', crate: 'tools' },
       rows: box('--w--w--', ['|RR.RR.cu|', '|R..R....|', 'w.......ew', '|gg...DDe|', '|g.....h.|', '|x.......d'], '-ssss-d-') },
     guardhut: { floor: 6, roof: 'shed', walls: WOODW, roofs: RUST, inner: WOODI, zomb: .4, wall: 'plank', warm: true, loot: { crate: 'camp' },
@@ -152,9 +152,9 @@ w. . z z . T T . T T . T T . C|
     spa: { floor: 6, roof: 'hip', walls: PALE, roofs: THATCH, inner: [0xe2d8c0], zomb: 1.6, warm: true, glass: true, names: ['สปาริมเล'], signs: [0x5a7a4a], loot: { wardrobe: 'guestroom', reception: 'bath' },
       rows: P(`
 +-+w+-+-+w+-+-+w+-+
-|ศ . .|ศ . .|J . L|
+|η . .|η . .|J . L|
 + + + + + + + + + +
-|ศ . r|ศ . r|. . l|
+|η . r|η . r|. . l|
 +-+d+-+-+d+-+-+d+-+
 |. . . . . . . . .d
 + + + + + + + + + +
@@ -166,9 +166,9 @@ w. Y Y . . . . . p|
 +-+w+-+-+d+d+-+w+-+
 `) },
     staffb: { floor: 11, roof: 'gable', walls: [0xc8c4b0, 0xb8c0b4], roofs: RUST, inner: [0xd0ccb8], zomb: 2, warm: true,
-      rows: box('-w-w-w-w-w-', ['|ย.ย.ย.ย.kkk|', '|ย.ย.ย.ย....|', '|...........d', 'w.TT.zz...KO|', '|.hh.zz....s|', '|WW.F..SS..V|'], '-w--d---w--') },
+      rows: box('-w-w-w-w-w-', ['|ξ.ξ.ξ.ξ.kkk|', '|ξ.ξ.ξ.ξ....|', '|...........d', 'w.TT.zz...KO|', '|.hh.zz....s|', '|WW.F..SS..V|'], '-w--d---w--') },
     genhut: { floor: 11, roof: 'flat', walls: [0xa8a89a], roofs: [0x7d868b], inner: [0xa8a89a], zomb: .2, loot: { crate: 'tools' },
-      rows: box('-w--', ['|gg.u|', '|g...|', 'd....|', '|ว.yc|'], '-d--') },
+      rows: box('-w--', ['|gg.u|', '|g...|', 'd....|', '|θ.yc|'], '-d--') },
     beachbar: { floor: 6, roof: 'hip', walls: WOODW, roofs: THATCH, inner: WOODI, zomb: 1.2, wall: 'plank', warm: true, names: ['บาร์ริมหาด'], signs: [0x8a3a5a], loot: { crate: 'bar' },
       rows: P(`
 +-+w+-+-+-+w+-+-+
@@ -176,7 +176,7 @@ w. Y Y . . . . . p|
 + + + + + + + + +
 d. . . . . . . .|
 + + + + + + + + +
-|ล ล ล ล ล ล . .|
+|λ λ λ λ λ λ . .|
 + + + + + + + + +
  h h . h h . . . 
 + + + + + + + + +
@@ -199,7 +199,7 @@ d. . . . . . . .|
       rows: box('-w--w-', ['|xc.CCF|', '|......d', '|a.H.H.|', '|a.H.H.w', '|......|', '|##...X|'], '-ssss-') },
     // ───── เกาะประภาคาร ─────
     lighthouse: { floor: 11, roof: 'flat', walls: [0xe8e6de], roofs: [0xb8b4a8], inner: [0xdedcd0], zomb: .4, warm: true, names: ['ประภาคารเกาะดง'], signs: [0x8a2a20], loot: { crate: 'keeper', locker: 'keeper' },
-      rows: box('--w---', ['|ษษ..e.|', '|ษษ...k|', 'w......w', '|DD...c|', '|h....b|', '|g..u.b|'], '--dd--') },
+      rows: box('--w---', ['|ζζ..e.|', '|ζζ...k|', 'w......w', '|DD...c|', '|h....b|', '|g..u.b|'], '--dd--') },
     keeper: { floor: 6, roof: 'hip', walls: [0xe8e6de], roofs: [0x8a3a2a], inner: [0xdcd6c4], zomb: .8, warm: true, loot: { rack: 'keeper', desk: 'keeper' },
       rows: P(`
 +-+w+-+-+w+-+-+w+-+
@@ -237,17 +237,17 @@ wN N . . N N . . N N . . v .w
     cannery: { floor: 11, roof: 'hall', walls: [0x9ab0b4, 0xa8a898], roofs: [0x5f6a70, 0x7a5a4a], inner: [0xb8beb8], zomb: 9, wall: 'steel', names: ['โรงงานปลากระป๋องดงทะเล'], signs: [0x1f4f7a], loot: { desk: 'office', stall: 'seafish', cooler: 'seafish', boxes: 'canned' },
       rows: P(`
 +-+-+w+-+-+w+-+-+w+-+-+w+-+-+w+-+-+w+-+-+
-|อ อ . อ อ . ฬ ฬ . ฬ ฬ . .|C C C C C . .|
+|β β . β β . γ γ . γ γ . .|C C C C C . .|
 + + + + + + + + + + + + + + + + + + + + +
-|อ อ . อ อ . ฬ ฬ . ฬ ฬ . .o. . . . . . C|
+|β β . β β . γ γ . γ γ . .o. . . . . . C|
 + + + + + + + + + + + + + + + + + + + + +
 |. . . . . . . . . . . . .|C C . C C . C|
 + + + + + + + + + + + + + +-+-+-+-+-+L+-+
-|. ห ห ห ห . ห ห ห ห . . .|k k k . J . L|
+|. δ δ δ δ . δ δ δ δ . . .|k k k . J . L|
 + + + + + + + + + + + + + + + + + + + + +
 |. . . . . . . . . . . . .d. . . . . . l|
 + + + + + + + + + + + + + +-+-+d+-+-+-+-+
-d. ห ห ห ห . ห ห ห ห . . .|. . . . . . .d
+d. δ δ δ δ . δ δ δ δ . . .|. . . . . . .d
 + + + + + + + + + + + + + + + + + + + + +
 |. . . . . . . . . . . . .o. . . N N . .|
 + + + + + + + + + + + + + +-+-+-+d+-+-+-+
@@ -255,24 +255,24 @@ d. ห ห ห ห . ห ห ห ห . . .|. . . . . . .d
 + + + + + + + + + + + + + + + + + + + + +
 |. . . . . . . . . . . . .|h . . . . . .w
 + + + + + + + + + + + + + + + + + + + + +
-w. ฬ ฬ . ฬ ฬ . ภ ภ . x x .|D D . . S S p|
+w. γ γ . γ γ . π π . x x .|D D . . S S p|
 + + + + + + + + + + + + + + + + + + + + +
-|. ฬ ฬ . ฬ ฬ . ภ . . x . .|. . . . . . .|
+|. γ γ . γ γ . π . . x . .|. . . . . . .|
 +-+s+s+s+s+-+s+s+s+s+-+d+-+-+w+-+d+-+w+-+
 `) },
     // ───── เรือสินค้าเกยตื้น เกาะร้าง ─────
     shipwreck: { floor: 11, roof: 'flat', walls: [0x7a4a3a], roofs: [0x6a5348], inner: [0x8a7468], zomb: 5, wall: 'steel', names: ['เรือสินค้าเกยตื้น'], signs: [0x3a2a24], loot: { crate: 'shipcargo', boxes: 'cargo', desk: 'keeper', barrel: 'none' },
       rows: P(`
 +-+-+-+-+-+-+-+-+-+-+-+w+-+-+w+-+w+-+
-|ร ร . ร ร|ร ร . x x c|u U U|ย . k ย|
+|μ μ . μ μ|μ μ . x x c|u U U|ξ . k ξ|
 + + + + + + + + + + + + + + + + + + +
-|. . . . .|. . . x . .|. . .|ย . . ย|
+|. . . . .|. . . x . .|. . .|ξ . . ξ|
 + + + + + + + + + + + +-+d+-+-+d+-+-+
 o. . . . .o. . . . . .d. . . . . . .d
 + + + + + + + + + + + +-+-+d+d+-+-+-+
-|. . . . .|. . . . . .|g g .|. . ส ส|
+|. . . . .|. . . . . .|g g .|. . ε ε|
 + + + + + + + + + + + + + + + + + + +
-|c . ร ร .|c . . ร ร .|g . .|D D . h|
+|c . μ μ .|c . . μ μ .|g . .|D D . h|
 +-+-+o+o+-+-+-+-+-+-+w+-+w+-+-+w+-+w+
 `) },
   },
