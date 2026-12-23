@@ -128,7 +128,7 @@ O('stump', 'ตอไม้', 1, 1, .5, 2, .3, 'free');
 O('fern', 'กอเฟิร์น', 1, 1, .7, 0, 0, 'free');
 O('mound', 'จอมปลวก', 1, 1, 1.5, 2, .42, 'free');
 O('tent', 'เต็นท์', 2, 3, 1.5, 1, .15, 'free', { sleep: .85, cont: 'camp', cap: 20 });
-O('sandbag', 'กระสอบทราย', 2, 1, .9, 1, .14, 'free');
+O('sandbag', 'กระสอบทราย', 2, 1, .9, 1, .14, 'free', { hp: 420, dis: [['rag', 1]] });
 O('box20', 'ตู้คอนเทนเนอร์', 3, 6, 2.6, 1, .2, 'free', { cont: 'cargo', cap: 60 });
 O('army6', 'ซากรถทหาร', 3, 7, 2.9, 1, .22, 'free', { cont: 'army', cap: 60, dis: [['scrap', 6], ['wire', 2]] });
 O('coach', 'ซากรถบัส', 3, 9, 3, 1, .18, 'free', { cont: 'trunk', cap: 60, dis: [['scrap', 6], ['rag', 6]] });
@@ -140,6 +140,8 @@ O('hulk', 'เรือพัง', 2, 5, 1.1, 1, .2, 'free', { cont: 'fishery', 
 O('silo', 'ไซโลอาหารสัตว์', 4, 4, 10, 1, .2, 'free');
 O('pipe', 'ท่อน้ำทิ้งโรงงาน', 2, 4, 1.1, 1, .2, 'free');
 O('bollard', 'เสาผูกเรือ', 1, 1, .8, 2, .16, 'free');
+// หน้าน้ำหลาก
+O('hishelf', 'ชั้นยกของหนีน้ำ', 2, 1, 1.75, 1, .1, 'free', { cont: 'none', cap: 60, hp: 260, dis: wood(3, 4) });
 
 export const OBJS: readonly ObjDef[] = L;
 const idx = new Map(L.map((d, i) => [d.id, i]));
@@ -157,6 +159,7 @@ export interface VehDef {
   id: string; n: string; seats: [number, number, number][]; /** ครึ่งกว้าง ครึ่งยาว */ hw: number; hl: number;
   top: number; acc: number; turn: number; tank: number; use: number; hp: number; cap: number; noise: number; mass: number; open: boolean;
 }
+export interface VehDef { /** เรือ: ลอยได้เฉพาะบนน้ำ ไม่ใช้กุญแจ แบตเตอรี่ และยาง */ boat?: 'oar' | 'motor' }
 export const VEHS: VehDef[] = [
   { id: 'pickup', n: 'รถกระบะ', hw: .92, hl: 2.45, top: 15, acc: 5.5, turn: 1.5, tank: 60, use: .02, hp: 700, cap: 90, noise: 26, mass: 1, open: false,
     seats: [[-.42, .55, .45], [.42, .55, .45], [-.42, .75, -.75], [.42, .75, -.75], [-.42, .75, -1.35], [.42, .75, -1.35], [-.42, .75, -1.95], [.42, .75, -1.95]] },
@@ -166,6 +169,10 @@ export const VEHS: VehDef[] = [
     seats: [[0, .62, .1], [-.3, .7, -.82], [.3, .7, -.82]] },
   { id: 'moto', n: 'มอเตอร์ไซค์', hw: .32, hl: .95, top: 16, acc: 7.5, turn: 2.8, tank: 8, use: .006, hp: 170, cap: 8, noise: 24, mass: .22, open: true,
     seats: [[0, .78, -.16], [0, .84, -.58]] },
+  { id: 'rowboat', n: 'เรือพาย', hw: .56, hl: 1.85, top: 3, acc: 1.7, turn: 1.25, tank: 1, use: 0, hp: 300, cap: 60, noise: 0, mass: .3, open: true, boat: 'oar',
+    seats: [[0, .33, -1.02], [0, .31, -.12], [0, .31, .5], [0, .34, 1.08]] },
+  { id: 'longtail', n: 'เรือหางยาว', hw: .64, hl: 3.05, top: 9, acc: 3, turn: 1.1, tank: 20, use: .012, hp: 400, cap: 90, noise: 30, mass: .5, open: true, boat: 'motor',
+    seats: [[0, .4, -1.95], [-.26, .33, -.95], [.26, .33, -.95], [-.26, .33, .02], [.26, .33, .02], [0, .33, 1.2]] },
 ];
 
 /** ดันวงกลมรัศมี r ออกจากตัวรถ คืนตำแหน่งใหม่และทิศเลียบข้างรถไปหาปลายที่ใกล้กว่า */

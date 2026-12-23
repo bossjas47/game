@@ -9,6 +9,7 @@ import { EDGE_N, beastOps, corpseOps, donorFor, edgeOps, objOps, powered, vehOps
 import { edgeKey, idx, inMap } from '../shared/world';
 import { BA, BEAST_N } from '../shared/zombies';
 import type { Sim } from './world';
+import { boatOps, isBoat } from '../shared/boat';
 
 export type TKind = 'obj' | 'edge' | 'veh' | 'water' | 'corpse' | 'beast' | 'item' | 'mate' | 'lamp' | 'npc';
 export interface Target { kind: TKind; id: number; n: string; x: number; y: number; z: number; d: number; ops: Op[]; score: number }
@@ -35,6 +36,7 @@ export function targets(s: Sim): Target[] {
     // ซ่อมขึ้นเป็นปุ่มแรกเมื่อกำลังโดนบุกหรือใกล้พัง ไม่อย่างนั้นปุ่มแรกคือเปิดประตูตามเดิม
     if (ops[0].op === 'mend' && !s.siege.w && (s.eh.get(e) ?? 100) > 60) ops.push(ops.shift()!); const o = pick(ops), c = o.op; add('edge', e, EDGE_N[k] ?? '', mx, 1.35, mz, Math.max(0, d - .5), ops, LAST.has(c) && c !== 'unplank' ? 2.3 : c === 'mend' ? .05 : c === 'metal' || c === 'rehang' || c === 'plank' || c === 'climb' ? .55 : c === 'close' || c === 'unplank' ? .3 : .05); } }
   for (const v of s.vehs.values()) { const d = vehDist(v, v.d.k, x, z); if (d > 1.6 || !w.reach(x, z, v.x, v.z)) continue; const free = v.d.seats.indexOf(0), dn = v.d.bat < 25 && donorFor({ id: v.id, k: v.d.k, x: v.x, z: v.z }, [...s.vehs.values()].map(r => ({ id: r.id, k: r.d.k, x: r.x, z: r.z, bat: r.d.hp > 0 ? r.d.bat : 0 }))); add('veh', v.id, VEHS[v.d.k].n, v.x, 1.7, v.z, d, vehOps(me, v.d as VehS, free, !!dn), .1); }
+  for (const v of s.vehs.values()) if (isBoat(v.d.k)) { const d = vehDist(v, v.d.k, x, z); if (d <= 1.6 && w.reach(x, z, v.x, v.z)) add('veh', v.id, VEHS[v.d.k].n, v.x, .8, v.z, d, boatOps(s, me, v.d, v.x, v.z), 0); }
   if (s.me.dg) { let c = [x, z, 0], q = 9; for (const r of s.corpses.values()) { const d = Math.hypot(r.c.x - x, r.c.z - z); if (d < q) { q = d; c = [r.c.x, r.c.z, r.c.id]; } } add('corpse', c[2], 'ศพที่ลากอยู่', c[0], .5, c[1], .1, [op('dropc', 'วางศพลง')], -6); }
   else for (const r of s.corpses.values()) { const d = Math.hypot(r.c.x - x, r.c.z - z), em = emptied.has('c' + r.c.id); if (d >= 1.85 || !w.reach(x, z, r.c.x, r.c.z)) continue; const ops = corpseOps(s, me, r.c); add('corpse', r.c.id, r.c.p ? 'ศพ ' + r.c.p.name : 'ศพ', r.c.x, .5, r.c.z, d, em ? ops.slice(1) : ops, em ? 1.6 : .1); }
   for (const b of s.beasts.values()) { if (b.s.st === BA.die) continue; const d = Math.hypot(b.x - x, b.z - z); if (d < 2.05 && w.reach(x, z, b.x, b.z)) { const ops = beastOps(me, b.s.k, b.s.own, s.id, b.s.st === BA.sit || b.s.st === BA.sleep); if (ops.length) add('beast', b.id, BEAST_N[b.s.k], b.x, .9, b.z, d, ops, .15); } }

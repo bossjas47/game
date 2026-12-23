@@ -6,6 +6,7 @@ import { def, type ItemDef } from '../shared/items';
 import { PF } from '../shared/net';
 import { hash } from '../shared/rng';
 import { inCore } from '../shared/outer';
+import { isBoat } from '../shared/boat';
 import { NPC0 } from '../shared/story';
 import { ZS } from '../shared/zombies';
 import type { Man } from './folk';
@@ -66,11 +67,11 @@ export class Book {
   }
   ate(p: Pl, d: ItemDef, rot: boolean): void { if (d.cat === 'med') this.add(p, 'sniff'); else if (d.cat !== 'drink') this.add(p, 'eat'); if (d.id === 'coffee' || d.id === 'energy') this.add(p, 'pep'); if (rot) this.add(p, 'rot'); }
   /** สร้างเสร็จหนึ่งชิ้น oid = เลขของชิ้นที่เพิ่งวาง */
-  built(p: Pl, id: string, oid: number): void { this.add(p, 'build'); if (id === 'crate') this.mine.add('o' + oid); const o = id === 'spikes' ? this.g.w.objs.get(oid) : undefined; if (!o) return; this.traps.set(oid, [p.id, o.x, o.z]); if (this.traps.size > TRAPS) this.traps.delete(this.traps.keys().next().value!); }
+  built(p: Pl, id: string, oid: number): void { this.add(p, id.startsWith('sandbag') ? 'bag' : 'build'); if (id === 'crate') this.mine.add('o' + oid); const o = id === 'spikes' ? this.g.w.objs.get(oid) : undefined; if (!o) return; this.traps.set(oid, [p.id, o.x, o.z]); if (this.traps.size > TRAPS) this.traps.delete(this.traps.keys().next().value!); }
   /** ผู้เล่นเปลี่ยนสภาพประตูหน้าต่าง ต้องเรียกก่อนเปลี่ยนจริง */
   edge(id: number, e: number, k: number, s: number): void { const p = this.g.pls.get(id), w = this.g.w, was = w.getS(e); if (!p || w.getK(e) !== k) return; if (s & ES.broken && !(was & ES.broken)) this.add(p, 'smash'); if (planksOf(s) > planksOf(was) || metalOf(s) > metalOf(was)) this.add(p, 'plank'); }
-  drive(p: Pl, v: Veh, m: number): void { this.add(p, 'drive', m); for (const id of v.seats) { const q = id && id !== p.id ? this.g.pls.get(id) : undefined; if (q) this.add(q, 'ride', m); } }
-  walk(p: Pl): void { if (p.mv <= 0 || p.down > 0) return; this.add(p, 'walk', p.mv); if (p.run) this.add(p, 'run', p.mv); else if (p.fl & PF.sneak) this.add(p, 'sneak', p.mv); }
+  drive(p: Pl, v: Veh, m: number): void { const b = isBoat(v.k); this.add(p, b ? 'boat' : 'drive', m); for (const id of v.seats) { const q = id && id !== p.id ? this.g.pls.get(id) : undefined; if (q) this.add(q, b ? 'float' : 'ride', m); } }
+  walk(p: Pl): void { if (p.mv <= 0 || p.down > 0) return; this.add(p, 'walk', p.mv); if ((p.s.wd ?? 1) < 1) this.add(p, 'wade', p.mv); if (p.run) this.add(p, 'run', p.mv); else if (p.fl & PF.sneak) this.add(p, 'sneak', p.mv); }
   /** คนในเรื่องมาถึงฐานครั้งแรก นับให้คนที่พามา ถ้าไม่รู้ก็คนที่อยู่ใกล้ที่สุด */
   brought(f: Man): void { const { g } = this, d = (q: Pl): number => Math.hypot(q.x - f.p.x, q.z - f.p.z), p = g.pls.get(f.l) ?? [...g.live].sort((a, b) => d(a) - d(b)).find(q => d(q) < 40); if (p) this.add(p, 'saved'); }
 

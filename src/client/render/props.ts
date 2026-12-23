@@ -4,6 +4,7 @@ import { Rng } from '../../shared/rng';
 import { vehicleBody } from './vehicles';
 import { LEAF, bushy, foliage, longLeaf } from './leaves';
 import { OUTER } from './props2';
+import { WETS } from './props3';
 import { DK, DOCS } from '../../shared/story';
 
 type Fn = (g: Geo, r: Rng, v: number) => void;
@@ -241,6 +242,7 @@ R.stash = (g, r, v) => {
 };
 
 Object.assign(R, OUTER);
+Object.assign(R, WETS);
 export const PROP_IDS = Object.keys(R);
 const cacheG = new Map<string, Geo>();
 /** โมเดลของวัตถุ (มีแคช) */

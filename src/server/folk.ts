@@ -95,6 +95,7 @@ export class Folk {
     const { g } = this, w = g.w, p = f.p, D = Math.hypot(x - p.x, z - p.z); if (D < near && w.clear(p.x, p.z, x, z)) { f.stuck = 0; return true; }
     f.nav -= dt; if (f.nav <= 0) { f.nav = .22 + R() * .06; f.ex = -1; if (D < 12 && w.clear(p.x, p.z, x, z)) { f.wx = x; f.wz = z; } else if (this.flows.to(x, z, g.time).step(p.x, p.z, x, z)) { f.wx = WAY.x; f.wz = WAY.z; f.ex = WAY.e; } else { f.wx = p.x; f.wz = p.z; } }
     if (f.ex >= 0) { const [mx, mz] = w.edgeMid(f.ex); if (!edgeSolid(w.getK(f.ex), w.getS(f.ex))) { f.ex = -1; f.nav = 0; } else if (Math.hypot(mx - p.x, mz - p.z) < .85) { this.pass(f, f.ex, mx, mz); return false; } }
+    if (g.flood.wet) sp *= g.flood.slow(p.x, p.z);
     sp *= (f.w === FARM ? .87 : 1) * (p.s.hp < 30 ? .75 : 1); const dx = f.wx - p.x, dz = f.wz - p.z, d = Math.hypot(dx, dz); let vx = 0, vz = 0; if (d > .06) { const k = Math.min(sp, d / dt); vx = dx / d * k; vz = dz / d * k; }
     for (const q of [...g.live, ...this.around.map(o => o.p)]) if (q !== p && !q.veh && !q.up) { const ax = p.x - q.x, az = p.z - q.z, l = Math.hypot(ax, az); if (l < .5 && l > 1e-3) { vx += ax / l * (.5 - l) * 5; vz += az / l * (.5 - l) * 5; } }
     const ox = p.x, oz = p.z; [p.x, p.z] = w.move(p.x, p.z, vx * dt, vz * dt, PLAYER_R); const mv = Math.hypot(p.x - ox, p.z - oz); if (mv > .002) p.a += angDiff(p.a, angTo(p.x - ox, p.z - oz)) * Math.min(1, dt * 10);

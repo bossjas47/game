@@ -12,6 +12,8 @@ import type { Actor, ObjState, Quest, State } from '../shared/state';
 import { NO_STORY, NPC0, WHO, chapters, type Chapter, type FolkS, type StoryS } from '../shared/story';
 import { edgeSolid, idx, inMap, World, type Obj } from '../shared/world';
 import { ZT, isGhost } from '../shared/zombies';
+import { depthAt, wade, type Tide } from '../shared/flood';
+import { boatDrive } from './boat';
 import type { Keep, Look } from './render/chars';
 
 /** ตำแหน่งที่เกลี่ยแล้ว จากสแนปช็อต 10 ครั้ง/วินาที */
@@ -44,6 +46,7 @@ export class Sim implements State {
   os = new Map<number, ObjState>(); eh = new Map<number, number>(); /** คืนบุกใหญ่ */ siege: SiegeS = { at: 0, w: 0, d: -1, left: 0, n: 0 }; /** ยืนอยู่บนหอคอยเลขนี้ */ up = 0; hour = 8; rain = 0; power = true; water = true; q: Quest = { parts: 0, eta: 0, done: false }; /** จดหมายที่เจอแล้ว ผู้รอดชีวิต และคนที่ขอความช่วยเหลืออยู่ */ story: StoryS = NO_STORY; rate = 0; lit = new Set<number>();
   pubs = new Map<number, PubP>(); pls = new Map<number, RP>(); zeds = new Map<number, RZ>(); beasts = new Map<number, RA>(); vehs = new Map<number, RV>(); corpses = new Map<number, RC>(); items = new Map<number, GItem>(); fires = new Map<number, FireS>(); /** หน้าตาของศพผู้เล่นที่ลุกขึ้นมาเป็นซอมบี้ */ who = new Map<number, NonNullable<CorpseS['p']>>();
   inv: Item[] = []; eq: Eq = { main: 0, head: 0, body: 0, bag: 0 }; xp = Object.fromEntries(SKILL_KEYS.map(k => [k, 0])) as Record<Skill, number>; me: MeS = { hp: 100, hu: 80, th: 80, re: 90, st: 100, pa: 0, pn: 0, si: 0, w: [], ...BODY0 };
+  /** น้ำหลาก */ tide?: Tide;
   /** ตัวเรา (คำนวณเองทันที ไม่รอเซิร์ฟเวอร์) */
   x = 0; z = 0; a = 0; vx = 0; vz = 0; ph = 0; fl = 0; dead = false; act = 0; actT = -9; actD = 1; cool = 0; stam = 100; /** ความนิ่งของมือตอนเล็ง */ steady = newSteady(); /** เซจนถึงเวลานี้เพราะเพิ่งโดนตี */ slowT = 0;
   private off = -Infinity; private jit = 40; private sent = { t: 0, x: 0, z: 0, a: 0, fl: 0 }; private carHit = 0; now = 0; job: { n: string; t: number; d: number } | null = null; ping = 0;
@@ -101,6 +104,7 @@ export class Sim implements State {
       case 'lit': if (m.on) this.lit.add(m.i); else this.lit.delete(m.i); break;
       case 'act': this.job = { n: m.n, t: this.now, d: m.d }; break; case 'act0': this.job = null; break;
       case 'fire+': this.fires.set(m.f.id, m.f); break; case 'fire-': this.fires.delete(m.id); break;
+      case 'tide': this.tide = m.s; break;
       case 'q': this.q = m.q; break; case 'st': this.story = m.s; break; case 'dead': this.dead = true; this.job = null; break; case 'pong': this.ping = Math.round(performance.now() - m.t); break;
       case 'fx': if (m.t === 'hurt' && m.p === this.id) { this.cool = Math.max(this.cool, this.now + .12); this.slowT = this.now + .55; } if (m.t === 'shot') { const r = this.pls.get(m.p ?? 0); if (r) r.rec = 1; } break;
     }
@@ -132,6 +136,7 @@ export class Sim implements State {
   }
   /** เดินตามปุ่ม: mx,mz ทิศในโลก ความแรง 0–1 */
   walk(dt: number, mx: number, mz: number, o: { run: boolean; sneak: boolean; aim: boolean; face: number | null }): void {
+    this.me.wd = this.up || this.car ? 1 : wade(depthAt(this, this.x, this.z));
     const ok = this.ghostOk() || (this.down && !this.dead); let m = Math.min(1, Math.hypot(mx, mz)), v = 0; if (!ok || this.car) { this.vx = this.vz = 0; return; }
     if (this.up) { this.vx = this.vz = 0; const to = o.face ?? (m > .08 ? angTo(mx, mz) : this.a); this.a += angDiff(this.a, to) * (1 - Math.exp(-dt * (o.face !== null ? 24 : 9))); this.stam = Math.min(100, this.stam + dt * 9); this.fl = (o.aim ? PF.aim : 0) | (o.sneak ? PF.sneak : 0); this.push(); return; }
     const run = o.run && !o.sneak && !o.aim && this.me.st > 1 && this.stam > 1 && m > .5 && !noRun(this.me), my = this.pls.get(this.id), hold = (this.now < this.slowT ? .55 : 1) * (my?.act === ACT.puke && this.now - my.actT < 1.8 ? .15 : 1); if (this.act === ACT.climb && this.now - this.actT < this.actD) m = 0;
@@ -153,6 +158,7 @@ export class Sim implements State {
 
   /** ขับรถ: gas -1..1, steer -1..1 หรือ dir = ทิศที่อยากไป (จอยสติ๊กบนมือถือ) */
   drive(dt: number, gas: number, steer: number, o: { brake: boolean; horn: boolean }): number {
+    const bt = this.car; if (bt && this.seat === 0 && VEHS[bt.d.k].boat) return boatDrive(this, bt, dt, gas, steer, o.brake);
     const v = this.car; if (!v || this.seat !== 0) return 0; const D = VEHS[v.d.k], s = v.s, on = (s.fl & VF.engine) > 0, flat = !!v.d.flat, top = D.top * (v.d.hp < D.hp * .25 ? .6 : 1) * (flat ? .5 : 1); let sp = s.v; const w = this.w, fl = inMap(Math.floor(v.x), Math.floor(v.z)) ? w.floor[idx(Math.floor(v.x), Math.floor(v.z))] : 0, soft = fl === 8 ? .35 : fl === 0 || fl === 1 ? .72 : 1;
     if (on && gas) { if (gas > 0) sp += (sp < 0 ? 12 : D.acc * (1 - Math.max(0, sp) / (top * soft))) * gas * dt; else sp += (sp > .3 ? -13 : -D.acc * .7 * (1 + sp / 5)) * -gas * dt; } const drag = (o.brake ? 16 : on && gas ? .25 : 2.2) + (Math.abs(sp) > top * soft ? 8 : 0); sp = Math.abs(sp) < drag * dt ? 0 : sp - Math.sign(sp) * drag * dt; sp = clamp(sp, -5, top);
     s.steer += clamp(steer - s.steer, -4.5 * dt, 4.5 * dt); v.a += (s.steer * D.turn * (flat ? .75 : 1) * clamp(sp / 4.5, -1, 1) * (1 - .45 * Math.abs(sp) / D.top) + (flat ? sp * .018 : 0)) * dt; let hit = 0; const nx = v.x + Math.sin(v.a) * sp * dt, nz = v.z + Math.cos(v.a) * sp * dt, r = Math.min(D.hw, .8), L = D.hl - r * .8; let px = 0, pz = 0;

@@ -17,6 +17,8 @@ export const STATS = {
   // ── ฐานและเมือง ──
   home: ['อยู่ในบ้านที่ฐาน', 'h'], tower: ['เฝ้าบนหอคอย', 'h'], build: ['สร้าง', 'n'], plank: ['ตอกไม้ตอกเหล็ก', 'n'], craft: ['ประดิษฐ์', 'n'], smash: ['พังประตูหน้าต่าง', 'n'], letter: ['เก็บจดหมาย', 'n'], saved: ['พาคนกลับฐาน', 'n'], favour: ['หาของให้คนที่ฐาน', 'n'], crop: ['เก็บเกี่ยว', 'n'], fish: ['ตกปลาได้', 'n'], fruit: ['เก็บผลไม้', 'n'], chop: ['โค่นต้นไม้', 'n'], hen: ['จับไก่กับเป็ด', 'n'], dog: ['ได้หมามาเป็นเพื่อน', 'n'], pet: ['ลูบหัวหมา', 'n'], bury: ['ฝังศพ', 'n'], level: ['ทักษะเลื่อนระดับ', 'n'],
   on: ['อยู่ในเมือง', 'h'],
+  // ── โจรและหน้าน้ำ ──
+  thug: ['ล้มโจรหรือจนโจรยอมแพ้', 'n'], toll: ['จ่ายให้โจร', 'n'], deal: ['ต่อรองกับโจรสำเร็จ', 'n'], scare: ['ขู่จนโจรถอย', 'n'], swap: ['แลกของหน้าโรงเลื่อย', 'n'], boat: ['พายหรือขับเรือ', 'm'], float: ['นั่งเรือเพื่อน', 'm'], wade: ['ลุยน้ำ', 'm'], bag: ['วางกระสอบทราย', 'n'],
 } as const satisfies Record<string, readonly [string, Unit]>;
 export type Stat = keyof typeof STATS;
 export const STAT_KEYS = Object.keys(STATS) as Stat[];
@@ -29,7 +31,7 @@ export interface MornP { id: number; n: string; t: number; v: number[]; c: numbe
 export interface MornS { d: number; g: Count; sg?: 1; ps: MornP[] }
 export const MAIN = ['kill', 'death', 'loot', 'walk'] as const satisfies readonly Stat[];
 /** ตัวเลขรวมทั้งห้องที่โชว์ในสรุปเช้า */
-export const GROUP = ['kill', 'fire', 'trap', 'death', 'letter', 'saved'] as const satisfies readonly Stat[];
+export const GROUP = ['kill', 'fire', 'trap', 'death', 'letter', 'saved', 'thug'] as const satisfies readonly Stat[];
 /** สถิติของห้อง: [ตัวเลข, ชื่อคน (ว่าง = ทั้งห้อง), วันที่] */
 export type RecS = Partial<Record<Rec, [number, string, number]>>;
 export const RECS = { team: ['วันที่ทั้งห้องจัดการได้มากสุด', 'kill'], kill: ['จัดการมากสุดในวันเดียว', 'kill'], life: ['รอดนานที่สุดในชีวิตเดียว', 'life'], loot: ['ค้นของมากสุดในวันเดียว', 'loot'], walk: ['เดินไกลสุดในวันเดียว', 'walk'] } as const satisfies Record<string, readonly [string, Stat]>;
@@ -165,6 +167,16 @@ export const TITLES: readonly Title[] = [
   rest('friend', 'คนบ้านเดียวกัน', 'on', h => `อยู่ด้วยกันมา ${hours(h)} ไม่มีเรื่องกับใคร`),
   rest('bench', 'เจ้าของเก้าอี้หน้าบ้าน', 'on', h => `เฝ้าเก้าอี้ตัวเดิมมา ${hours(h)}`),
   rest('cicada', 'นักฟังเสียงจักจั่น', 'on', h => `ฟังจักจั่นมา ${hours(h)} ยังไม่จบเพลง`),
+  // ── โจรและหน้าน้ำ ── เพิ่มทีหลัง จึงต่อท้ายฉายาสำรอง
+  one('thug', 'มือปราบไม่มีตรา', 3.9, 1, n => `ล้มโจรไป ${n} คน โรงพักยังไม่รู้เรื่อง`),
+  one('toll', 'ตู้กดเงินของโจร', 3.4, 1, n => `จ่ายให้โจรไป ${n} รอบ ไม่ได้ใบเสร็จ`),
+  one('deal', 'ทนายหน้าด่าน', 3.9, 1, n => `ต่อรองกับโจรสำเร็จ ${n} ครั้ง`),
+  one('scare', 'สายตาพิฆาต', 4.2, 1, n => `ขู่จนโจรถอยไป ${n} กลุ่ม ยังไม่ได้ออกแรง`),
+  one('swap', 'ลูกค้าประจำโรงเลื่อย', 3.2, 2, n => `แลกของกับโจรไป ${n} รอบ ไม่มีบัตรสะสม`),
+  one('boat', 'กัปตันไม่มีใบขับเรือ', 3.2, 200, m => `พาเรือไป ${far(m)} ยังไม่จมสักครั้ง`),
+  one('float', 'ผู้โดยสารเรือด่วน', 2.6, 200, m => `นั่งเรือไป ${far(m)} มือไม่เปียกน้ำ`),
+  one('wade', 'นักลุยน้ำขาเปื่อย', 2.6, 200, m => `ลุยน้ำไป ${far(m)} รองเท้าขอลาออก`),
+  one('bag', 'เขื่อนเคลื่อนที่', 3.2, 4, n => `วางกระสอบทรายไป ${n} ใบ น้ำต้องคิดหนัก`),
 ];
 /** ฉายาพร้อมเหตุผล เลขที่หน้าจอรุ่นนี้ไม่รู้จักได้ข้อความว่าง */
 export const titleOf = (t: number): string => TITLES[t]?.n ?? '';

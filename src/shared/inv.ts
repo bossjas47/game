@@ -47,6 +47,7 @@ export function moveSpeed(m: Mv, s: MeS, load: number, cap: number, fit: number)
   if (m.down) return SPEED.crawl;
   let v = m.sneak ? SPEED.sneak + fit * .02 : m.aim ? SPEED.aim : m.run && s.st > 1 && !noRun(s) ? SPEED.run + fit * .05 : SPEED.walk;
   if (load > cap) v *= Math.max(.45, 1 - (load / cap - 1) * 1.1);
+  if (s.wd) v *= s.wd; // ลุยน้ำ
   return v * pace(s);
 }
 export interface CraftCtx { inv: readonly Item[]; heat: boolean }

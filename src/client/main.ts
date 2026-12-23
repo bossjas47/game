@@ -1,7 +1,7 @@
 /** จุดรวมของเกมฝั่งผู้เล่น: ต่อห้อง โหลดภาพ อ่านปุ่ม และวาดทุกเฟรม */
 import { kickOf } from '../shared/aim';
 import { armBad } from '../shared/body';
-import { ACT, angDiff, angTo, clamp } from '../shared/const';
+import { ACT, MAP, angDiff, angTo, clamp } from '../shared/const';
 import { OBJS, OT, footprint } from '../shared/defs';
 import { count } from '../shared/inv';
 import { T, def, type Gun, type Item, type Melee } from '../shared/items';
@@ -41,7 +41,7 @@ export class App {
   /** สมุดสถิติ */ book = new BookUi(this);
   constructor() {
     const d: Settings = { gfx: 'auto', fps: 0, vol: .8, sens: 1, ui: 1, lum: 1, swap: false, vib: true, talk: 1, hear: true }; this.set = { ...d, ...store.get<Partial<Settings>>('set', {}) }; if (params.get('q')) this.set.gfx = params.get('q')!;
-    this.sim = new Sim(q => this.link?.send(q), { msg: m => this.msg(m), ready: f => this.ready(f), world: () => { if (this.view) { this.view.setWorld(this.sim.w); this.scene!.reset(); } }, item: () => { if (this.scene) this.scene.itemsDirty = true; }, obj: (x, z) => this.view?.terrain.dirtyObj(x, z), crop: id => this.crop(id), edge: (e, from, to, k) => { const o = this.view?.terrain; if (!o) return; const kind = this.sim.w.getK(e); o.dirtyEdge(e, Sim.open(kind, from), Sim.open(kind, to)); if (k !== kind) { const i = e >> 1; o.dirtyObj(i % 256, i >> 8); } } });
+    this.sim = new Sim(q => this.link?.send(q), { msg: m => this.msg(m), ready: f => this.ready(f), world: () => { if (this.view) { this.view.setWorld(this.sim.w); this.scene!.reset(); } }, item: () => { if (this.scene) this.scene.itemsDirty = true; }, obj: (x, z) => this.view?.terrain.dirtyObj(x, z), crop: id => this.crop(id), edge: (e, from, to, k) => { const o = this.view?.terrain; if (!o) return; const kind = this.sim.w.getK(e); o.dirtyEdge(e, Sim.open(kind, from), Sim.open(kind, to)); if (k !== kind) { const i = e >> 1; o.dirtyObj(i % MAP, Math.floor(i / MAP)); } } });
     this.voice = new Voice(this); const h = $('#ui'); this.hud = new Hud(this, h); this.panels = new Panels(this, h); this.menu = new Menu(this, h); this.input = new Input(this.hud.pad, { active: () => this.state === 'play' && !this.menu.page, down: k => this.key(k), up: k => { if (k === 'KeyH') this.input.horn = false; }, fire: a => this.release(a), tap: (x, y) => this.tap(x, y), hold: (x, y) => this.mark(x, y) }, () => this.view); this.input.bindAttack(this.hud.atk); this.apply();
     addEventListener('resize', () => this.size()); visualViewport?.addEventListener('resize', () => this.size()); document.addEventListener('visibilitychange', () => this.visible()); for (const n of ['pointerdown', 'touchend', 'click']) addEventListener(n, () => this.snd.unlock(), { passive: true }); addEventListener('pageshow', () => this.size()); addEventListener('focusout', () => setTimeout(() => { scrollTo(0, 0); h.scrollTop = 0; }, 80)); // แป้นพิมพ์บนจอดันหน้าเลื่อน ปิดแล้วต้องกลับที่เดิม
     this.menu.go('title'); this.load().catch(() => undefined); const c = code(params.get('room') ?? ''); if (c && !this.demo) void this.enter(c); else if (params.has('solo')) void this.solo(); requestAnimationFrame(this.loop);

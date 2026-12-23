@@ -373,3 +373,9 @@ input[type=range]{width:min(320px,100%);height:34px;accent-color:#48b56e;touch-a
 .morn small i,.morn em i{display:none}.morn em .ic{display:block}.morn em{padding:0 3px;font-size:13px}.hud .morn{left:auto;right:var(--r);transform:none;top:calc(var(--t) + 52px);max-width:calc(100vw - var(--l) - var(--r) - 140px);gap:9px;padding-left:10px}
 .panel[data-t=book] nav [data-tab=team]{box-shadow:inset 0 -4px 0 var(--warn)}.bkt>*{grid-template-columns:minmax(0,1fr) repeat(5,minmax(0,50px))}
 }
+/* ───── น้ำหลาก ───── */
+.clk .wl{display:flex;align-items:center;gap:5px;font-size:13px;margin-right:-5px}.clk .wl b{font-weight:500}.clk .wl .ic{font-size:11px;color:#8fd0ff}.clk .wl i{width:6px;height:20px;border-radius:3px;box-shadow:0 0 0 1px rgba(244,246,238,.5);background:linear-gradient(to top,#4aa3e0 calc(var(--v)*100%),rgba(10,14,12,.6) 0)}.clk .wl i.hi{background:linear-gradient(to top,#ff8a3c calc(var(--v)*100%),rgba(10,14,12,.6) 0)}
+.dmp{margin:0 0 6px;padding:5px 10px;border-radius:6px;font-size:13px;line-height:1.4;background:rgba(38,104,168,.5);color:#e6f3ff}.dmp.ok{background:rgba(47,138,82,.42)}
+.mk .wlg{left:12px;top:10px;transform:none;display:flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 9px;border-radius:6px;background:rgba(13,20,16,.75);color:var(--line)}.wlg:empty{display:none}.wlg i{width:16px;height:12px;border-radius:2px;background:#2c70b2}.wlg i.f{background:repeating-linear-gradient(135deg,#3c8cd2 0 3px,rgba(60,140,210,.2) 3px 6px)}
+@media (max-width:720px) and (min-aspect-ratio:1/1){.clk .wl b{display:none}}
+.hud.boat .car [data-d=lights],.hud.boat .car .cw,.hud.oar .car .fuel,.hud.oar .car [data-d=engine],.hud.boat .car [data-h=horn]{display:none}.mk .bt{color:#9fd8ff;font-size:14px}

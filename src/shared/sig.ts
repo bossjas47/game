@@ -6,5 +6,5 @@ import { hashStr } from './rng';
 import { ZKINDS } from './zombies';
 
 /** เพิ่มเลขนี้เมื่อรูปแบบข้อความเปลี่ยนจนหน้ารุ่นเก่าอ่านไม่ได้ */
-const NET = 5;
+const NET = 6;
 export const SIG = hashStr(NET + '|' + [ITEMS, OBJS, ZKINDS, RECIPES, BUILDS, PROFS].map(l => (l as readonly { id: string }[]).map(d => d.id).join()).join('|'));

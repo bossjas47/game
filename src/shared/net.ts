@@ -101,6 +101,7 @@ export type S2C =
   | { k: 'fire+'; f: FireS } | { k: 'fire-'; id: number }
   | { k: 'heli'; x0: number; z0: number; x1: number; z1: number; d: number; land?: boolean; t: number }
   | { k: 'q'; q: Quest } | { k: 'dead'; why: string; day: number; kills: number } | { k: 'end'; day: number; hours: number; ps: { name: string; prof: number; kills: number; saved: boolean }[]; /** คนในเรื่องที่รอดมาด้วยกัน หลักฐานกี่ชิ้น สูตรเซรั่มกี่หน้า */ ppl: number[]; ev: number; pg: number }
+  | /** น้ำหลาก ส่งเมื่อระดับเปลี่ยนทีละเซนติเมตร */ { k: 'tide'; s: import('./flood').Tide }
   | { k: 'st'; s: StoryS } | /** เปิดอ่านเอกสารนี้ */ { k: 'doc'; i: number }
   | /** สรุปเช้าและฉายา old = ของเช้าที่แล้ว ส่งให้คนที่เพิ่งเข้ามา */ { k: 'morn'; m: MornS; old?: 1 } | /** สมุดสถิติที่ขอเปิดดู */ { k: 'book'; b: BookS }
   | { k: 'rtc'; from: number; d: unknown } | { k: 'ice'; s: Ice[] }
