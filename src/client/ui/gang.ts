@@ -47,9 +47,9 @@ export class GangUi {
   }
   /** มุมกล้องเดิมก่อนโดนเรียก มุมที่หันไป และค่าที่เราตั้งไว้ล่าสุด (ผู้เล่นหมุนเองเมื่อไรก็เลิกยุ่ง) */
   private eye: { was: number; to: number; last: number } | null = null; private rest = 0; /** ขอบบนของกล่อง (พิกเซล) */ private top = 999;
-  /** จอสัมผัสเห็นแคบ: หมุนให้คนที่เรียกอยู่ด้านข้างบนจอนอน หรือด้านบนค่อนซ้ายบนจอตั้ง กล่องกับนาฬิกาจะได้ไม่บังใคร */
+  /** หมุนให้คนที่เรียกอยู่ด้านข้างบนจอนอน หรือด้านบนค่อนซ้ายบนจอตั้ง กล่องกับนาฬิกาจะได้ไม่บังใคร */
   private spin(d: DealS): void {
-    const { app } = this, s = app.sim, v = app.view; if (!v || !app.input.touch) return; const a = angTo(d.x - s.x, d.z - s.z), Q = Math.PI / 2; let b = 9; for (const o of innerHeight > innerWidth ? [a + Math.PI - .2] : [a - Q - .16, a + Q + .16]) { const q = angDiff(v.yawTo, o); if (Math.abs(q) < Math.abs(b)) b = q; }
+    const { app } = this, s = app.sim, v = app.view; if (!v) return; const a = angTo(d.x - s.x, d.z - s.z), Q = Math.PI / 2; let b = 9; for (const o of innerHeight > innerWidth ? [a + Math.PI - .2] : [a - Q - .16, a + Q + .16]) { const q = angDiff(v.yawTo, o); if (Math.abs(q) < Math.abs(b)) b = q; }
     if (Math.abs(b) > .3) this.eye = { was: this.eye?.was ?? v.yawTo, to: v.yawTo + b, last: v.yawTo };
   }
   /** ระหว่างเจรจากล้องขยับและถอยให้เห็นทั้งเราและเขา จบเรื่องแล้วกลับมุมเดิม */
