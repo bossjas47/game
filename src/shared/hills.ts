@@ -2,6 +2,7 @@
 import { E, ES, FL, MAP } from './const';
 import { rect, type Front, type Lot } from './gen';
 import { BOARD, Ground } from './ground';
+import { HILLS } from './hilldata';
 import type { Layout } from './lands';
 import { PLANS } from './plans';
 import { hash01 } from './rng';
@@ -23,9 +24,12 @@ export class Hills extends Ground {
   override free(x0: number, z0: number, x1: number, z1: number): boolean { return inHills(x0, z0) && inHills(x1 - 1, z1 - 1) && z0 < 88 === z1 <= 88 && super.free(x0, z0, x1, z1); }
 
   run(): void {
-    const v0 = this.W.vehs.length; this.roads(); this.villages(); this.rail(); this.west(); this.east(); this.roadside(); this.airfield(); this.farms(); this.signs(); this.trails(); this.quarry(); this.caves(); this.posts(); this.massif();
-    this.nid = Math.max(this.nid, WILD); this.paddies(); this.wild(); this.verge(); this.tidy(v0);
+    const v0 = this.W.vehs.length, p0 = this.W.places.length; this.roads(); this.villages(); this.rail(); this.west(); this.east(); this.roadside(); this.airfield(); this.farms(); this.signs(); this.trails(); this.quarry(); this.caves(); this.posts(); this.massif();
+    this.nid = Math.max(this.nid, WILD); this.paddies(); this.wild(); this.verge(); this.tidy(v0); this.order(p0);
   }
+
+  /** ป้ายบอกเขตใช้ที่แรกที่ตรง เขตเล็กจึงต้องมาก่อนเขตใหญ่ที่ครอบอยู่ */
+  private order(p0: number): void { const l = this.W.places, size = (k: string): number => { const a = HILLS.areas?.[k]; return a ? a[0] * a[1] : 1e6; }; l.push(...l.splice(p0).sort((a, b) => size(a.k) - size(b.k))); }
 
   /** ถนนบ้านหนองปรือ ถนนบ้านทุ่งใหม่ ซอยกลางหมู่บ้านทั้งสอง และทางเดินเชื่อม */
   private R1 = 0; private R2 = 0; private A = 0; private B = 0; private C = 0;
@@ -62,13 +66,13 @@ export class Hills extends Ground {
     // บ้านหนองปรือ
     { const mid = [...sides(R1, A - 36, A + 44)], all = [...sides(R1, 516, 654), ...lane(A, R1 - 46, R1 - 14), ...lane(A, R1 + 18, R1 + 48), ...lane(C, R1 + 20, R1 + 54)];
       const s = this.one('salab', mid, 3, 2, 3, G, no, ['bench', 'plant', 'bench']), h = this.one('health', mid, 4, 2, 2, G, E.lowfence, ['bench', 'plant', 'bush', 'mango']), g = this.one('villshop', mid, 3, 1, 2, G, no, SHOPY), n = this.one('noodlesh', mid, 3, 1, 2, G, no, SHOPY), m = this.one('motofix', [...sides(R1, A - 40, A + 80)], 4, 1, 2, FL.gravel, no, ['tires', 'bike', 'bike', 'barrel', 'trash']), q = this.one('ricemill', [...sides(R1, 516, 654)], 6, 2, 3, G, no, ['hay', 'crate', 'cart', 'sacks'], 5);
-      if (s) { this.call(s.b, 'ศาลากลางบ้าน', 0x6b4a2c); this.mark(s.b, 'nongprue', 'บ้านหนองปรือ'); } if (h) { this.call(h.b, 'อนามัยบ้านหนองปรือ', 0x1f6f8f); this.mark(h.b, 'health'); this.veh(1, h.lot[0] - .8, h.lot[1] + 3, 0); } if (g) this.mark(g.b, 'grocery'); if (n) this.mark(n.b, 'eatery'); if (m) { this.mark(m.b, 'workshop'); this.veh(3, m.lot[0] + 1.4, m.f.dir ? m.lot[1] + 1.8 : m.lot[3] - 1.8, 0); }
+      if (s) this.call(s.b, 'ศาลากลางบ้าน', 0x6b4a2c); this.name(590, R1 + 2, 'บ้านหนองปรือ', 'nongprue'); if (h) { this.call(h.b, 'อนามัยบ้านหนองปรือ', 0x1f6f8f); this.mark(h.b, 'health'); this.veh(1, h.lot[0] - .8, h.lot[1] + 3, 0); } if (g) this.mark(g.b, 'grocery'); if (n) this.mark(n.b, 'eatery'); if (m) { this.mark(m.b, 'workshop'); this.veh(3, m.lot[0] + 1.4, m.f.dir ? m.lot[1] + 1.8 : m.lot[3] - 1.8, 0); }
       if (q) { this.mark(q.b, 'mill'); for (let k = 0; k < 2; k++) { const [x, z] = rect(q.f, q.lot[0] + 2 + k * 5, q.lot[0] + 6 + k * 5, 1, 4); this.obj('ricemat', x, z); } }
       this.one('barn', all, r.int(4, 6), 1, 5, D, E.lowfence, FARMY, 7); this.homes(all, 8); this.tower(A, R1); }
     // บ้านทุ่งใหม่
     { const mid = [...sides(R2, B - 40, B + 40)], all = [...sides(R2, 518, 654), ...lane(B, R2 - 44, R2 - 14), ...lane(B, R2 + 18, R2 + 52), ...lane(C, R2 - 48, R2 - 14)];
       const h = this.one('kidschool', mid, 9, 3, 3, D, E.lowfence, ['raintree', 'bush', 'bench', 'mango'], 8), s = this.one('salab', mid, 3, 2, 3, G, no, ['bench', 'plant', 'bench']), g = this.one('villshop', mid, 3, 1, 2, G, no, SHOPY);
-      if (h) { this.mark(h.b, 'school'); const [x0, z0, x1, z1] = rect(h.f, h.lot[0] + 3, h.lot[2] - 3, 2, 7); this.obj('flag', (x0 + x1) >> 1, h.f.dir ? z0 : z1 - 1); this.obj('goal', x0, (z0 + z1) >> 1, 3); this.obj('goal', x1 - 1, (z0 + z1) >> 1, 1); } if (s) { this.call(s.b, 'ศาลากลางบ้าน', 0x6b4a2c); this.mark(s.b, 'thungmai', 'บ้านทุ่งใหม่'); } if (g) this.mark(g.b, 'grocery');
+      if (h) { this.mark(h.b, 'school'); const [x0, z0, x1, z1] = rect(h.f, h.lot[0] + 3, h.lot[2] - 3, 2, 7); this.obj('flag', (x0 + x1) >> 1, h.f.dir ? z0 : z1 - 1); this.obj('goal', x0, (z0 + z1) >> 1, 3); this.obj('goal', x1 - 1, (z0 + z1) >> 1, 1); } if (s) this.call(s.b, 'ศาลากลางบ้าน', 0x6b4a2c); this.name(602, R2 + 2, 'บ้านทุ่งใหม่', 'thungmai'); if (g) this.mark(g.b, 'grocery');
       this.one('barn', all, r.int(4, 6), 1, 5, D, E.lowfence, FARMY, 7); this.homes(all, 10); this.tower(B, R2); }
     // ไฟและป้ายหน้าหมู่บ้าน
     for (const [R, X] of [[R1, A], [R2, B]]) { for (let x = 526; x < 750; x += 26) { this.lampAt(x, R - 1, 0); const i = idx(x + 13, R + 4); if (this.has(x + 13, R + 4) && !this.bad(x + 13, R + 4)) this.obj('pole', x + 13, R + 4, 0, x); } const id = this.obj('buoy', X + 46, R - 2, 1, 2); if (id > 0) this.W.boards.set(id, { t: R === R1 ? ['หมู่ที่ ๗', 'บ้านหนองปรือ'] : ['หมู่ที่ ๘', 'บ้านทุ่งใหม่'], c: BOARD[0] }); }
@@ -158,7 +162,7 @@ export class Hills extends Ground {
   // ───── ทุ่งด้านตะวันออก: สถานีไฟฟ้า สวน อ่างเก็บน้ำ ค่ายลูกเสือ ─────
   private farms(): void {
     const { R2, L: { av }, r } = this, D = FL.dirt, N = 442; this.road(false, N, 3, av + 8, 1008, D); this.road(false, R2, 3, av + 8, 1008, D);
-    { this.plot(804, 386, 832, 414, FL.gravel, E.mesh, 0, 816, 3); this.fill(816, 414, 819, N, D, 1); this.mark(this.put('swhouse', 819, 389, 0, 1, FL.concrete), 'substation'); this.set('xformer', [[808, 391], [808, 396], [808, 401], [813, 391], [813, 396]]); this.set('pylon', [[806, 407], [827, 407], [844, 384], [904, 384], [964, 384]]); this.lampAt(815, 412, 0); }
+    { this.plot(804, 386, 832, 414, FL.gravel, E.mesh, 0, 816, 3); this.fill(816, 414, 819, N, D, 1); this.mark(this.hush(this.put('swhouse', 819, 389, 0, 1, FL.concrete), 'สถานีไฟฟ้าย่อย'), 'substation'); this.set('xformer', [[808, 391], [808, 396], [808, 401], [813, 391], [813, 396]]); this.set('pylon', [[806, 407], [827, 407], [844, 384], [904, 384], [964, 384]]); this.lampAt(815, 412, 0); }
     { const f = this.F(0, N, 838, 892), y = ['mango', 'papayat', 'jar', 'bush', 'plant', 'cart']; const q = this.lot(f, 840, 'farmd', 7, 3, 5, FL.grass, E.lowfence); if (q) { this.name(866, 430, 'สวนผู้ใหญ่ดำ', 'estate'); this.yard(...q.lot, 9, y); } const b = this.lot(f, 858, 'barn', 6, 2, 3, D, 0); if (b) this.yard(...b.lot, 6, FARMY); const p = this.lot(f, 872, 'packing', 6, 2, 3, D, 0); if (p) { this.call(p.b, 'โรงคัดผลไม้', 0x3a7a2f); this.yard(...p.lot, 7, ['crate', 'crate', 'cart', 'trash']); this.veh(0, p.lot[0] + 3, p.lot[3] - 3, 0); } }
     this.rows(838, 386, 892, 418, 5, 'limet', .12); this.rows(898, 386, 950, 438, 5, 'mango', .1); this.rows(956, 386, 1006, 438, 5, r.pick(['coconut', 'banana']), .12);
     // อ่างเก็บน้ำ
@@ -233,7 +237,7 @@ export class Hills extends Ground {
 
   /** ถ้ำใหญ่ทะลุสองทาง กับโพรงเล็กที่มีคนเคยอยู่ */
   private caves(): void {
-    const { CX: x, CZ: z } = this, b = this.fixed('cave', x, z, 0, 0); b.color = 0x7a766c; for (let q = z; q < z + b.d; q++) this.pass.fill(1, q * MAP + x, q * MAP + x + b.w); this.name(x + b.w / 2, z + b.d / 2, 'ถ้ำค้างคาว', 'cave'); this.board(x + 33, z + 12, 0, ['ถ้ำค้างคาว'], 2); this.board(x - 5, z + 4, 0, ['ถ้ำค้างคาว'], 2);
+    const { CX: x, CZ: z } = this, b = this.fixed('cave', x, z, 0, 0); b.color = 0x7a766c; for (let q = z; q < z + b.d; q++) this.pass.fill(1, q * MAP + x, q * MAP + x + b.w); this.name(x + b.w / 2, z + b.d / 2, 'ถ้ำค้างคาว', 'cave'); this.board(x + 33, z + 12, 0, ['ถ้ำค้างคาว']); this.board(x - 5, z + 4, 0, ['ถ้ำค้างคาว']);
     const c = this.fixed('cavelet', 632, 54, 0, 0); for (let q = c.z; q < c.z + c.d + 5; q++) this.pass.fill(1, q * MAP + c.x, q * MAP + c.x + c.w); this.name(c.x + 4, c.z + 4, 'โพรงคนหลบ', 'cavelet');
   }
 
@@ -245,7 +249,7 @@ export class Hills extends Ground {
     const { L: { av } } = this, D = FL.dirt; this.room(av + 9, 55, av + 32, 77, D); this.mark(this.call(this.put('ranger', av + 18, 59, 1), 'หน่วยพิทักษ์เขาหิน', 0x3f5a2c), 'hillpost'); this.obj('tower', av + 28, 57); this.obj('flag', av + 13, 65); this.set('bench', [[av + 11, 72], [av + 14, 72]]); this.set('log', [[av + 26, 74]]); this.obj('watertank', av + 26, 62); this.veh(0, av + 13.5, 58.6, 0); this.lampAt(av + 10, 68, 3, 1.1, 0);
     this.disc(738, 66, 14, 10, D); this.trail(2.6, D, [748, 66], [756, 66]); for (const [x, z] of [[728, 62], [734, 60], [741, 61], [731, 70], [740, 71]]) { this.obj('table2', x, z); this.obj('bench', x, z - 1); this.obj('bench', x, z + 1); } this.set('trash', [[745, 63], [727, 67]]); this.set('cart', [[746, 69, 1]]); this.set('campfire', [[736, 66]]); this.set('raintree', [[737, 64], [729, 65], [744, 73]]); this.name(738, 66, 'ลานปิกนิกตีนเขา', 'picnic');
     this.disc(610, 17, 10, 8, D); this.mark(this.hush(this.put('salab', 606, 12, 0, 1, FL.concrete), 'ศาลาชมวิว'), 'lookout'); this.set('bench', [[604, 21], [613, 20]]); this.obj('crate', 614, 13, 0, undefined, 'camp');
-    this.board(754, 43, 0, ['← ถ้ำค้างคาว', '→ เหมืองหินเขาผา'], 2); this.set('jersey', [[756, 46], [759, 46], [762, 46]]); this.obj('wreck', 767, 41, 0);
+    this.board(752, 43, 0, ['ถ้ำค้างคาว', '←']); this.board(756, 43, 0, ['เหมืองหินเขาผา', '→']); this.set('jersey', [[756, 46], [759, 46], [762, 46]]); this.obj('wreck', 767, 41, 0);
   }
 
   /** ผาหินเรียงชิดกันเต็มภูเขา ด้านที่บังทางเดินจากกล้องใช้ก้อนเตี้ย */

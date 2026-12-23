@@ -31,7 +31,7 @@ test('เขาหินและทุ่ง: สถานที่ครบท
     for (const k of ['cave', 'cavelet', 'blasthut', 'qoffice', 'crushhs', 'terminal', 'hangar', 'ctower', 'firest', 'fueldep', 'sugarf', 'furnf', 'chickhs', 'depot', 'junkhut', 'halt', 'wagon', 'ricemill', 'kidschool', 'pumphs']) assert.ok(b.some(q => q.kind === k), `seed ${s} ไม่มีอาคาร ${k}`);
     assert.ok(b.length >= 85 && b.length <= 100, `seed ${s} อาคาร ${b.length} หลัง`); assert.ok(v.length <= 15, `รถ ${v.length} คัน`);
     for (const q of b) assert.ok(inHills(q.x, q.z) && inHills(q.x + q.w - 1, q.z + q.d - 1), `${q.kind} ล้ำเขต`); for (const o of w.objs.values()) if (inHills(o.x, o.z) && (o.id < FIRST || o.id > LAST)) assert.ok(o.id >= 90000 && o.id < 100000, `เลข ${o.id} หลุดเข้ามา`);
-    const by = new Set<string>(), old = new Set<string>(); for (const q of w.buildings) if (q.sign) (q.i > w.lands[2].b ? by : old).add(q.sign + q.signColor); for (const [id, q] of w.boards) for (const t of q.t) (id >= FIRST && id <= LAST ? by : old).add(t + q.c); const fresh = [...by].filter(t => !old.has(t)).length; console.log(`ข้อความป้ายใหม่ ${fresh} แบบ`); assert.ok(fresh <= 38, `ข้อความป้ายใหม่ ${fresh} แบบ`);
+    const by = new Set<string>(), old = new Set<string>(); for (const q of w.buildings) if (q.sign) (q.i > w.lands[2].b ? by : old).add(q.sign + q.signColor); for (const [id, q] of w.boards) for (const t of q.t) (id >= FIRST && id <= LAST ? by : old).add(t + q.c); const fresh = [...by].filter(t => !old.has(t)).length; console.log(`ข้อความป้ายใหม่ ${fresh} แบบ`); assert.ok(fresh <= 35, `ข้อความป้ายใหม่ ${fresh} แบบ`);
   }
 });
 

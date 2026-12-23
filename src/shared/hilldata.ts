@@ -139,7 +139,7 @@ const PLANS: Record<string, Plan> = {
   swhouse: { floor: 11, roof: 'flat', walls: [0xc9c4b4, 0xd0d0c4], roofs: [0x8a8a84], inner: [0xdcdcd0], zomb: 2, names: ['สถานีไฟฟ้าย่อย'], signs: [0x8a2020], loot: { desk: 'office', crate: 'electronics', boxes: 'electronics' },
     rows: box('-w----w-', ['|ee.kk.uu|', '|........|', '|DD......|', '|h....UU.|', '|........d', '|c......x|'], '-w-d--w-') },
   // ───── ถ้ำ ─────
-  cave: { floor: 15, roof: 'flat', walls: ROCK, roofs: [0x4a4842], inner: [0x55524a], zomb: 3, dark: true, loot: { crate: 'smug', boxes: 'smug', drawer: 'smug', locker: 'army' }, rows: rockPlan(CAVES.cave, [6, 7], [15, 16], []) },
+  cave: { floor: 15, roof: 'flat', walls: ROCK, roofs: [0x4a4842], inner: [0x55524a], zomb: 9, dark: true, loot: { crate: 'smug', boxes: 'smug', drawer: 'smug', locker: 'army' }, rows: rockPlan(CAVES.cave, [6, 7], [15, 16], []) },
   cavelet: { floor: 15, roof: 'flat', walls: ROCK, roofs: [0x4a4842], inner: [0x55524a], zomb: 0, dark: true, loot: { crate: 'smug', boxes: 'camp' }, rows: rockPlan(CAVES.cavelet, [], [], [4, 5]) },
   // ───── เหมืองหิน ─────
   qoffice: { floor: 5, roof: 'hip', walls: [0xd8ccb0, 0xc9c4b4], roofs: ROOFS, zomb: 2.5, names: ['สำนักงานเหมืองหิน'], signs: [0x6b4a2c], loot: { desk: 'office', crate: 'tools' },
@@ -150,7 +150,7 @@ const PLANS: Record<string, Plan> = {
     rows: box('-w-w-', ['|DD.ek|', '|h....|', 'w.....w', '|j...x|'], 'w-d-w') },
   crushhs: { floor: 11, roof: 'hall', walls: STEEL, roofs: RUST, inner: CEM, zomb: 3, wall: 'steel', loot: { crate: 'tools', desk: 'office' },
     rows: box('--w----w--', ['|UU.uu.gg.c|', '|..........d', '|.ผผผ..ผผผ.|', 'w.ผผผ..ผผผ.w', '|..........|', '|kk..DDe..c|', '|....h.....|'], '-ssss-d-w-') },
-  blasthut: { floor: 11, roof: 'flat', walls: [0x8a8c84], roofs: [0x6f7264], inner: [0xa9ab98], zomb: 5, wall: 'steel', names: ['คลังวัตถุระเบิด อันตราย'], signs: [0x8a2020], loot: { crate: 'blast', locker: 'army', desk: 'office' },
+  blasthut: { floor: 11, roof: 'flat', walls: [0x8a8c84], roofs: [0x6f7264], inner: [0xa9ab98], zomb: 14, wall: 'steel', names: ['คลังวัตถุระเบิด อันตราย'], signs: [0x8a2020], loot: { crate: 'blast', locker: 'army', desk: 'office' },
     rows: cut(box('---------', ['|ชช.ชช.ชชช|', '|.........|', '|ช.......k|', '|ช.cc....k|', '|.........|', '|DD......e|'], '---L-----'), ['h', 0, 4, '----L----']) },
 };
 
@@ -192,9 +192,9 @@ export const HILLS: Pack = {
   place: { villshop: 'shop', noodlesh: 'market', motofix: 'work', ricemill: 'work', kidschool: 'school', rowhome: 'house', farmc: 'house', farmd: 'house', sugarf: 'factory', factoff: 'office', furnf: 'work', chickhs: 'field', silohs: 'work', kilnhs: 'work', depot: 'work', junkhut: 'work', toilets: 'street', reststop: 'market', nursery: 'field', halt: 'street', wagon: 'work',
     terminal: 'office', hangar: 'work', airshop: 'work', ctower: 'army', firest: 'work', fueldep: 'work', pumphs: 'work', scouthall: 'school', swhouse: 'work', qoffice: 'office', qdorm: 'work', weigh: 'work', crushhs: 'work', blasthut: 'army', cave: 'forest', cavelet: 'forest' },
   areas: {
-    nongprue: [58, 44, 'หมู่บ้านเงียบ ๆ กลางนา'], thungmai: [58, 44, 'หมู่บ้านริมทุ่ง มีโรงเรียนเล็ก'], facstrip: [40, 34, 'โรงงานและลานรถบรรทุก'], junk: [18, 17, 'อะไหล่รถเพียบ'], halt: [14, 16, 'ตู้รถไฟจอดทิ้งบนราง'], reststop: [18, 18, 'ของกินและห้องน้ำ'],
+    nongprue: [72, 50, 'หมู่บ้านเงียบ ๆ กลางนา'], thungmai: [84, 52, 'หมู่บ้านริมทุ่ง มีโรงเรียนเล็ก'], facstrip: [40, 34, 'โรงงานและลานรถบรรทุก'], junk: [18, 17, 'อะไหล่รถเพียบ'], halt: [14, 16, 'ตู้รถไฟจอดทิ้งบนราง'], reststop: [18, 18, 'ของกินและห้องน้ำ'],
     airfield: [105, 55, 'โล่งและเงียบ ของดีอยู่ในอาคาร'], reservoir: [40, 26, 'น้ำใสกว่าคลอง'], scout: [38, 28, 'เต็นท์และของเดินป่า'], substation: [15, 14, 'ระวังไฟดูด'], estate: [30, 26, 'สวนผลไม้และยุ้ง'],
     quarry: [42, 28, 'บ่อหิน เครื่องจักร และคลังระเบิด'], cave: [18, 14, 'มืดสนิท เตรียมไฟฉาย'], cavelet: [7, 6, 'ที่หลบฝนของใครบางคน'], lookout: [12, 10, 'มองเห็นทั้งจังหวัด'], hillpost: [16, 12, 'ทางขึ้นเขาหิน'], picnic: [14, 10, 'โต๊ะปิกนิกใต้ต้นจามจุรี'], blast: [12, 11, 'อันตราย มีทั้งของดีและฝูงซอมบี้'], farm2: [36, 22, 'ไข่ไก่ในกรงยังพอมี'],
   },
-  rank: { quarry: 7, cave: 6, airfield: 8, nongprue: 6, thungmai: 6, facstrip: 5, halt: 4, junk: 4, reservoir: 4, scout: 4, reststop: 3, substation: 3, estate: 3, hillpost: 3, lookout: 3, cavelet: 1, picnic: 2, blast: 4, farm2: 3, quarryoff: 1, hangar: 3, firest: 3, ctower: 3, pump: 1, nursery: 1 },
+  rank: { quarry: 7, cave: 6, airfield: 8, nongprue: 7, thungmai: 7, facstrip: 5, halt: 4, junk: 4, reservoir: 4, scout: 4, reststop: 3, substation: 3, estate: 3, hillpost: 3, lookout: 3, cavelet: 1, picnic: 2, blast: 4, farm2: 3, quarryoff: 1, hangar: 3, firest: 3, ctower: 3, pump: 1, nursery: 1 },
 };
