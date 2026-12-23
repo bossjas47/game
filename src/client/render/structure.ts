@@ -285,6 +285,11 @@ export function ground(w: World, X: number, Z: number): Geo {
         for (let k = n0; k < g.n.length; k++) g.n[k] = k % 3 === 1 ? 1 : 0; // แสงเรียบเท่าหาด ไม่เห็นเป็นเหลี่ยม
         g.glow = 1; g.mat = 0; continue;
       }
+      if (n === FL.mud && (f === FL.dirt || f === FL.grass)) { // ดินลาดลงเลนนิดเดียว ไม่ให้เห็นเป็นเส้นขอบช่อง
+        const L = .4, n0 = g.n.length; g.glow = 0; g.mat = f; if (dx > 0) g.quad([x + 1, y, z + 1], [x + 1 + L, yn, z + 1], [x + 1 + L, yn, z], [x + 1, y, z], 0xffffff); else if (dx < 0) g.quad([x - L, yn, z + 1], [x, y, z + 1], [x, y, z], [x - L, yn, z], 0xffffff);
+        else if (dz > 0) g.quad([x, yn, z + 1 + L], [x + 1, yn, z + 1 + L], [x + 1, y, z + 1], [x, y, z + 1], 0xffffff); else g.quad([x, y, z], [x + 1, y, z], [x + 1, yn, z - L], [x, yn, z - L], 0xffffff);
+        for (let k = n0; k < g.n.length; k++) g.n[k] = k % 3 === 1 ? 1 : 0; g.glow = 1; g.mat = 0; continue;
+      }
       const c = n === FL.water || n === FL.paddy ? f === FL.mud ? 0x4a4034 : f === FL.rock ? 0x77756c : f === FL.salt ? 0x8a8272 : 0x5a4530 : f === FL.sidewalk ? 0xa8a296 : n === FL.salt || n === FL.mud ? 0x6a5a44 : 0x8a8478, yb = yn - .02;
       if (dx > 0) g.quad([x + 1, yb, z + 1], [x + 1, yb, z], [x + 1, y, z], [x + 1, y, z + 1], c, [.5, .5, 1, 1]); else if (dx < 0) g.quad([x, yb, z], [x, yb, z + 1], [x, y, z + 1], [x, y, z], c, [.5, .5, 1, 1]);
       else if (dz > 0) g.quad([x, yb, z + 1], [x + 1, yb, z + 1], [x + 1, y, z + 1], [x, y, z + 1], c, [.5, .5, 1, 1]); else g.quad([x + 1, yb, z], [x, yb, z], [x, y, z], [x + 1, y, z], c, [.5, .5, 1, 1]);
