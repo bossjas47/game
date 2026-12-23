@@ -9,7 +9,7 @@ import { hump, under } from '../src/shared/arch';
 import { boatOps, fits, floats, isBoat, sail, type Hull } from '../src/shared/boat';
 import { Coast } from '../src/shared/coast';
 import { COAST } from '../src/shared/coastdata';
-import { E, FL, MAP, SHUT } from '../src/shared/const';
+import { E, FL, MAP, SHUT, OPEN } from '../src/shared/const';
 import { OBJS, VEHS, footprint } from '../src/shared/defs';
 import { SHOAL, shoreOf, shoreOps } from '../src/shared/farm';
 import { DRY } from '../src/shared/farmdata';
@@ -110,7 +110,7 @@ test('เรือทะเลแปดลำ เลข 225–232 จอดใ�
   }
   const { g } = solo(), o = JSON.parse(g.save()); assert.equal(o.ver, 1); g.vehs.delete(225); assert.equal(seaBoats(g), 7, 'เรือที่หายไปไม่งอกกลับมา'); const again = new Game('BASE', 1, g.save()); assert.equal([...again.vehs.keys()].filter(i => i >= 225 && i <= 232).length, 7);
   delete o.flood.sea; o.vehs = o.vehs.filter((v: { id: number }) => v.id < 225 || v.id > 232); const old = new Game('BASE', 1, JSON.stringify(o)); assert.equal([...old.vehs.keys()].filter(i => i >= 225 && i <= 232).length, 8, 'เซฟเก่าที่เพิ่งเปิดเขตต้องได้เรือ');
-  close(true); try { const shut = solo().g; assert.equal([...shut.vehs.keys()].filter(i => i >= 225 && i <= 232).length, 0); assert.equal(shut.flood.s.sea, 0); } finally { close(false); }
+  close(true); try { const shut = solo().g; assert.equal([...shut.vehs.keys()].filter(i => i >= 225 && i <= 232).length, 0); assert.equal(shut.flood.s.sea, 0); assert.ok(OPEN > 1 || [...shut.vehs.values()].every(v => !mine(v.x, v.z)), 'มีรถอยู่ในเขตที่ยังปิด เปิดเขตแล้วจะซ้อนกันสองคัน'); } finally { close(false); }
 });
 
 test('สองคนขับเรือหางยาวจากบ้านปากน้ำไปเกาะประภาคาร ขึ้นหาดได้ แล้วไปต่อเกาะร้าง น้ำมันพอทั้งเที่ยว', () => {
