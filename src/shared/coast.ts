@@ -1,6 +1,7 @@
 /** ชายทะเลและเกาะ (x < 512: z 512 ลงไป, x ≥ 512: z 640 ลงไป) ต้องให้ผลเหมือนกันทุกเครื่อง: ห้ามใช้ Math.random เวลา หรือตรีโกณ
  *  ตะวันตกไปตะวันออก: บ้านนาเกลือ นาเกลือ บ่อกุ้ง ป่าชายเลน บ้านปากน้ำ หาด รีสอร์ต โรงงานปลากระป๋อง สวนมะพร้าว แล้วค่อยลงเกาะ */
 import { E, ES, FL, MAP, OLD } from './const';
+import { OBJS } from './defs';
 import { rect, type Front } from './gen';
 import { Ground } from './ground';
 import { hash01 } from './rng';
@@ -17,11 +18,11 @@ export class Coast extends Ground {
   private v0 = 0;
   constructor(W: World, private L: Layout, seed: number, occ: Uint8Array) { super(W, MAP, seed, 0x2c0a57e7, FIRST, occ); this.gw = 3; }
   run(): void {
-    this.v0 = this.W.vehs.length; this.hold(); this.street();
+    this.v0 = this.W.vehs.length; const b0 = this.W.buildings.length; this.hold(); this.street();
     this.salt(); this.shrimp(); this.farms(); this.bank(); this.mangroves();
     this.fishers(); this.resort(); this.beach(); this.roadside(); this.cannery(); this.palms();
     this.isleFish(); this.isleLight(); this.isleWild();
-    this.tidy(this.v0); this.nid = Math.max(this.nid, WILD); this.green();
+    this.steps(b0); this.tidy(this.v0); this.nid = Math.max(this.nid, WILD); this.green();
   }
   /** รถทั้งผืนไม่เกิน 22 คัน เลขรถมีไบต์เดียวใช้ร่วมกันทั้งแผนที่ */
   protected override veh(k: number, x: number, z: number, a = 0): void { if (this.W.vehs.length - this.v0 < 22) super.veh(k, x, z, a); }
@@ -34,6 +35,17 @@ export class Coast extends Ground {
   /** จองแนวถนนท่าเรือไว้แม้ยังไม่เปิดเขต ผังจะได้ไม่ขยับตอนเปิด */
   private hold(): void { const { v4, cr } = this.L; for (let z = OLD; z < cr; z++) this.occ.fill(1, idx(v4 - 1, z), idx(v4 + 6, z)); }
   private take(x0: number, z0: number, x1: number, z1: number): void { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (this.has(x, z)) this.occ[idx(x, z)] = 1; }
+  /** ของวางเกลื่อนในลานนี้ ไม่ให้ตกเข้าไปในอาคาร */
+  private loose(k: string[], n: number, x0: number, z0: number, x1: number, z1: number, loot?: string): void { const { r, W } = this; for (let i = 0; i < n; i++) { const x = r.int(x0, x1), z = r.int(z0, z1), id = r.pick(k), t = r.int(0, 1); if (this.has(x, z) && !W.bld[idx(x, z)] && !W.at[idx(x, z)]) this.obj(id, x, z, t, undefined, loot); } }
+  /** หน้าประตูทุกหลังต้องเดินเข้าได้: ยกของกลางแจ้งที่ขวางสองช่องแรกออก */
+  private steps(b0: number): void {
+    const { W } = this, out = (x: number, z: number): boolean => this.has(x, z) && !W.bld[idx(x, z)], open = (k: number): boolean => k === E.door || k === E.opening || k === E.shutter || k === E.gate || k === E.glass || k === E.pdoor;
+    const free = (x: number, z: number, dx: number, dz: number): void => { for (let q = 0; q < 2; q++) { const a = x + dx * q, b = z + dz * q; if (!out(a, b)) return; for (const id of [...W.at[idx(a, b)] ?? []]) { const o = W.objs.get(id); if (o && OBJS[o.t].solid) W.removeObj(id); } } };
+    for (const b of W.buildings.slice(b0)) {
+      for (let x = b.x; x < b.x + b.w; x++) { if (open(W.kN[idx(x, b.z)])) free(x, b.z - 1, 0, -1); if (open(W.kN[idx(x, b.z + b.d)])) free(x, b.z + b.d, 0, 1); }
+      for (let z = b.z; z < b.z + b.d; z++) { if (open(W.kW[idx(b.x, z)])) free(b.x - 1, z, -1, 0); if (open(W.kW[idx(b.x + b.w, z)])) free(b.x + b.w, z, 1, 0); }
+    }
+  }
   /** ปูพื้นเฉพาะที่ยังว่าง */
   private lay(x0: number, z0: number, x1: number, z1: number, f: number, occ = 0): void { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { if (!this.has(x, z)) continue; const i = idx(x, z); if (this.occ[i] || this.W.bld[i]) continue; this.W.floor[i] = f; if (occ) this.occ[i] = 1; } }
   /** บ้านเรียงตามแนวถนน */
@@ -70,14 +82,14 @@ export class Coast extends Ground {
     }
     for (const [i, j] of [[1, 1], [4, 0], [5, 2], [2, 3]]) this.obj('windpump', X + i * C + 17, Z + j * R + 12, 0); this.name(X + 77, Z + 34, 'นาเกลือดงทะเล', 'saltpan'); this.obj('cart', X + 40, Z - 4, 0);
     // ยุ้งเกลือเรียงริมทางเข้าด้านตะวันออก
-    this.fill(x1, Z - 6, x1 + 18, z1, FL.dirt, 1); for (const z of [Z - 4, Z + 14, Z + 32]) this.put('saltbarn', x1 + 3, z, 3); for (let k = 0; k < 12; k++) this.obj(r.pick(['sacks', 'sacks', 'crate', 'barrel', 'trash', 'jar', 'lumber']), x1 + r.int(1, 13), Z + r.int(-5, 62), r.int(0, 1), undefined, 'saltheap'); this.put('guardhut', x1 + 4, Z + 52, 3); this.veh(0, x1 + 13.5, Z + 26, 0);
+    this.fill(x1, Z - 6, x1 + 18, z1, FL.dirt, 1); for (const z of [Z - 4, Z + 14, Z + 32]) this.put('saltbarn', x1 + 3, z, 3); this.put('guardhut', x1 + 4, Z + 52, 3); this.loose(['sacks', 'sacks', 'crate', 'barrel', 'trash', 'jar', 'lumber'], 12, x1 + 1, Z - 5, x1 + 13, Z + 62, 'saltheap'); this.veh(0, x1 + 13.5, Z + 26, 0);
     for (let z = Z - 2; z < z1; z++) for (let x = X - 2; x < x1; x++) if (W.floor[idx(x, z)] === FL.dirt && r.chance(.012)) this.obj('bush', x, z);
   }
   // ───── บ่อกุ้ง ─────
   private shrimp(): void {
     const { r, L: { cr } } = this, X = 52, Z = 683, C = 31, R = 22, x1 = X + 6 * C, z1 = Z + 2 * R; this.fill(X - 3, Z - 10, x1, z1, FL.dirt, 1); this.fill(130, cr + 6, 150, Z - 9, FL.gravel, 1);
     for (let j = 0; j < 2; j++) for (let i = 0; i < 6; i++) { const x = X + i * C, z = Z + j * R; this.fill(x, z, x + 28, z + 19, FL.water, 1); for (const [a, b] of [[4, 4], [21, 5], [5, 13], [20, 12]]) if (r.chance(.7)) this.obj('paddle', x + a, z + b, r.int(0, 1)); if (r.chance(.6)) this.obj('pump', x + 28, z + 8, 3); }
-    this.put('shrimpshed', 154, Z - 9, 1); this.put('shrimpshed', 100, Z - 9, 2); this.put('guardhut', 66, Z - 8, 0); this.put('guardhut', X + 4 * C - 1, Z - 8, 0); this.obj('gen', 98, Z - 7); this.veh(0, 142, Z - 6, 0); for (let k = 0; k < 16; k++) this.obj(r.pick(['sacks', 'netpile', 'barrel', 'crate', 'trash', 'jar', 'fishbox']), r.int(X, x1 - 4), r.int(Z - 9, Z - 3), r.int(0, 1)); this.name(X + 92, Z + 20, 'บ่อกุ้งริมทะเล', 'shrimp');
+    this.put('shrimpshed', 154, Z - 9, 1); this.put('shrimpshed', 100, Z - 9, 2); this.put('guardhut', 66, Z - 8, 0); this.put('guardhut', X + 4 * C - 1, Z - 8, 0); this.obj('gen', 98, Z - 7); this.veh(0, 142, Z - 6, 0); this.loose(['sacks', 'netpile', 'barrel', 'crate', 'trash', 'jar', 'fishbox'], 16, X, Z - 9, x1 - 4, Z - 3); this.name(X + 92, Z + 20, 'บ่อกุ้งริมทะเล', 'shrimp');
   }
   // ───── บ้านนาเกลือ และบ้านสวนริมน้ำ: สองหมู่บ้านบนถนนลูกรังเส้นเดียวกัน ─────
   private farms(): void {
