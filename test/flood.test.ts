@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Flood } from '../src/server/flood';
 import { Game } from '../src/server/game';
 import type { Pl } from '../src/server/types';
-import { FL, MAP, PLAYER_R } from '../src/shared/const';
+import { FL, MAP, OLD, PLAYER_R } from '../src/shared/const';
 import { OBJS, OT, VEHS } from '../src/shared/defs';
 import { boatOps, fits, floats, isBoat, sail, type Hull } from '../src/shared/boat';
 import { BAG_CM, BAG_MAX, LOW, PEAK, PH, RISE, depthAt, heights, levelAt, soakIf, soaks, wade, type Tide } from '../src/shared/flood';
@@ -25,7 +25,7 @@ function lane(g: Game, len = 40): { z: number; x0: number; x1: number } { const 
 test('ความสูงพื้นเหมือนกันทุกครั้งที่สร้าง ริมน้ำต่ำ ไกลน้ำสูง และทั้งอาคารสูงเท่ากัน', () => {
   for (const seed of [77, 4242]) {
     const w = generate(seed), h = heights(w), k = heights(generate(seed)); assert.deepEqual(h, k); assert.equal(heights(w), h); const { a, w: W } = w.river; let near = 0, far = 0, n = 0;
-    for (let z = 10; z < MAP - 10; z += 3) { near += h[z * MAP + a[z] - 1] + h[z * MAP + a[z] + W[z]]; const x = a[z] - 50; far += h[z * MAP + x]; n++; } near /= n * 2; far /= n; assert.ok(near < 12, `ริมน้ำสูงเฉลี่ย ${near.toFixed(0)}`); assert.ok(far > 100 && far < 150, `ห่างน้ำ 50 ม. สูงเฉลี่ย ${far.toFixed(0)}`);
+    for (let z = 10; z < OLD - 10; z += 3) { near += h[z * MAP + a[z] - 1] + h[z * MAP + a[z] + W[z]]; const x = a[z] - 50; far += h[z * MAP + x]; n++; } near /= n * 2; far /= n; assert.ok(near < 12, `ริมน้ำสูงเฉลี่ย ${near.toFixed(0)}`); assert.ok(far > 100 && far < 150, `ห่างน้ำ 50 ม. สูงเฉลี่ย ${far.toFixed(0)}`);
     let wet = 0; w.buildings.forEach((b, i) => { const s = new Set<number>(); for (let z = b.z; z < b.z + b.d; z++) for (let x = b.x; x < b.x + b.w; x++) if (w.bld[z * MAP + x] === i + 1 && w.floor[z * MAP + x] !== FL.water) s.add(h[z * MAP + x]); assert.ok(s.size <= 1, `${b.kind} พื้นไม่เสมอกัน`); if ([...s][0] < 70) wet++; }); assert.ok(wet >= 5, `มีอาคารที่จะโดนน้ำท่วมแค่ ${wet} หลัง`);
   }
 });

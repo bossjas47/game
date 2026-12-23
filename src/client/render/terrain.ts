@@ -71,7 +71,7 @@ export class Terrain {
   private write(c: Chunk): void { c.note = this.mesh(c, this.note.geo(this.w, c.x, c.z), this.mNote, c.note, false); }
   /** บ้านของผู้เล่นเปลี่ยน: พื้น หลังคา สี ป้าย หรือของที่ย้าย */
   redo(r: Redraw, notes: boolean): void {
-    if (r.tiles.length) { const f = U.uFloor.value as THREE.DataTexture | null, d = f?.image.data as Uint8Array | undefined; let x0 = MAP, z0 = MAP, x1 = 0, z1 = 0; for (const i of r.tiles) { const x = i % MAP, z = (i / MAP) | 0; if (d) d[i] = this.w.floor[i]; x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x + 1); z1 = Math.max(z1, z + 1); for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) { const c = this.at(x + a, z + b); c.dT = c.dP = true; } } if (f) f.needsUpdate = true; if ((x1 - x0) * (z1 - z0) < 4096) this.shade(x0, z0, x1, z1); else for (const i of r.tiles) this.shade(i % MAP, (i / MAP) | 0, i % MAP + 1, ((i / MAP) | 0) + 1); }
+    if (r.tiles.length) { const f = U.uFloor.value as THREE.DataTexture | null, d = f?.image.data as Uint8Array | undefined; let x0 = MAP, z0 = MAP, x1 = 0, z1 = 0; for (const i of r.tiles) { const x = i % MAP, z = (i / MAP) | 0; if (d) d[i] = this.w.floor[i]; x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x + 1); z1 = Math.max(z1, z + 1); for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) { const c = this.at(x + a, z + b); c.dT = c.dP = true; } } if (f) { if (flUp) for (let z = z0; z < z1; z++) f.addUpdateRange(z * MAP + x0, x1 - x0); f.needsUpdate = true; } if ((x1 - x0) * (z1 - z0) < 4096) this.shade(x0, z0, x1, z1); else for (const i of r.tiles) this.shade(i % MAP, (i / MAP) | 0, i % MAP + 1, ((i / MAP) | 0) + 1); }
     for (const [x, z] of r.at) this.dirtyObj(x, z); for (const e of r.edges) this.dirtyEdge(e); for (const b of r.blds) { const B = this.w.buildings[b]; for (const c of this.chunks) if (B && c.ready && c.x < B.x + B.w + 1 && c.x + CHUNK > B.x - 1 && c.z < B.z + B.d + 1 && c.z + CHUNK > B.z - 1) this.drop(c); }
     if (notes) { if (this.note.sync(this.w)) { this.mNote.map = this.note.tex; } for (const c of this.chunks) if (c.ready) this.write(c); }
   }
@@ -124,10 +124,10 @@ export class Terrain {
 }
 
 // ───── ภาพช่วยเชดเดอร์: เงาซอกมุม + พื้นที่ในร่ม (เฉพาะรอบตัว) และชนิดพื้น (ทั้งแผนที่) ─────
-const AO = 1024, S = AO / AO_W; let aoD: Uint8Array, aoTex: THREE.DataTexture, aoUp = false;
+const AO = 1024, S = AO / AO_W; let aoD: Uint8Array, aoTex: THREE.DataTexture, aoUp = false, /** ภาพชนิดพื้นขึ้นการ์ดจอครบทั้งภาพแล้ว ครั้งต่อไปส่งเฉพาะแถวที่เปลี่ยน */ flUp = false;
 export function mapTextures(w: World): void {
   const f = new Uint8Array(TILES); f.set(w.floor);
-  const ft = new THREE.DataTexture(f, MAP, MAP, THREE.RedFormat); ft.magFilter = ft.minFilter = THREE.NearestFilter; ft.needsUpdate = true; ft.unpackAlignment = 1; U.uFloor.value = ft;
+  const ft = new THREE.DataTexture(f, MAP, MAP, THREE.RedFormat); ft.magFilter = ft.minFilter = THREE.NearestFilter; ft.needsUpdate = true; ft.unpackAlignment = 1; flUp = false; ft.onUpdate = () => { flUp = true; }; U.uFloor.value = ft;
   aoD = new Uint8Array(AO * AO * 4).fill(255); for (let i = 1; i < aoD.length; i += 4) aoD[i] = 0;
   aoTex = new THREE.DataTexture(aoD, AO, AO, THREE.RGBAFormat); aoTex.magFilter = aoTex.minFilter = THREE.LinearFilter; aoTex.wrapS = aoTex.wrapT = THREE.RepeatWrapping; aoTex.needsUpdate = true; aoUp = false; aoTex.onUpdate = () => { aoUp = true; }; U.uAO.value = aoTex;
 }

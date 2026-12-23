@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Game } from '../src/server/game';
 import type { Pl } from '../src/server/types';
-import { E, ES, FL, MAP, planksOf } from '../src/shared/const';
+import { E, ES, FL, MAP, OWN, planksOf } from '../src/shared/const';
 import { OBJS, OT, footprint } from '../src/shared/defs';
 import { COLORS, MAX_OBJ, MAX_TILE, backEdge, heavy, isMine, liftAs, nameOf, tough } from '../src/shared/home';
 import { T, def } from '../src/shared/items';
@@ -66,9 +66,9 @@ test('ผนังหน้าต่าง: มองและยิงลอด
   b.cmd({ k: 'op', o: 'edge', id: e, op: 'plank' }); secs(g, 5); assert.equal(planksOf(g.w.getS(e)), 1); g.hitEdge(e, 999); assert.equal(planksOf(g.w.getS(e)), 0); assert.equal(g.w.getK(e), E.pwin); g.hitEdge(e, 999); assert.equal(g.w.getK(e), E.pwin); assert.ok(g.w.getS(e) & ES.broken); const ops = edgeOps(g.s, g.actor(p), e).map(q => q.op); assert.ok(ops.includes('climb') && ops.includes('undo')); b.cmd({ k: 'op', o: 'edge', id: e, op: 'climb' }); secs(g, 2); assert.ok(p.z < z, 'ต้องปีนข้ามไปอีกฝั่ง'); same(g, b);
 });
 test('มุงหลังคาเต็มห้อง: ข้างในไม่เปียก โอ่งไม่รับฝน ก่อไฟไม่ได้ ปั่นไฟไม่ได้ และโหลดแล้วยังอยู่', () => {
-  const { g, p, b } = solo(), [x, z] = open(g, p, 7), X = x - 1, Z = z - 1; hut(g, X, Z, 4); heal(p); kit(g, p, ['hammer', 1], ['scrap', 16], ['nails', 40]); b.cmd({ k: 'build', id: 'roof1', x, z, r: 3 }); secs(g, 10); assert.equal(g.w.roofs, 16); assert.equal(g.w.indoor(x + .5, z + .5), 253); assert.equal(g.w.indoor(X - 1, z), 0); assert.ok(!p.inv.some(i => def(i.t).id === 'scrap'));
+  const { g, p, b } = solo(), [x, z] = open(g, p, 7), X = x - 1, Z = z - 1; hut(g, X, Z, 4); heal(p); kit(g, p, ['hammer', 1], ['scrap', 16], ['nails', 40]); b.cmd({ k: 'build', id: 'roof1', x, z, r: 3 }); secs(g, 10); assert.equal(g.w.roofs, 16); assert.equal(g.w.indoor(x + .5, z + .5), OWN); assert.equal(g.w.indoor(X - 1, z), 0); assert.ok(!p.inv.some(i => def(i.t).id === 'scrap'));
   const wet = (): number => { g.s.rain = 1; g.plan.rainAt = 1e9; (g as unknown as { rainTo: number }).rainTo = 1e9; p.s.wt = 0; for (let i = 0; i < 60; i++) { g.s.rain = 1; secs(g, .5); } return p.s.wt; }, inn = wet(); p.x = X - 1.5; const out = wet(); assert.ok(inn < 1 && out > 5, `ใต้หลังคาเปียก ${inn} กลางแจ้งเปียก ${out}`); p.x = x + .5; g.s.rain = 0; kit(g, p, ['stone', 9], ['plank', 9], ['scrap', 9], ['generator', 1]);
-  const n = built(g).length; for (const id of ['campfire', 'jar', 'gen']) { b.cmd({ k: 'build', id, x: x + 1, z, r: 0, e: -1 }); secs(g, 7); } assert.equal(built(g).length, n, 'ใต้หลังคาต้องวางไม่ได้'); const g2 = again(g); assert.equal(g2.w.roofs, 16); assert.equal(g2.w.indoor(x + .5, z + .5), 253); same(g2, join(g2, 'คนมาทีหลัง').b); same(g, b);
+  const n = built(g).length; for (const id of ['campfire', 'jar', 'gen']) { b.cmd({ k: 'build', id, x: x + 1, z, r: 0, e: -1 }); secs(g, 7); } assert.equal(built(g).length, n, 'ใต้หลังคาต้องวางไม่ได้'); const g2 = again(g); assert.equal(g2.w.roofs, 16); assert.equal(g2.w.indoor(x + .5, z + .5), OWN); same(g2, join(g2, 'คนมาทีหลัง').b); same(g, b);
   b.cmd({ k: 'mv', id: g.addObj(OT('jar'), X - 1, z, 0).id, x: x + 1, z, r: 0 }); secs(g, 1);
 });
 test('หลังคาไกลผนังมุงไม่ได้ ตั้งเสาเรือนช่วยได้ และพังลงมาเมื่อไม่มีอะไรค้ำ', () => {

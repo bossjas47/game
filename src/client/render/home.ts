@@ -8,14 +8,14 @@ import { powered, type State } from '../../shared/state';
 import { idx, inMap, type World } from '../../shared/world';
 import type { Light } from './fields';
 import type { Fx } from './fx';
-import { Geo, M, mixHex, shade } from './geo';
+import { Geo, M, cutOf, mixHex, shade } from './geo';
 
 // ───────── หลังคา ─────────
 const TOP = 2.56, RISE = .34, DEEP = 4, EAVE = .3;
 const roofAt = (w: World, x: number, z: number): number => (inMap(x, z) ? w.roof[idx(x, z)] : 0);
 /** หลังคาทรงปั้นหยา: ยิ่งลึกจากชายคายิ่งสูง ต่อช่องไหนก็ลาดรับกันเอง */
 export function roofs(w: World, X: number, Z: number): Geo {
-  const g = new Geo(); g.cut = OWN; if (!w.roofs) return g; const memo = new Map<number, number>(), R = (x: number, z: number): number => roofAt(w, x, z);
+  const g = new Geo(); g.cut = cutOf(OWN); if (!w.roofs) return g; const memo = new Map<number, number>(), R = (x: number, z: number): number => roofAt(w, x, z);
   const ring = (x: number, z: number, n: number): boolean => { for (let i = -n; i < n; i++) if (!R(x + i, z - n) || !R(x + i, z + n - 1) || !R(x - n, z + i) || !R(x + n - 1, z + i)) return false; return true; };
   const H = (x: number, z: number): number => { const k = z * (MAP + 1) + x; let h = memo.get(k); if (h === undefined) { let d = 0; while (d < DEEP && ring(x, z, d + 1)) d++; h = TOP + d * RISE; memo.set(k, h); } return h; };
   for (let z = Z; z < Z + CHUNK; z++) for (let x = X; x < X + CHUNK; x++) {

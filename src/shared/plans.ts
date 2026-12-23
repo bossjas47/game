@@ -4,6 +4,7 @@
  *   แถวคี่และคอลัมน์คี่ = ช่องพื้น ใส่ตัวอักษรของเฟอร์นิเจอร์หรือจุด
  * ด้านล่างของภาพคือหน้าอาคารเสมอ ตัวสร้างเมืองจะหมุน/กลับด้านให้เอง
  */
+import { PACKS } from './packs';
 import { MORE } from './plans2';
 
 export const LEGEND: Record<string, string> = {
@@ -21,6 +22,8 @@ export interface Plan {
   rows: string[]; floor: number; roof: 'gable' | 'hip' | 'flat' | 'temple' | 'shed' | 'canopy' | 'hall';
   floors?: number; walls: number[]; roofs: number[]; inner?: number[]; names?: string[]; signs?: number[];
   loot?: Record<string, string>; zomb: number;
+  /** ผนังไม่ใช่ปูนฉาบ · warm บ้านหรือห้องพัก: ไฟสีอุ่นและมีผ้าม่าน · glass ประตูหน้าเป็นกระจก */
+  wall?: 'plank' | 'steel' | 'brick'; warm?: boolean; glass?: boolean;
 }
 const P = (s: string): string[] => s.split('\n').map(l => l.trimEnd()).filter(l => l.length);
 
@@ -574,6 +577,7 @@ PLANS.farma = { ...PLANS.house1, ...FARM }; PLANS.farmb = { ...PLANS.house2, ...
 PLANS.boatshop = { ...PLANS.workshop, walls: [0x8a9a98, 0x9a8a72], names: ['อู่ซ่อมเรือท่าดง'], signs: [0x1f4f6a] };
 PLANS.salab = { ...PLANS.sala, roofs: [0x7a3b2c, 0x8d6a52] };
 Object.assign(PLANS, MORE);
+for (const p of PACKS) { Object.assign(LEGEND, p.legend); Object.assign(PLANS, p.plans); }
 for (const k in PLANS) {
   const r = PLANS[k].rows, w = r[0].length;
   if (w % 2 !== 1 || r.length % 2 !== 1) throw new Error(`plan ${k}: size ${w}x${r.length}`);

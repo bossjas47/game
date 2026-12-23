@@ -1,6 +1,6 @@
 /** ฤดูฝนและน้ำหลาก: ความสูงพื้นสมมุติของทุกช่อง ระดับน้ำตามปฏิทิน ความลึก และผลต่อการเดิน
  *  ใช้กติกาชุดเดียวกันทั้งเซิร์ฟเวอร์และเครื่องผู้เล่น ตัวเลขทุกตัวเป็นเซนติเมตร วัดจากริมตลิ่งแม่น้ำ */
-import { BASE_R, FL, FLOOR_Y, MAP, clamp, lerp } from './const';
+import { BASE_R, FL, FLOOR_Y, MAP, OLD, clamp, lerp } from './const';
 import { OBJS, OT } from './defs';
 import { def } from './items';
 import type { MeS } from './net';
@@ -27,13 +27,16 @@ export const BAG_CM = 3, BAG_MAX = 40;
 const memo = new WeakMap<World, Uint8Array>();
 /** ความสูงพื้นดินทุกช่อง (0 ริมตลิ่ง ราว 120 ห่างออกไป 45 เมตร) อาคารหนึ่งหลังสูงเท่ากันทั้งหลัง 255 = น้ำไม่มีวันถึง */
 export function heights(w: World): Uint8Array {
-  const old = memo.get(w); if (old) return old; const h = new Uint8Array(MAP * MAP), { a, w: wide } = w.river, seed = hash(a[40] * 8191 + a[300] * 131 + a[470] * 7 + w.buildings.length);
+  const old = memo.get(w); if (old) return old; const h = new Uint8Array(MAP * MAP), { a, w: wide } = w.river, B0 = w.lands[0]?.b ?? w.buildings.length, seed = hash(a[40] * 8191 + a[300] * 131 + a[470] * 7 + B0);
   // คลื่นพื้นดินสองขนาด: เนินกว้าง 16 เมตร กับแอ่งเล็ก 8 เมตร
-  const net = (c: number, s: number): ((x: number, z: number) => number) => { const n = MAP / c + 2, g = new Float64Array(n * n); for (let i = 0; i < g.length; i++) g[i] = hash01(seed + s + i * 7919) * 2 - 1; return (x, z) => { const X = (x + .5) / c, Z = (z + .5) / c, i = Math.floor(X), j = Math.floor(Z), u = X - i, v = Z - j, p = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v), k = j * n + i; return (g[k] * (1 - p) + g[k + 1] * p) * (1 - q) + (g[k + n] * (1 - p) + g[k + n + 1] * p) * q; }; }, hill = net(16, 11), dip = net(8, 977);
-  for (let z = 0; z < MAP; z++) for (let x = 0; x < MAP; x++) {
+  const net = (c: number, s: number): ((x: number, z: number) => number) => { const n = OLD / c + 2, g = new Float64Array(n * n); for (let i = 0; i < g.length; i++) g[i] = hash01(seed + s + i * 7919) * 2 - 1; return (x, z) => { const X = (x + .5) / c, Z = (z + .5) / c, i = Math.floor(X), j = Math.floor(Z), u = X - i, v = Z - j, p = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v), k = j * n + i; return (g[k] * (1 - p) + g[k + 1] * p) * (1 - q) + (g[k + n] * (1 - p) + g[k + n + 1] * p) * q; }; }, hill = net(16, 11), dip = net(8, 977);
+  for (let z = 0; z < OLD; z++) for (let x = 0; x < OLD; x++) {
     const i = idx(x, z), d = x < a[z] ? a[z] - x : x >= a[z] + wide[z] ? x - a[z] - wide[z] + 1 : 0; if (w.floor[i] === FL.water) { h[i] = d ? 255 : 0; continue; }
     const t = Math.min(1, d / 45), up = 120 * t * (.6 + .4 * t) + Math.min(60, Math.max(0, d - 45) * .8), k = Math.min(1, d / 14); h[i] = Math.round(clamp(up + (hill(x, z) * 20 + dip(x, z) * 9) * k, 1, 230));
   }
+  // แผ่นดินใหม่: ฝั่งตะวันออกสูงพ้นน้ำ ทางใต้พื้นลาดสูงขึ้นทีละนิดจนน้ำหลากหายไปก่อนถึงทะเล ผิวน้ำจึงไหลลงเป็นเนินเดียวกันทั้งแม่น้ำ
+  h.fill(230, OLD * MAP); for (let z = 0; z < OLD; z++) h.fill(230, idx(OLD, z), idx(0, z + 1));
+  for (let z = OLD; z < Math.min(MAP, OLD + 260); z++) { const up = (z - OLD) * .8, l = a[z], q = a[z] + wide[z]; for (let x = Math.max(0, l - 130); x < Math.min(MAP, q + 130); x++) { const i = idx(x, z), d = x < l ? l - x : x >= q ? x - q + 1 : 0; if (w.floor[i] === FL.water) { h[i] = d ? 255 : Math.min(254, Math.round(up)); continue; } const t = Math.min(1, d / 45), k = Math.min(1, d / 14); h[i] = Math.round(clamp(up + 120 * t * (.6 + .4 * t) + Math.min(60, Math.max(0, d - 45) * .8) + (hill(x % OLD, z % OLD) * 20 + dip(x % OLD, z % OLD) * 9) * k, 1, 230)); } }
   // อาคารปรับพื้นเสมอกันทั้งหลัง ดินรอบบ้านสามช่องค่อย ๆ ไล่ไปหาระดับเดิม น้ำข้างนอกกับข้างในจึงเสมอกันที่ประตู
   const raw = h.slice(); w.buildings.forEach((b, n) => { let s = 0, c = 0; for (let z = b.z; z < b.z + b.d; z++) for (let x = b.x; x < b.x + b.w; x++) if (inMap(x, z) && w.bld[idx(x, z)] === n + 1) { s += raw[idx(x, z)]; c++; } if (!c) return; const m = Math.round(s / c);
     for (let z = b.z - 3; z < b.z + b.d + 3; z++) for (let x = b.x - 3; x < b.x + b.w + 3; x++) { if (!inMap(x, z)) continue; const i = idx(x, z); if (w.bld[i] === n + 1) { h[i] = m; continue; } if (w.bld[i] || w.floor[i] === FL.water) continue; const r = Math.max(b.x - x, x - b.x - b.w + 1, b.z - z, z - b.z - b.d + 1); if (r > 0) h[i] = Math.round(m + (h[i] - m) * r / 4); } });

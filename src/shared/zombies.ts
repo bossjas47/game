@@ -1,4 +1,6 @@
 /** ประเภทซอมบี้: มีผลกับหน้าตา ของที่ตก และความอึด */
+import { PACKS } from './packs';
+
 export interface ZKind { id: string; n: string; loot: string; hp: number; female?: number }
 export const ZKINDS: ZKind[] = [
   { id: 'villager', n: 'ชาวบ้าน', loot: 'corpse', hp: 1, female: .5 },
@@ -50,4 +52,5 @@ export const ZPLACE: Record<string, [string, number][]> = {
   forest: [['villager', 6], ['farmer', 5], ['police', .5], ['patient', .5]],
 };
 const OUT: Record<string, string> = { armyhq: 'army', barrack: 'army', armory: 'army', mess: 'army', infirm: 'army', motorpool: 'army', portwh: 'port', portoffice: 'port', icehouse: 'port', fishmkt: 'port', fisher: 'port', boatshop: 'port', mill: 'factory', lab: 'factory', store: 'factory', health: 'clinic', coop: 'shop', eatery: 'shop', barn: 'field', packing: 'field', hut: 'forest', kuti: 'forest', ranger: 'forest', sawmill: 'work', bunkb: 'forest' };
+for (const p of PACKS) { Object.assign(ZPLACE, p.zplace); Object.assign(OUT, p.place); }
 export const placeOf = (kind: string): string => OUT[kind] ?? (kind.startsWith('house') || kind.startsWith('farm') || kind === 'shack' ? 'house' : ZPLACE[kind] ? kind : ['workshop', 'hardware', 'warehouse', 'gasshop', 'canopy'].includes(kind) || kind.startsWith('motorshop') ? 'work' : kind === 'temple' || kind === 'sala' ? 'house' : 'shop');

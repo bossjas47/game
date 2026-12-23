@@ -1,5 +1,6 @@
 /** นิยามไอเท็มทั้งหมด — ลำดับในอาร์เรย์คือหมายเลขชนิดที่ใช้ส่งผ่านเครือข่าย (เพิ่มของใหม่ให้ต่อท้าย) */
 import { FARM_ITEMS, FARM_LOOT } from './farmdata';
+import { PACKS } from './packs';
 export type Cat = 'weapon' | 'gun' | 'ammo' | 'food' | 'drink' | 'med' | 'tool' | 'mat' | 'wear' | 'seed' | 'quest';
 
 export interface Melee {
@@ -196,7 +197,7 @@ I('furn_l', 'เครื่องเรือนชิ้นใหญ่', 15, 
 I('baht', 'เงินสด', 0, 'mat', ['cash', 0x6f9f78, 0xd9e6cf], { st: 99999, val: 1, d: 'ใช้ซื้อของจากรถพุ่มพวงที่แวะมาทุกสองวัน' });
 I('firework', 'พลุไฟ', 0.5, 'tool', ['firework', 0xd22c4a, 0xf2c23a], { st: 5, val: 90, d: 'ตั้งแล้วจุด เห็นได้ทั้งเมือง ซอมบี้จะแห่ไปที่จุดนั้น ต้องมีไฟแช็ก' });
 
-L.push(...FARM_ITEMS);
+L.push(...FARM_ITEMS); for (const p of PACKS) L.push(...p.items ?? []);
 export const ITEMS: readonly ItemDef[] = L;
 const byId = new Map(L.map((d, i) => [d.id, i]));
 /** หมายเลขชนิดจาก id */
@@ -272,4 +273,5 @@ export const LOOT: Record<string, Loot> = {
 for (const [k, w, a, b] of [['cash', 22, 40, 260], ['drawer', 6, 20, 120], ['desk', 4, 20, 100], ['wardrobe', 3, 20, 140], ['locker', 2, 20, 80], ['corpse', 14, 5, 60], ['c_vendor', 9, 20, 120], ['c_rider', 9, 20, 100], ['c_police', 5, 40, 160], ['c_nurse', 5, 20, 120], ['c_worker', 6, 10, 80], ['c_farmer', 5, 10, 60], ['c_soldier', 4, 40, 160], ['trunk', 2, 20, 120]] as const) LOOT[k].t.push(['baht', w, a, b]);
 for (const [k, w, a, b] of [['shop', 1.2, 1, 2], ['boxes', 1, 1, 2]] as const) LOOT[k].t.push(['firework', w, a, b]);
 for (const k in FARM_LOOT) LOOT[k].t.push(...FARM_LOOT[k]);
+for (const p of PACKS) { Object.assign(LOOT, p.loot); for (const k in p.more) LOOT[k].t.push(...p.more[k]); }
 for (const k in LOOT) for (const r of LOOT[k].t) T(r[0]); // ตรวจ id ผิดตั้งแต่โหลด

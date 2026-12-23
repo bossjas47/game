@@ -1,4 +1,5 @@
 /** รูปแบบข้อมูลที่ส่งระหว่างเซิร์ฟเวอร์กับผู้เล่น */
+import { MAP } from './const';
 import type { Item } from './items';
 import type { BookS, MornS } from './book';
 import type { Skill } from './recipes';
@@ -28,7 +29,7 @@ export interface Snap { time: number; ps: SnapP[]; vs: SnapV[]; zs: SnapZ[]; as:
 const q8 = (a: number): number => Math.round((a / (Math.PI * 2)) * 256) & 255;
 const q16 = (a: number): number => Math.round((a / (Math.PI * 2)) * 65536) & 65535;
 /** ตำแหน่งละเอียด 1/128 เมตร แผนที่กว้าง 512 เมตรจึงพอดี 16 บิต */
-const PU = 128, pos = (v: number): number => Math.max(0, Math.min(65535, Math.round(v * PU)));
+const PU = 65536 / MAP, pos = (v: number): number => Math.max(0, Math.min(65535, Math.round(v * PU)));
 const s8 = (v: number): number => Math.max(-127, Math.min(127, Math.round(v)));
 export const A8 = Math.PI * 2 / 256;
 

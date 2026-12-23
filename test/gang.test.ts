@@ -5,7 +5,7 @@ import { Game } from '../src/server/game';
 import { lane, type Gang } from '../src/server/gang';
 import { B, type Bad } from '../src/server/thug';
 import type { Conn, Pl, Veh } from '../src/server/types';
-import { angTo } from '../src/shared/const';
+import { MAP, angTo } from '../src/shared/const';
 import { OT } from '../src/shared/defs';
 import { BAND0, GA, bill, gangOps, isBand, pcs, total, type GangS } from '../src/shared/gang';
 import { count } from '../src/shared/inv';
@@ -89,7 +89,7 @@ test('ขับรถมาเจอด่าน: เรียกแต่ไก
 const L9: [string, number][] = [['cannedfish', 20], ['ammo9', 80], ['rice', 6], ['bandage', 10], ['plank', 5]];
 /** ตั้งฐานในบ้านที่มีลังของ โจรมาถึงในอีก wait ชั่วโมงเกม คืนลังกับตำแหน่งธง */
 function house(g: Game, ps: Pl[], wait = 1): { x: number; z: number; crate: Item[] } {
-  still(g, 57); const F = fort(g, ps), w = g.w; for (const q of ps) q.prot = 0; let c: Item[] | null = null; for (let r = 1; r < 8 && !c; r++) for (let dz = -r; dz <= r && !c; dz++) for (let dx = -r; dx <= r && !c; dx++) { const x = Math.floor(F.x) + dx, z = Math.floor(F.z) + dz, i = z * 512 + x; if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || w.block[i] || w.at[i]?.length || w.bld[i] !== F.bld) continue; const o = g.addObj(OT('pcrate'), x, z, 0, 0); c = L9.map(([t, n]) => g.item(t, n)); g.conts.set('o' + o.id, c); } assert.ok(c); g.gang.raid = 57 + wait; return { x: F.x, z: F.z, crate: c! };
+  still(g, 57); const F = fort(g, ps), w = g.w; for (const q of ps) q.prot = 0; let c: Item[] | null = null; for (let r = 1; r < 8 && !c; r++) for (let dz = -r; dz <= r && !c; dz++) for (let dx = -r; dx <= r && !c; dx++) { const x = Math.floor(F.x) + dx, z = Math.floor(F.z) + dz, i = z * MAP + x; if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || w.block[i] || w.at[i]?.length || w.bld[i] !== F.bld) continue; const o = g.addObj(OT('pcrate'), x, z, 0, 0); c = L9.map(([t, n]) => g.item(t, n)); g.conts.set('o' + o.id, c); } assert.ok(c); g.gang.raid = 57 + wait; return { x: F.x, z: F.z, crate: c! };
 }
 /** เดินเวลาจนโจรมาถึงและบอกราคา */
 function knock(g: Game, s = 150): void { for (let i = 0; i < s && gang(g).act?.st !== 1; i++) secs(g, 1); assert.equal(gang(g).act?.st, 1, 'โจรไม่มาถึงหน้าฐาน'); }
@@ -112,7 +112,7 @@ test('ปล้นฐาน: ไม่ยอมจ่ายก็สู้กั
 test('ปล้นฐานตอนไม่มีคนอยู่: ของหายบางส่วน มีข้อความทิ้งไว้ ตามไปเอาคืนจากลังในค่ายได้', () => {
   const { g, p, b } = solo(); const H = house(g, [p]), G = gang(g), was = H.crate.map(i => ({ ...i })); p.x = H.x + 95; for (let i = 0; i < 150 && !G.box.length; i++) secs(g, 1); assert.equal(G.act, null); assert.equal(G.men.length, 0); assert.ok(b.msgs.some(m => m.k === 'big' && m.m.includes('ฐานโดนปล้น')), 'ไม่มีข้อความบอก'); const L = goods(g); assert.ok(L.length > 0);
   for (const i of was) { const gone = i.n - pcs(H.crate, i.t); assert.equal(pcs(L, i.t), gone, 'ของที่หายต้องอยู่ในค่ายครบ'); assert.ok(gone <= Math.ceil(i.n * .35), `${def(i.t).n} หาย ${gone}/${i.n}`); } assert.equal(pcs(H.crate, T('plank')), 5); secs(g, .6); const s = view(b); assert.ok(s.loot.length > 0 && s.at && inYard({ x: s.at[0], z: s.at[1] })); assert.ok(G.raid > g.hour + 40);
-  G.out = g.hour + 500; const o = g.w.objs.get(G.box[0])!; for (const [dx, dz] of [[.5, 1.5], [.5, -.6], [1.6, .5], [-.6, .5]]) if (!g.w.block[Math.floor(o.z + dz) * 512 + Math.floor(o.x + dx)]) { p.x = o.x + dx; p.z = o.z + dz; break; } secs(g, .2); b.cmd({ k: 'op', o: 'obj', id: o.id, op: 'cont' }); secs(g, 2); assert.equal(b.cont?.c, 'o' + o.id, 'เปิดลังในค่ายไม่ได้'); const n = pcs(p.inv, L[0].t); b.cmd({ k: 'takeall' }); secs(g, .3); assert.ok(pcs(p.inv, L[0].t) > n, 'หยิบคืนไม่ได้'); secs(g, .6); assert.ok(view(b).loot.reduce((a, q) => a + q[1], 0) < s.loot.reduce((a, q) => a + q[1], 0), 'หน้าจอต้องรู้ว่าเอาคืนแล้ว');
+  G.out = g.hour + 500; const o = g.w.objs.get(G.box[0])!; for (const [dx, dz] of [[.5, 1.5], [.5, -.6], [1.6, .5], [-.6, .5]]) if (!g.w.block[Math.floor(o.z + dz) * MAP + Math.floor(o.x + dx)]) { p.x = o.x + dx; p.z = o.z + dz; break; } secs(g, .2); b.cmd({ k: 'op', o: 'obj', id: o.id, op: 'cont' }); secs(g, 2); assert.equal(b.cont?.c, 'o' + o.id, 'เปิดลังในค่ายไม่ได้'); const n = pcs(p.inv, L[0].t); b.cmd({ k: 'takeall' }); secs(g, .3); assert.ok(pcs(p.inv, L[0].t) > n, 'หยิบคืนไม่ได้'); secs(g, .6); assert.ok(view(b).loot.reduce((a, q) => a + q[1], 0) < s.loot.reduce((a, q) => a + q[1], 0), 'หน้าจอต้องรู้ว่าเอาคืนแล้ว');
 });
 
 test('ไม่ปล้นใกล้คืนบุกใหญ่ ตอนเฮลิคอปเตอร์กำลังมา ตอนไม่มีฐาน ก่อนวันที่ 3 หรือกลางคืน', () => {

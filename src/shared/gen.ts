@@ -12,7 +12,7 @@ export class Grid implements Land {
   floor; kN; kW; sN; sW; bld; room; at: Land['at'];
   objs: Land['objs'] = new Map(); buildings: Land['buildings'] = []; rooms: Land['rooms'] = []; lamps: Land['lamps'] = []; vehs: Land['vehs'] = []; places: Land['places'] = []; marks: Land['marks'] = [];
   spawn = { x: 0, z: 0, b: 0 }; quest = { radio: -1, helix: 0, heliz: 0 };
-  constructor(readonly S: number) { const n = S * S; this.floor = new Uint8Array(n); this.kN = new Uint8Array(n); this.kW = new Uint8Array(n); this.sN = new Uint8Array(n); this.sW = new Uint8Array(n); this.bld = new Uint8Array(n); this.room = new Uint16Array(n); this.at = new Array(n); }
+  constructor(readonly S: number) { const n = S * S; this.floor = new Uint8Array(n); this.kN = new Uint8Array(n); this.kW = new Uint8Array(n); this.sN = new Uint8Array(n); this.sW = new Uint8Array(n); this.bld = new Uint16Array(n); this.room = new Uint16Array(n); this.at = new Array(n); }
   getK(e: number): number { return e & 1 ? this.kW[e >> 1] : this.kN[e >> 1]; }
   setEdge(e: number, k: number, s: number): void { if (e & 1) { this.kW[e >> 1] = k; this.sW[e >> 1] = s; } else { this.kN[e >> 1] = k; this.sN[e >> 1] = s; } }
   addObj(o: Obj): void { this.objs.set(o.id, o); const [w, h] = footprint(OBJS[o.t], o.r); for (let z = o.z; z < o.z + h; z++) for (let x = o.x; x < o.x + w; x++) if (x >= 0 && z >= 0 && x < this.S && z < this.S) (this.at[z * this.S + x] ??= []).push(o.id); }
@@ -25,10 +25,10 @@ export class Gen {
   occ: Uint8Array; // 1 = จองแล้ว
   /** ความกว้างประตูรั้วหน้าบ้าน */
   protected gw = 2;
-  /** ช่องที่ (x,z) และอยู่ในตารางไหม */
-  readonly i = (x: number, z: number): number => z * this.S + x;
+  /** ช่องที่ (x,z) และอยู่ในตารางไหม: ตารางกว้าง T ช่อง แต่วางของได้เฉพาะ S ช่องแรก */
+  readonly i = (x: number, z: number): number => z * this.T + x;
   readonly has = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < this.S && z < this.S;
-  constructor(public w: Land, readonly S: number, seed: number, public nid = 1) { this.r = new Rng(seed); this.occ = new Uint8Array(S * S); }
+  constructor(public w: Land, readonly S: number, seed: number, public nid = 1, readonly T = S, occ?: Uint8Array) { this.r = new Rng(seed); this.occ = occ ?? new Uint8Array(S * T); }
 
   fill(x0: number, z0: number, x1: number, z1: number, f: number, occ = 0): void {
     for (let z = Math.max(0, z0); z < Math.min(this.S, z1); z++) for (let x = Math.max(0, x0); x < Math.min(this.S, x1); x++) {
@@ -530,32 +530,34 @@ export function town(seed: number): Grid & { road: Roads } {
   return Object.assign(w, { road: { h1: H1, h2: H2, v2: V2, cx } });
 }
 
-/** แยกห้อง จัดประเภทห้อง และวางไฟเพดาน */
-export function finishRooms(w: Land, S: number): void {
+/** แยกห้อง จัดประเภทห้อง และวางไฟเพดาน ในกรอบ S×S ของตารางกว้าง T หรือเฉพาะอาคารตั้งแต่ลำดับ from */
+export function finishRooms(w: Land, S: number, T = S, from = -1): void {
   const Q: number[] = [];
   let n = w.rooms.length;
-  for (let i = 0; i < S * S; i++) {
-    if (!w.bld[i] || w.room[i]) continue;
+  const scan = (i: number): void => {
+    if (!w.bld[i] || w.room[i]) return;
     n++;
     const b = w.bld[i];
     let sx = 0, sz = 0, cnt = 0;
     const kinds = new Set<string>();
     Q.length = 0; Q.push(i); w.room[i] = n;
     while (Q.length) {
-      const c = Q.pop()!, x = c % S, z = (c / S) | 0;
+      const c = Q.pop()!, x = c % T, z = (c / T) | 0;
       sx += x + .5; sz += z + .5; cnt++;
       for (const id of w.at[c] ?? []) kinds.add(OBJS[w.objs.get(id)!.t].id);
       const go = (d: number, k: number): void => { if (k === E.none && w.bld[d] === b && !w.room[d]) { w.room[d] = n; Q.push(d); } };
       if (x > 0) go(c - 1, w.kW[c]);
-      if (x < S - 1) go(c + 1, w.kW[c + 1]);
-      if (z > 0) go(c - S, w.kN[c]);
-      if (z < S - 1) go(c + S, w.kN[c + S]);
+      if (x < T - 1) go(c + 1, w.kW[c + 1]);
+      if (z > 0) go(c - T, w.kN[c]);
+      if (z < T - 1) go(c + T, w.kN[c + T]);
     }
     const has = (...a: string[]): boolean => a.some(k => kinds.has(k));
     const kind = has('toilet') ? 'bath' : has('gunrack') ? 'armory' : has('hbed') ? 'ward' : has('medcab') ? 'med' : has('stove') ? 'kitchen' : has('sofa', 'tv') ? 'living'
       : has('bed1', 'bed2') ? 'bed' : has('shelf', 'cashier', 'cooler', 'rack', 'hshelf') ? 'shop' : has('desk', 'filecab') ? 'office' : has('sdesk') ? 'class' : 'room';
     w.rooms.push({ i: n, b, kind, cx: sx / cnt, cz: sz / cnt, n: cnt });
     const bk = w.buildings[b - 1].kind;
-    if (cnt >= 3) w.lamps.push({ x: sx / cnt, z: sz / cnt, r: Math.min(11, 4.2 + Math.sqrt(cnt) * .8), c: isHome(bk) || WARM.includes(bk) ? 0xffd9a0 : 0xe6f2ff, kind: 'room', b, room: n });
-  }
+    if (cnt >= 3) w.lamps.push({ x: sx / cnt, z: sz / cnt, r: Math.min(11, 4.2 + Math.sqrt(cnt) * .8), c: isHome(bk) || WARM.includes(bk) || PLANS[bk]?.warm ? 0xffd9a0 : 0xe6f2ff, kind: 'room', b, room: n });
+  };
+  if (from < 0) for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) scan(z * T + x);
+  else for (const b of w.buildings.slice(from)) for (let z = b.z; z < b.z + b.d; z++) for (let x = b.x; x < b.x + b.w; x++) scan(z * T + x);
 }

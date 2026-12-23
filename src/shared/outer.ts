@@ -1,10 +1,17 @@
-/** แผนที่เต็ม: วางตัวเมืองไว้กลาง แล้วต่อพื้นที่รอบนอก ต้องให้ผลเหมือนกันทุกเครื่อง ห้ามใช้ Math.random/เวลา/ตรีโกณ */
-import { CORE, CX, E, ES, FL, MAP } from './const';
-import { OBJS, OT, VEHS, footprint } from './defs';
-import { Gen, finishRooms, rect, town, type Front, type Roads } from './gen';
+/** แผนที่เต็ม: วางตัวเมืองไว้กลาง ต่อพื้นที่รอบนอกจนครบ 512×512 แล้วต่อแผ่นดินใหม่ทางตะวันออกและใต้ (lands.ts)
+ *  ต้องให้ผลเหมือนกันทุกเครื่อง ห้ามใช้ Math.random/เวลา/ตรีโกณ */
+import { CORE, CX, E, ES, FL, MAP as FULL, OLD as MAP } from './const';
+import { OBJS, OT, footprint } from './defs';
+import { finishRooms, rect, town, type Front, type Roads } from './gen';
+import { BOARD, Ground, inCore } from './ground';
+import { lands } from './lands';
 import { PLANS } from './plans';
 import { hash01 } from './rng';
-import { World, idx, inMap, type Building, type VehSpawn } from './world';
+import { World, idx, type Building } from './world';
+
+export { inCore };
+/** ไฟล์นี้สร้างแผ่นเดิมเท่านั้น MAP และ inMap จึงหมายถึงขอบ 512 ช่อง ห้องที่เล่นอยู่อ้างเลขจากตรงนี้ ห้ามเปลี่ยนลำดับการสุ่ม */
+const inMap = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < MAP && z < MAP;
 
 export function generate(seed: number): World {
   const c = town(seed), w = new World();
@@ -17,89 +24,29 @@ export function generate(seed: number): World {
   w.buildings = c.buildings.map(at); w.rooms = c.rooms.map(q => ({ ...q, cx: q.cx + CX, cz: q.cz + CX })); w.lamps = c.lamps.map(at); w.vehs = c.vehs.map(at); w.places = c.places.map(at); w.spawn = at(c.spawn);
   w.marks = c.marks.map(q => [q[0] + CX, q[1] + CX, q[2], q[3], q[4]]); w.quest = { radio: c.quest.radio, helix: c.quest.helix + CX, heliz: c.quest.heliz + CX };
   w.core = { b: w.buildings.length, v: w.vehs.length, l: w.lamps.length };
-  new Outer(w, c.road, seed).run(); finishRooms(w, MAP); return w;
+  const o = new Outer(w, c.road, seed); o.run(); finishRooms(w, MAP, FULL); lands(w, o.line(), seed); return w;
 }
 
-/** ช่องนี้อยู่ในตัวเมืองเดิมไหม */
-export const inCore = (x: number, z: number): boolean => x >= CX && z >= CX && x < CX + CORE && z < CX + CORE;
 /** ลานโรงเลื่อยเก่าของกลุ่มโจร ไม่เอาของในเรื่องไปซ่อนในนั้น */
 export const YARD = { x0: 20, z0: 22, x1: 58, z1: 68 };
 export const inYard = (q: { x: number; z: number }): boolean => q.x >= YARD.x0 && q.z >= YARD.z0 && q.x < YARD.x1 && q.z < YARD.z1;
-/** สีป้ายข้างทาง: เขียวบอกทาง น้ำเงินสถานที่ ไม้ และแดงห้ามเข้า */
-const BOARD = [0x1f6a42, 0x2a5a9a, 0x6b4a2c, 0x8a2a20];
-interface Way { v: boolean; p: number; w: number; a: number; b: number; f: number }
 
 /** เลขวัตถุของพื้นที่รอบนอกเริ่มที่นี่ (ในเมืองไม่ถึงหมื่น ของที่ผู้เล่นสร้างเริ่มที่แสน) */
 const FIRST = 20000;
-class Outer extends Gen {
-  private h1: number; private h2: number; private v2: number; private cx: number[]; private ways: Way[] = [];
+class Outer extends Ground {
+  private h1: number; private h2: number; private v2: number; private cx: number[];
   /** ขอบตะวันตกของแม่น้ำและความกว้าง ทุกแถวของแผนที่ */
   private bank: number[] = []; private wide: number[] = [];
-  constructor(private W: World, road: Roads, private seed: number) {
-    super(W, MAP, (seed ^ 0x3c6ef372) >>> 0, FIRST); this.h1 = road.h1 + CX; this.h2 = road.h2 + CX; this.v2 = road.v2 + CX; this.cx = road.cx; this.gw = 3;
+  constructor(W: World, road: Roads, seed: number) {
+    super(W, MAP, seed, 0x3c6ef372, FIRST); this.h1 = road.h1 + CX; this.h2 = road.h2 + CX; this.v2 = road.v2 + CX; this.cx = road.cx; this.gw = 3;
     for (let z = CX; z < CX + CORE; z++) this.occ.fill(1, idx(CX, z), idx(CX + CORE, z));
   }
-  private j(n: number): number { return this.r.int(-n, n); }
-  private F(dir: number, line: number, a0: number, a1: number, depth = 20): Front { return { dir, line, a0, a1, depth, zone: 'house' }; }
-  private name(x: number, z: number, n: string, k: string): void { this.W.places.push({ x, z, n, k }); }
-  private lampAt(x: number, z: number, r: number, dx = 0, dz = 1.1): void { if (this.obj('lamp', x, z, r) > 0) this.W.lamps.push({ x: x + .5 + dx, z: z + .5 + dz, r: 10, c: 0xffc070, kind: 'street', b: 0, room: 0 }); }
-  private veh(k: number, x: number, z: number, a = 0): void { this.W.vehs.push({ k, x, z, a, c: this.r.int(0, 7) }); }
-  /** ของชิ้นยาวต้องไม่ทะลุผนังหรือรั้ว: ขอนไม้ในสนามเคยยื่นเข้าไปขวางประตูห้องในบ้าน */
-  override obj(id: string, x: number, z: number, r = 0, v = this.r.int(0, 255), loot?: string): number {
-    const { W } = this, [w, h] = footprint(OBJS[OT(id)], r); if (!inMap(x, z)) return -1; const b = W.bld[idx(x, z)];
-    for (let j = z; j < z + h; j++) for (let i = x; i < x + w; i++) { if (!inMap(i, j)) return -1; const c = idx(i, j); if (W.bld[c] !== b || (!b && ((i > x && W.kW[c]) || (j > z && W.kN[c])))) return -1; }
-    return super.obj(id, x, z, r, v, loot);
-  }
-  /** วางอาคารตรงจุดที่กำหนด เว้นรอบ ๆ ไว้ไม่ให้มีของขวาง */
-  private put(kind: string, x: number, z: number, front: number, pad = 1, floor = -1): Building {
-    const p = PLANS[kind].rows, a = (p[0].length - 1) / 2, d = (p.length - 1) / 2, w = front & 1 ? d : a, h = front & 1 ? a : d;
-    if (floor >= 0) this.fill(x - pad, z - pad, x + w + pad, z + h + pad, floor); for (let q = z - pad; q < z + h + pad; q++) for (let k = x - pad; k < x + w + pad; k++) if (inMap(k, q)) this.occ[idx(k, q)] = 1;
-    return this.build(kind, PLANS[kind], x, z, front, this.r.chance(.5));
-  }
-  /** ถนน: ถ้าตัดเข้าไปในเขตเมืองเดิมให้ถางของที่ขวางออกก่อน */
-  private road(v: boolean, p: number, wd: number, a: number, b: number, f: number, sh = -1): void {
-    const { W } = this, s = sh >= 0 ? 1 : 0, x0 = v ? p - s : a, x1 = v ? p + wd + s : b, z0 = v ? a : p - s, z1 = v ? b : p + wd + s;
-    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { if (!inMap(x, z) || !W.at[idx(x, z)]) continue; for (const id of [...W.at[idx(x, z)]!]) W.removeObj(id); }
-    if (s) this.fill(x0, z0, x1, z1, sh, 1); if (v) this.fill(p, a, p + wd, b, f, 1); else this.fill(a, p, b, p + wd, f, 1); this.ways.push({ v, p, w: wd, a, b, f });
-  }
-  /** เส้นประกลางถนน เว้นช่วงทางแยก */
-  private dash(q: Way, a0 = q.a + 2): void {
-    const mid = q.p + q.w / 2, near = (a: number): boolean => this.ways.some(o => o.v !== q.v && a > o.p - 4 && a < o.p + o.w + 4 && q.p + q.w > o.a && q.p < o.b);
-    for (let a = a0; a < q.b - 3; a += 6) if (!near(a) && !near(a + 3)) this.W.marks.push(q.v ? [mid - .06, a, .12, 3, 0] : [a, mid - .06, 3, .12, 0]);
-  }
-  /** บึงหรือสระขอบไม่เรียบ */
-  private pond(cx: number, cz: number, rx: number, rz: number): void {
-    for (let z = cz - rz - 2; z <= cz + rz + 2; z++) for (let x = cx - rx - 2; x <= cx + rx + 2; x++) {
-      if (!inMap(x, z)) continue; const d = ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 + (hash01((x >> 1) * 7349 ^ (z >> 1) * 9151 ^ this.seed) - .5) * .22; if (d > 1.28) continue; const i = idx(x, z); if (this.occ[i]) continue;
-      this.W.floor[i] = d < 1 ? FL.water : FL.dirt; this.occ[i] = 1;
-    }
-    for (let k = 0; k < rx; k++) { const x = cx + this.j(rx - 2), z = cz + this.j(rz - 2); if (this.W.floor[idx(x, z)] === FL.water) this.obj('lotus', x, z); }
-  }
-  private call(b: Building, n: string, c: number): Building { b.name = b.sign = n; b.signColor = c; return b; }
-  /** ป้ายข้างทาง หันหน้าไปทาง r (0 ใต้ 1 ตะวันตก 2 เหนือ 3 ตะวันออก) ถ้าที่ไม่ว่างให้ขยับตามแนวถนน */
-  private board(x: number, z: number, r: number, t: string[], k: 0 | 1 | 2 | 3 = 0): void {
-    for (const d of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) {
-      const a = r & 1 ? x + d : x, b = r & 1 ? z : z + d; if (!inMap(a, b) || inCore(a, b)) continue; const i = idx(a, b), f = this.W.floor[i]; if (this.W.at[i] || this.W.bld[i] || f === FL.asphalt || f === FL.water || f === FL.wood) continue;
-      const id = this.obj('sign', a, b, r, k); if (id < 0) continue; this.W.boards.set(id, { t, c: BOARD[k] }); this.occ[i] = 1; return;
-    }
-  }
-  private empty(x0: number, z0: number, x1: number, z1: number): boolean { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (!inMap(x, z) || this.occ[idx(x, z)] || this.W.at[idx(x, z)]) return false; return true; }
-  /** ปักของเรียงเป็นแถว เช่น สวนผลไม้ */
-  private rows(x0: number, z0: number, x1: number, z1: number, step: number, id: string, miss = .08): void { for (let z = z0; z < z1; z += step) for (let x = x0; x < x1; x += step) { const X = x + this.r.int(0, 1), Z = z + this.r.int(0, 1), i = idx(X, Z); if (!this.r.chance(miss) && inMap(X, Z) && !this.occ[i] && !this.W.at[i]) this.obj(id, X, Z, this.r.int(0, 3)); } for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (inMap(x, z)) this.occ[idx(x, z)] = 1; }
-
   run(): void {
     this.land(); this.river(); this.roads(); this.army(); this.factory(); this.port(); this.village(); this.forest(); this.gang(); this.west(); this.north(); this.east(); this.signs(); this.fields(); this.wild(); this.roadside();
-    // รถที่ทับรั้วหรือของให้ขยับไปที่โล่งใกล้ ๆ ไม่มีที่ก็เอาออก
-    const { W } = this, keep = W.vehs.slice(0, W.core.v), out: VehSpawn[] = [];
-    for (const v of W.vehs.slice(W.core.v)) for (let r = 0, ok = false; r < 5 && !ok; r++) for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const n = { ...v, x: v.x + i * r, z: v.z + j * r }; if (!this.parks(n) || out.some(o => Math.abs(o.x - n.x) < 3.4 && Math.abs(o.z - n.z) < 3.4)) continue; out.push(n); ok = true; break; }
-    W.vehs = [...keep, ...out];
+    this.tidy(this.W.core.v);
   }
-  /** จอดตรงนี้ได้ไหม: ไม่ทับรั้ว กำแพง ของ หรือน้ำ (รถนอกเมืองวางตรงแกนเสมอ) */
-  private parks(v: VehSpawn): boolean {
-    const { W } = this, d = VEHS[v.k], s = Math.abs(v.a) > .8 && Math.abs(v.a) < 2.4, hx = (s ? d.hl : d.hw) + .12, hz = (s ? d.hw : d.hl) + .12;
-    for (let z = Math.floor(v.z - hz); z < v.z + hz; z++) for (let x = Math.floor(v.x - hx); x < v.x + hx; x++) { if (!inMap(x, z)) return false; const i = idx(x, z); if (W.bld[i] || W.floor[i] === FL.water || W.block[i] || W.post[i] || (W.kN[i] && z > v.z - hz) || (W.kW[i] && x > v.x - hx)) return false; }
-    return true;
-  }
+  /** แนวที่พื้นที่ใหม่ต้องต่อให้ตรง: ทางหลวง ถนนท่าเรือ และแม่น้ำแถวล่างสุด */
+  line(): { h1: number; v4: number; bank: number; wide: number } { return { h1: this.h1, v4: this.V4, bank: this.bank[MAP - 1], wide: this.wide[MAP - 1] }; }
 
   private land(): void {
     const { W, seed } = this;
@@ -197,8 +144,6 @@ class Outer extends Gen {
   }
 
   // ───── ป่าเขาดง (ตะวันตก) ─────
-  /** กองหินปูนสูง เดินอ้อมเท่านั้น */
-  private crag(x: number, z: number, n: number): void { const { r } = this; for (let k = 0; k < n; k++) { const a = x + r.int(-5, 5), b = z + r.int(-5, 5); if (this.empty(a, b, a + 4, b + 4)) { this.obj('cliff', a, b, r.int(0, 3)); for (let q = 0; q < 3; q++) { const c = a + r.int(-3, 5), d = b + r.int(-3, 5); if (this.empty(c, d, c + 2, d + 2)) this.obj('rock', c, d, r.int(0, 3)); } } } }
   private forest(): void {
     const { h1, h2, V0, r } = this, P = FL.dirt;
     const q = this.lot(this.F(0, h1 - 1, V0 + 7, V0 + 40, 26), V0 + 9 + r.int(0, 6), 'ranger', 7, 3, 3, FL.dirt, E.lowfence); if (q) { this.name(q.b.x + 6, q.b.z + 3, q.b.name, 'ranger'); this.yard(...q.lot, 7, ['bench', 'log', 'plant', 'jar', 'bush']); this.veh(0, q.lot[0] - 2.4, q.lot[3] - 3, 0); this.board(q.lot[2] + 1, h1 - 3, 0, ['หน่วยพิทักษ์ป่า', 'เขาดง']); }
@@ -276,7 +221,7 @@ class Outer extends Gen {
   }
   /** เสาไฟฟ้า ไฟถนน ซากรถ และของริมทาง */
   private roadside(): void {
-    const { r, W, h1, h2, v2 } = this, bad = (x: number, z: number): boolean => { if (!inMap(x, z)) return true; const i = idx(x, z), f = W.floor[i]; return f === FL.asphalt || f === FL.water || f === FL.wood || W.kN[i] > 0 || W.kW[i] > 0 || W.bld[i] > 0; };
+    const { r, W, h1, h2, v2 } = this, bad = (x: number, z: number): boolean => this.bad(x, z);
     const poles = (v: boolean, side: number, a0: number, a1: number, lamp: number): void => { for (let a = a0, n = 0; a < a1; a += 13, n++) { const x = v ? side : a, z = v ? a : side; if (!inCore(x, z) && !bad(x, z)) this.obj('pole', x, z, v ? 1 : 0, n); if (lamp >= 0 && n % 2 === 0) { const lx = v ? lamp : a + 6, lz = v ? a + 6 : lamp; if (!inCore(lx, lz) && !bad(lx, lz)) this.lampAt(lx, lz, v ? 3 : 0, v ? 1.1 : 0, v ? 0 : 1.1); } } };
     poles(false, h1 + 8, 4, CX, h1 - 1); poles(false, h1 + 8, 381, MAP - 24, h1 - 1); poles(false, h2 + 5, 392, this.V4, h2 - 1); poles(true, v2 + 6, 70, CX + 14, v2 - 1); poles(true, v2 + 6, 382, this.S1 + 30, v2 - 1); poles(true, this.V4 + 5, 154, h1 - 3, -1); poles(true, this.V4 + 5, h1 + 14, 498, this.V4 - 1);
     const main = this.ways.filter(q => q.f !== FL.wood && q.b - q.a > 30); for (let k = 0; k < 90; k++) {

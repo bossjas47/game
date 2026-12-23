@@ -2,6 +2,7 @@
 import { ITEMS, def } from '../../shared/items';
 import { Geo, M, GLOW, shade } from './geo';
 import { FARM_SHAPES } from './farm3d';
+import { PACK_SHAPES } from './packs3d';
 
 type C = number;
 type F = (g: Geo, a: C, b: C, c: C) => void;
@@ -94,6 +95,7 @@ const S: Record<string, F> = {
   firework: (g, a, b) => { g.mat = M.plain; g.cyl(0, 0, 0, .045, .2, a, 10); for (let i = 0; i < 3; i++) g.cyl(0, .03 + i * .06, 0, .0458, .02, b, 10, .0458, { cap: false, lo: 1 }); g.cyl(0, .2, 0, .052, .09, b, 10, .004); g.mat = M.wood; g.rod([.05, -.16, 0], [.05, .16, 0], .006, 0xd8c08a, 4); g.mat = M.plain; g.rod([-.02, .0, .04], [-.05, -.06, .06], .003, 0xe8e0c8, 3); },
 };
 Object.assign(S, FARM_SHAPES);
+Object.assign(S, PACK_SHAPES);
 for (const d of ITEMS) if (!S[d.m[0] as string]) throw new Error('no item model ' + d.m[0]);
 
 const cache = new Map<number, Geo>();

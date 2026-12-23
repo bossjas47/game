@@ -1,6 +1,6 @@
 /** แผงระหว่างเล่น: กระเป๋า ประดิษฐ์ สร้าง ร่างกาย ภารกิจ แผนที่ ทีม ตั้งค่า */
 import { BONES, NEED_N, WK, airTemp, conditions, needOf, urgency } from '../../shared/body';
-import { ACT, BASE_R, DIR_N, E, ES, FL, metalOf, planksOf } from '../../shared/const';
+import { ACT, BASE_R, DIR_N, E, ES, FL, SHUT, metalOf, planksOf } from '../../shared/const';
 import { OBJS } from '../../shared/defs';
 import { TOOL_N, bagOf, count, craftWhy, needsMet, totalW } from '../../shared/inv';
 import { T, def, hasTool, type Item } from '../../shared/items';
@@ -25,6 +25,7 @@ import { boatMarks, damp, legend, sheet } from './flood';
 import { spotName } from './zone';
 import { shopMarks } from './shop';
 import { funMarks } from './play';
+import { PACKS } from '../../shared/packs';
 
 export type Tab = 'bag' | 'craft' | 'cook' | 'build' | 'body' | 'quest' | 'map' | 'team' | 'set' | 'more' | 'book' | 'rule' | 'shop' | 'play';
 const TABS: [Tab, string, string][] = [['bag', 'bag', 'กระเป๋า'], ['craft', 'craft', 'ประดิษฐ์'], ['cook', 'food', 'ทำอาหาร'], ['build', 'build', 'ก่อสร้าง'], ['body', 'body', 'ร่างกาย'], ['quest', 'quest', 'ภารกิจ'], ['map', 'map', 'แผนที่'], ['team', 'team', 'ทีม'], ['set', 'gear', 'ตั้งค่า']];
@@ -34,6 +35,7 @@ const rank = (i: Item): number => CATO.indexOf(def(i.t).cat) * 1000 + i.t;
 
 /** ความสำคัญของชื่อสถานที่ในแผนที่ ใช้ตอนป้ายซ้อนกัน */
 const RANK: Record<string, number> = { army: 7, port: 7, village: 7, factory: 6, gang: 6, police: 6, clinic: 6, market: 5, office: 5, school: 5, temple: 5, camp: 5, check: 5, orchard: 4, ranger: 4, pond: 4, gas: 4 };
+for (const p of PACKS) Object.assign(RANK, p.rank);
 export class Panels {
   root: HTMLElement; cur: Tab | null = null; private body: HTMLElement; private sel = 0; private qty = 0; private stale = true; private drawn = ''; private t = 0; private lastBag: Tab = 'bag'; private pressed = false; private mapAt = { x: 0, z: 0, k: 1 }; private mapImg?: HTMLCanvasElement; private mapSeed = -1; private ptr = new Map<number, [number, number]>(); private mv = 0; chat: { n: string; m: string; id: number }[] = []; private filter = false; /** เอกสารที่กำลังอ่าน -1 = รายการ */ private doc = -1; private seen = new Set<number>(); private seenAt = '';
   /** กติกาที่เลือกไว้แต่ยังไม่กดใช้ และเวลาที่กดใช้ไป */ private draft: Options | null = null; private sentAt = -99; /** หมุดที่กำลังแก้ กำลังเลือกจุดปัก และจุดที่เพิ่งปักรอเลขจากเซิร์ฟเวอร์ */ private pinSel = 0; private pinOn = false; private pinAt: [number, number] | null = null; /** กางปุ่มเลือกขนาดฝูงที่จะเรียก */ private call = false;
@@ -109,12 +111,14 @@ export class Panels {
   private bar(): void { const S = this.app.sim, sel = S.board.p.find(p => p.id === this.pinSel); if (!sel) this.pinSel = 0; if (this.typing()) return; const b = $('.mapb', this.body); put(b, mapBar(S, sel, this.pinOn, this.app.hud.nav)); cls(b, 'ed', !!sel); }
   /** ภาพเมืองจากข้อมูลพื้น วาดครั้งเดียวต่อเมือง */
   private base(): HTMLCanvasElement {
-    const w = this.app.sim.w, key = this.app.sim.seed; if (this.mapImg && this.mapSeed === key) return this.mapImg; this.mapSeed = key; const S = 1536 / MAP, c = document.createElement('canvas'); c.width = c.height = MAP * S; const x = c.getContext('2d')!; const C: Record<number, string> = { [FL.grass]: '#5f7d4e', [FL.dirt]: '#9c8560', [FL.asphalt]: '#4d5356', [FL.concrete]: '#a4a69e', [FL.sidewalk]: '#b9b9ae', [FL.tile]: '#d9cfb8', [FL.wood]: '#c9a878', [FL.water]: '#4f86a0', [FL.paddy]: '#8fae5c', [FL.marble]: '#e4ddd0', [FL.gravel]: '#8f8a7c', [FL.cement]: '#b4b3aa' };
+    const w = this.app.sim.w, key = this.app.sim.seed; if (this.mapImg && this.mapSeed === key) return this.mapImg; this.mapSeed = key; const S = 2048 / MAP, c = document.createElement('canvas'); c.width = c.height = MAP * S; const x = c.getContext('2d')!; const C: Record<number, string> = { [FL.grass]: '#5f7d4e', [FL.dirt]: '#9c8560', [FL.asphalt]: '#4d5356', [FL.concrete]: '#a4a69e', [FL.sidewalk]: '#b9b9ae', [FL.tile]: '#d9cfb8', [FL.wood]: '#c9a878', [FL.water]: '#4f86a0', [FL.paddy]: '#8fae5c', [FL.marble]: '#e4ddd0', [FL.gravel]: '#8f8a7c', [FL.cement]: '#b4b3aa', [FL.sand]: '#d9c594', [FL.mud]: '#85735a', [FL.salt]: '#e6e6e0', [FL.rock]: '#a3a096' };
     for (let z = 0; z < MAP; z++) { let s0 = 0; for (let q = 1; q <= MAP; q++) if (q === MAP || w.floor[z * MAP + q] !== w.floor[z * MAP + s0]) { x.fillStyle = C[w.floor[z * MAP + s0]] ?? '#777'; x.fillRect(s0 * S, z * S, (q - s0) * S, S); s0 = q; } } for (const b of w.buildings) { x.fillStyle = 'rgba(120,60,40,.16)'; x.fillRect(b.x * S, b.z * S, b.w * S, b.d * S); }
-    x.fillStyle = '#39423a'; for (let z = 0; z < MAP; z++) for (let q = 0; q < MAP; q++) { const i = z * MAP + q, n = w.kN[i], v = w.kW[i]; if (n) { x.globalAlpha = n === E.wall ? 1 : n === E.door || n === E.opening || n === E.gate ? .25 : .6; x.fillRect(q * S, z * S - .5, S, 1.2); } if (v) { x.globalAlpha = v === E.wall ? 1 : v === E.door || v === E.opening || v === E.gate ? .25 : .6; x.fillRect(q * S - .5, z * S, 1.2, S); } } x.globalAlpha = 1; for (const o of w.objs.values()) { const d = OBJS[o.t]; if (['mango', 'raintree', 'coconut', 'banana', 'bamboo'].includes(d.id)) { x.fillStyle = d.id === 'bamboo' ? '#7d9a4a' : '#3f6338'; x.beginPath(); x.arc((o.x + .5) * S, (o.z + .5) * S, (d.id === 'raintree' ? 3 : 1.3) * S, 0, 7); x.fill(); } }
+    x.fillStyle = '#39423a'; for (let z = 0; z < MAP; z++) for (let q = 0; q < MAP; q++) { const i = z * MAP + q, n = w.kN[i], v = w.kW[i]; if (n) { x.globalAlpha = n === E.wall ? 1 : n === E.door || n === E.opening || n === E.gate ? .25 : .6; x.fillRect(q * S, z * S - .5, S, S * .4); } if (v) { x.globalAlpha = v === E.wall ? 1 : v === E.door || v === E.opening || v === E.gate ? .25 : .6; x.fillRect(q * S - .5, z * S, S * .4, S); } } x.globalAlpha = 1; for (const o of w.objs.values()) { const d = OBJS[o.t]; if (['mango', 'raintree', 'coconut', 'banana', 'bamboo'].includes(d.id)) { x.fillStyle = d.id === 'bamboo' ? '#7d9a4a' : '#3f6338'; x.beginPath(); x.arc((o.x + .5) * S, (o.z + .5) * S, (d.id === 'raintree' ? 3 : 1.3) * S, 0, 7); x.fill(); } }
     // ป่าสัก ผาหิน และกองหินรอบนอก
     const mark: Record<string, [string, number]> = { teak: ['#3c6236', 1.4], cliff: ['#8b8d86', 2.1], rock: ['#9a9b92', .9] };
     for (const o of w.objs.values()) { const k = mark[OBJS[o.t].id]; if (!k) continue; const [a, b] = w.objCenter(o); x.fillStyle = k[0]; x.beginPath(); x.arc(a * S, b * S, k[1] * S, 0, 7); x.fill(); }
+    // ส่วนที่ยังไม่เปิดให้เข้า: หรี่ลงและขีดทแยง
+    x.save(); x.beginPath(); for (const [a, b, e, f] of SHUT) x.rect(a * S, b * S, (e - a) * S, (f - b) * S); x.clip(); x.fillStyle = 'rgba(38,48,42,.72)'; x.fillRect(0, 0, c.width, c.height); x.strokeStyle = 'rgba(255,255,255,.07)'; x.lineWidth = 3; for (let q = -MAP * S; SHUT.length && q < MAP * S; q += 26) { x.beginPath(); x.moveTo(q, 0); x.lineTo(q + MAP * S, MAP * S); x.stroke(); } x.restore();
     return (this.mapImg = c);
   }
   private view(): { W: number; H: number; s: number; x0: number; z0: number } { const c = $<HTMLCanvasElement>('canvas', this.body), W = c.clientWidth, H = c.clientHeight, s = Math.min(W, H) / 110 * this.mapAt.k; return { W, H, s, x0: this.mapAt.x - W / 2 / s, z0: this.mapAt.z - H / 2 / s }; }

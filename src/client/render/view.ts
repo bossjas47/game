@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, WALL_H } from '../../shared/const';
 import type { World } from '../../shared/world';
+import { cutOf } from './geo';
 import { ownRect } from './home';
 import { OWN } from '../../shared/home';
 import { Terrain } from './terrain';
@@ -84,7 +85,7 @@ export class View {
     const oe = snap ? 1 : 1 - Math.exp(-dt * 10); this.ox += (this.offX - this.ox) * oe; this.oy += (this.offY - this.oy) * oe; const ok = `${this.width},${this.height},${this.ox.toFixed(3)},${this.oy.toFixed(3)}`; if (ok !== this.okey) { this.okey = ok; if (Math.abs(this.ox) + Math.abs(this.oy) < .002) this.cam.clearViewOffset(); else this.cam.setViewOffset(this.width, this.height, this.ox * this.width, this.oy * this.height, this.width, this.height); }
     // ตัดหลังคาอาคารที่อยู่ข้างใน
     const B = bld ? this.w.buildings[bld - 1] : undefined; if (bld && bld !== this.cutB) { if (this.cutB && U.uCut.value > .05 && !snap) U.uCut.value = Math.max(0, U.uCut.value - dt * 9); else { this.cutB = bld; U.uCut.value = snap ? 1 : 0; } } else U.uCut.value = clamp(U.uCut.value + (bld ? dt * 4.5 : -dt * 4.5), 0, 1); if (!bld && U.uCut.value === 0) this.cutB = 0;
-    const C = this.cutB ? this.w.buildings[this.cutB - 1] : B; U.uBld.value = this.cutB; if (C) U.uRect.value.set(C.x, C.z, C.x + C.w, C.z + C.d); U.uPl.value.set(eye?.x ?? this.tx, focus.y, eye?.z ?? this.tz); U.uHole.value += ((eye && !bld ? 1 : 0) - U.uHole.value) * Math.min(1, dt * 7); U.uSee.value = eye ? 1 : 0;
+    const C = this.cutB ? this.w.buildings[this.cutB - 1] : B; U.uBld.value = cutOf(this.cutB); if (C) U.uRect.value.set(C.x, C.z, C.x + C.w, C.z + C.d); U.uPl.value.set(eye?.x ?? this.tx, focus.y, eye?.z ?? this.tz); U.uHole.value += ((eye && !bld ? 1 : 0) - U.uHole.value) * Math.min(1, dt * 7); U.uSee.value = eye ? 1 : 0;
     if (this.cutB === OWN) ownRect(this.w, this.tx, this.tz, U.uRect.value);
     this.terrain.update(this.tx, this.tz, dt, snap ? 99 : 1);
     // เงาแดดตามผู้เล่น: แบบวาดทุกเฟรม หรือแบบเก็บไว้ใช้ซ้ำจนกว่าจะเดินไกลพอ (มือถือ)

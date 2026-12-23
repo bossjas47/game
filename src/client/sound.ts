@@ -62,7 +62,7 @@ export class Sound {
     const q = MAP[t]; if (q) this.at(q[0], x, z, q[1], q[2]);
   }
   step(w: World, x: number, z: number, sp: number, sneak: boolean, me: boolean): void {
-    if (sneak && !me) return; const f = w.floor[idx(Math.floor(x), Math.floor(z))], n = f === FL.water || f === FL.paddy ? 'wade' : f === FL.wood ? 'stepw' : f === FL.grass || f === FL.dirt || f === FL.gravel ? 'stepg' : 'stepc'; this.at(n, x, z, (sneak ? .07 : sp > 3.2 ? .34 : .19) * (me ? 1 : .8), 14, .92 + Math.random() * .16);
+    if (sneak && !me) return; const f = w.floor[idx(Math.floor(x), Math.floor(z))], n = f === FL.water || f === FL.paddy || f === FL.mud || f === FL.salt ? 'wade' : f === FL.wood ? 'stepw' : f === FL.grass || f === FL.dirt || f === FL.gravel || f === FL.sand ? 'stepg' : 'stepc'; this.at(n, x, z, (sneak ? .07 : sp > 3.2 ? .34 : .19) * (me ? 1 : .8), 14, .92 + Math.random() * .16);
   }
   /** เสียงวนที่ผูกกับสิ่งของ ต้องเรียกทุกเฟรม ถ้าหยุดเรียกเสียงจะค่อย ๆ หาย */
   loop(name: string, key: string, x: number, z: number, vol: number, rate = 1, range = 22): void { const r = name === 'heli' ? 110 : name === 'gen' ? 26 : range, d = Math.hypot(x - this.x, z - this.z), k = d > r ? 0 : vol * (1 - d / r) ** 1.5; this.hold(key, 'l_' + name, k, this.pan(x, z), rate); }

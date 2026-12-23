@@ -8,6 +8,7 @@ import { WETS } from './props3';
 import { PLAYS } from './props5';
 import { DECO } from './props4';
 import { FARM_PROPS, farmCrop } from './farm3d';
+import { PACK_PROPS } from './packs3d';
 import { DK, DOCS } from '../../shared/story';
 
 type Fn = (g: Geo, r: Rng, v: number) => void;
@@ -249,6 +250,7 @@ Object.assign(R, WETS);
 Object.assign(R, PLAYS);
 Object.assign(R, DECO);
 Object.assign(R, FARM_PROPS);
+Object.assign(R, PACK_PROPS);
 export const PROP_IDS = Object.keys(R);
 const cacheG = new Map<string, Geo>();
 /** โมเดลของวัตถุ (มีแคช) */

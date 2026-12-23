@@ -1,5 +1,5 @@
 /** บ้านของเรา: ของที่ย้ายและยกกลับบ้านได้ ชั้นการวาง พื้น หลังคา สี และป้ายเขียนเอง (ใช้ร่วมกันทั้งเซิร์ฟเวอร์และหน้าจอ) */
-import { E, FL, MAP } from './const';
+import { E, FL, MAP, OWN } from './const';
 import { OBJS, OT, footprint } from './defs';
 import { TOOL_N, count } from './inv';
 import { T, def, hasTool, type Item } from './items';
@@ -56,7 +56,7 @@ export const asBuild = (t: number): Build => { const id = OBJS[t].id; return { i
 /** สีหลังคาตามชนิด: 1 สังกะสี 2 กระเบื้อง 3 จาก */
 export const ROOF_N = ['', 'สังกะสี', 'กระเบื้อง', 'จาก'];
 /** เลขอาคารสมมติของใต้หลังคาที่ผู้เล่นมุงเอง (อาคารจริงมีไม่เกิน 250) */
-export const OWN = 253;
+export { OWN };
 export const MAX_OBJ = 1500, MAX_TILE = 3000, MAX_NOTE = 48, NOTE_LEN = 24;
 /** ห่างเสาหรือผนังได้กี่ช่อง */
 const SPAN = 3, ROOM_MAX = 120;

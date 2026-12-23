@@ -1,5 +1,6 @@
 import { T } from './items';
 import { FARM_BUILDS, FARM_CROPS, FARM_RECIPES } from './farmdata';
+import { PACKS } from './packs';
 
 export interface Recipe {
   id: string; out: string; n: number; time: number; need: [string, number][]; tools?: string[];
@@ -165,6 +166,7 @@ export const PROFS: Prof[] = [
 ];
 
 RECIPES.push(...FARM_RECIPES); BUILDS.push(...FARM_BUILDS); Object.assign(CROPS, FARM_CROPS);
+for (const p of PACKS) { RECIPES.push(...p.recipes ?? []); BUILDS.push(...p.builds ?? []); }
 for (const r of RECIPES) { T(r.out); r.need.forEach(n => T(n[0])); }
 for (const b of BUILDS) b.need.forEach(n => T(n[0]));
 for (const p of PROFS) p.items.forEach(n => T(n[0]));

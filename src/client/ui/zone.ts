@@ -1,6 +1,7 @@
 /** บอกชื่อเขตตอนเดินหรือขับเข้าพื้นที่ใหม่ จะได้รู้ว่าอยู่ตรงไหนของแผนที่ */
 import { BASE_R, CORE, CX, DIR_N } from '../../shared/const';
 import { inCore } from '../../shared/outer';
+import { PACKS } from '../../shared/packs';
 import type { World } from '../../shared/world';
 
 /** ขนาดครึ่งหนึ่งของเขต (กว้าง ลึก) และคำบอกสั้น ๆ */
@@ -17,6 +18,7 @@ const AREA: Record<string, [number, number, string]> = {
   pond: [24, 20, 'น้ำลึก ตกปลาได้'],
   orchard: [18, 20, 'มะม่วง กล้วย และมะพร้าว'],
 };
+for (const p of PACKS) Object.assign(AREA, p.areas);
 const TOWN = 'อำเภอดงร้าง', AGAIN = 6 * 60e3;
 
 /** ชื่อย่านของจุดหนึ่งในแผนที่ ใช้บอกว่าเพื่อนอยู่แถวไหน */

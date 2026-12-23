@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { World } from '../../shared/world';
 import { lin, GLOW } from './geo';
+import { LITE } from './mats';
 import type { SignQuad } from './structure';
 
 const CW = 512, CH = 86, COLS = 4;
@@ -12,8 +13,9 @@ export class SignAtlas {
     for (const b of w.buildings) if (b.sign) { const c = b.kind === 'temple' ? 0x8a2a1e : b.signColor!, k = b.sign + c; if (!this.cell.has(k)) { this.cell.set(k, list.length); list.push({ t: b.sign, c }); } }
     for (const b of w.boards.values()) for (const t of b.t) { const k = t + b.c; if (!this.cell.has(k)) { this.cell.set(k, list.length); list.push({ t, c: b.c, road: true }); } }
     this.rows = Math.max(1, Math.ceil(list.length / COLS));
-    const cv = document.createElement('canvas'); cv.width = CW * COLS; cv.height = CH * this.rows;
-    const g = cv.getContext('2d')!; g.textAlign = 'center'; g.textBaseline = 'middle';
+    // มือถือใช้ภาพเล็กลง และด้านสูงไม่เกิน 4096 จุดซึ่งการ์ดจอรุ่นเก่ารับได้
+    const k = Math.min(LITE.on ? .75 : 1, (LITE.on ? 4096 : 8192) / (CH * this.rows)), cv = document.createElement('canvas'); cv.width = Math.round(CW * COLS * k); cv.height = Math.round(CH * this.rows * k);
+    const g = cv.getContext('2d')!; g.scale(cv.width / (CW * COLS), cv.height / (CH * this.rows)); g.textAlign = 'center'; g.textBaseline = 'middle';
     list.forEach(({ t, c, road }, i) => {
       const x = (i % COLS) * CW, y = Math.floor(i / COLS) * CH, hex = (n: number): string => '#' + n.toString(16).padStart(6, '0');
       g.save(); g.beginPath(); g.rect(x, y, CW, CH); g.clip();

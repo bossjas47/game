@@ -480,7 +480,7 @@ export class Game {
 const VOICE_R = [0, 2.5, 6, 16], STUN: Ice[] = [{ urls: 'stun:stun.cloudflare.com:3478' }];
 const WALKIE = T('walkie'), TOWEL = T('pakaoma'), SPIKES = OT('spikes'), CANS = OT('canline');
 /** เสียงฝีเท้าตามพื้น: หญ้าเบา กรวดกับน้ำดัง */
-const STEP: Record<number, number> = { [FL.grass]: .8, [FL.dirt]: .85, [FL.wood]: 1.15, [FL.gravel]: 1.4, [FL.paddy]: 1.5, [FL.tile]: 1.05 };
+const STEP: Record<number, number> = { [FL.grass]: .8, [FL.dirt]: .85, [FL.wood]: 1.15, [FL.gravel]: 1.4, [FL.paddy]: 1.5, [FL.tile]: 1.05, [FL.sand]: .6, [FL.mud]: 1.2, [FL.salt]: 1.15, [FL.rock]: 1.05 };
 const body0 = (): Pick<Pl, 'spd' | 'note' | 'stink' | 'pukeT' | 'coughT' | 'hide' | 'lit' | 'drag' | 'gunS' | 'vo' | 'vs' | 'vox' | 'voxT' | 'voxN' | 'rd' | 'iceT' | 'up'> => ({ up: 0, vo: 0, vs: 0, vox: 0, voxT: 0, voxN: 0, rd: false, iceT: 0, spd: 0, note: {}, stink: 0, pukeT: 20, coughT: 15, hide: false, lit: false, drag: 0, gunS: newSteady() });
 export const vehS = (v: Veh): VehS => ({ id: v.id, k: v.k, c: v.c, x: +v.x.toFixed(2), z: +v.z.toFixed(2), a: v.a, hp: Math.round(v.hp), fuel: +v.fuel.toFixed(2), key: v.key, seats: v.seats, fl: v.fl, bat: Math.round(v.bat), ...(v.flat ? { flat: true } : {}) });
 export { angDiff, angTo, hash01, SPEED };

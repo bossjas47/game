@@ -1,6 +1,13 @@
-export const MAP = 512;            // ด้านละกี่ช่อง (1 ช่อง = 1 เมตร)
-/** ตัวเมืองดงร้างกว้างเท่านี้ วางกลางแผนที่ เริ่มที่ช่อง CX ทั้งสองแกน */
-export const CORE = 256, CX = (MAP - CORE) / 2;
+export const MAP = 1024;           // ด้านละกี่ช่อง (1 ช่อง = 1 เมตร)
+/** แผ่นเดิมก่อนขยาย: ทุกอย่างใน 512×512 ช่องแรกอยู่ที่เดิมและใช้เลขเดิมเสมอ พื้นที่ใหม่ต่อออกไปทางตะวันออกและใต้เท่านั้น */
+export const OLD = 512;
+/** ตัวเมืองดงร้างกว้างเท่านี้ วางกลางแผ่นเดิม เริ่มที่ช่อง CX ทั้งสองแกน */
+export const CORE = 256, CX = (OLD - CORE) / 2;
+/** พื้นที่ใหม่ที่ยังสร้างไม่เสร็จ [x0, z0, x1, z1]: เดิน ขับ แล่นเรือ หรือวางของไม่ได้จนกว่าจะเปิด */
+export const SHUT: readonly (readonly [number, number, number, number])[] = [[512, 0, 1024, 88], [512, 380, 1024, 1024], [0, 512, 512, 1024]];
+export const shut = (x: number, z: number): boolean => (x >= OLD || z >= OLD) && SHUT.some(q => x >= q[0] && z >= q[1] && x < q[2] && z < q[3]);
+/** เลขแทนอาคารของช่องที่อยู่ใต้หลังคาที่ผู้เล่นมุงเอง */
+export const OWN = 65535;
 export const CHUNK = 32;
 export const MAX_PLAYERS = 7;
 export const TICK_MS = 50;
@@ -16,9 +23,10 @@ export const SPEED = { sneak: 1.15, walk: 2.35, run: 4.5, aim: 1.5, crawl: 0.55 
 export const FL = {
   grass: 0, dirt: 1, asphalt: 2, concrete: 3, sidewalk: 4, tile: 5, wood: 6, water: 7,
   paddy: 8, marble: 9, gravel: 10, cement: 11,
+  sand: 12, mud: 13, salt: 14, rock: 15,
 } as const;
 /** ความสูงของพื้นแต่ละชนิด */
-export const FLOOR_Y = [0, 0, 0, 0, 0.1, 0.12, 0.12, -0.55, -0.12, 0.12, 0, 0.12];
+export const FLOOR_Y = [0, 0, 0, 0, 0.1, 0.12, 0.12, -0.55, -0.12, 0.12, 0, 0.12, 0, -0.06, -0.04, 0];
 
 /** ชนิดขอบช่อง (กำแพง ประตู หน้าต่าง รั้ว) */
 export const E = {

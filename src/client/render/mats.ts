@@ -56,7 +56,7 @@ float cutA(vec3 w, float b){
     float hp=uPl.y+.95; vec2 q=w.xz+d.xz*((w.y-hp)/dy); return smoothstep(.5,1.15,length(q-uPl.xz)+max(0.,w.y-2.2)*.1);
   }
   if(uCut>.001){
-    if(abs(b-uBld)<.5&&w.y>2.74) a=1.-uCut;
+    if(abs(b-uBld)<.5&&w.y>2.74&&all(greaterThan(w.xz,uRect.xy-5.))&&all(lessThan(w.xz,uRect.zw+5.))) a=1.-uCut;
     if(abs(b-253.)<.5&&abs(uBld-253.)<.5) a=all(greaterThan(w.xz,uRect.xy-.6))&&all(lessThan(w.xz,uRect.zw+.6))?1.-uCut:1.;
     if(w.y>.45){
       vec2 q=w.xz+d.xz*((w.y-.45)/dy);
@@ -172,7 +172,7 @@ const GLOSS = /* glsl */`
 `;
 
 const GROUND = /* glsl */`
-bool nat(float f){ return f<3.5||(f>9.5&&f<10.5); }
+bool nat(float f){ return f<3.5||(f>9.5&&f<10.5)||(f>11.5&&f<13.5)||f>14.5; }
 vec3 ground(vec2 p, float ft, out float gloss){
   gloss=0.;
   vec4 n1=texture2D(uNoise,p*.035), n2=texture2D(uNoise,p*.17), n3=texture2D(uNoise,p*.8);
@@ -191,6 +191,20 @@ vec3 ground(vec2 p, float ft, out float gloss){
   if(ft<2.5){ // ยางมะตอย
     vec3 c=vec3(.062,.064,.07)*(.75+.55*n1.r)*(.8+.42*n3.b); c=mix(c,vec3(.035),smoothstep(.62,.8,n2.r)*.5);
     float cr=smoothstep(.035,.0,abs(texture2D(uNoise,p*.06+.17).a-.5))*smoothstep(.45,.7,n1.g); return mix(c,vec3(.018),cr*.8*smoothstep(.12,.03,px));
+  }
+  if(ft>11.5){
+    if(ft<12.5){ // ทราย: ริ้วลมบาง ๆ กับเศษเปลือกหอย
+      float w=texture2D(uNoise,vec2(p.x*.09+n1.r*.3,p.y*.55)).g; vec3 c=mix(vec3(.4,.32,.2),vec3(.56,.47,.32),n1.r*.6+n2.r*.4); c*=.84+.16*w+.14*n3.g; c=mix(c,vec3(.66,.6,.5),step(.9,n3.b)*.35);
+      return mix(c,vec3(.22,.165,.1),smoothstep(-.08,-.5,vL.y)*.85);
+    }
+    if(ft<13.5){ // เลนชายฝั่ง: เงาเป็นแอ่ง ๆ
+      vec3 c=mix(vec3(.095,.078,.058),vec3(.19,.155,.115),n2.r); c*=.75+.45*n3.g; float pud=smoothstep(.55,.72,n1.g*.6+n2.g*.4); gloss=.35+.6*pud; return mix(c,vec3(.06,.055,.045),pud*.6);
+    }
+    if(ft<14.5){ // นาเกลือ: ผลึกขาวแตกเป็นแผ่น
+      float v=smoothstep(.05,.0,abs(texture2D(uNoise,p*.22).a-.5)); vec3 c=mix(vec3(.6,.6,.58),vec3(.78,.78,.76),n2.r); c*=.86+.16*n3.g; gloss=.55; return mix(c,vec3(.42,.4,.36),v*.45+smoothstep(.6,.85,n1.g)*.35);
+    }
+    // หินเปิดหน้า: ชั้นหินกับรอยแตก
+    float st=texture2D(uNoise,vec2(p.x*.05+n2.r*.2,p.y*.33)).g, ck=smoothstep(.04,.0,abs(texture2D(uNoise,p*.11+.4).a-.5)); vec3 c=mix(vec3(.27,.26,.235),vec3(.42,.405,.37),n1.r*.5+st*.5); c*=.76+.36*n3.g; return mix(c,vec3(.12,.115,.1),ck*.6*smoothstep(.14,.03,px));
   }
   if(ft<3.5||ft>10.5){ vec3 c=(ft>10.5?vec3(.3,.29,.265):vec3(.31,.295,.265))*(.72+.4*n1.r+.15*n2.g); vec2 q=abs(fract(p/2.)-.5); float l=smoothstep(.485,.498,max(q.x,q.y)); c*=1.-l*.45*smoothstep(.09,.02,px); return mix(c,c*vec3(.55,.52,.46),smoothstep(.55,.8,n2.r)*.55)*(.92+.14*n3.b); }
   if(ft<4.5){ // ทางเท้าอิฐตัวหนอน

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OWN } from '../../shared/const';
 
 /** ลวดลายพื้นผิวที่เชดเดอร์วาดให้ (ไม่ใช้ไฟล์ภาพ) */
 export const M = {
@@ -25,6 +26,9 @@ export function mixHex(a: number, b: number, t: number): number {
   const f = (s: number): number => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t);
   return (f(16) << 16) | (f(8) << 8) | f(0);
 }
+
+/** เลขตัดหลังคาของอาคาร: ช่องข้อมูลในเมชเก็บได้แค่ 1–250 อาคารที่เลขซ้ำกันแยกด้วยกรอบของหลังที่ยืนอยู่ (ดู cutA) */
+export const cutOf = (b: number): number => (b === OWN ? 253 : b ? (b - 1) % 250 + 1 : 0);
 
 type V3 = [number, number, number];
 

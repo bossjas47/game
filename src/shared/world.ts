@@ -1,4 +1,4 @@
-import { MAP, E, ES, FL, FLOOR_Y, PLAYER_R, isWin, metalOf, planksOf } from './const';
+import { MAP, E, ES, FL, FLOOR_Y, OWN, PLAYER_R, isWin, metalOf, planksOf, shut } from './const';
 import { OBJS, footprint, type ObjDef } from './defs';
 
 export interface Obj {
@@ -56,7 +56,8 @@ export class World {
   floor = new Uint8Array(N);
   kN = new Uint8Array(N); kW = new Uint8Array(N);
   sN = new Uint8Array(N); sW = new Uint8Array(N);
-  bld = new Uint8Array(N);
+  /** เลขอาคารของช่อง (ลำดับใน buildings + 1) */
+  bld = new Uint16Array(N);
   room = new Uint16Array(N);
   /** จำนวนวัตถุทึบที่ขวางช่องนี้ (ใช้หาเส้นทาง) */
   block = new Uint8Array(N);
@@ -74,6 +75,8 @@ export class World {
   quest = { radio: -1, helix: 0, heliz: 0 };
   /** อาคาร รถ และไฟ กี่รายการแรกที่เป็นของตัวเมืองเดิม ที่เหลืออยู่รอบนอก */
   core = { b: 0, v: 0, l: 0 };
+  /** พื้นที่ใหม่แต่ละผืน (ดู lands.ts) เริ่มที่อาคาร รถ และไฟลำดับไหน ผืนแรกจึงบอกจำนวนของแผ่นเดิม 512×512 ด้วย */
+  lands: { b: number; v: number; l: number }[] = [];
   /** แม่น้ำดง: ขอบตะวันตกและความกว้างของทุกแถว z (คำนวณจาก seed จึงตรงกันทุกเครื่อง) */
   river = { a: new Int16Array(MAP), w: new Int16Array(MAP) };
   /** ข้อความบนป้ายข้างทางและป้ายหมู่บ้าน */
@@ -166,7 +169,7 @@ export class World {
             moved = true;
           }
         }
-        if (this.floor[i] === FL.water && !this.bridge(tx, tz)) {
+        if ((this.floor[i] === FL.water && !this.bridge(tx, tz)) || shut(tx, tz)) {
           const p = pushBox(x, z, r, tx, tz, tx + 1, tz + 1);
           if (p) { x = p[0]; z = p[1]; moved = true; }
         }
@@ -254,11 +257,11 @@ export class World {
   }
   /** ทางแคบช่องเดียวที่มีเสาหรือต้นไม้ปักกลาง ตัวคนลอดไม่ได้ */
   pinch(x: number, z: number): boolean { return this.post[idx(x, z)] > 0 && ((!this.side(x, z, x - 1, z) && !this.side(x, z, x + 1, z)) || (!this.side(x, z, x, z - 1) && !this.side(x, z, x, z + 1))); }
-  /** มีหลังคาเหนือช่องนี้: เลขอาคารในเมือง หรือ 253 = ใต้หลังคาที่ผู้เล่นมุงเอง */
+  /** มีหลังคาเหนือช่องนี้: เลขอาคารในเมือง หรือ OWN = ใต้หลังคาที่ผู้เล่นมุงเอง */
   indoor(x: number, z: number): number {
     const tx = Math.floor(x), tz = Math.floor(z);
     if (!inMap(tx, tz)) return 0; const i = idx(tx, tz);
-    return this.bld[i] || (this.roof[i] ? 253 : 0);
+    return this.bld[i] || (this.roof[i] ? OWN : 0);
   }
   /** วัตถุรอบจุดในรัศมีช่อง */
   near(x: number, z: number, r: number, fn: (o: Obj) => void): void {

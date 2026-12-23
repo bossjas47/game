@@ -1,5 +1,6 @@
 /** นิยามวัตถุที่วางในโลก (เฟอร์นิเจอร์ ต้นไม้ เสาไฟ ของที่ผู้เล่นสร้าง) */
 import { FARM_OBJS } from './farmdata';
+import { PACKS } from './packs';
 export interface ObjDef {
   id: string; n: string; w: number; d: number; h: number;
   /** 0 เดินผ่านได้, 1 เต็มพื้นที่ (เว้นขอบ m), 2 เสา/ลำต้นรัศมี m */
@@ -171,7 +172,7 @@ O('hpost', 'เสาเรือน', 1, 1, 2.5, 2, .12, 'free', { hp: 300 });
 O('cushion', 'หมอนขวาน', 1, 1, .4, 0, 0, 'free', { hp: 20 });
 O('clock', 'นาฬิกาแขวน', 1, 1, 2, 0, 0, 'wall', { hp: 20 });
 
-L.push(...FARM_OBJS);
+L.push(...FARM_OBJS); for (const p of PACKS) L.push(...p.objs ?? []);
 export const OBJS: readonly ObjDef[] = L;
 const idx = new Map(L.map((d, i) => [d.id, i]));
 export const OT = (id: string): number => {
