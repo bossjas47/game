@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generate } from '../src/shared/outer';
-import { MAP, E, FL } from '../src/shared/const';
+import { MAP, E, FL, shut } from '../src/shared/const';
 import { idx, type World } from '../src/shared/world';
 import { OBJS } from '../src/shared/defs';
 
@@ -33,13 +33,14 @@ test('ทุกห้องเดินเข้าได้ และที่�
   for (let seed = 1; seed <= 25; seed++) {
     const w = generate(seed), seen = reach(w), over = reach(w, true), bad: string[] = [];
     for (const r of w.rooms) {
+      if (shut(r.cx | 0, r.cz | 0)) continue; // เขตที่ยังปิดเดินไปไม่ได้อยู่แล้ว ตรวจในบททดสอบของผืนนั้น
       let ok = false;
       for (let i = 0; i < MAP * MAP && !ok; i++) if (w.room[i] === r.i && seen[i]) ok = true;
       if (!ok) bad.push(`${w.buildings[r.b - 1].kind}:${r.kind}(${r.n}) @${r.cx | 0},${r.cz | 0} f${w.buildings[r.b - 1].front}`);
     }
     for (const o of w.objs.values()) {
       const d = OBJS[o.t];
-      if (!d.cont && !d.tap && !d.sleep && !d.heat) continue;
+      if ((!d.cont && !d.tap && !d.sleep && !d.heat) || shut(o.x, o.z)) continue;
       let ok = false;
       for (let z = o.z - 1; z <= o.z + 4 && !ok; z++) for (let x = o.x - 1; x <= o.x + 4; x++) {
         if ((w.bld[idx(o.x, o.z)] ? seen : over)[idx(x, z)] && w.objDist(o, x + .5, z + .5) < 1.05 && w.reachObj(o, x + .5, z + .5)) { ok = true; break; }

@@ -4,6 +4,7 @@ import { World, idx, inMap, type Building } from '../../shared/world';
 import { Rng, hash, hash01 } from '../../shared/rng';
 import { PLANS, isHome } from '../../shared/plans';
 import { PACK_SHELLS } from './packs3d';
+import { arch, over } from './arch';
 import { Geo, M, GLOW, cutOf, leafUV, lin, shade, mixHex } from './geo';
 
 const T = .06, CAP = 0x2b2723, H = WALL_H;
@@ -261,7 +262,7 @@ export function wires(w: World, poleT: number, X: number, Z: number): Geo {
 /** ผิวดิน ถนน พื้นบ้าน ผิวน้ำ */
 export function ground(w: World, X: number, Z: number): Geo {
   const g = new Geo(), done = new Uint8Array(CHUNK * CHUNK);
-  const F = (x: number, z: number): number => (inMap(x, z) ? w.floor[idx(x, z)] : w.floor[idx(Math.max(0, Math.min(MAP - 1, x)), Math.max(0, Math.min(MAP - 1, z)))] === FL.water ? FL.water : FL.grass);
+  const F = (x: number, z: number): number => over(w, x, z) ? FL.water : (inMap(x, z) ? w.floor[idx(x, z)] : w.floor[idx(Math.max(0, Math.min(MAP - 1, x)), Math.max(0, Math.min(MAP - 1, z)))] === FL.water ? FL.water : FL.grass);
   const flat = (x0: number, z0: number, x1: number, z1: number, y: number, m: number, glow = 0, c = 0xffffff): void => { g.mat = m; g.glow = glow; g.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c); g.glow = 0; };
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
     if (done[j * CHUNK + i]) continue;
@@ -270,6 +271,7 @@ export function ground(w: World, X: number, Z: number): Geo {
     for (let q = 0; q < b; q++) for (let p = 0; p < a; p++) done[(j + q) * CHUNK + i + p] = 1;
     flat(X + i, Z + j, X + i + a, Z + j + b, FLOOR_Y[f], f);
   }
+  arch(g, w, X, Z);
   // ขอบต่างระดับ
   g.glow = 1; g.mat = 0;
   for (let z = Z; z < Z + CHUNK; z++) for (let x = X; x < X + CHUNK; x++) {
@@ -277,11 +279,17 @@ export function ground(w: World, X: number, Z: number): Geo {
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const n = F(x + dx, z + dz), yn = FLOOR_Y[n]; if (yn >= y) continue;
       if (n === FL.water && f === FL.sand) { // ชายหาดลาดลงน้ำ ไม่ใช่ตลิ่งตั้ง
-        const L = 1.5, b0 = yn - .1; g.glow = 0; g.mat = FL.sand;
+        const L = 1.5, b0 = yn - .1, n0 = g.n.length; g.glow = 0; g.mat = FL.sand;
         if (dx > 0) g.quad([x + 1, y, z + 1], [x + 1 + L, b0, z + 1], [x + 1 + L, b0, z], [x + 1, y, z], 0xffffff); else if (dx < 0) g.quad([x - L, b0, z + 1], [x, y, z + 1], [x, y, z], [x - L, b0, z], 0xffffff);
         else if (dz > 0) g.quad([x, b0, z + 1 + L], [x + 1, b0, z + 1 + L], [x + 1, y, z + 1], [x, y, z + 1], 0xffffff); else g.quad([x, y, z], [x + 1, y, z], [x + 1, b0, z - L], [x, b0, z - L], 0xffffff);
         if (dx) for (const s of [-1, 1]) if (FLOOR_Y[F(x, z + s)] < y && FLOOR_Y[F(x + dx, z + s)] < y) { const cx = dx > 0 ? x + 1 : x, cz = s > 0 ? z + 1 : z, p: [number, number, number] = [cx, y, cz], a: [number, number, number] = [cx + dx * L, b0, cz], q: [number, number, number] = [cx + dx * L * .7, b0, cz + s * L * .7], e: [number, number, number] = [cx, b0, cz + s * L]; if (dx * s > 0) { g.tri(p, q, a, 0xffffff); g.tri(p, e, q, 0xffffff); } else { g.tri(p, a, q, 0xffffff); g.tri(p, q, e, 0xffffff); } }
+        for (let k = n0; k < g.n.length; k++) g.n[k] = k % 3 === 1 ? 1 : 0; // แสงเรียบเท่าหาด ไม่เห็นเป็นเหลี่ยม
         g.glow = 1; g.mat = 0; continue;
+      }
+      if (n === FL.mud && (f === FL.dirt || f === FL.grass)) { // ดินลาดลงเลนนิดเดียว ไม่ให้เห็นเป็นเส้นขอบช่อง
+        const L = .4, n0 = g.n.length; g.glow = 0; g.mat = f; if (dx > 0) g.quad([x + 1, y, z + 1], [x + 1 + L, yn, z + 1], [x + 1 + L, yn, z], [x + 1, y, z], 0xffffff); else if (dx < 0) g.quad([x - L, yn, z + 1], [x, y, z + 1], [x, y, z], [x - L, yn, z], 0xffffff);
+        else if (dz > 0) g.quad([x, yn, z + 1 + L], [x + 1, yn, z + 1 + L], [x + 1, y, z + 1], [x, y, z + 1], 0xffffff); else g.quad([x, y, z], [x + 1, y, z], [x + 1, yn, z - L], [x, yn, z - L], 0xffffff);
+        for (let k = n0; k < g.n.length; k++) g.n[k] = k % 3 === 1 ? 1 : 0; g.glow = 1; g.mat = 0; continue;
       }
       const c = n === FL.water || n === FL.paddy ? f === FL.mud ? 0x4a4034 : f === FL.rock ? 0x77756c : f === FL.salt ? 0x8a8272 : 0x5a4530 : f === FL.sidewalk ? 0xa8a296 : n === FL.salt || n === FL.mud ? 0x6a5a44 : 0x8a8478, yb = yn - .02;
       if (dx > 0) g.quad([x + 1, yb, z + 1], [x + 1, yb, z], [x + 1, y, z], [x + 1, y, z + 1], c, [.5, .5, 1, 1]); else if (dx < 0) g.quad([x, yb, z], [x, yb, z + 1], [x, y, z + 1], [x, y, z], c, [.5, .5, 1, 1]);
@@ -290,6 +298,7 @@ export function ground(w: World, X: number, Z: number): Geo {
     }
   }
   for (const [x, z, a, b, c] of w.marks) if (x >= X && x < X + CHUNK && z >= Z && z < Z + CHUNK) flat(x, z, x + a, z + b, .012, 0, 1, c ? 0xb8923a : 0xb0aea4);
+  flat(X, Z, X + CHUNK, Z + CHUNK, -.68, F(X + 16, Z + 16)); // รองพื้นไว้ใต้สุด ไม่ให้เห็นจุดดำตามรอยต่อของแผ่น
   // ขอบนอกแผนที่
   const O = 60, wet = FL.water, sea = FLOOR_Y[wet]; g.glow = 0;
   for (const [on, x0, x1, at] of [[X === 0, -O, 0, 0], [X + CHUNK === MAP, MAP, MAP + O, MAP - 1]] as [boolean, number, number, number][]) if (on) for (let z = Z; z < Z + CHUNK;) { const s = F(at, z) === wet; let e = z + 1; while (e < Z + CHUNK && (F(at, e) === wet) === s) e++; flat(x0, z, x1, e, s ? sea : 0, s ? wet : 0); z = e; }

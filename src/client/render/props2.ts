@@ -11,7 +11,7 @@ const OLIVE = 0x5a6440, WOOD = 0x8a5a33;
 
 /** ก้อนหิน/ผาหินปูน: ฐานกว้างเป็นสี่เหลี่ยมมน ผิวเป็นร่องตั้ง ใช้จุดร่วมกันจึงดูนุ่ม ด้านบนมีมอส */
 const ROUND: readonly number[] = [1, 1.04, .98, .82, .5, 0], TOWER: readonly number[] = [1, .97, .98, .9, .92, .8, .74, .5, 0];
-function stone(g: Geo, r: Rng, x: number, z: number, sx: number, h: number, sz: number, c: number, moss = .5, seg = 9, prof = ROUND, sq = 3): void {
+export function stone(g: Geo, r: Rng, x: number, z: number, sx: number, h: number, sz: number, c: number, moss = .5, seg = 9, prof = ROUND, sq = 3): void {
   const N = prof.length - 1, off = r.next() * 6.28, H = r.int(1, 9999), hash = (i: number, j: number): number => (Math.imul((i + 7) * 73856093 ^ (j + 3) * 19349663 ^ H * 83492791, 2654435761) >>> 0) / 4294967296, groove: number[] = [], s = g.count, P: P3[] = [];
   for (let i = 0; i < seg; i++) groove.push(.84 + hash(i, 77) * .3);
   for (let j = 0; j <= N; j++) for (let i = 0; i <= seg; i++) {

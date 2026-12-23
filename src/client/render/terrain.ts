@@ -12,6 +12,7 @@ import { SignAtlas } from './signs';
 import { NoteAtlas, roofs } from './home';
 import type { Redraw } from '../../shared/home';
 import { AO_W, U, leafTexture, noiseTexture, swayDepth, uber } from './mats';
+import { beacon, seaTexture } from './sea';
 
 const CN = MAP / CHUNK;
 interface Chunk { x: number; z: number; g: THREE.Group; ground?: THREE.Mesh; stat?: THREE.Mesh; props?: THREE.Mesh; sign?: THREE.Mesh; tuft?: THREE.Mesh; edge?: THREE.Mesh; glass?: THREE.Mesh; road?: THREE.Mesh; dP: boolean; dE: boolean; ready: boolean }
@@ -126,6 +127,7 @@ export class Terrain {
 // ───── ภาพช่วยเชดเดอร์: เงาซอกมุม + พื้นที่ในร่ม (เฉพาะรอบตัว) และชนิดพื้น (ทั้งแผนที่) ─────
 const AO = 1024, S = AO / AO_W; let aoD: Uint8Array, aoTex: THREE.DataTexture, aoUp = false, /** ภาพชนิดพื้นขึ้นการ์ดจอครบทั้งภาพแล้ว ครั้งต่อไปส่งเฉพาะแถวที่เปลี่ยน */ flUp = false;
 export function mapTextures(w: World): void {
+  U.uSea.value?.dispose(); U.uSea.value = seaTexture(w); U.uBeam.value.copy(beacon(w));
   const f = new Uint8Array(TILES); f.set(w.floor);
   const ft = new THREE.DataTexture(f, MAP, MAP, THREE.RedFormat); ft.magFilter = ft.minFilter = THREE.NearestFilter; ft.needsUpdate = true; ft.unpackAlignment = 1; flUp = false; ft.onUpdate = () => { flUp = true; }; U.uFloor.value = ft;
   aoD = new Uint8Array(AO * AO * 4).fill(255); for (let i = 1; i < aoD.length; i += 4) aoD[i] = 0;

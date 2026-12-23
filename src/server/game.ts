@@ -90,6 +90,7 @@ export class Game {
     this.news.clear(); this.turf = this.roam = undefined!;
     this.world(); const r = new Rng(hash(this.seed ^ 0x51ed));
     this.w.vehs.forEach((v, i) => { const d = VEHS[v.k], id = i + 1; this.vehs.set(id, { id, k: v.k, c: v.c, x: v.x, z: v.z, a: v.a, hp: Math.round(d.hp * r.range(.45, 1)), fuel: r.range(.08, .5) * d.tank, key: r.chance(.5), seats: d.seats.map(() => 0), fl: 0, bat: Math.round(r.chance(.3) ? r.range(0, 11) : r.range(30, 100)), flat: r.chance(.14), v: 0, steer: 0, budget: 0, noise: 0, smoke: 0 }); });
+    const last = this.w.lands[OPEN]?.v ?? 255; for (const id of [...this.vehs.keys()]) if (id > last) this.vehs.delete(id); /* รถในผืนที่ยังปิด grow.ts เติมให้ตอนเปิดผืน ถ้าใส่ไว้ก่อนจะซ้อนกันสองคัน */
     this.w.lamps.forEach((l, i) => { if (l.kind === 'room' && r.chance(.3)) this.lit.add(i); });
     this.plan = { powerOff: r.range(2 * 24 + 10, 5 * 24 + 20), waterOff: r.range(3 * 24 + 8, 7 * 24), rainAt: START_HOUR + r.range(9, 26), rainTo: 0, horde: 24 + r.range(20, 22), ghost: 24 + r.range(21, 24), heli: 24 + r.range(11, 15), wander: START_HOUR + 5, supply: 2 * 24 + r.range(9, 15), ...firstSiege(START_HOUR) };
     this.flood = new Flood(this);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MAP } from '../../shared/const';
+import { SEA_GLSL } from './sea';
 
 /** ค่าที่ทุกวัสดุใช้ร่วมกัน อัปเดตครั้งเดียวต่อเฟรม */
 export const U = {
@@ -9,6 +10,7 @@ export const U = {
   uPl: { value: new THREE.Vector3() }, uBld: { value: 0 }, uCut: { value: 0 }, uRect: { value: new THREE.Vector4() },
   uHole: { value: 1 }, uTime: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uPower: { value: 1 }, uSee: { value: 1 },
   uUnseen: { value: new THREE.Color(.42, .45, .52) }, uSky: { value: new THREE.Color(.5, .6, .7) }, uWind: { value: 1 }, uFlash: { value: 0 },
+  /** ระยะจากฝั่งทะเล และที่ตั้งประภาคาร (ดู sea.ts) */ uSea: { value: null as THREE.Texture | null }, uBeam: { value: new THREE.Vector3() },
 };
 
 /** ภาพเงาซอกมุมกว้างกี่เมตรแล้ววนซ้ำ ใส่เฉพาะชิ้นแผนที่ที่วาดอยู่ */
@@ -196,6 +198,7 @@ vec3 ground(vec2 p, float ft, out float gloss){
   if(ft>11.5){
     if(ft<12.5){ // ทราย: ริ้วลมบาง ๆ กับเศษเปลือกหอย
       float w=texture2D(uNoise,vec2(p.x*.09+n1.r*.3,p.y*.55)).g; vec3 c=mix(vec3(.4,.32,.2),vec3(.56,.47,.32),n1.r*.6+n2.r*.4); c*=.84+.16*w+.14*n3.g; c=mix(c,vec3(.66,.6,.5),step(.9,n3.b)*.35);
+      if(p.y>640.) return beach(p,c,n1,n3,gloss);
       return mix(c,vec3(.22,.165,.1),smoothstep(-.08,-.5,vL.y)*.85);
     }
     if(ft<13.5){ // เลนชายฝั่ง: เงาเป็นแอ่ง ๆ
@@ -215,6 +218,7 @@ vec3 ground(vec2 p, float ft, out float gloss){
   if(ft<5.5){ vec2 q=abs(fract(p/.5)-.5); vec2 id=floor(p/.5); float l=smoothstep(.475,.495,max(q.x,q.y)); vec3 c=mix(vec3(.5,.49,.44),vec3(.43,.44,.41),fract(sin(dot(id,vec2(12.9,78.2)))*43.7)); c*=.8+.28*n2.r; gloss=.3; return mix(c,c*.55,l*smoothstep(.1,.02,px)); }
   if(ft<6.5){ float k=p.y/.17, id=floor(k); float sh=fract(sin(id*12.9)*43.7); float e=abs(fract(p.x/2.2+sh)-.5); float f=abs(fract(k)-.5); vec3 c=mix(vec3(.23,.115,.055),vec3(.34,.19,.095),fract(sin((id+floor(p.x/2.2+sh)*7.)*78.2)*43.7)); c*=.7+.5*texture2D(uNoise,vec2(p.x*.25,p.y*1.8+id*.13)).g; float l=max(smoothstep(.43,.49,f),smoothstep(.492,.499,e)); gloss=.22; return mix(c,c*.45,l*smoothstep(.1,.02,px)); }
   if(ft<7.5){ // คลอง
+    if(p.y>640.){ vec4 sq=seaAt(p); float k=max(sq.g,step(.5,sq.b)); if(k>.01){ gloss=1.; vec3 sc=seaCol(p,sq,n1,n2,n3); return k>.99?sc:mix(inlet(p),sc,k); } }
     vec2 t=vec2(uTime*.02,uTime*.035); float a=texture2D(uNoise,p*.07+t).r+texture2D(uNoise,p*.19-t*1.4).g*.6; float s=pow(clamp(a*.72,0.,1.),5.);
     gloss=1.; return mix(vec3(.028,.05,.035),vec3(.07,.1,.07),a*.6)+uSky*(.1+.5*s);
   }
@@ -248,7 +252,7 @@ wq = instanceMatrix * wq; wn = mat3(instanceMatrix) * wn;
 #endif
 vW = (modelMatrix * wq).xyz; vWN = normalize(mat3(modelMatrix) * wn); }`);
     let f = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + GLSL_COMMON + (o.ground ? GROUND : SURF))
+      .replace('#include <common>', '#include <common>\n' + GLSL_COMMON + (o.ground ? SEA_GLSL + GROUND : SURF))
       .replace('#include <clipping_planes_fragment>', 'cutDiscard(vW, vAux.w);');
     if (o.ground) {
       f = f.replace('#include <color_fragment>', `float gloss; float ft = floor(vAux.x + .5);

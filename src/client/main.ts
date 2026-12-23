@@ -22,6 +22,7 @@ import { MovesUi } from './ui/moves';
 import { emptied, perform, primary, type Target } from './near';
 import { loadArt, type Art } from './render/models';
 import { QUALITY, View, type Quality } from './render/view';
+import { surf } from './render/sea';
 import { Scene } from './scene';
 import { Sound } from './sound';
 import { Voice } from './voice';
@@ -265,6 +266,7 @@ export class App {
       const c: ReturnType<App['combat']> = pic ? { face: null, aim: false } : this.combat(dt); if (car) { s.x = car.x; s.z = car.z; if (c.face !== null) s.a = c.face; else s.a = car.a; } else { let mx = I.mx, mz = I.mz; if (c.dir && !(Math.hypot(mx, mz) > .1)) [mx, mz] = c.dir; if (this.still(dt, Math.hypot(I.mx, I.mz))) s.walk(dt, 0, 0, { run: false, sneak: I.sneak, aim: false, face: null }); else s.walk(dt, mx, mz, { run: I.run && !c.aim, sneak: I.sneak, aim: c.aim, face: c.face }); }
     }
     this.ghost(); this.snd.x = s.x; this.snd.z = s.z; this.snd.yaw = v.yaw; this.photo.before(); this.scene!.draw(dt, this.snap, this.aim); if (this.photo.on) { this.photo.after(); if (this.settle < 1) this.settle = 1; } this.snap = false; this.hud.frame(dt); this.panels.frame(dt); const w = s.w; this.snd.tick(dt, { title: false, night: v.isNight, rain: s.rain, indoor: w.indoor(s.x, s.z) > 0, hour: s.hour, panic: s.me.pa, hp: s.me.hp, threat: this.hud.threat(), play: s.on && !s.dead });
+    surf(this.snd, s.x, s.z, w.indoor(s.x, s.z) > 0);
     this.deco.frame(dt);
     this.book.frame(dt);
     this.gang.frame(dt);
