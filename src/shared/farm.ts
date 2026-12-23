@@ -98,12 +98,12 @@ export function farmOps(s: State, me: Actor, o: Obj, st: ObjState | undefined, r
   }
   if (d.id === 'dryrack') {
     const q = st?.rack; if (!q) { let any = false; for (const k in DRY) { const D = DRY[k], m = good(me.inv, D.from, s.hour); if (!m) continue; any = true; r.push(O('hang:' + k, `${D.n} ${Math.min(RACK_N, m)} ชิ้น`, 2.5, !D.salt || has(me, 'salt'), 'ต้องมีเกลือ')); } if (!any) r.push(O('hang', 'ตากของ', 0, false, 'ต้องมีปลา เนื้อ หรือกล้วยที่ยังไม่เสีย')); }
-    else { const N = def(T(q.k)).n; if (q.h >= DRY_H) r.push(O('unhang', `เก็บ${N} ${q.n} ชิ้น`, 1.6)); else { r.push(O('look', `${N}ใกล้แห้ง ${Math.floor(q.h / DRY_H * 100)}%${q.w > 0 ? ' เริ่มขึ้นรา' : ''}`)); r.push(O('unhang', 'เก็บลงก่อน ยังไม่แห้ง', 1.6)); } }
+    else { const N = def(T(q.k)).n; if (q.h >= DRY_H) r.push(O('unhang', `เก็บ${N} ${q.n} ชิ้น`, 1.6)); else { r.push(O('look', `กำลังตาก${N} ${Math.floor(q.h / DRY_H * 100)}%${q.w > 0 ? ' เริ่มขึ้นรา' : ''}`)); r.push(O('unhang', 'เก็บลงก่อน ยังไม่แห้ง', 1.6)); } }
     r.push(O('dis', 'รื้อราวตาก', 2)); return true;
   }
   if (d.id === 'crock') {
     const q = st?.crock; if (!q) { let any = false; for (const k in BREW) { const b = BREW[k]; if (good(me.inv, b.any[0], s.hour) < b.any[1]) continue; any = true; r.push(O('brew:' + k, b.n, 3, needsMet(me.inv, b.need), 'ต้องมี' + b.need.map(([i, n]) => `${def(T(i)).n} ${n}`).join(' '))); } if (!any) r.push(O('brew', 'หมักของในไห', 0, false, 'ต้องมีปลา 3 ผัก 3 หรือไข่ 5 กับเกลือ')); }
-    else { const N = def(T(q.k)).n, left = Math.ceil(BREW[q.k].hours - q.h); r.push(left <= 0 ? O('unbrew', `ตัก${N}ออกจากไห`, 1.8) : O('look', `${N}หมักอยู่ อีก ${left} ชม.`)); }
+    else { const N = def(T(q.k)).n, left = Math.ceil(BREW[q.k].hours - q.h); r.push(left <= 0 ? O('unbrew', `ตัก${N}ออกจากไห`, 1.8) : O('look', `${N}หมักอยู่ อีก ${Math.ceil(left / (s.opt?.grow || 1))} ชม.`)); }
     r.push(O('dis', 'เก็บไห', 2)); return true;
   }
   if (d.id === 'solar' || d.id === 'batbox') {
