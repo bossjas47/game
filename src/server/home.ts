@@ -1,7 +1,7 @@
 /** บ้านของเรา (ฝั่งเซิร์ฟเวอร์): ย้ายและยกเครื่องเรือน ปูพื้น มุงหลังคา ทาสี เขียนป้าย ย้อนกลับชิ้นล่าสุด */
 import { ACT, E, MAP, angTo } from '../shared/const';
 import { OBJS, OT, footprint } from '../shared/defs';
-import { COLORS, HOLD, MAX_NOTE, MAX_OBJ, NOTE_LEN, WRITES, applyHome, asBuild, backEdge, furnItem, heavy, isFurn, isMine, layerOf, liftAs, moveTime, paintAt, propped, tileOf, tileWhy, type HomeMsg, type HomeS } from '../shared/home';
+import { COLORS, HOLD, MAX_NOTE, MAX_OBJ, NOTE_LEN, WRITES, applyHome, asBuild, backEdge, furnItem, heavy, isFurn, isMine, layerOf, liftAs, moveTime, paintAt, propped, tileOf, tileWhy, tough, type HomeMsg, type HomeS } from '../shared/home';
 import { take, totalW } from '../shared/inv';
 import { T, def } from '../shared/items';
 import type { C2S } from '../shared/net';
@@ -118,6 +118,8 @@ export class Home {
   lost(e: number): void {
     const w = this.g.w, i = e >> 1, x = i % MAP, z = (i / MAP) | 0; if (w.paint.has(e)) this.set({ k: 'paint', e: [e] }); for (const j of [i, e & 1 ? i - 1 : i - MAP]) for (const id of [...(w.at[j] ?? [])]) { const o = w.objs.get(id); if (o && layerOf(o.t) === 2 && backEdge(o.x, o.z, o.r) === e) this.fall(o); } this.sag(x, z);
   }
+  /** ไม่มีทางไปหาเหยื่อ: ของที่ผู้เล่นวางขวางอยู่ตรงหน้าซอมบี้ (0 = ไม่มี) */
+  bar(x: number, z: number): number { const { g } = this; let id = 0, bd = .62; g.w.near(x, z, 1, o => { if (!OBJS[o.t].solid || !g.added.has(o.id) || !tough(o.t)) return; const d = g.w.objDist(o, x, z); if (d < bd) { bd = d; id = o.id; } }); return id; }
   /** ของชิ้นนี้ถูกรื้อหรือพังไปแล้ว */
   gone(o: Obj): void { const w = this.g.w; if (w.notes.has(o.id)) this.set({ k: 'note', id: o.id, t: '' }); if (o.t === HPOST) this.sag(o.x, o.z); }
 

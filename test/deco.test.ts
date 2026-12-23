@@ -5,7 +5,7 @@ import { Game } from '../src/server/game';
 import type { Pl } from '../src/server/types';
 import { E, ES, FL, MAP, planksOf } from '../src/shared/const';
 import { OBJS, OT, footprint } from '../src/shared/defs';
-import { COLORS, MAX_OBJ, MAX_TILE, backEdge, heavy, isMine, liftAs, nameOf } from '../src/shared/home';
+import { COLORS, MAX_OBJ, MAX_TILE, backEdge, heavy, isMine, liftAs, nameOf, tough } from '../src/shared/home';
 import { T, def } from '../src/shared/items';
 import { BUILDS } from '../src/shared/recipes';
 import { edgeOps, jarOf, objOps } from '../src/shared/state';
@@ -107,4 +107,9 @@ test('เพดานของในห้อง: ของครบและช
 test('ซอมบี้เข้าบ้านที่สร้างเองได้ทางหน้าต่างหรือประตู ไม่ติดค้างอยู่ข้างนอก และไม่ทะลุผนังที่ยังดีอยู่', () => {
   const { g, p } = solo(), [x, z] = open(g, p, 7), X = x - 1, Z = z - 1; hut(g, X, Z, 4); for (let i = 0; i < 16; i++) { g.w.roof[idx(X + i % 4, Z + (i >> 2))] = 1; g.w.roofs++; } heal(p); p.prot = 0; g.zeds.list.length = 0; g.zeds.by.clear(); const inn = (q: { x: number; z: number }): boolean => q.x > X && q.x < X + 4 && q.z > Z && q.z < Z + 4, zs = [[-3, 1], [2, 7], [7, 2], [1, -4]].map(([a, c]) => g.zeds.add(0, X + a + .5, Z + c + .5)); assert.equal(zs.length, 4);
   const whole = (): number => { let n = 0; for (let i = 0; i < 4; i++) for (const e of [edgeKey(X + i, Z, false), edgeKey(X + i, Z + 4, false), edgeKey(X, Z + i, true), edgeKey(X + 4, Z + i, true)]) if (edgeSolid(g.w.getK(e), g.w.getS(e)) && !(g.w.getS(e) & (ES.broken | ES.open))) n++; return n; }; assert.equal(whole(), 16); let t = 0; for (; t < 240 && !g.zeds.list.some(inn); t++) { heal(p); g.zeds.noise(p.x, p.z, 30); for (let i = 0; i < 20; i++) { g.tick(); if (whole() === 16) assert.ok(!g.zeds.list.some(inn), 'ทะลุผนังที่ยังดีอยู่'); } } assert.ok(g.zeds.list.some(inn), 'ซอมบี้เข้าบ้านไม่ได้เลยใน 4 นาที');
+});
+test('เอาตู้ไปปิดทางเข้าเดียวของบ้านปูนได้ แต่ซอมบี้ทุบตู้พังแล้วเข้ามา ของในตู้หล่นอยู่ที่พื้น', () => {
+  const { g, p, b } = solo(), [x, z] = open(g, p, 8), X = x - 1, Z = z - 1; for (let i = 0; i < 3; i++) { g.setEdge(edgeKey(X + i, Z, false), E.wall, 0); if (i !== 1) g.setEdge(edgeKey(X + i, Z + 3, false), E.wall, 0); g.setEdge(edgeKey(X, Z + i, true), E.wall, 0); g.setEdge(edgeKey(X + 3, Z + i, true), E.wall, 0); }
+  const o = g.addObj(OT('filecab'), X, Z, 0); g.conts.set('o' + o.id, [{ u: 4242, t: T('plank'), n: 3 }]); p.x = X + 1.5; p.z = Z + 1.3; b.cmd({ k: 'mv', id: o.id, x: X + 1, z: Z + 2, r: 0 }); secs(g, 4); assert.deepEqual([o.x, o.z], [X + 1, Z + 2]); assert.ok(OBJS[o.t].hp === undefined && tough(o.t) > 0);
+  p.prot = 0; g.items.clear(); g.zeds.list.length = 0; g.zeds.by.clear(); for (let i = 0; i < 3; i++) g.zeds.add(0, X + .8 + i * .7, Z + 5.5); let t = 0; for (; t < 150 && g.w.objs.has(o.id); t++) { heal(p); g.zeds.noise(p.x, p.z, 20); secs(g, 1, true); } assert.ok(t > 3 && t < 150, `ตู้พังใน ${t} วินาที`); assert.ok([...g.items.values()].some(i => i.t === T('plank') && i.n === 3), 'ของในตู้หาย'); assert.ok(!g.added.has(o.id));
 });

@@ -18,6 +18,8 @@ const KG: Record<string, number> = {
 /** ย้ายที่ได้ แต่ยกติดตัวไปไม่ได้ */
 const STAY = new Set(['gen', 'baseflag', 'spot', 'tower', 'sandbag']);
 export const heavy = (t: number): number => KG[OBJS[t].id] ?? 0;
+/** พลังของชิ้นนี้ เครื่องเรือนของเมืองที่ถูกย้ายไปขวางทางก็ทุบพังได้ ยิ่งหนักยิ่งทน */
+export const tough = (t: number): number => OBJS[t].hp ?? (heavy(t) ? 40 + heavy(t) * 5 : 0);
 /** ของชิ้นนี้กลายเป็นของถือชนิดไหน ('' = ยกไปไม่ได้) */
 export const liftAs = (t: number): string => { const k = heavy(t); return !k || k > 30 || STAY.has(OBJS[t].id) ? '' : k <= 5 ? 'furn_s' : k <= 14 ? 'furn_m' : 'furn_l'; };
 /** ชื่อของในกระเป๋า เครื่องเรือนที่ยกมาใช้ชื่อของมันเอง */
