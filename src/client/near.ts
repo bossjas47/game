@@ -2,6 +2,8 @@
 import { angDiff, angTo } from '../shared/const';
 import { OBJS, VEHS } from '../shared/defs';
 import { gangOps } from '../shared/gang';
+import { shopTarget } from './ui/shop';
+import { funTarget } from './ui/play';
 import { count } from '../shared/inv';
 import { def } from '../shared/items';
 import type { VehS } from '../shared/net';
@@ -45,6 +47,8 @@ export function targets(s: Sim): Target[] {
   for (const b of s.beasts.values()) { if (b.s.st === BA.die) continue; const d = Math.hypot(b.x - x, b.z - z); if (d < 2.05 && w.reach(x, z, b.x, b.z)) { const ops = beastOps(me, b.s.k, b.s.own, s.id, b.s.st === BA.sit || b.s.st === BA.sleep); if (ops.length) add('beast', b.id, BEAST_N[b.s.k], b.x, .9, b.z, d, ops, .15); } }
   if (waterNear(w, x, z)) add('water', 0, 'คลอง', x + Math.sin(s.a) * .8, .1, z + Math.cos(s.a) * .8, .4, waterOps(me), 1.2);
   const rm = inMap(tx, tz) ? w.room[idx(tx, tz)] : 0; if (rm) { const i = w.lamps.findIndex(l => l.kind === 'room' && l.room === rm); if (i >= 0) { const l = w.lamps[i], p = powered(s, x, z); add('lamp', i, 'ไฟห้อง', l.x, 2.2, l.z, 1, [op('lamp', s.lit.has(i) ? 'ปิดไฟห้อง' : 'เปิดไฟห้อง', p, 'ไฟดับอยู่')], 2); } }
+  shopTarget(s, out);
+  funTarget(s, out);
   return out.sort((a, b) => a.score - b.score);
 }
 /** สั่งเซิร์ฟเวอร์ให้ทำ */

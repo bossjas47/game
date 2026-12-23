@@ -4,6 +4,7 @@ import { def } from '../shared/items';
 import type { S2C } from '../shared/net';
 import { idx, type World } from '../shared/world';
 import { SOUNDS, SR } from './synth';
+import { TR, Tune } from './tunes';
 
 interface Voice { s: AudioBufferSourceNode; g: GainNode; p?: StereoPannerNode; v: number; end: number }
 interface Loop { s: AudioBufferSourceNode; g: GainNode; p?: StereoPannerNode; seen: number; vol: number }
@@ -71,6 +72,9 @@ export class Sound {
   }
   engine(id: number, on: boolean, x: number, z: number, k: number, kind: string): void { if (!on) return; const b = kind === 'moto' ? 1.35 : kind === 'tuktuk' ? 1.15 : .8; this.loop('eng', 'car' + id, x, z, .34 + k * .3, b * (.85 + Math.min(1.1, k) * 1.25), 40); }
   horn(id: number, x: number, z: number, kind: string): void { this.loop('horn', 'horn' + id, x, z, .5, kind === 'moto' ? 1.4 : 1, 60); }
+  private tunes: Tune[] = [];
+  /** เพลงยาว แต่งโน้ตทีละนิดตอนเปิดครั้งแรก เรียกทุกเฟรมเหมือน loop */
+  song(k: number, key: string, x: number, z: number, vol: number, range: number): void { const c = this.ctx, n = 'l_tune' + k; if (!c || Math.hypot(x - this.x, z - this.z) > range + 8) return; if (!this.bufs.has(n)) { const t = (this.tunes[k] ??= new Tune(k)); if (!t.step(3)) return; const b = c.createBuffer(1, t.data.length, TR); b.getChannelData(0).set(t.data); this.bufs.set(n, b); delete this.tunes[k]; } this.loop('tune' + k, key, x, z, vol, 1, range); }
   stop(key: string): void { const l = this.loops.get(key); if (l) l.seen = 0; }
   quiet(): void { for (const l of this.loops.values()) l.seen = 0; }
 

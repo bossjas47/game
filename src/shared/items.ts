@@ -188,6 +188,10 @@ I('carbatt', 'แบตเตอรี่รถยนต์', 9, 'tool', ['carba
 I('tire', 'ยางรถ', 7, 'tool', ['tire', 0x1c1d1f], { d: 'เปลี่ยนยางที่แบน ต้องใช้ประแจ' });
 I('walkie', 'วิทยุสื่อสาร', 0.35, 'tool', ['walkie', 0x23282b, 0xd8a02a], { uses: 100, unit: '%', d: 'เปิดเครื่องไว้แล้วคุยกับเพื่อนที่มีวิทยุได้ทั้งเมือง ใส่ถ่านไฟฉาย เสียงจากวิทยุเรียกซอมบี้ใกล้ ๆ ได้' });
 
+// ───────────── เงินและของเล่นกับเพื่อน ─────────────
+I('baht', 'เงินสด', 0, 'mat', ['cash', 0x6f9f78, 0xd9e6cf], { st: 99999, val: 1, d: 'ใช้ซื้อของจากรถพุ่มพวงที่แวะมาทุกสองวัน' });
+I('firework', 'พลุไฟ', 0.5, 'tool', ['firework', 0xd22c4a, 0xf2c23a], { st: 5, val: 90, d: 'ตั้งแล้วจุด เห็นได้ทั้งเมือง ซอมบี้จะแห่ไปที่จุดนั้น ต้องมีไฟแช็ก' });
+
 export const ITEMS: readonly ItemDef[] = L;
 const byId = new Map(L.map((d, i) => [d.id, i]));
 /** หมายเลขชนิดจาก id */
@@ -259,4 +263,7 @@ export const LOOT: Record<string, Loot> = {
   camp: { rolls: [1, 3], none: .25, t: [['cannedfish', 7, 1, 3], ['noodle', 6, 1, 3], ['water', 6], ['lighter', 5], ['flashlight', 5], ['battery', 4, 1, 2], ['rope', 5], ['knife', 4], ['machete', 2.5], ['bandage', 4, 1, 2], ['hikingbag', 1.4], ['raincoat', 4], ['torch', 3], ['pot', 2], ['axe', 1.2], ['stone', 3, 2, 5], ['ors', 3, 1, 2]] },
   c_soldier: { rolls: [1, 2], none: .2, t: [['ammo9', 9, 3, 12], ['ammo308', 4, 2, 6], ['shell', 3, 2, 6], ['cannedfish', 5], ['knife', 3], ['bandage', 4], ['helmet', 2.5], ['vest', 1.3], ['pistol', 1], ['gunkit', 1], ['walkie', .8], ['lighter', 4], ['takrut', .5]] },
 };
+/** เงินสดตามลิ้นชักร้านค้า กระเป๋าสตางค์ และลิ้นชักบ้าน */
+for (const [k, w, a, b] of [['cash', 22, 40, 260], ['drawer', 6, 20, 120], ['desk', 4, 20, 100], ['wardrobe', 3, 20, 140], ['locker', 2, 20, 80], ['corpse', 14, 5, 60], ['c_vendor', 9, 20, 120], ['c_rider', 9, 20, 100], ['c_police', 5, 40, 160], ['c_nurse', 5, 20, 120], ['c_worker', 6, 10, 80], ['c_farmer', 5, 10, 60], ['c_soldier', 4, 40, 160], ['trunk', 2, 20, 120]] as const) LOOT[k].t.push(['baht', w, a, b]);
+for (const [k, w, a, b] of [['shop', 1.2, 1, 2], ['boxes', 1, 1, 2]] as const) LOOT[k].t.push(['firework', w, a, b]);
 for (const k in LOOT) for (const r of LOOT[k].t) T(r[0]); // ตรวจ id ผิดตั้งแต่โหลด

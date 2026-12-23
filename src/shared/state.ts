@@ -1,4 +1,5 @@
 /** สถานะโลกที่เปลี่ยนระหว่างเล่น และรายการสิ่งที่ทำกับของรอบตัวได้ (ใช้ร่วมกันทั้งเซิร์ฟเวอร์และปุ่มบนหน้าจอ) */
+import { TUNE_N } from './play';
 import { E, ES, FL, MAP, metalOf, planksOf } from './const';
 import { OBJS, OT, VEHS, footprint } from './defs';
 import { TOOL_N, count, needsMet } from './inv';
@@ -14,6 +15,7 @@ export interface ObjState {
   /** แปลงผัก: k ชนิด, g โตแล้วกี่ส่วน 0–1, w ความชื้น 0–1 */ crop?: { k: string; g: number; w: number };
   gen?: { f: number; on: boolean }; /** ชั่วโมงไฟที่เหลือ */ fire?: number; /** น้ำในโอ่ง */ jar?: number; hp?: number; /** ชั่วโมงเกมที่เก็บผลได้อีกครั้ง */ pick?: number; /** แก๊สในถังเหลือทำอาหารได้กี่ครั้ง */ gas?: number;
   /** สปอตไลต์: เปิดอยู่ไหม หันไปทิศไหน 0–7 ทีละ 45 องศา */ spot?: { on: boolean; a: number };
+  /** ลำโพง: เพลงที่เปิดอยู่ 1 ขึ้นไป */ tune?: number;
 }
 export interface Quest { /** บิตชิ้นส่วนที่ติดตั้งแล้ว */ parts: number; /** ชั่วโมงเกมที่ ฮ. มาถึง (0 = ยังไม่เรียก) */ eta: number; done: boolean; /** ชื่อสถานที่ที่มีชิ้นส่วน รู้หลังตรวจดูวิทยุ */ at?: string[]; /** เลือกอยู่ต่อแล้ว เรียก ฮ. ได้อีกเมื่อ */ next?: number }
 export interface State { w: World; os: Map<number, ObjState>; /** ชั้นนอกสุดของประตูหน้าต่างผนังที่เสียหาย เหลือกี่ % */ eh: Map<number, number>; hour: number; rain: number; power: boolean; water: boolean; q: Quest; /** กติกาเมือง */ opt: Options }
@@ -62,6 +64,9 @@ export function objOps(s: State, me: Actor, o: Obj): Op[] {
   if (d.id === 'note') { r.push(O('read', 'อ่านจดหมาย', .6)); return r; }
   if (d.id === 'hishelf') { r.push(O('cont', 'เปิดชั้นยกของ'), O('dis', 'รื้อชั้นยกของ', fast(me, 'build', 2.5), tool(me, 'hammer') || tool(me, 'pry') || tool(me, 'saw'), 'ต้องมีค้อน เลื่อย หรือชะแลง', 8)); return r; }
   if (d.id === 'sandbag') { r.push(O('dis', 'รื้อกระสอบทราย', 2)); return r; }
+  if (d.id === 'speaker') { const t = st?.tune ?? 0; r.push(O('tune:' + (t % TUNE_N.length + 1), t ? 'เปลี่ยนเป็น' + TUNE_N[t % TUNE_N.length] : 'เปิดเพลง')); if (t) r.push(O('tune:0', 'ปิดเพลง')); r.push(O('dis', 'เก็บลำโพง', 2)); return r; }
+  if (d.id === 'kickoff') { r.push(O('ballback', 'เอาบอลกลับมาที่จุดเขี่ย'), O('ballzero', 'เริ่มนับคะแนนใหม่'), O('dis', 'เก็บจุดเขี่ยบอล', 2)); return r; }
+  if (d.id === 'goal') { r.push(O('dis', 'เก็บประตูบอล', 2)); return r; }
   if (d.cont) r.push(O('cont', d.id === 'pcrate' ? 'เปิดลัง' : d.id === 'stash' ? 'เปิด' + d.n : 'ค้น' + d.n));
   if (d.id === 'gen') {
     const g = st?.gen ?? { f: 0, on: false }; r.push(O('gtoggle', g.on ? 'ดับเครื่องปั่นไฟ' : 'สตาร์ทเครื่องปั่นไฟ', 1, g.on || g.f > 0, 'น้ำมันหมด', 12));

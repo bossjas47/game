@@ -142,6 +142,10 @@ O('pipe', 'ท่อน้ำทิ้งโรงงาน', 2, 4, 1.1, 1, .2, 
 O('bollard', 'เสาผูกเรือ', 1, 1, .8, 2, .16, 'free');
 // หน้าน้ำหลาก
 O('hishelf', 'ชั้นยกของหนีน้ำ', 2, 1, 1.75, 1, .1, 'free', { cont: 'none', cap: 60, hp: 260, dis: wood(3, 4) });
+// ของเล่นกับเพื่อน
+O('speaker', 'ลำโพงเปิดเพลง', 1, 1, 1.15, 1, .16, 'free', { hp: 120, dis: [['elec', 1], ['plank', 1]] });
+O('goal', 'ประตูบอล', 3, 1, 1.7, 0, 0, 'free', { dis: [['bamboo', 2]] });
+O('kickoff', 'จุดเขี่ยบอล', 1, 1, .05, 0, 0, 'free', { dis: [['rag', 1]] });
 
 export const OBJS: readonly ObjDef[] = L;
 const idx = new Map(L.map((d, i) => [d.id, i]));

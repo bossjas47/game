@@ -86,6 +86,9 @@ const S: Record<string, F> = {
   splint: (g, a, b) => { g.mat = M.wood; for (const s of [-1, 1]) g.box(s * .036, -.12, 0, .012, .36, .052, a, { bottom: true }); g.mat = M.fabric; for (let i = 0; i < 3; i++) g.box(0, -.07 + i * .11, 0, .094, .036, .064, shade(b, 1 - i * .05), { bottom: true }); },
   tire: (g, a) => { g.mat = M.plain; g.lathe(0, 0, 0, [[.17, .02, .6], [.25, 0, .8], [.305, .03], [.315, .09], [.305, .15], [.25, .18, 1.2], [.175, .165], [.165, .09, .5], [.17, .02, .5]], a, 16); for (let i = 0; i < 16; i++) { const t = i / 16 * PI * 2; g.push().move(Math.cos(t) * .312, .03, Math.sin(t) * .312).rotY(-t).box(0, 0, 0, .012, .12, .05, shade(a, 1.5)).pop(); } },
   carbat: (g, a, b) => { g.mat = M.plain; g.box(0, 0, 0, .3, .17, .17, a, { lo: .85 }); g.box(0, .17, 0, .3, .02, .17, shade(a, 1.8)); g.cyl(-.1, .19, 0, .015, .03, b, 7); g.cyl(.1, .19, 0, .015, .03, 0x2f5fd0, 7); g.box(0, .05, .086, .2, .07, .002, 0xf0c23a, { lo: 1 }); },
+  // ปึกธนบัตรรัดหนังยาง ไม่มีรูปใคร
+  cash: (g, a, b) => { g.mat = M.plain; for (let i = 0; i < 3; i++) { g.push().move((i - 1) * .012, i * .024, 0).rotY(i * .22 - .18); g.box(0, 0, 0, .17, .022, .085, i % 2 ? shade(b, .96) : b, { lo: .9 }); g.box(0, .0225, 0, .15, .001, .066, i % 2 ? shade(a, .9) : a); g.box(0, .0236, 0, .05, .001, .04, shade(b, 1.02)); g.pop(); } g.box(.03, .0, 0, .012, .078, .092, 0xc8503a, { lo: 1 }); },
+  firework: (g, a, b) => { g.mat = M.plain; g.cyl(0, 0, 0, .045, .2, a, 10); for (let i = 0; i < 3; i++) g.cyl(0, .03 + i * .06, 0, .0458, .02, b, 10, .0458, { cap: false, lo: 1 }); g.cyl(0, .2, 0, .052, .09, b, 10, .004); g.mat = M.wood; g.rod([.05, -.16, 0], [.05, .16, 0], .006, 0xd8c08a, 4); g.mat = M.plain; g.rod([-.02, .0, .04], [-.05, -.06, .06], .003, 0xe8e0c8, 3); },
 };
 for (const d of ITEMS) if (!S[d.m[0] as string]) throw new Error('no item model ' + d.m[0]);
 
