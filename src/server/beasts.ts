@@ -1,8 +1,9 @@
 /** สัตว์: หมา แมว ไก่ เป็ด ควาย */
-import { E, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
+import { CORE, CX, E, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { T } from '../shared/items';
 import { edgeSolid, idx, inMap } from '../shared/world';
 import { BA, BEAST, BEAST_N, ZS, isGhost } from '../shared/zombies';
+import { animals } from './spread';
 import type { Game } from './game';
 import type { Beast, Pl, Zed } from './types';
 
@@ -21,10 +22,11 @@ export class Beasts {
   private free(x: number, z: number, water = false): boolean { const tx = Math.floor(x), tz = Math.floor(z); if (!inMap(tx, tz)) return false; const i = idx(tx, tz), f = this.g.w.floor[i]; return !this.g.w.block[i] && (water || f !== FL.water); }
   /** กระจายสัตว์ตามบ้าน ทุ่งนา และถนน */
   populate(): void {
-    const w = this.g.w, homes = w.buildings.filter(b => b.kind.startsWith('house') || b.kind === 'shack').sort(() => R() - .5), yard = (b: (typeof homes)[number]): [number, number] | null => { for (let t = 0; t < 30; t++) { const x = rnd(b.x - 4, b.x + b.w + 4), z = rnd(b.z - 4, b.z + b.d + 4); if (inMap(Math.floor(x), Math.floor(z)) && this.free(x, z) && !w.indoor(x, z) && w.floor[idx(Math.floor(x), Math.floor(z))] !== FL.asphalt) return [x, z]; } return null; };
+    animals(this.g);
+    const w = this.g.w, homes = w.buildings.slice(0, w.core.b).filter(b => b.kind.startsWith('house') || b.kind === 'shack').sort(() => R() - .5), yard = (b: (typeof homes)[number]): [number, number] | null => { for (let t = 0; t < 30; t++) { const x = rnd(b.x - 4, b.x + b.w + 4), z = rnd(b.z - 4, b.z + b.d + 4); if (inMap(Math.floor(x), Math.floor(z)) && this.free(x, z) && !w.indoor(x, z) && w.floor[idx(Math.floor(x), Math.floor(z))] !== FL.asphalt) return [x, z]; } return null; };
     homes.slice(0, 7).forEach((b, i) => { const q = yard(b); if (!q) return; if (i < 4) this.add(ROOSTER, q[0], q[1]); for (let n = 0; n < 2 + (i & 1); n++) { const c = yard(b); if (c) this.add(HEN, c[0], c[1]); } }); homes.slice(7, 15).forEach(b => { const q = yard(b); if (q) this.add(CAT, q[0], q[1]); });
-    const s = w.spawn; for (let t = 0, n = 0; t < 400 && n < 9; t++) { const near = n < 2, x = near ? s.x + rnd(-22, 22) : rnd(40, 215), z = near ? s.z + rnd(-22, 22) : rnd(24, 232); if (!inMap(Math.floor(x), Math.floor(z))) continue; const f = w.floor[idx(Math.floor(x), Math.floor(z))]; if ((f === FL.asphalt || f === FL.sidewalk || f === FL.concrete || f === FL.dirt) && this.free(x, z) && !w.indoor(x, z)) { this.add(DOG, x, z); n++; } }
-    const pad: [number, number][] = []; for (let z = 6; z < MAP - 6; z += 2) for (let x = 6; x < MAP - 6; x += 2) if (w.floor[idx(x, z)] === FL.paddy && w.floor[idx(x + 2, z)] === FL.paddy && w.floor[idx(x, z + 2)] === FL.paddy) pad.push([x + .5, z + .5]); if (!pad.length) return; const far = (l: [number, number][], q: [number, number], d: number): boolean => l.every(o => Math.hypot(o[0] - q[0], o[1] - q[1]) > d), herd: [number, number][] = [];
+    const s = w.spawn; for (let t = 0, n = 0; t < 400 && n < 9; t++) { const near = n < 2, x = near ? s.x + rnd(-22, 22) : CX + rnd(40, 215), z = near ? s.z + rnd(-22, 22) : CX + rnd(24, 232); if (!inMap(Math.floor(x), Math.floor(z))) continue; const f = w.floor[idx(Math.floor(x), Math.floor(z))]; if ((f === FL.asphalt || f === FL.sidewalk || f === FL.concrete || f === FL.dirt) && this.free(x, z) && !w.indoor(x, z)) { this.add(DOG, x, z); n++; } }
+    const pad: [number, number][] = []; for (let z = CX + 6; z < CX + CORE - 6; z += 2) for (let x = CX + 6; x < CX + CORE - 6; x += 2) if (w.floor[idx(x, z)] === FL.paddy && w.floor[idx(x + 2, z)] === FL.paddy && w.floor[idx(x, z + 2)] === FL.paddy) pad.push([x + .5, z + .5]); if (!pad.length) return; const far = (l: [number, number][], q: [number, number], d: number): boolean => l.every(o => Math.hypot(o[0] - q[0], o[1] - q[1]) > d), herd: [number, number][] = [];
     for (let t = 0; t < 200 && herd.length < 4; t++) { const q = pad[Math.floor(R() * pad.length)]; if (!far(herd, q, 24)) continue; herd.push(q); this.add(BUFFALO, q[0], q[1]); if (R() < .6) this.add(BUFFALO, q[0] + 1.6, q[1] + 1.2); } const flock: [number, number][] = []; for (let t = 0; t < 200 && flock.length < 3; t++) { const q = pad[Math.floor(R() * pad.length)]; if (!far(flock, q, 20) || !far(herd, q, 7)) continue; flock.push(q); for (let n = 0; n < 4; n++) this.add(DUCK, q[0] + rnd(-1.5, 1.5), q[1] + rnd(-1.5, 1.5)); }
   }
   /** เหยื่อที่ซอมบี้สนใจ */

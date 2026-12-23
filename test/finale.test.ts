@@ -22,4 +22,4 @@ test('ซ่อมวิทยุ เรียก ฮ. คนที่มาถ�
   // เริ่มเมืองใหม่ด้วยกัน
   assert.ok(g.s.q.done); const old = g.seed; bots[1].cmd({ k: 'again' }); assert.notEqual(g.seed, old); assert.equal(g.pls.size, 0); assert.ok(!g.s.q.done && !g.s.q.eta && !g.s.q.parts); for (const b of bots) b.join(); secs(g, 1); assert.equal(g.live.length, 3); assert.ok(g.live.every(p => p.s.hp === 100 && !p.saved));
 });
-test('ไม่มีใครไปที่จุดรับ ฮ. บินกลับและเรียกใหม่ได้', () => { const { g, bots, pl } = party(1); radio(g, bots[0], pl[0]); g.s.hour = g.s.q.eta - 5 * g.rate; pl[0].x = g.w.quest.helix + 60 > 250 ? g.w.quest.helix - 60 : g.w.quest.helix + 60; secs(g, 90); assert.equal(g.s.q.eta, 0); assert.ok(!g.s.q.done); assert.equal(pl[0].saved, false); });
+test('ไม่มีใครไปที่จุดรับ ฮ. บินกลับและเรียกใหม่ได้', () => { const { g, bots, pl } = party(1); radio(g, bots[0], pl[0]); g.s.hour = g.s.q.eta - 5 * g.rate; pl[0].x = g.w.quest.helix + 60 > MAP - 6 ? g.w.quest.helix - 60 : g.w.quest.helix + 60; secs(g, 90); assert.equal(g.s.q.eta, 0); assert.ok(!g.s.q.done); assert.equal(pl[0].saved, false); });

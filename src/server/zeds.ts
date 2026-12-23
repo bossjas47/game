@@ -6,6 +6,7 @@ import { edgeClimb, edgeSolid, idx, inMap, type Building } from '../shared/world
 import { VF } from '../shared/net';
 import { ZKINDS, ZPLACE, ZS, ZT, placeOf, isGhost } from '../shared/zombies';
 import { FAR, Flows, WAY } from './flow';
+import { WILD, fill, inTown } from './spread';
 import type { Game } from './game';
 import type { Pl, Zed } from './types';
 
@@ -14,9 +15,11 @@ export const HARD = { hp: [.8, 1, 1.25], dmg: [.65, 1, 1.4], run: [.10, .24, .42
 const GH = MAP; // ตารางช่องละ 1 เมตรไว้หาเพื่อนบ้าน
 
 export class Zeds {
-  list: Zed[] = []; by = new Map<number, Zed>(); flows: Flows; private head = new Int32Array(GH * GH).fill(-1); private nxt = new Int32Array(2048); private next = 1; private hordeT = 0; horde = new Set<number>(); spawnedNight = -1; private far = 0;
+  list: Zed[] = []; by = new Map<number, Zed>(); flows: Flows; private head = new Int32Array(GH * GH).fill(-1); private nxt = new Int32Array(2048); private used = new Int32Array(2048); private nu = 0; private next = 1; private hordeT = 0; horde = new Set<number>(); spawnedNight = -1; private far = 0;
   constructor(private g: Game) { this.flows = new Flows(g.w); }
-  get want(): number { const n = Math.max(1, this.g.alive().length); return Math.round((230 + 45 * (n - 1)) * HARD.n[this.g.opt.diff]); }
+  /** จำนวนในตัวเมืองเมื่อมีผู้เล่น n คน และจำนวนทั้งแผนที่ */
+  town(n = Math.max(1, this.g.alive().length)): number { return Math.round((230 + 45 * (n - 1)) * HARD.n[this.g.opt.diff]); }
+  get want(): number { return this.town() + Math.round(this.town() * WILD); }
   newId(): number { for (;;) { const i = this.next++; if (this.next > 65000) this.next = 1; if (!this.by.has(i) && !this.g.corpses.has(i)) return i; } }
   pickKind(place: string): number { const day = this.g.day, sp = clamp(.012 + .009 * day, 0, .09) * [.6, 1, 1.4][this.g.opt.diff]; if (R() < sp) { const q = R(); return q < .34 ? ZS.brute : q < .62 ? ZS.screamer : ZS.crawler; } const t = ZPLACE[place] ?? ZPLACE.street; let s = t.reduce((a, b) => a + b[1], 0) * R(); for (const [k, w] of t) if ((s -= w) < 0) return ZKINDS.findIndex(q => q.id === k); return 0; }
   add(kind: number, x: number, z: number, o: Partial<Zed> = {}): Zed {
@@ -25,18 +28,19 @@ export class Zeds {
     this.list.push(z_); this.by.set(z_.id, z_); return z_;
   }
   open(x: number, z: number): boolean { if (!inMap(x, z)) return false; const i = idx(x, z), f = this.g.w.floor[i]; return !this.g.w.block[i] && f !== FL.water && f !== FL.paddy; }
-  private safe(x: number, z: number, r: number): boolean { for (const p of this.g.pls.values()) if (!p.dead && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return false; const s = this.g.w.spawn; return this.g.hour > 30 || (s.x - x) ** 2 + (s.z - z) ** 2 > r * r; }
+  safe(x: number, z: number, r: number): boolean { for (const p of this.g.pls.values()) if (!p.dead && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return false; const s = this.g.w.spawn; return this.g.hour > 30 || (s.x - x) ** 2 + (s.z - z) ** 2 > r * r; }
   /** ประชากรเริ่มต้น กระจายตามชนิดอาคารและถนน */
   populate(n: number): void {
-    const w = this.g.w, bs = w.buildings.map(b => ({ b, k: b.w * b.d * (b.kind.startsWith('house') ? .7 : b.kind === 'shack' ? .4 : ['clinic', 'police', 'market', 'mart'].includes(b.kind) ? 1.9 : 1.1) })), tot = bs.reduce((a, b) => a + b.k, 0);
+    const wild = Math.round(n * WILD / (1 + WILD)); fill(this.g, wild); n -= wild;
+    const w = this.g.w, bs = w.buildings.slice(0, w.core.b).map(b => ({ b, k: b.w * b.d * (b.kind.startsWith('house') ? .7 : b.kind === 'shack' ? .4 : ['clinic', 'police', 'market', 'mart'].includes(b.kind) ? 1.9 : 1.1) })), tot = bs.reduce((a, b) => a + b.k, 0);
     let made = 0; for (let t = 0; t < n * 14 && made < n; t++) {
       if (R() < .5) { let s = R() * tot, b: Building = bs[0].b; for (const q of bs) if ((s -= q.k) < 0) { b = q.b; break; } const x = Math.floor(rnd(b.x, b.x + b.w)), z = Math.floor(rnd(b.z, b.z + b.d)); if (!this.open(x, z) || !this.safe(x, z, 22)) continue; this.add(this.pickKind(placeOf(b.kind)), x + .5, z + .5); made++; }
-      else { const x = Math.floor(rnd(24, MAP - 34)), z = Math.floor(rnd(16, MAP - 16)), i = idx(x, z); if (!this.open(x, z) || w.bld[i] || !this.safe(x, z, 24)) continue; const f = w.floor[i], road = f === FL.asphalt || f === FL.sidewalk || f === FL.concrete; if (!road && R() < .62) continue; const k = this.pickKind(road ? 'street' : 'field'); this.add(k, x + .5, z + .5); made++; }
+      else { const x = Math.floor(inTown(24, 34)), z = Math.floor(inTown(16, 16)), i = idx(x, z); if (!this.open(x, z) || w.bld[i] || !this.safe(x, z, 24)) continue; const f = w.floor[i], road = f === FL.asphalt || f === FL.sidewalk || f === FL.concrete; if (!road && R() < .62) continue; const k = this.pickKind(road ? 'street' : 'field'); this.add(k, x + .5, z + .5); made++; }
     }
   }
   /** เกิดนอกสายตาผู้เล่น */
   spawnFar(n: number, cx?: number, cz?: number, r0 = 52, r1 = 74): Zed[] {
-    const out: Zed[] = []; for (let t = 0; t < n * 30 && out.length < n; t++) { let x: number, z: number; if (cx === undefined) { x = rnd(4, MAP - 34); z = rnd(4, MAP - 4); } else { const a = rnd(0, TAU), d = rnd(r0, r1); x = cx + Math.sin(a) * d; z = cz! + Math.cos(a) * d; } const tx = Math.floor(x), tz = Math.floor(z); if (!this.open(tx, tz) || this.g.w.bld[idx(tx, tz)] || !this.safe(x, z, cx === undefined ? 60 : r0 * .8)) continue; out.push(this.add(this.pickKind(this.g.w.floor[idx(tx, tz)] === FL.asphalt ? 'street' : 'field'), tx + .5, tz + .5)); } return out;
+    const out: Zed[] = []; for (let t = 0; t < n * 30 && out.length < n; t++) { let x: number, z: number; if (cx === undefined) { x = inTown(4, 34); z = inTown(4, 4); } else { const a = rnd(0, TAU), d = rnd(r0, r1); x = cx + Math.sin(a) * d; z = cz! + Math.cos(a) * d; } const tx = Math.floor(x), tz = Math.floor(z); if (!this.open(tx, tz) || this.g.w.bld[idx(tx, tz)] || !this.safe(x, z, cx === undefined ? 60 : r0 * .8)) continue; out.push(this.add(this.pickKind(this.g.w.floor[idx(tx, tz)] === FL.asphalt ? 'street' : 'field'), tx + .5, tz + .5)); } return out;
   }
   /** เสียงดังที่ (x,z) ได้ยินในรัศมี r */
   noise(x: number, z: number, r: number, hold = 0): void {
@@ -47,7 +51,7 @@ export class Zeds {
   set(z: Zed, st: number): void { z.st = st; z.t = 0; }
   update(dt: number): void {
     const { g, list, head, nxt } = this, ps = g.targets(), night = g.night; this.far = (this.far + 1) % 10;
-    head.fill(-1); for (let i = 0; i < list.length && i < nxt.length; i++) { const z = list[i], c = Math.floor(z.z) * GH + Math.floor(z.x); nxt[i] = head[c]; head[c] = i; }
+    for (let i = 0; i < this.nu; i++) head[this.used[i]] = -1; this.nu = 0; for (let i = 0; i < list.length && i < nxt.length; i++) { const z = list[i], c = Math.floor(z.z) * GH + Math.floor(z.x); nxt[i] = head[c]; head[c] = i; this.used[this.nu++] = c; }
     for (let i = list.length - 1; i >= 0; i--) {
       const z = list[i]; let nd = Infinity; for (const p of ps) { const d = (p.x - z.x) ** 2 + (p.z - z.z) ** 2; if (d < nd) nd = d; }
       if (nd > 3600 && z.mem <= 0 && !z.fire) { if (i % 10 !== this.far) continue; this.step(z, dt * 10, ps, night, true); } else this.step(z, dt, ps, night, false);
@@ -172,7 +176,7 @@ export class Zeds {
     const { g } = this; if (!g.isNight) { this.drop(z); return; } let best: Pl | undefined, bd = 40; for (const p of ps) { const d = Math.hypot(p.x - z.x, p.z - z.z); if (d < bd && !g.w.indoor(p.x, p.z) && !(p.buff.merit > g.hour)) { bd = d; best = p; } }
     if (z.st === ZT.attack) { if (!z.hit && z.t > .8) { z.hit = true; for (const p of ps) if (Math.hypot(p.x - z.x, p.z - z.z) < 3.1 && Math.abs(angDiff(z.a, angTo(p.x - z.x, p.z - z.z))) < 1) { g.hurt(p, rnd(16, 24) * HARD.dmg[g.opt.diff], 'pret', 'เปรต', z.x, z.z); p.s.pa = Math.min(100, p.s.pa + 35); } } if (z.t > 2) this.set(z, ZT.idle); return; }
     if (z.st === ZT.scream) { if (z.t > 2.4) this.set(z, ZT.idle); return; } if (z.cd <= 0 && best) { z.cd = rnd(14, 24); this.set(z, ZT.scream); g.fx('wail', z.x, z.z); this.noise(z.x, z.z, 34); for (const p of ps) if (Math.hypot(p.x - z.x, p.z - z.z) < 30) p.s.pa = Math.min(100, p.s.pa + 26); return; }
-    if (best) { z.wx = best.x; z.wz = best.z; if (bd < 2.7) { this.set(z, ZT.attack); z.hit = false; return; } } else if (z.t > 9) { z.t = 0; z.wx = clamp(z.x + rnd(-14, 14), 10, MAP - 40); z.wz = clamp(z.z + rnd(-14, 14), 10, MAP - 10); }
+    if (best) { z.wx = best.x; z.wz = best.z; if (bd < 2.7) { this.set(z, ZT.attack); z.hit = false; return; } } else if (z.t > 9) { z.t = 0; z.wx = clamp(z.x + rnd(-14, 14), 10, MAP - 10); z.wz = clamp(z.z + rnd(-14, 14), 10, MAP - 10); }
     const dx = z.wx - z.x, dz = z.wz - z.z, d = Math.hypot(dx, dz); if (d > .4) { const nx = z.x + dx / d * z.sp * dt, nz = z.z + dz / d * z.sp * dt; if (!g.w.indoor(nx, nz)) { z.x = nx; z.z = nz; } else z.wx = z.x + rnd(-6, 6); z.a += clamp(angDiff(z.a, angTo(dx, dz)), -1.8 * dt, 1.8 * dt); z.st = ZT.walk; } else z.st = ZT.idle;
   }
   drop(z: Zed): void { const i = this.list.indexOf(z); if (i >= 0) this.list.splice(i, 1); this.by.delete(z.id); this.g.fx('ghostgone', z.x, z.z); }

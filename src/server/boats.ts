@@ -30,9 +30,11 @@ function moor(g: Game, s: Sea, k: number, x0: number, z0: number, far: number, l
 export function launch(g: Game): number {
   const had = [...g.vehs.values()].filter(v => isBoat(v.k)).length; if (had) return had;
   const { a, w } = g.w.river, pond = g.w.places.find(p => p.k === 'pond'), oar = VEHS.findIndex(d => d.boat === 'oar'), tail = VEHS.findIndex(d => d.boat === 'motor'), L: [number, number, number][] = [[oar, a[407] + w[407] - 5, 406], [tail, a[452] + w[452] - 5, 456], [oar, a[400] + 1, 400], [tail, a[474] + 1, 474], [oar, pond ? pond.x - 12 : 90, pond ? pond.z : 344], [oar, a[168] + 1, 168], [oar, a[216] + 1, 216], [oar, a[306] + 1, 306]]; let n = 0, id = 240;
-  for (const [k, x, z] of L) { const m = moor(g, { w: g.w }, k, x, z, 16, true); if (!m) continue; while (g.vehs.has(id)) id--; const d = VEHS[k], it: Item[] = [g.item('rope', 1)]; if (k === tail) { const c = g.item('gascan', 1); c.c = 6; it.push(c); } else if (R() < .4) it.push(g.item('rod', 1));
-    g.vehs.set(id, { id, k, c: n, x: +m.x.toFixed(2), z: +m.z.toFixed(2), a: m.a, hp: d.hp, fuel: k === tail ? 5 + R() * 6 : 0, key: false, seats: d.seats.map(() => 0), fl: 0, bat: 0, flat: false, v: 0, steer: 0, budget: 0, noise: 0, smoke: 0 }); g.conts.set('v' + id, it); n++; } return n;
+  for (const [k, x, z] of L) { const m = moor(g, { w: g.w }, k, x, z, 16, true); if (!m) continue; while (g.vehs.has(id)) id--; const d = VEHS[k];
+    g.vehs.set(id, { id, k, c: n, x: +m.x.toFixed(2), z: +m.z.toFixed(2), a: m.a, hp: d.hp, fuel: k === tail ? 5 + R() * 6 : 0, key: false, seats: d.seats.map(() => 0), fl: 0, bat: 0, flat: false, v: 0, steer: 0, budget: 0, noise: 0, smoke: 0 }); n++; } return n;
 }
+/** ของที่ติดเรือมา สุ่มตอนเปิดดูครั้งแรก */
+function stuff(g: Game, v: Veh): Item[] { const L = [g.item('rope', 1)]; if (VEHS[v.k].boat === 'motor') { const c = g.item('gascan', 1); c.c = 6; L.push(c); } else if (R() < .4) L.push(g.item('rod', 1)); return L; }
 
 /** คนขับบอกว่าเรือไปถึงจุดนี้ ยอมเฉพาะที่น้ำลึกพอ */
 export function sailTo(g: Game, v: Veh, x: number, z: number): boolean { if (floats(g.s, x, z)) return true; g.vehMsg(v); return false; }
@@ -50,7 +52,7 @@ export function pull(g: Game, p: Pl): boolean {
 /** สั่งทำอะไรกับเรือจากบนฝั่ง คืน false ถ้าไม่ใช่เรือ */
 export function boatOp(g: Game, p: Pl, id: number, name: string): boolean {
   const v = g.vehs.get(id); if (!v || !isBoat(v.k)) return false; if (g.vehDist(v, p.x, p.z) > 2.1 || !g.w.reach(p.x, p.z, v.x, v.z)) { g.tell(p, 'ไกลเกินไป', 'warn'); return true; } const f = boatOps(g.s, g.actor(p), v, v.x, v.z).find(q => q.op === name || (name.startsWith('seat') && q.op.startsWith('seat'))), d = VEHS[v.k]; if (!f) return true; if (!f.ok) { g.tell(p, f.why ?? '', 'warn'); return true; }
-  if (f.op === 'cont') { p.cont = 'v' + id; g.showCont(p.cont, p); g.fx('open', v.x, v.z, { r: 14 }); return true; }
+  if (f.op === 'cont') { p.cont = 'v' + id; if (!g.conts.has(p.cont)) g.conts.set(p.cont, stuff(g, v)); g.showCont(p.cont, p); g.fx('open', v.x, v.z, { r: 14 }); return true; }
   if (f.op === 'vgas') { g.job(p, 'เติมน้ำมัน', f.t, ACT.search, () => { const c = p.inv.filter(i => i.t === GAS).reduce((s, i) => s + (i.c ?? 0), 0), n = Math.floor(Math.min(d.tank - v.fuel, c)); if (n > 0 && take(p.inv, 'gascan', n)) { v.fuel += n; p.dInv = true; g.vehMsg(v); } }); return true; }
   if (f.op === 'vpush') { const m = moor(g, g.s, v.k, v.x, v.z, 32, false); if (!m) { g.tell(p, 'ไกลน้ำเกินไป ต้องรอหน้าน้ำคราวหน้า', 'warn'); return true; } g.job(p, f.n, 3 + Math.hypot(m.x - v.x, m.z - v.z) * .3, ACT.craft, () => { if (v.seats.some(q => q) || floats(g.s, v.x, v.z)) return; v.x = m.x; v.z = m.z; v.a = m.a; g.vehMsg(v); g.fx('splash', v.x, v.z, { r: 22 }); const s = shore(g, v, 2.2) ?? bank(g, v.x, v.z); [p.x, p.z] = s; p.budget = 4; g.to(p, { k: 'tp', x: p.x, z: p.z }); g.tell(p, 'เรือลงน้ำแล้ว', 'good'); }); return true; }
   const n = Number(f.op.slice(5)); g.job(p, 'ลงเรือ', f.t, ACT.search, () => { if (v.seats[n] || p.veh || Math.abs(v.v) > 2 || !floats(g.s, v.x, v.z)) return; v.seats[n] = p.id; p.veh = v.id; p.seat = n; p.x = v.x; p.z = v.z; g.vehMsg(v); g.fx('splash', v.x, v.z, { r: 14 }); if (!n) g.tell(p, d.boat === 'oar' ? 'พายเหมือนขับรถ เทียบฝั่งแล้วกดขึ้นฝั่ง' : 'กดสตาร์ทเพื่อดึงเชือกติดเครื่อง เสียงดังมาก', 'info'); }); return true;
