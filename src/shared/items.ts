@@ -31,6 +31,7 @@ export interface ItemDef {
   tool?: string[]; bag?: number; armor?: { slot: 'head' | 'body'; def: number; bite: number }; /** ใส่แล้วอุ่นขึ้นกี่องศา และกันฝนได้กี่ส่วน */ warm?: number; dry?: number;
   light?: { r: number; cone: boolean }; throws?: 'fire' | 'noise' | 'stone';
   seed?: string; place?: string;
+  /** ราคากลางเป็นบาท ไม่ใส่ = คิดจากหมวดและน้ำหนัก */ val?: number;
 }
 
 const L: ItemDef[] = [];

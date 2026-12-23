@@ -8,6 +8,7 @@ import { newSteady, stepSteady } from '../shared/aim';
 import { BODY0, needOf, stamCap } from '../shared/body';
 import { DEFAULTS, PF, VF, VO, decodeUp, encodeSnap, type C2S, type Ice, type FireS, type GItem, type Options, type PubP, type S2C, type SnapA, type SnapP, type SnapV, type SnapZ, type VehS } from '../shared/net';
 import { CROPS, PROFS, SKILLS, SKILL_KEYS, levelOf, type Skill } from '../shared/recipes';
+import { fixOpt } from '../shared/rules';
 import { Rng, hash, hash01 } from '../shared/rng';
 import { SIG } from '../shared/sig';
 import { BAND0 } from '../shared/gang';
@@ -72,7 +73,7 @@ export class Game {
     this.book.reset();
     this.gang = new Gang(this);
   }
-  private world(): void { this.w = generate(this.seed); this.s = { w: this.w, os: new Map(), eh: new Map(), hour: START_HOUR, rain: 0, power: true, water: true, q: { parts: 0, eta: 0, done: false } }; }
+  private world(): void { this.w = generate(this.seed); this.s = { w: this.w, os: new Map(), eh: new Map(), hour: START_HOUR, rain: 0, power: true, water: true, q: { parts: 0, eta: 0, done: false }, opt: this.opt }; }
   /** ซ่อนชิ้นส่วนวิทยุ 4 ชิ้นไว้คนละสถานที่ */
   private hideParts(r: Rng): void {
     const plan: [string, string[], string[]][] = [['q_coil', ['workshop', 'motorshop0', 'motorshop1'], ['toolcab', 'workbench', 'hshelf', 'shelf', 'crate']], ['q_amp', ['school'], ['desk', 'drawer', 'filecab', 'locker', 'shelf', 'crate', 'boxes']], ['q_mic', ['police'], ['desk', 'filecab', 'locker', 'reception', 'drawer']], ['q_battery', ['warehouse', 'hardware'], ['crate', 'boxes', 'toolcab', 'workbench', 'hshelf', 'lumber', 'sacks']]];
@@ -118,7 +119,7 @@ export class Game {
     if (p) { if (p.conn) { const old = p.conn; this.who.delete(old); this.conns.delete(old); p.conn = null; old.send(JSON.stringify([{ k: 'out' }])); old.close(); } if (m.take && p.token !== tok) p.token = this.token(); }
     else {
       if (this.pls.size >= MAX_PLAYERS) { err(`ห้องเต็มแล้ว (${MAX_PLAYERS} คน) เลือกเล่นต่อจากตัวละครที่ออฟไลน์ได้`); return; }
-      if (this.pls.size === 0 && this.time < 1 && m.opts) { const o = m.opts as Record<string, unknown>, opt: Options = { diff: Math.floor(num(o.diff, 0, 2, 1)), infect: o.infect !== false, dayMin: num(o.dayMin, 10, 120, 30), loot: num(o.loot, .4, 2, 1) }; this.reset(this.seed, opt); }
+      if (this.pls.size === 0 && this.time < 1 && m.opts) this.reset(this.seed, fixOpt(m.opts));
       let id = 1; while (this.pls.has(id)) id++; p = this.make(id, name, prof, look); this.pls.set(id, p); this.place(p, true);
     }
     p.conn = c; this.who.set(c, p); p.out = []; p.vo = p.vox = p.iceT = 0; p.rd = !!this.radio(p); p.meKey = ''; p.prot = this.time + 5; p.dInv = true; p.budget = 6; this.refresh(); this.hello(p); for (const q of this.pls.values()) if (q !== p && q.conn) q.out.push({ k: 'p', p: this.pub(p) }); for (const q of this.pls.values()) if (q !== p) this.tell(q, `${p.name} (${PROFS[p.prof].n}) เข้ามาในเมือง`, 'good'); this.dirty = true;
@@ -161,7 +162,7 @@ export class Game {
   private refresh(): void { this.live = [...this.pls.values()].filter(p => p.conn && !p.dead); this.tg = [...this.live.filter(p => p.down <= 0 && this.time > p.prot && !p.saved), ...this.folk.targets()]; }
   /** ผู้เล่นหรือคนในเรื่อง */
   body(id: number): Pl | undefined { return id >= BAND0 ? this.gang.who(id) : id >= NPC0 ? this.folk.who(id) : this.pls.get(id); }
-  xp(p: Pl, k: Skill, n: number): void { if (p.id >= NPC0) return; const a = levelOf(p.xp[k]); p.xp[k] += this.folk.lesson(p, n); const b = levelOf(p.xp[k]); if (b > a) { this.tell(p, `${SKILLS[k]} เลื่อนเป็นระดับ ${b}`, 'good'); this.fx('level', p.x, p.z, { p: p.id }); p.dInv = true; } }
+  xp(p: Pl, k: Skill, n: number): void { if (p.id >= NPC0) return; const a = levelOf(p.xp[k]); p.xp[k] += this.folk.lesson(p, n) * this.opt.xp; const b = levelOf(p.xp[k]); if (b > a) { this.tell(p, `${SKILLS[k]} เลื่อนเป็นระดับ ${b}`, 'good'); this.fx('level', p.x, p.z, { p: p.id }); p.dInv = true; } }
   lv(p: Pl, k: Skill): number { return levelOf(p.xp[k]); }
   animate(p: Pl, a: number, t: number): void { p.anim = a; p.animEnd = this.time + t; p.animN = (p.animN + 1) & 3; }
   /** งานที่ต้องยืนทำ เดินแล้วยกเลิก */
@@ -321,7 +322,7 @@ export class Game {
     const s = this.s, h = this.hourN; if (h % 24 === 0) { const d = h / 24 + 1; this.big(`วันที่ ${d}`, d === 2 ? 'ระวังคืนนี้ให้ดี' : s.power ? '' : 'เมืองนี้มืดสนิทแล้ว'); this.dirty = true; }
     for (const [id, o] of s.os) {
       const b = this.w.objs.get(id); if (!b) { s.os.delete(id); continue; } let ch = false;
-      if (o.crop) { const c = o.crop, C = CROPS[c.k]; if (c.g < 1 && c.w > .05) { c.g = Math.min(1, c.g + 1 / C.hours); ch = Math.floor(c.g * 8) !== Math.floor((c.g - 1 / C.hours) * 8) || c.g >= 1; } c.w = clamp(c.w - .035 + s.rain * .5, 0, 1); }
+      if (o.crop) { const c = o.crop, C = CROPS[c.k]; if (c.g < 1 && c.w > .05) { const up = this.opt.grow / C.hours; c.g = Math.min(1, c.g + up); ch = Math.floor(c.g * 8) !== Math.floor((c.g - up) * 8) || c.g >= 1; } c.w = clamp(c.w - .035 + s.rain * .5, 0, 1); }
       if (o.fire) { o.fire = Math.max(0, o.fire - 1 - s.rain * (this.w.bld[idx(b.x, b.z)] ? 0 : 2)); ch = o.fire === 0; }
       if (o.gen?.on) { o.gen.f = Math.max(0, o.gen.f - .8 - .25 * this.base.load(b)); ch = true; if (!o.gen.f) { o.gen.on = false; this.fx('genoff', b.x, b.z); } }
       if (ch) this.setOs(id, o);

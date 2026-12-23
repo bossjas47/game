@@ -3,7 +3,7 @@ import { E, ES, FL, MAP, metalOf, planksOf } from './const';
 import { OBJS, OT, VEHS, footprint } from './defs';
 import { TOOL_N, count, needsMet } from './inv';
 import { T, def, hasTool, type Item } from './items';
-import type { CorpseS, VehS } from './net';
+import type { CorpseS, Options, VehS } from './net';
 import { hash01 } from './rng';
 import { BARRICADE, BUILDS, CROPS, MEND, PLATE, REHANG, levelOf, type Build, type Prof, type Skill } from './recipes';
 import { BEAST } from './zombies';
@@ -16,7 +16,7 @@ export interface ObjState {
   /** สปอตไลต์: เปิดอยู่ไหม หันไปทิศไหน 0–7 ทีละ 45 องศา */ spot?: { on: boolean; a: number };
 }
 export interface Quest { /** บิตชิ้นส่วนที่ติดตั้งแล้ว */ parts: number; /** ชั่วโมงเกมที่ ฮ. มาถึง (0 = ยังไม่เรียก) */ eta: number; done: boolean; /** ชื่อสถานที่ที่มีชิ้นส่วน รู้หลังตรวจดูวิทยุ */ at?: string[]; /** เลือกอยู่ต่อแล้ว เรียก ฮ. ได้อีกเมื่อ */ next?: number }
-export interface State { w: World; os: Map<number, ObjState>; /** ชั้นนอกสุดของประตูหน้าต่างผนังที่เสียหาย เหลือกี่ % */ eh: Map<number, number>; hour: number; rain: number; power: boolean; water: boolean; q: Quest }
+export interface State { w: World; os: Map<number, ObjState>; /** ชั้นนอกสุดของประตูหน้าต่างผนังที่เสียหาย เหลือกี่ % */ eh: Map<number, number>; hour: number; rain: number; power: boolean; water: boolean; q: Quest; /** กติกาเมือง */ opt: Options }
 export interface Actor { inv: readonly Item[]; prof: Prof; xp: Record<Skill, number> }
 /** สิ่งที่ทำได้หนึ่งอย่าง: t = วินาทีที่ใช้, snd = รัศมีเสียง */
 export interface Op { op: string; n: string; t: number; ok: boolean; why?: string; snd?: number }
@@ -181,8 +181,8 @@ export function beastOps(me: Actor, k: number, own: number, pid: number, stay: b
 /** วางสิ่งก่อสร้างตรงนี้ได้ไหม คืนเหตุผลถ้าไม่ได้ (x,z ช่อง; สำหรับขอบส่ง e) */
 export const buildOf = (id: string): Build | undefined => BUILDS.find(b => b.id === id);
 export function buildWhy(s: State, me: Actor, b: Build, x: number, z: number, r: number, e: number, px: number, pz: number): string {
-  for (const t of b.tools ?? []) if (!hasTool(me.inv, t)) return 'ต้องมี' + TOOL_N[t];
-  if (!needsMet(me.inv, b.need)) return 'วัสดุไม่พอ'; const w = s.w;
+  if (!s.opt.free) { for (const t of b.tools ?? []) if (!hasTool(me.inv, t)) return 'ต้องมี' + TOOL_N[t]; if (!needsMet(me.inv, b.need)) return 'วัสดุไม่พอ'; }
+  const w = s.w;
   if (b.on === 'edge') {
     const [mx, mz] = w.edgeMid(e), i = e >> 1; if (!(e >= 0) || i >= w.floor.length || Math.hypot(mx - px, mz - pz) > 2.7) return 'ไกลเกินไป'; const k = w.getK(e);
     if (k !== E.none && k !== E.opening) return 'มีของกั้นอยู่แล้ว'; const j = e & 1 ? i - 1 : i - MAP; if (j < 0 || w.floor[i] === FL.water || w.floor[j] === FL.water) return 'สร้างในน้ำไม่ได้'; return '';

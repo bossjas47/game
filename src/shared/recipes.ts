@@ -52,31 +52,34 @@ export const RECIPES: Recipe[] = [
   { id: 'stirveg', out: 'stirveg', n: 1, time: 4, need: [['morning', 2], ['chili', 1], ['fishsauce', 1]], tools: ['cook'], heat: true, tab: 'cook', skill: 'cook', xp: 9 },
 ];
 
+export type BuildCat = 'house' | 'furn' | 'deco' | 'guard' | 'farm' | 'play';
+export const BUILD_CATS: [BuildCat, string][] = [['house', 'ตัวบ้าน'], ['furn', 'เครื่องเรือน'], ['deco', 'ตกแต่ง'], ['guard', 'ป้องกัน'], ['farm', 'ทำกิน'], ['play', 'เล่นกัน']];
 export interface Build {
   id: string; n: string; d: string; time: number; need: [string, number][]; tools?: string[];
   /** edge = วางบนขอบช่อง, obj = วางบนช่อง */
   on: 'edge' | 'obj'; out: string; xp?: number;
+  /** หมวดในหน้าก่อสร้าง */ cat: BuildCat; /** รูปในรายการ: ชื่อไอคอน หรือ @ ตามด้วยไอดีของ */ ic: string; /** วางชิ้นเดียวแล้วจบ ไม่วางต่อเนื่อง */ one?: boolean;
 }
 export const BUILDS: Build[] = [
-  { id: 'wall', n: 'ผนังไม้', d: 'กั้นทางและบังสายตา', time: 5, need: [['plank', 3], ['nails', 6]], tools: ['hammer'], on: 'edge', out: 'pwall', xp: 14 },
-  { id: 'door', n: 'ประตูไม้', d: 'เปิดปิดได้', time: 6, need: [['plank', 3], ['nails', 6], ['scrap', 1]], tools: ['hammer'], on: 'edge', out: 'pdoor', xp: 16 },
-  { id: 'fence', n: 'รั้วไม้เตี้ย', d: 'ซอมบี้ต้องปีน ชะลอฝูงได้', time: 3, need: [['plank', 1], ['nails', 3]], tools: ['hammer'], on: 'edge', out: 'lowfence', xp: 6 },
-  { id: 'spikes', n: 'ขวากไม้ไผ่', d: 'แทงซอมบี้ที่เดินผ่าน พังได้', time: 5, need: [['bamboo', 3], ['rope', 1]], tools: ['knife'], on: 'obj', out: 'spikes', xp: 12 },
-  { id: 'canline', n: 'ราวกระป๋องเตือนภัย', d: 'ส่งเสียงดังเมื่อซอมบี้เดินผ่าน', time: 3, need: [['rope', 1], ['bottle', 2]], on: 'obj', out: 'canline', xp: 6 },
-  { id: 'campfire', n: 'กองไฟ', d: 'ทำอาหาร ต้มน้ำ ให้แสงสว่าง', time: 3, need: [['stone', 4], ['plank', 1]], on: 'obj', out: 'campfire', xp: 4 },
-  { id: 'campfire2', n: 'กองไฟ (ไม้ไผ่)', d: 'ทำอาหาร ต้มน้ำ ให้แสงสว่าง', time: 3, need: [['stone', 4], ['bamboo', 1]], on: 'obj', out: 'campfire', xp: 4 },
-  { id: 'crate', n: 'ลังเก็บของ', d: 'คลังกลางของทีม', time: 5, need: [['plank', 3], ['nails', 6]], tools: ['hammer'], on: 'obj', out: 'pcrate', xp: 10 },
-  { id: 'mat', n: 'เสื่อนอน', d: 'นอนพักและตั้งจุดเกิดใหม่', time: 4, need: [['rag', 6]], on: 'obj', out: 'mat', xp: 4 },
-  { id: 'jar', n: 'โอ่งรองน้ำฝน', d: 'เก็บน้ำฝนไว้ดื่ม', time: 6, need: [['scrap', 3], ['stone', 6]], on: 'obj', out: 'jar', xp: 10 },
-  { id: 'plot', n: 'แปลงผัก', d: 'ปลูกผักบนพื้นดินหรือหญ้า', time: 4, need: [], tools: ['dig'], on: 'obj', out: 'plot', xp: 6 },
-  { id: 'gen', n: 'เครื่องปั่นไฟ', d: 'วางนอกบ้าน เติมน้ำมันแล้วทั้งหลังจะมีไฟ', time: 2, need: [['generator', 1]], on: 'obj', out: 'gen' },
-  { id: 'torchstand', n: 'เสาคบไฟ', d: 'ให้แสงสว่างรอบฐาน', time: 3, need: [['bamboo', 1], ['rag', 2]], on: 'obj', out: 'torchstand', xp: 5 },
-  { id: 'baseflag', n: 'ธงฐาน', d: 'ปักให้รู้ว่าฐานอยู่ตรงนี้ ตายแล้วกลับมาเกิดที่ธง คืนบุกใหญ่ต้องรักษาไว้ให้ได้', time: 4, need: [['bamboo', 2], ['rag', 3]], on: 'obj', out: 'baseflag', xp: 8 },
-  { id: 'spot', n: 'สปอตไลต์', d: 'ต้องอยู่ใกล้เครื่องปั่นไฟไม่เกิน 14 ม. ซอมบี้ที่โดนส่องเดินช้าลง กระสือไม่กล้าเข้า', time: 6, need: [['elec', 2], ['wire', 2], ['scrap', 2]], tools: ['screw'], on: 'obj', out: 'spot', xp: 16 },
-  { id: 'tower', n: 'หอคอย', d: 'ปีนขึ้นไปเฝ้าและยิงข้ามรั้วได้ ขึ้นได้ 2 คน ต้องสร้างกลางแจ้ง', time: 12, need: [['plank', 8], ['nails', 16], ['rope', 2], ['bamboo', 4]], tools: ['hammer'], on: 'obj', out: 'tower', xp: 30 },
-  { id: 'hishelf', n: 'ชั้นยกของหนีน้ำ', d: 'เก็บของได้ 60 กก. ของบนชั้นไม่โดนน้ำท่วมเลย', time: 6, need: [['plank', 4], ['nails', 8]], tools: ['hammer'], on: 'obj', out: 'hishelf', xp: 12 },
-  { id: 'sandbag', n: 'กระสอบทราย', d: 'วางในเขตฐาน 16 ม. รอบธง น้ำท่วมในฐานลดลงกองละ 3 ซม. สูงสุด 40 ซม.', time: 5, need: [['rag', 2]], tools: ['dig'], on: 'obj', out: 'sandbag', xp: 6 },
-  { id: 'sandbag2', n: 'กระสอบทราย (ใช้มือโกย)', d: 'ไม่ต้องมีพลั่วแต่ช้ากว่า ได้ผลเท่ากัน น้ำท่วมในฐานลดลงกองละ 3 ซม.', time: 12, need: [['rag', 2]], on: 'obj', out: 'sandbag', xp: 6 },
+  { id: 'wall', n: 'ผนังไม้', d: 'กั้นทางและบังสายตา', time: 5, need: [['plank', 3], ['nails', 6]], tools: ['hammer'], on: 'edge', out: 'pwall', xp: 14, cat: 'house', ic: 'build' },
+  { id: 'door', n: 'ประตูไม้', d: 'เปิดปิดได้', time: 6, need: [['plank', 3], ['nails', 6], ['scrap', 1]], tools: ['hammer'], on: 'edge', out: 'pdoor', xp: 16, cat: 'house', ic: 'build', one: true },
+  { id: 'fence', n: 'รั้วไม้เตี้ย', d: 'ซอมบี้ต้องปีน ชะลอฝูงได้', time: 3, need: [['plank', 1], ['nails', 3]], tools: ['hammer'], on: 'edge', out: 'lowfence', xp: 6, cat: 'house', ic: 'build' },
+  { id: 'spikes', n: 'ขวากไม้ไผ่', d: 'แทงซอมบี้ที่เดินผ่าน พังได้', time: 5, need: [['bamboo', 3], ['rope', 1]], tools: ['knife'], on: 'obj', out: 'spikes', xp: 12, cat: 'guard', ic: 'panic' },
+  { id: 'canline', n: 'ราวกระป๋องเตือนภัย', d: 'ส่งเสียงดังเมื่อซอมบี้เดินผ่าน', time: 3, need: [['rope', 1], ['bottle', 2]], on: 'obj', out: 'canline', xp: 6, cat: 'guard', ic: 'panic' },
+  { id: 'campfire', n: 'กองไฟ', d: 'ทำอาหาร ต้มน้ำ ให้แสงสว่าง', time: 3, need: [['stone', 4], ['plank', 1]], on: 'obj', out: 'campfire', xp: 4, cat: 'farm', ic: 'pain', one: true },
+  { id: 'campfire2', n: 'กองไฟ (ไม้ไผ่)', d: 'ทำอาหาร ต้มน้ำ ให้แสงสว่าง', time: 3, need: [['stone', 4], ['bamboo', 1]], on: 'obj', out: 'campfire', xp: 4, cat: 'farm', ic: 'pain', one: true },
+  { id: 'crate', n: 'ลังเก็บของ', d: 'คลังกลางของทีม', time: 5, need: [['plank', 3], ['nails', 6]], tools: ['hammer'], on: 'obj', out: 'pcrate', xp: 10, cat: 'furn', ic: 'bag' },
+  { id: 'mat', n: 'เสื่อนอน', d: 'นอนพักและตั้งจุดเกิดใหม่', time: 4, need: [['rag', 6]], on: 'obj', out: 'mat', xp: 4, cat: 'furn', ic: 'sleep', one: true },
+  { id: 'jar', n: 'โอ่งรองน้ำฝน', d: 'เก็บน้ำฝนไว้ดื่ม', time: 6, need: [['scrap', 3], ['stone', 6]], on: 'obj', out: 'jar', xp: 10, cat: 'farm', ic: 'water', one: true },
+  { id: 'plot', n: 'แปลงผัก', d: 'ปลูกผักบนพื้นดินหรือหญ้า', time: 4, need: [], tools: ['dig'], on: 'obj', out: 'plot', xp: 6, cat: 'farm', ic: 'food' },
+  { id: 'gen', n: 'เครื่องปั่นไฟ', d: 'วางนอกบ้าน เติมน้ำมันแล้วทั้งหลังจะมีไฟ', time: 2, need: [['generator', 1]], on: 'obj', out: 'gen', cat: 'house', ic: '@generator', one: true },
+  { id: 'torchstand', n: 'เสาคบไฟ', d: 'ให้แสงสว่างรอบฐาน', time: 3, need: [['bamboo', 1], ['rag', 2]], on: 'obj', out: 'torchstand', xp: 5, cat: 'guard', ic: 'pain' },
+  { id: 'baseflag', n: 'ธงฐาน', d: 'ปักให้รู้ว่าฐานอยู่ตรงนี้ ตายแล้วกลับมาเกิดที่ธง คืนบุกใหญ่ต้องรักษาไว้ให้ได้', time: 4, need: [['bamboo', 2], ['rag', 3]], on: 'obj', out: 'baseflag', xp: 8, cat: 'guard', ic: 'flag', one: true },
+  { id: 'spot', n: 'สปอตไลต์', d: 'ต้องอยู่ใกล้เครื่องปั่นไฟไม่เกิน 14 ม. ซอมบี้ที่โดนส่องเดินช้าลง กระสือไม่กล้าเข้า', time: 6, need: [['elec', 2], ['wire', 2], ['scrap', 2]], tools: ['screw'], on: 'obj', out: 'spot', xp: 16, cat: 'guard', ic: 'spot', one: true },
+  { id: 'tower', n: 'หอคอย', d: 'ปีนขึ้นไปเฝ้าและยิงข้ามรั้วได้ ขึ้นได้ 2 คน ต้องสร้างกลางแจ้ง', time: 12, need: [['plank', 8], ['nails', 16], ['rope', 2], ['bamboo', 4]], tools: ['hammer'], on: 'obj', out: 'tower', xp: 30, cat: 'guard', ic: 'tower', one: true },
+  { id: 'hishelf', n: 'ชั้นยกของหนีน้ำ', d: 'เก็บของได้ 60 กก. ของบนชั้นไม่โดนน้ำท่วมเลย', time: 6, need: [['plank', 4], ['nails', 8]], tools: ['hammer'], on: 'obj', out: 'hishelf', xp: 12, cat: 'furn', ic: 'shelf' },
+  { id: 'sandbag', n: 'กระสอบทราย', d: 'วางในเขตฐาน 16 ม. รอบธง น้ำท่วมในฐานลดลงกองละ 3 ซม. สูงสุด 40 ซม.', time: 5, need: [['rag', 2]], tools: ['dig'], on: 'obj', out: 'sandbag', xp: 6, cat: 'guard', ic: 'sand' },
+  { id: 'sandbag2', n: 'กระสอบทราย (ใช้มือโกย)', d: 'ไม่ต้องมีพลั่วแต่ช้ากว่า ได้ผลเท่ากัน น้ำท่วมในฐานลดลงกองละ 3 ซม.', time: 12, need: [['rag', 2]], on: 'obj', out: 'sandbag', xp: 6, cat: 'guard', ic: 'sand' },
 ];
 /** ของที่ต้องใช้ตอกไม้กั้นประตู/หน้าต่าง ต่อ 1 แผ่น */
 export const BARRICADE: [string, number][] = [['plank', 1], ['nails', 2]];

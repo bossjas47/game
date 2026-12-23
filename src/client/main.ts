@@ -177,7 +177,7 @@ export class App {
     else { const D = OBJS[OT(p.b.out)], [fw, fd] = footprint(D, p.r); p.x = Math.floor(x - (fw - 1) / 2); p.z = Math.floor(z - (fd - 1) / 2); p.why = buildWhy(s, s.actor, p.b, p.x, p.z, p.r, 0, s.x, s.z); this.scene!.ghost({ id: D.id, edge: false, h: 0, x: p.x + fw / 2, z: p.z + fd / 2, w: fw, d: fd, r: p.r, west: false, ok: !p.why }); }
     if (p.done && p.why.startsWith('วัสดุ')) this.press('unplace'); // ของหมดแล้ว เลิกวางเอง
   }
-  private build(): void { const p = this.placing, s = this.sim; if (!p) return; if (p.why) { this.hud.say(p.why, 'warn'); this.snd.play('no', .4); return; } s.cmd({ k: 'build', id: p.b.id, x: p.x, z: p.z, r: p.r, e: p.e }); this.snd.play('ok', .3); p.at = null; p.done = true; if (['gen', 'mat', 'door', 'jar', 'campfire', 'campfire2', 'baseflag', 'spot', 'tower'].includes(p.b.id)) { this.placing = null; this.scene!.ghost(null); } }
+  private build(): void { const p = this.placing, s = this.sim; if (!p) return; if (p.why) { this.hud.say(p.why, 'warn'); this.snd.play('no', .4); return; } s.cmd({ k: 'build', id: p.b.id, x: p.x, z: p.z, r: p.r, e: p.e }); this.snd.play('ok', .3); p.at = null; p.done = true; if (p.b.one) { this.placing = null; this.scene!.ghost(null); } }
 
   // ───────── ต่อสู้ ─────────
   private get arm(): { it?: Item; gun?: Gun; thr: boolean; m: Melee } { const it = this.sim.held, d = it && def(it.t); return { it, gun: d?.gun, thr: !!d?.throws, m: d?.melee ?? FIST }; }
