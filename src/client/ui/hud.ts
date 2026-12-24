@@ -52,7 +52,7 @@ export class Hud {
   show(on: boolean): void { cls(this.root, 'on', on); }
 
   // ───────── ปุ่มโต้ตอบ ─────────
-  refresh(): void { const { app } = this, s = app.sim; this.near = app.state === 'play' && s.ghostOk() && !s.car ? targets(s) : []; }
+  refresh(): void { const { app } = this, s = app.sim; this.near = app.state === 'play' && s.ghostOk() && !s.car && !app.gear.bar()?.only ? targets(s) : []; }
   /** ปุ่มที่ควรเด่นที่สุดตอนนี้ */
   get best(): Target | undefined { return this.near.find(t => t.kind + t.id === this.slots[0]) ?? this.near.find(t => t.score < 2); }
   /** ปุ่มไม่สลับที่ใต้นิ้วตอนเดิน: ปุ่มหลักอยู่ที่เดิมอย่างน้อยครึ่งวินาที และเปลี่ยนเมื่อมีอย่างอื่นใกล้กว่าชัดเจน เรื่องด่วน (เพื่อนล้ม) ขึ้นก่อนทันที */
