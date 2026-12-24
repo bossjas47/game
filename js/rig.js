@@ -3,6 +3,7 @@ const V3=THREE.Vector3,PI=Math.PI,TAU=PI*2;
 const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x,lerp=(a,b,t)=>a+(b-a)*t,sm=t=>{t=clamp(t);return t*t*(3-2*t)};
 const R=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const lin=h=>new THREE.Color(h).convertSRGBToLinear();
+let SKM=null;const lc=h=>lin(SKM?SKM(h):h);
 let _s=7;const sr=()=>{_s=(_s*16807)%2147483647;return _s/2147483647};
 class GB{
   constructor(){this.p=[];this.c=[]}
@@ -10,7 +11,7 @@ class GB{
     if(typeof scl=='number')scl=[scl,scl,scl];
     g=g.index?g.toNonIndexed():g.clone();
     g.applyMatrix4(new THREE.Matrix4().compose(new V3(...pos),new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)),new V3(...scl)));
-    const a=g.attributes.position,flip=scl[0]*scl[1]*scl[2]<0,gr=Array.isArray(col),c1=lin(gr?col[0]:col),c2=gr?lin(col[1]):null;
+    const a=g.attributes.position,flip=scl[0]*scl[1]*scl[2]<0,gr=Array.isArray(col),c1=lc(gr?col[0]:col),c2=gr?lc(col[1]):null;
     for(let i=0;i<a.count;i+=3){const k=1+(sr()-.5)*2*jit;for(const o of flip?[0,2,1]:[0,1,2]){const y=a.getY(i+o);this.p.push(a.getX(i+o),y,a.getZ(i+o));
       const t=gr?clamp((y-col[2])/(col[3]-col[2])):0,q=gr?c1.clone().lerp(c2,t):c1;this.c.push(q.r*k,q.g*k,q.b*k)}}
     return this}
@@ -51,7 +52,7 @@ function headHeng(){const g=new GB(),sk='#dc9a68',hr=['#5a2412','#c0672e',-.12,.
   g.add(tor(.168,.016,4,14),'#ffc93c',[-.008,.088,0],[PI/2,.12,0],[1,1,1],.12);g.add(oct(.035),'#fff0a8',[.165,.1,0],[0,0,0],[.5,1.2,.8],0);
   return g}
 function limb(L,r1,r2,c1,ex){const g=new GB();g.add(cyl(r1,r2,L,6),c1,[0,-L/2,0]);g.add(ico(r1*1.02),c1,[0,0,0]);ex&&ex(g);return g}
-function parts(id){const li=id=='lian',P={};let g;
+function partsLH(id){const li=id=='lian',P={};let g;
   P.head=li?headLian():headHeng();
   g=P.chest=new GB(); // origin at neck base, hangs down
   const c=li?'#4a1826':'#2b4480',d=li?'#2a0f1a':'#1c2c58',au='#eab03a',sk=li?'#f3c6a4':'#dc9a68';
@@ -84,7 +85,7 @@ function wheel(){const g=new GB();g.add(tor(.15,.018,4,12),'#ffd968',[0,0,0],[0,
 // verlet cloth / tail in world space
 class Rope{
   constructor(scene,n,seg,w,c1,c2,round){this.n=n;this.seg=seg;this.w=w;this.round=round;this.pt=[];for(let i=0;i<n;i++)this.pt.push({p:new V3(),o:new V3()});const k=round?5:2;this.k=k;
-    const g=this.g=new THREE.BufferGeometry(),pos=new Float32Array(n*k*3),col=new Float32Array(n*k*3),ix=[];const a=lin(c1),b=lin(c2);
+    const g=this.g=new THREE.BufferGeometry(),pos=new Float32Array(n*k*3),col=new Float32Array(n*k*3),ix=[];const a=lc(c1),b=lc(c2);
     for(let i=0;i<n;i++)for(let j=0;j<k;j++){const q=a.clone().lerp(b,round?(i%2?.5:0)+(i>n-3?.5:0):(i%3==1?.6:i/n*.7)),o=(i*k+j)*3;col[o]=q.r;col[o+1]=q.g;col[o+2]=q.b}
     for(let i=0;i<n-1;i++)for(let j=0;j<(round?k:1);j++){const a=i*k+j,b=i*k+(j+1)%k,c=a+k,d=b+k;ix.push(a,c,b,b,c,d)}
     g.setAttribute('position',new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setIndex(ix);this.m=new THREE.Mesh(g,MAT.rope);this.m.frustumCulled=false;this.m.castShadow=true;scene.add(this.m);this.init=false}
@@ -100,7 +101,7 @@ class Rope{
   kill(){this.m.parent&&this.m.parent.remove(this.m);this.g.dispose()}
 }
 // ---------- pose = flat numbers so that any two can be blended
-const F=['hx','hy','ln','tw','hd','ax','ay','az','bx','by','bz','fax','fay','faz','fbx','fby','fbz','wa','wy','g','sp','fl','wl'];
+const F=['hx','hy','ln','tw','hd','ax','ay','az','bx','by','bz','fax','fay','faz','fbx','fby','fbz','wa','wy','g','sp','fl','wl','wb'];
 const pose=o=>{const r={};for(const k of F)r[k]=o[k]||0;return r};
 const mk=(base,o)=>({...base,...o});
 const mixP=(o,a,b,t)=>{for(const k of F)o[k]=a[k]+(b[k]-a[k])*t;return o};
@@ -109,18 +110,20 @@ const ez={o:t=>1-Math.pow(1-t,3),i:t=>t*t*t,s:sm,l:t=>t,b:t=>{t-=1;return t*t*(2
 const SL=pose({hy:.83,ln:.14,tw:.8,ax:-.16,ay:-.33,az:.24,fax:-.36,faz:.13,fbx:.33,fbz:-.09,wa:.16,wy:-.1,g:.5});
 const SH=pose({hy:.8,ln:.2,tw:.85,hd:-.08,ax:-.2,ay:-.2,az:.25,bx:.34,by:-.14,bz:.1,fax:-.38,faz:.15,fbx:.34,fbz:-.09,wa:2.55,wy:.12});
 class Rig{
-  constructor(scene,id,tint){this.id=id;this.scene=scene;const li=id=='lian';this.base=li?SL:SH;this.cur={...this.base};this.root=new THREE.Group();this.piv=new THREE.Group();this.root.add(this.piv);scene.add(this.root);
-    this.mat=MAT.body.clone();this.n={};const p=parts(id);for(const k in p){const m=p[k].mesh(this.mat);this.n[k]=m;this.piv.add(m)}
-    this.n.head.scale.setScalar(1.24);this.w=new THREE.Group();this.piv.add(this.w);
+  constructor(scene,id,skin){this.id=id;this.scene=scene;const D=defOf(id),li=id=='lian';this.D=D;SKM=skin&&skin.map?skinMap(skin.map):null;this.base=D.base;this.sc=D.sc||1;this.cur={...this.base};this.root=new THREE.Group();this.piv=new THREE.Group();this.root.add(this.piv);scene.add(this.root);
+    this.mat=MAT.body.clone();this.n={};const p=D.parts(id);for(const k in p){const m=p[k].mesh(this.mat);this.n[k]=m;this.piv.add(m)}
+    this.n.head.scale.setScalar(D.hs||1.24);this.w=new THREE.Group();this.piv.add(this.w);
     if(li){this.w.add(spearGB().mesh(this.mat));this.tip=1.36;this.wh=[0,1].map(()=>{const m=wheel().mesh(MAT.glow,false);m.visible=false;this.piv.add(m);return m});const rg=new GB();rg.add(tor(.36,.022,5,18,TAU*.88),'#ffcf4a',[0,0,0],[0,0,.5],1,.12);this.ring=rg.mesh(this.mat);this.piv.add(this.ring)}
-    else{this.mid=staffMid().mesh(this.mat);this.e1=staffEnd().mesh(this.mat);this.e2=staffEnd().mesh(this.mat);this.w.add(this.mid,this.e1,this.e2);this.tip=.98}
+    else if(id=='heng'){this.mid=staffMid().mesh(this.mat);this.e1=staffEnd().mesh(this.mat);this.e2=staffEnd().mesh(this.mat);this.w.add(this.mid,this.e1,this.e2);this.tip=.98}
+    else{D.weapon&&this.w.add(D.weapon().mesh(this.mat));this.tip=D.tip||1;if(D.weapon2){this.w2=new THREE.Group();this.w2.add(D.weapon2().mesh(this.mat));this.piv.add(this.w2)}}
+    if(skin&&skin.deco)DECO[skin.deco](this);
     this.len=1;this.thick=1;this.face=1;this.flash=0;this.wheels=0;
-    this.ropes=li?[new Rope(scene,11,.115,.085,'#e3242f','#8f1122'),new Rope(scene,10,.105,.07,'#c41c2a','#7a0d1c'),new Rope(scene,7,.09,.045,'#e3242f','#a01525')]:[new Rope(scene,10,.095,.042,'#8a3f1c','#e09a5a',true),new Rope(scene,7,.095,.05,'#ef9226','#5a2410')];
+    this.rc=D.ropes||[];this.ropes=this.rc.map(r=>new Rope(scene,r[0],r[1],r[2],r[3],r[4],r[5]));SKM=null;
     this.tipW=new V3();this.midW=new V3();this.headW=new V3();this.chestW=new V3()}
   bone(m,a,b,hint){const y=_a.subVectors(a,b).normalize(),z=_b.crossVectors(hint,y);if(z.lengthSq()<1e-6)z.set(0,0,1);z.normalize();const x=_c.crossVectors(y,z);_m.makeBasis(x,y,z);m.quaternion.setFromRotationMatrix(_m);m.position.copy(a)}
   ik(S,T,l1,l2,pole,E){const d=_d.subVectors(T,S);let L=d.length();const mx=(l1+l2)*.999;if(L>mx){d.multiplyScalar(mx/L);T.copy(S).add(d);L=mx}L=Math.max(L,.05);d.normalize();const a=(l1*l1-l2*l2+L*L)/(2*L),h=Math.sqrt(Math.max(0,l1*l1-a*a));const p=_e.copy(pole).addScaledVector(d,-pole.dot(d)).normalize();E.copy(S).addScaledVector(d,a).addScaledVector(p,h)}
   apply(p,x,y,face,dt,o={}){
-    const n=this.n;this.root.position.set(x,y,o.z||0);this.root.scale.set(face,1,1);this.face=face;this.piv.position.set(p.hx,p.hy+.06,0);this.piv.rotation.set(0,p.sp,p.fl,'ZYX');
+    const n=this.n;this.root.position.set(x,y,o.z||0);this.root.scale.set(face*this.sc,this.sc,this.sc);this.face=face;this.piv.position.set(p.hx,p.hy+.06,0);this.piv.rotation.set(0,p.sp,p.fl,'ZYX');
     // everything below is relative to the hips
     const H=_h.set(0,0,0),cl=Math.cos(p.ln),sl=Math.sin(p.ln);const C=_ch.set(sl*.46,cl*.46,0);
     _qy.setFromAxisAngle(YA,-p.tw);_qz.setFromAxisAngle(ZA,-p.ln);n.chest.position.copy(C);n.chest.quaternion.copy(_qz).multiply(_qy);
@@ -134,6 +137,7 @@ class Rig{
     this.bone(n.uaA,sA,_ea,XA);this.bone(n.faA,_ea,hA,XA);this.bone(n.uaB,sB,_eb,XA);this.bone(n.faB,_eb,hB,XA);
     this.w.position.copy(hA);_m.makeBasis(dir,_v.crossVectors(ZA,dir).normalize(),_v2.crossVectors(dir,_v));this.w.quaternion.setFromRotationMatrix(_m);
     if(this.mid){const L=this.len*(1+p.wl),T=this.thick;this.mid.scale.set(L,T,T);const off=this.off||0;this.mid.position.x=off;this.e1.position.x=.75*L+off;this.e1.scale.set(T,T,T);this.e2.position.x=-.75*L+off;this.e2.scale.set(-T,T,T);this.tip=.75*L+.22*T+off}
+    if(this.w2){this.w2.position.copy(hB);const wb=p.wb;_dir.set(Math.cos(wb),Math.sin(wb),0);_m.makeBasis(_dir,_v.crossVectors(ZA,_dir).normalize(),_v2.crossVectors(_dir,_v));this.w2.quaternion.setFromRotationMatrix(_m)}
     const hh=p.hy+.06;const jA=_ja.set(0,-.03,.09).applyQuaternion(n.hips.quaternion),jB=_jb.set(0,-.03,-.09).applyQuaternion(n.hips.quaternion);
     const fA=_fa.set(p.fax-p.hx,p.fay+.07-hh,p.faz),fB=_fb.set(p.fbx-p.hx,p.fby+.07-hh,p.fbz);
     this.ik(jA,fA,LEG[0],LEG[1],_p1.set(1,.1,.35),_ka);this.ik(jB,fB,LEG[0],LEG[1],_p1.set(1,.1,-.15),_kb);
@@ -146,8 +150,7 @@ class Rig{
     // cloth
     const wd=this.wind||(this.wind=new V3());wd.set(-face*2.2+(o.wx||0),.9,.2);_side.set(0,0,1);
     const A=(m,x,y,z)=>new V3(x,y,z).applyMatrix4(m.matrixWorld);_dirw.set(-face*.9,.1,.15).normalize();
-    if(this.id=='lian'){this.ropes[0].step(dt,A(n.chest,-.1,.03,.05),_dirw,wd,_side);this.ropes[1].step(dt,A(n.chest,-.1,.01,-.06),_dirw,_v.copy(wd).setY(-.6),_side);this.ropes[2].step(dt,A(n.hips,-.05,.06,.14),_v2.set(-face*.4,-.8,.2),wd,_side)}
-    else{this.ropes[0].step(dt,A(n.hips,-.13,.03,0),_v2.set(-face,.12,.05).normalize(),_v.set(-face*.6+(o.wx||0)*.6,0,0),_side);this.ropes[1].step(dt,A(n.hips,-.05,.06,.14),_v2.set(-face*.4,-.8,.2),wd,_side)}
+    this.rc.forEach((r,i)=>{const an=A(n[r[6]],r[7],r[8],r[9]),R_=this.ropes[i];if(r[10]=='back')R_.step(dt,an,_dirw,wd,_side);else if(r[10]=='low')R_.step(dt,an,_dirw,_v.copy(wd).setY(-.6),_side);else if(r[10]=='tail')R_.step(dt,an,_v2.set(-face,.12,.05).normalize(),_v.set(-face*.6+(o.wx||0)*.6,0,0),_side);else R_.step(dt,an,_v2.set(-face*.4,-.8,.2),wd,_side)});if(this.orb)this.orb(this,dt)
   }
   show(v){this.root.visible=v;this.ropes.forEach(r=>r.m.visible=v)}
   reset(){this.ropes.forEach(r=>r.init=false)}
@@ -156,7 +159,7 @@ class Rig{
 const [_a,_b,_c,_d,_e,_h,_ch,_sa,_sb,_dir,_ha,_hb,_ea,_eb,_p1,_v,_v2,_ja,_jb,_fa,_fb,_ka,_kb,_side,_dirw]=Array.from({length:25},()=>new V3()),_m=new THREE.Matrix4(),_qy=new THREE.Quaternion(),_qz=new THREE.Quaternion(),_q2=new THREE.Quaternion(),XA=new V3(1,0,0),YA=new V3(0,1,0),ZA=new V3(0,0,1),BLK=new THREE.Color(0,0,0);
 
 // ---------- giant spirits, about 6 m tall, face +x, origin on the ground behind their owner
-class Spirit{
+class SpiritLH{
   constructor(scene,id){this.id=id;const g=this.g=new THREE.Group();this.mat=new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.94,emissive:lin(id=='lian'?'#5a0c06':'#4a2a04')});this.gm=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.95});this.arms=[];
     const M=(b,m)=>{const q=b.mesh(m||this.mat,false);q.receiveShadow=false;return q};
     if(id=='lian'){const b=new GB();b.add(cyl(1.15,.72,1.5,8),['#5a0f1c','#c52a34',2,3.7],[0,3,0],[0,.2,0],[.75,1,1.15]);b.add(cyl(.7,.2,1.9,7),['#2a0510','#6a1220',.4,2.3],[0,1.35,0],[0,.2,0],[.8,1,1]);

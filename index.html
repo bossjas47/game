@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8">
 <title>บัวเพลิงล้างฟ้า เกมดวล</title>
-<meta name="claude:search" content="Thai one-on-one 3D fighting game in a low-poly style, similar to Shadow Fight. The player picks a fire-lotus spearman or a monkey-staff fighter, then battles the computer or trains in four arenas: a rainy rooftop, a burning village, a lotus spirit pond and floating islands at dawn. It has combos, three skills per fighter, a counter move, giant spirit ultimates, online duels by room number, touch controls and keyboard play.">
+<meta name="claude:search" content="Thai low-poly 3D fighting game with six characters from Chinese legend, a 200-floor tower, city building and raids, online duels by room number, touch controls and keyboard play.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="description" content="เกมดวล 3D low poly เหลียน ปะทะ อู๋เหิง เล่นฟรีบนเบราว์เซอร์ สร้างห้องดวลกับเพื่อนได้">
+<meta name="description" content="เกมดวล 3D low poly 6 ตัวละคร หอคอยสวรรค์ 200 ชั้น สร้างอาณาจักร และสร้างห้องดวลกับเพื่อนได้ เล่นฟรีบนเบราว์เซอร์">
 <meta property="og:title" content="บัวเพลิงล้างฟ้า เกมดวล"><meta property="og:description" content="สร้างห้อง ส่งเลขให้เพื่อน แล้วมาดวลกัน"><meta property="og:type" content="website"><meta property="og:image" content="https://bossjas47.github.io/game/og.jpg"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#12060f"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,400;0,600;0,900;1,800;1,900&display=swap" rel="stylesheet">
 <style>
@@ -22,7 +22,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .ic svg,.sk svg,.sb svg{width:58%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .mute.off{opacity:.45}
 .scr{position:absolute;inset:0;display:none}
-[data-s=title] #title,[data-s=setup] #setup,[data-s=fight] #hud,[data-s=end] #end,[data-s=net] #s-net{display:flex}
+[data-s=title] #title,[data-s=setup] #setup,[data-s=fight] #hud,[data-s=end] #end,[data-s=net] #s-net,[data-s=hub] #hub,[data-s=tower] #tower,[data-s=tend] #tend,[data-s=rank] #rank,[data-s=hero] #hero,[data-s=city] #city,[data-s=place] #place,[data-s=raid] #raid,[data-s=rend] #rend{display:flex}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 </style></head>
 <body><div id="app" data-s="title"><canvas id="gl" aria-label="เวทีต่อสู้"></canvas>
@@ -34,9 +34,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center}
 #load{font-size:18px;min-height:58px;display:grid;place-items:center}
 .port #title{padding-top:76px}.tr{position:absolute;right:14px;top:14px;display:flex;gap:10px;z-index:5}
-.land[data-s=setup] .tr,.land[data-s=net] .tr{right:auto;left:14px}.rot-b{display:none}[data-s=fight] .tr{display:none}.tall .rot-b{display:grid}
+.land[data-s=setup] .tr,.land[data-s=net] .tr,.land[data-s=hub] .tr,.land[data-s=tower] .tr,.land[data-s=hero] .tr,.land[data-s=rank] .tr{right:auto;left:14px}.rot-b{display:none}[data-s=fight] .tr,[data-s=city] .tr,[data-s=place] .tr,[data-s=raid] .tr{display:none}.tall .rot-b{display:grid}
 </style>
-<section class="scr" id="title"><div><h1>บัวเพลิงล้างฟ้า</h1><p>เกมดวล เหลียน ปะทะ อู๋เหิง</p></div>
+<section class="scr" id="title"><div><h1>บัวเพลิงล้างฟ้า</h1><p>ดวล ปีนหอคอย สร้างอาณาจักร</p></div>
 <div class="row"><div id="load" role="status">กำลังปลุกตัวละคร</div><button class="cta" id="go" hidden>เข้าสนาม</button></div></section>
 
 <style>
@@ -44,10 +44,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #setup .pan,#s-net .pan{display:grid;gap:12px;background:linear-gradient(rgba(18,6,15,.0),rgba(18,6,15,.86) 12%);margin:-40px -16px -16px;padding:46px 16px max(16px,env(safe-area-inset-bottom))}
 .land #setup,.land #s-net{align-items:flex-end;justify-content:center;padding:0}
 .land #setup .pan,.land #s-net .pan{width:min(47%,560px);height:100%;margin:0;align-content:safe center;background:linear-gradient(90deg,rgba(18,6,15,0),rgba(18,6,15,.88) 16%);padding:12px 20px 12px 52px;overflow-y:auto;gap:9px}
-#ch{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#ch button{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center;text-align:left;background:#2b1530;padding-right:8px;opacity:.62;overflow:hidden}
-#ch img{width:64px;height:64px;display:block}#ch b{display:block;font-weight:900;font-style:italic;font-size:22px;line-height:1.1}#ch span{font-size:13px;color:#ffd9a8;line-height:1.2;display:block}
-#ch [aria-pressed=true]{opacity:1;background:var(--red)}#ch [data-c=heng][aria-pressed=true]{background:#1c5aa8}
+#ch,#hrC{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+#ch button,#hrC button{position:relative;display:block;background:#2b1530;overflow:hidden;text-align:center}
+#ch img,#hrC img{width:100%;aspect-ratio:1;display:block;opacity:.72}#ch b,#hrC b{display:block;font-weight:600;font-size:clamp(9.5px,2.75vw,13px);line-height:1.2;padding:4px 1px 5px;white-space:nowrap;overflow:hidden}
+#ch [aria-pressed=true],#hrC [aria-pressed=true]{background:var(--red)}#ch [aria-pressed=true] img,#hrC [aria-pressed=true] img{opacity:1}
+.lock::after{content:'';position:absolute;right:5px;top:5px;width:20px;height:20px;background:#12060f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffc53a' stroke-width='2'%3E%3Crect x='5' y='9' width='10' height='7'/%3E%3Cpath d='M7 9V6a3 3 0 0 1 6 0v3'/%3E%3C/svg%3E") center/contain;border-radius:50%}
+#ch .lock img,#hrC .lock img{filter:grayscale(.7) brightness(.6)}
 #maps,#nmaps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 #maps button,#nmaps button{position:relative;height:66px;background:linear-gradient(var(--a),var(--b));overflow:hidden;display:flex;align-items:flex-end;opacity:.6}
 #maps svg,#nmaps svg{position:absolute;inset:auto 0 0;width:100%;height:60%;fill:rgba(12,4,16,.55)}#maps b,#nmaps b{position:relative;font-size:13px;line-height:1.15;font-weight:600;padding:5px 7px;text-align:left;text-shadow:0 1px 4px #000}
@@ -56,27 +58,27 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #lvs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#lvs button{min-height:44px;background:#2b1530;font-weight:600}#lvs [aria-pressed=true]{background:var(--gold);color:#2a1004}
 .gold{background:var(--gold);color:#2a1004}.gold:active{background:#ffd97a}.two .cta{min-height:44px;font-size:16px}
 .go{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch}.go .cta{padding-inline:12px}
-@media(max-height:380px){.land #maps button,.land #nmaps button{height:46px}.land #ch img{width:50px;height:50px}.land #ch button{grid-template-columns:50px 1fr}.land .cta{min-height:46px;font-size:21px}.land .alt{font-size:15px}.land .note{display:none}.land #lvs button{min-height:40px}}
+@media(max-height:380px){.land #maps button,.land #nmaps button{height:46px}.land #ch b{display:none}.land .cta{min-height:46px;font-size:21px}.land .alt{font-size:15px}.land .note{display:none}.land #lvs button{min-height:40px}}
 </style>
 <section class="scr" id="setup"><div class="pan">
-<div id="ch"><button data-c="lian"><img alt=""><div><b>เหลียน</b><span>ทายาทบัวเพลิง</span></div></button><button data-c="heng"><img alt=""><div><b>อู๋เหิง</b><span>ทายาทวานร</span></div></button></div>
+<div id="ch"><button data-c="lian"><img alt=""><b>เหลียน</b></button><button data-c="heng"><img alt=""><b>อู๋เหิง</b></button><button data-c="tang"><img alt=""><b>ถังซัมจั๋ง</b></button><button data-c="bajie"><img alt=""><b>ตือโป๊ยก่าย</b></button><button data-c="wujing"><img alt=""><b>ซัวเจ๋ง</b></button><button data-c="aobing"><img alt=""><b>อ่าวปิง</b></button></div>
 <p class="note" id="cdesc"></p>
 <div id="maps"></div><p class="note" id="mapsub"></p>
 <div id="lvs"></div>
-<div class="go"><button class="cta" id="fight">สู้บอท</button><button class="cta gold" id="net">ออนไลน์</button></div><div class="go two"><button class="cta alt" id="train">ฝึกซ้อม</button><button class="cta alt how">วิธีเล่น</button></div>
+<div class="go"><button class="cta" id="fight">สู้บอท</button><button class="cta gold" id="net">ออนไลน์</button></div><div class="go two"><button class="cta alt" id="train">ฝึกซ้อม</button><button class="cta alt" data-go="hub">กลับ</button></div>
 </div></section>
 
 <style>
 #s-net h2{margin:0;font-weight:900;font-style:italic;font-size:28px;line-height:1.1}
-#s-net label{display:block;font-size:14px;color:#ffe2b0;margin-bottom:4px}
-#s-net input{width:100%;min-height:50px;font:600 20px Kanit,KTh6,KLa6,sans-serif;color:#2a1004;background:var(--paper);border:0;padding:6px 14px;border-radius:0;user-select:text;-webkit-user-select:text}
+#s-net label,#rkN label{display:block;font-size:14px;color:#ffe2b0;margin-bottom:4px}
+#s-net input,#rkN input{width:100%;min-height:50px;font:600 20px Kanit,KTh6,KLa6,sans-serif;color:#2a1004;background:var(--paper);border:0;padding:6px 14px;border-radius:0;user-select:text;-webkit-user-select:text}
 #room{letter-spacing:.2em;font-weight:900!important}
 .jn{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
 #code{font-weight:900;font-size:64px;line-height:1;letter-spacing:.08em;color:var(--gold);font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
 .cdr{display:flex;gap:16px;align-items:center;flex-wrap:wrap}[data-l=room] #code{font-size:36px}[data-l=room] .shr{min-height:44px;font-size:18px}
 #netMsg{margin:0;min-height:22px;font-size:15px;color:#ffd27a;overflow-wrap:anywhere}
 .slots{display:grid;grid-template-columns:1fr 1fr;gap:8px}.slots>div{display:grid;grid-template-columns:52px 1fr;gap:9px;align-items:center;background:#2b1530}.slots .mine{background:var(--red)}.slots img{width:52px;height:52px;display:block}.slots b{display:block;font-size:17px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slots span{font-size:13px;color:#ffd9a8}
-.pk{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pk button{min-height:44px;background:#2b1530;font-weight:600}.pk [aria-pressed=true]{background:var(--gold);color:#2a1004}
+.pk{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.pk button{min-height:44px;background:#2b1530;font-weight:600}.pk [aria-pressed=true]{background:var(--gold);color:#2a1004}
 #nmaps button:disabled{cursor:default}
 @media(max-height:380px){.land #code{font-size:44px}.land #s-net input{min-height:42px}.land #s-net h2{font-size:22px}}
 </style>
@@ -89,7 +91,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div data-n="wait room"><p class="note">เลขห้อง</p><div class="cdr"><div id="code"></div><button class="cta gold shr">ชวนเพื่อน</button></div></div>
 <p class="note" data-n="wait">รอเพื่อนเข้ามา ส่งเลขห้องหรือลิงก์ให้เพื่อนได้เลย</p>
 <div class="slots" data-n="room"><div id="sl0"><img id="si0" alt=""><div><b id="sn0"></b><span id="sc0"></span></div></div><div id="sl1"><img id="si1" alt=""><div><b id="sn1"></b><span id="sc1"></span></div></div></div>
-<div class="pk" data-n="room"><button data-o="lian">เล่นเหลียน</button><button data-o="heng">เล่นอู๋เหิง</button></div>
+<div class="pk" data-n="room"><button data-o="lian">เหลียน</button><button data-o="heng">อู๋เหิง</button><button data-o="tang">ถังซัมจั๋ง</button><button data-o="bajie">ตือโป๊ยก่าย</button><button data-o="wujing">ซัวเจ๋ง</button><button data-o="aobing">อ่าวปิง</button></div>
 <div id="nmaps" data-n="room"></div>
 <button class="cta" id="nStart" data-n="room">เริ่มสู้</button><p class="note" id="nWait" data-n="room">รอเจ้าของห้องกดเริ่ม</p>
 <p id="netMsg" role="status"></p><button class="cta alt" id="nBack" data-n="menu busy wait room off">กลับ</button>
@@ -124,7 +126,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .num.on{animation:num .7s both}@keyframes num{0%{opacity:1;transform:translate(-50%,-30%) scale(1.5)}18%{transform:translate(-50%,-60%) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-190%)}}
 #ov,#flash{position:absolute;inset:0;pointer-events:none}#flash{opacity:0}
 #ult{position:absolute;left:0;right:0;bottom:2%;height:calc(var(--u)*17);display:grid;place-items:center;opacity:0;pointer-events:none}.port #ult{bottom:41%}
-#ult.on{animation:ult 1.5s both}#ult.lian{background:linear-gradient(90deg,rgba(160,14,20,0),#a80f1a 30%,#d8301c 70%,rgba(216,48,28,0))}#ult.heng{background:linear-gradient(90deg,rgba(140,80,0,0),#a86806 30%,#d8961a 70%,rgba(216,150,26,0))}
+#ult{background:linear-gradient(90deg,transparent,var(--u1,#a80f1a) 30%,var(--u1,#a80f1a) 70%,transparent)}#ult.on{animation:ult 1.5s both}
+#ult.tang{--u1:#b8841a}#ult.bajie{--u1:#b03a62}#ult.wujing{--u1:#8a6420}#ult.aobing{--u1:#1c6ab0}#ult.heng{--u1:#c07c10}
 #ult b{font-weight:900;font-style:italic;font-size:calc(var(--u)*9);text-shadow:0 4px 0 rgba(0,0,0,.45);white-space:nowrap}
 @keyframes ult{0%{opacity:0;transform:scaleY(.1)}14%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:scaleY(.1)}}
 #joy{position:absolute;left:0;bottom:0;width:44%;height:62%;pointer-events:auto;touch-action:none}.port #joy{height:34%;width:42%}
@@ -138,19 +141,23 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .sb small{position:absolute;bottom:7%;font-size:max(10px,calc(var(--u)*2.7));font-weight:600;line-height:1;display:none}
 #b-u{opacity:.25}#b-u.rdy{opacity:1;background:var(--gold);color:#5a0a14;animation:rdy .7s infinite alternate}@keyframes rdy{to{box-shadow:0 0 0 calc(var(--u)*1.6) rgba(255,197,58,.4)}}
 #b-u svg{width:66%}
+.b-sp{opacity:.3;background:#6a2fb0}.b-sp.rdy,.b-sp.cd{opacity:1}.b-sp.rdy{box-shadow:inset 0 0 0 3px #fff}
+#ehp{position:absolute;inset:0;pointer-events:none}#ehp div{position:absolute;left:0;top:0;width:calc(var(--u)*13);height:6px;background:rgba(18,6,15,.75)}#ehp i{display:block;height:100%;background:#ff5a3a;transform-origin:0 0}#ehp .el{height:9px;outline:2px solid var(--gold)}
+#wv{position:absolute;left:0;right:0;top:calc(var(--u)*13);text-align:center;font-weight:600;font-size:max(13px,calc(var(--u)*3.4));text-shadow:0 1px 5px #000}.land #wv{top:auto;bottom:6px}.port #wv{top:max(104px,calc(var(--u)*27))}
 #pz{position:absolute;left:50%;top:calc(var(--u)*15);margin-left:-22px;pointer-events:auto}.port #pz{top:max(6px,calc(var(--u)*2));left:auto;right:10px}
 #dum{position:absolute;left:14px;top:calc(var(--u)*24);pointer-events:auto;background:rgba(43,21,48,.85);min-height:44px;padding:4px 16px;font-weight:600}.port #dum{top:6px;left:10px}
-.b-a{--x:16;--y:17;--z:23}.b-h{--x:39;--y:11;--z:17}.b-s1{--x:37;--y:29;--z:17}.b-s2{--x:24;--y:42;--z:17}.b-s3{--x:8;--y:43;--z:17}.b-ct{--x:58;--y:12;--z:16}.b-u{--x:10;--y:64;--z:19}
-.port .b-a{--x:18;--y:23;--z:25}.port .b-h{--x:42;--y:17;--z:18}.port .b-s1{--x:41;--y:36;--z:18}.port .b-s2{--x:27;--y:50;--z:18}.port .b-s3{--x:9;--y:52;--z:18}.port .b-ct{--x:60;--y:50;--z:18}.port .b-u{--x:80;--y:62;--z:20}
+.b-a{--x:16;--y:17;--z:23}.b-h{--x:39;--y:11;--z:17}.b-s1{--x:37;--y:29;--z:17}.b-s2{--x:24;--y:42;--z:17}.b-s3{--x:8;--y:43;--z:17}.b-ct{--x:58;--y:12;--z:16}.b-u{--x:10;--y:64;--z:19}.b-sp{--x:53;--y:30;--z:15}
+.port .b-a{--x:18;--y:23;--z:25}.port .b-h{--x:42;--y:17;--z:18}.port .b-s1{--x:41;--y:36;--z:18}.port .b-s2{--x:27;--y:50;--z:18}.port .b-s3{--x:9;--y:52;--z:18}.port .b-ct{--x:60;--y:50;--z:18}.port .b-u{--x:80;--y:62;--z:20}.port .b-sp{--x:45;--y:55;--z:16}
 @media (hover:hover) and (pointer:fine){.sb small{display:block}.sb:not(.b-a) svg{margin-bottom:12%}}
 </style>
 <section class="scr" id="hud"><div id="ov"></div><div id="flash"></div>
 <div id="top"><div class="sd"><img id="ptL" alt=""><div><div class="nm"><span id="nmL"></span><span class="pt" id="wL"></span></div><div class="bar" id="hpL"><i></i><i></i></div><div class="pw"><i id="pwL"></i></div></div></div><div id="time">60</div><div class="sd r"><div><div class="nm"><span id="nmR"></span><span class="pt" id="wR"></span></div><div class="bar" id="hpR"><i></i><i></i></div><div class="pw"><i id="pwR"></i></div></div><img id="ptR" alt=""></div></div>
-<div id="ping" hidden></div><div id="wait" hidden>รอสัญญาณจากเพื่อน</div><div class="cb" id="cbL"></div><div class="cb" id="cbR"></div><div id="callL" class="call l"></div><div id="callR" class="call r"></div><div id="ult"><b></b></div><div id="mid" role="status"></div>
+<div id="ehp"></div><div id="wv"></div><div id="ping" hidden></div><div id="wait" hidden>รอสัญญาณจากเพื่อน</div><div class="cb" id="cbL"></div><div class="cb" id="cbR"></div><div id="callL" class="call l"></div><div id="callR" class="call r"></div><div id="ult"><b></b></div><div id="mid" role="status"></div>
 <div id="joy"><div id="stick"><div id="nub"></div></div></div>
 <button class="sb a b-a" data-b="a" aria-label="โจมตี"><svg viewBox="0 0 32 32"></svg><small>J</small></button><button class="sb b-h" data-b="h" aria-label="ท่าหนัก"><svg viewBox="0 0 32 32"></svg><small>K</small></button>
 <button class="sb k b-s1" data-b="s1" aria-label="สกิล 1"><svg viewBox="0 0 32 32"></svg><small>U</small></button><button class="sb k b-s2" data-b="s2" aria-label="สกิล 2"><svg viewBox="0 0 32 32"></svg><small>I</small></button><button class="sb k b-s3" data-b="s3" aria-label="สกิล 3"><svg viewBox="0 0 32 32"></svg><small>O</small></button>
 <button class="sb g b-ct" data-b="ct" aria-label="เคาน์เตอร์"><svg viewBox="0 0 32 32"></svg><small>L</small></button>
+<button class="sb b-sp" data-b="sp" aria-label="สกิลพิเศษ"><svg viewBox="0 0 32 32"></svg><small>N</small></button>
 <button class="sb b-u" id="b-u" data-b="u" aria-label="เรียกอวตาร"><span><svg viewBox="0 0 32 32" style="width:100%;padding:18%"><path d="M16 28c-7 0-12-4-13-11 4 0 6 1 8 3-2-5-1-11 5-17 6 6 7 12 5 17 2-2 4-3 8-3-1 7-6 11-13 11z"/></svg></span><small>P</small></button>
 <button class="ic" id="pz" aria-label="หยุดเกม"><svg viewBox="0 0 32 32"><path d="M11 7v18M21 7v18"/></svg></button><button id="dum" hidden>คู่ซ้อม: ยืนเฉย</button>
 </section>
@@ -164,19 +171,90 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .ovl h2{margin:0;font-weight:900;font-style:italic;font-size:32px}
 #help{justify-content:flex-start;overflow-y:auto}#help .in{width:min(100%,860px);margin:auto;display:grid;gap:14px}
 .land #help .in{grid-template-columns:1fr 1fr;align-items:start;column-gap:28px}.land #help h2,.land #help .cta{grid-column:1/-1;justify-self:start}
-.sk{list-style:none;margin:0;padding:0;display:grid;gap:9px}.sk li{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center}.sk li>svg{width:44px;height:44px;background:var(--red);border-radius:50%;padding:9px}.sk li:last-child>svg{background:#1c6aa8}.sk b{display:block;font-size:17px;line-height:1.25}.sk span{font-size:14px;color:#ffe2b0;line-height:1.35;display:block}
+.sk{list-style:none;margin:0;padding:0;display:grid;gap:9px}.sk li{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center}.sk li>svg{width:44px;height:44px;background:var(--red);border-radius:50%;padding:9px}.sk li:nth-child(4)>svg{background:#6a2fb0}.sk li:nth-child(5)>svg{background:#1c6aa8}.sk .wt{grid-template-columns:1fr}.sk b{display:block;font-size:17px;line-height:1.25}.sk span{font-size:14px;color:#ffe2b0;line-height:1.35;display:block}
 .tip{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:15px}.tip b{color:var(--gold)}
 </style>
 <section class="scr" id="end"><h2 id="endT">ชนะ</h2><p id="endS"></p><p>คอมโบสูงสุด <b id="endC">0</b> ฮิต</p><div class="row"><button class="cta" id="again">สู้อีกครั้ง</button><button class="cta alt" id="endL" hidden>กลับเข้าห้อง</button><button class="cta alt" id="endN">เพิ่มความยาก</button><button class="cta alt quit">เลือกใหม่</button></div></section>
-<div class="tr" id="tr"><button class="ic rot-b rot" aria-label="หมุนเป็นแนวนอน"><svg viewBox="0 0 32 32"><rect x="4" y="12" width="24" height="15" rx="2"/><path d="M9 7a10 10 0 0 1 13 0M22 3v4h-4"/></svg></button><button class="ic mute" aria-label="เปิดปิดเสียง"><svg viewBox="0 0 32 32"><path d="M5 12v8h5l7 6V6l-7 6zM22 11c3 3 3 7 0 10M26 7c5 5 5 13 0 18"/></svg></button></div>
+
+<style>
+.gd,.rc{font-weight:600;font-style:normal;white-space:nowrap}.gd::before,.rc::before{content:'';display:inline-block;width:.85em;height:.85em;margin-right:.28em;vertical-align:-.08em;background:var(--gold);border-radius:50%;box-shadow:inset 0 0 0 .16em #b8780e}.rc::before{background:#c8e86a;border-radius:0 80% 0 80%;box-shadow:inset 0 0 0 .14em #5a8a1c}
+#hub{flex-direction:column;justify-content:space-between;padding:16px;background:linear-gradient(rgba(12,4,16,.5),transparent 22%)}
+.res{display:flex;gap:14px;font-size:17px;text-shadow:0 1px 5px #000;min-height:44px;align-items:center}
+#hub .mn{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+#hub .mn button{grid-column:span 2;text-align:left;padding:10px 12px 12px;background:rgba(43,21,48,.92);min-height:72px;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
+#hub .mn b{display:block;font-weight:900;font-style:italic;font-size:21px;line-height:1.15}#hub .mn span{display:block;font-size:13px;line-height:1.3;color:#ffd9a8}#hub .mn .bad{color:#ff8a7a;font-weight:600}
+#hub .mn .m1{grid-column:span 3;background:var(--red);min-height:92px}#hub .mn .m2{background:#a8620c}#hub .mn .m1 b{font-size:28px}#hub .mn .m1 span{color:#fff}
+.land #hub{background:none}.land #hub .mn{width:min(52%,560px);align-self:flex-end}.land #hub .mn button{min-height:62px;padding:7px 12px 9px}.land #hub .mn .m1{min-height:80px}.land .res{padding-left:180px}
+#tower,#rank,#hero{flex-direction:column;justify-content:flex-end}
+.land #tower,.land #rank,.land #hero{align-items:flex-end}
+.pn{display:flex;flex-direction:column;gap:10px;background:rgba(18,6,15,.9);padding:14px 16px max(14px,env(safe-area-inset-bottom));max-height:66%;min-height:0;width:100%}.land .pn{width:min(54%,600px);max-height:100%;height:100%}
+.pn h2,#sheet h2{margin:0;font-weight:900;font-style:italic;font-size:26px;line-height:1.15}.pn .two .cta,.pn .go .cta{min-height:50px;font-size:20px}.pn .go .alt{font-size:17px}
+#fls{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1 1 220px;min-height:90px;display:flex;flex-direction:column;gap:4px;overscroll-behavior:contain;touch-action:pan-y}
+#fls .zn{font-weight:900;font-style:italic;font-size:17px;color:var(--gold);padding:10px 0 2px}#fls .zn span{font-weight:400;font-style:normal;font-size:13px;color:#ffe2b0;margin-left:6px}
+#fls button{width:100%;display:grid;grid-template-columns:48px 1fr auto auto;gap:9px;align-items:center;min-height:44px;background:#2b1530;text-align:left;padding:0 10px 0 0}#fls button b{font-weight:900;font-size:19px;text-align:center;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.28);align-self:stretch;display:grid;place-items:center}
+#fls span{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#fls img{width:38px;height:38px}#fls em{font-style:normal;font-size:13px;font-weight:600;color:var(--gold)}#fls .sk1::before{content:'';display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--k);margin-right:5px}
+#fls .no{opacity:.45}#fls .ok b{color:#8ae08a}#fls .nx{background:#7a1420}#fls .bo b{background:#8a1018}#fls [aria-pressed=true]{outline:3px solid var(--gold);outline-offset:-3px}
+.inf{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center;font-size:14px;line-height:1.4;color:#ffe2b0}.inf img{width:52px;height:52px;display:block}.inf b{color:#fff;font-size:16px;display:block}
+#tend,#rend{flex-direction:column;justify-content:flex-end;gap:10px;padding:24px 6% max(24px,env(safe-area-inset-bottom));background:linear-gradient(rgba(18,6,15,0) 30%,rgba(18,6,15,.92) 68%)}
+#tend h2,#rend h2{margin:0;font-weight:900;font-style:italic;font-size:clamp(34px,calc(var(--u)*13),76px);line-height:1.1;color:#fff4dc;text-shadow:0 4px 0 #b3141f,0 7px 0 #4a0714}#tend p,#rend p{margin:0;font-size:18px}
+.land #tend,.land #rend{background:linear-gradient(90deg,rgba(18,6,15,.9),rgba(18,6,15,0) 80%);justify-content:center}#tend .row,#rend .row{justify-content:flex-start}
+#teR{display:grid;gap:8px}.rw{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center;background:#7a1420;max-width:420px}.rw img{width:72px;height:72px;display:block}.rw span{font-size:14px;color:#ffe2b0;display:block}.rw b{font-weight:900;font-style:italic;font-size:23px;line-height:1.15}
+#hrC b{font-size:clamp(9.5px,2.75vw,13px)}.land #hrC b{font-size:12px}#hrK{display:flex;gap:6px;overflow-x:auto;flex:none;padding-bottom:4px;touch-action:pan-x}#hrK button{position:relative;flex:none;min-height:46px;padding:6px 14px 6px 10px;background:#2b1530;font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center;white-space:nowrap}#hrK .lock{padding-right:32px;color:#cbb6c8}#hrK .lock::after{top:13px}#hrK i{width:20px;height:20px;border-radius:50%;background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%)}#hrK [aria-pressed=true]{outline:3px solid var(--gold);outline-offset:-3px}#hrK .rk{background:#5a3a08}
+#hrS{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:14px;line-height:1.25}#hrS li{display:grid;grid-template-columns:32px 1fr;gap:8px;align-items:center}#hrS svg{width:32px;height:32px;padding:6px;border-radius:50%;background:var(--red);fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}#hrS .sp svg{background:#6a2fb0}#hrS .ct svg{background:#1c6aa8}#hrS .u svg{background:var(--gold);stroke:#5a0a14}
+#hero .sc{overflow-y:auto;display:flex;flex-direction:column;gap:10px;min-height:0;overscroll-behavior:contain;touch-action:pan-y}#hrW{font-size:14px;line-height:1.45;color:#ffe2b0}#hrW b{color:#fff}#hrL{color:var(--gold);font-weight:600;min-height:21px}
+.cta:disabled{opacity:.45}.tb{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.tb button{min-height:46px;background:#2b1530;font-weight:600;font-size:14px;line-height:1.2}.tb [aria-pressed=true]{background:var(--gold);color:#2a1004}
+#rkL{list-style:none;margin:0;padding:0;overflow-y:auto;display:grid;gap:4px;align-content:start;flex:1 1 200px;min-height:80px;touch-action:pan-y}#rkL li{display:grid;grid-template-columns:34px 40px 1fr auto;gap:9px;align-items:center;background:#2b1530;padding-right:12px;min-height:40px}#rkL li.em{display:block;padding:14px;font-size:15px;color:#ffe2b0}#rkL b{text-align:center;font-weight:900;font-size:18px}#rkL img{width:40px;height:40px;display:block}#rkL span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rkL em{font-style:normal;font-weight:600;color:var(--gold)}#rkL .t0{background:#8a5a08}#rkL .t1{background:#4a5266}#rkL .t2{background:#6a3a20}#rkL .me{outline:2px solid #fff;outline-offset:-2px}
+#toast{width:max-content;position:absolute;left:50%;top:17%;transform:translate(-50%,-12px);background:#12060f;color:#fff1da;padding:11px 18px;font-weight:600;font-size:16px;line-height:1.35;max-width:86%;opacity:0;pointer-events:none;transition:.18s;z-index:12;border-left:4px solid var(--gold)}#toast.on{opacity:.99;transform:translate(-50%,0)}
+/* kingdom */
+#cy{position:absolute;inset:0;touch-action:none;display:none}[data-s=city] #cy,[data-s=place] #cy,[data-s=raid] #cy{display:block}
+#city,#place,#raid{pointer-events:none;flex-direction:column;justify-content:space-between}#city button,#place button,#raid button,#city .bp{pointer-events:auto}
+#cLab,#cLab2{position:absolute;inset:0;pointer-events:none;overflow:hidden;display:none}[data-s=city] #cLab,[data-s=place] #cLab,[data-s=raid] #cLab,[data-s=city] #cLab2,[data-s=raid] #cLab2{display:block}
+.lw{position:absolute;left:0;top:0;width:0;height:0}.lb{position:absolute;transform:translate(-50%,-100%)}.lb.up{width:76px;height:20px;background:rgba(18,6,15,.85);font-size:12px;line-height:20px;text-align:center;font-weight:600}.lb.up i{position:absolute;inset:0 auto 0 0;background:#2f8f5a}.lb.up span{position:relative}
+.bub{width:36px;height:36px;border-radius:50% 50% 50% 0;transform:translate(-50%,-110%) rotate(-45deg);background:#fff1da;display:grid;place-items:center;animation:bob 1.2s infinite alternate ease-in-out}.bub::after{content:'';width:20px;height:20px;border-radius:50%;background:var(--gold);box-shadow:inset 0 0 0 4px #b8780e}.bub.rice::after{background:#a8d84a;border-radius:0 80% 0 80%;box-shadow:inset 0 0 0 3px #5a8a1c}@keyframes bob{to{margin-top:-6px}}
+.hb{position:absolute;transform:translate(-50%,-100%);width:44px;height:6px;background:rgba(18,6,15,.8)}.hb i{display:block;height:100%;background:#ffb02a}.hb.al i{background:#5ae07a}.hb.en i{background:#ff3a2a}
+.fl{position:absolute;transform:translate(-50%,-100%);font-weight:900;font-size:19px;color:var(--gold);text-shadow:0 2px 5px #000;animation:flo .9s both}.fl.rice{color:#c8f07a}@keyframes flo{to{transform:translate(-50%,-260%);opacity:0}}
+.ctb{padding:max(10px,env(safe-area-inset-top)) 12px 0;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;text-shadow:none}.chip{background:rgba(18,6,15,.82);padding:5px 12px 6px;font-size:16px;font-weight:600;min-height:34px;display:flex;align-items:center;gap:6px}.chip small{font-weight:400;font-size:13px;color:#ffe2b0}.chip.fu .gd,.chip.fu .rc,.chip.fu{color:#ff9a8a}#cSt{background:#1c5aa8;font-size:14px}#cSt.bad{background:var(--red)}
+.cbn{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 12px max(12px,env(safe-area-inset-bottom))}.cbn .cta{padding:6px 4px 8px;font-size:19px;min-height:54px}.land .cbn{width:min(620px,100%);align-self:center}
+#city .btm{display:grid;gap:10px}.sd2{display:flex;gap:8px;padding:0 12px;flex-wrap:wrap}.sd2 button{min-height:44px;padding:6px 16px;font-weight:600;background:#a8620c}.sd2 #cFree{background:var(--red)}
+.bp{margin:0 12px;background:rgba(18,6,15,.93);padding:12px 14px;display:grid;gap:7px;max-width:560px}.land .bp{align-self:center;width:min(560px,90%);margin-inline:auto}.bp b{font-weight:900;font-style:italic;font-size:21px;line-height:1.1}.bp p{margin:0;font-size:14px;line-height:1.35;color:#ffe2b0}.bp .row{justify-content:flex-start;flex-wrap:nowrap}.bp .cta{min-height:46px;font-size:17px;padding:5px 18px 7px}.bp #bpU{flex:1}.bp small{font-weight:400;font-size:13px}
+#place{justify-content:flex-end}#place .bx{background:rgba(18,6,15,.9);padding:12px 14px max(14px,env(safe-area-inset-bottom));display:grid;gap:10px;justify-items:center;text-align:center;font-weight:600}
+#raid .ctb{justify-content:space-between}#rT{font-weight:900;font-size:26px;font-variant-numeric:tabular-nums}.st{display:inline-flex;gap:5px}.st i{width:22px;height:22px;clip-path:polygon(50% 0,62% 36%,100% 36%,70% 58%,81% 96%,50% 73%,19% 96%,30% 58%,0 36%,38% 36%);background:rgba(255,241,218,.28)}.st .on{background:var(--gold)}
+#rCards{display:flex;gap:7px;overflow-x:auto;padding:0 12px max(10px,env(safe-area-inset-bottom));justify-content:safe center;touch-action:pan-x}#rCards button{flex:none;width:70px;background:rgba(43,21,48,.94);text-align:center}#rCards img{width:70px;height:62px;object-fit:contain;display:block}#rCards b{display:block;font-size:15px;line-height:1.3;padding-bottom:3px}#rCards [aria-pressed=true]{background:var(--red);outline:3px solid var(--gold);outline-offset:-3px}#rCards :disabled{opacity:.35}
+#rTip{text-align:center;font-weight:600;font-size:16px;text-shadow:0 1px 6px #000;padding:0 16px 8px}#rMid{position:absolute;left:0;right:0;top:34%;text-align:center;font-weight:900;font-style:italic;font-size:calc(var(--u)*13);color:#fff4dc;text-shadow:0 4px 0 #b3141f,0 0 30px #000}
+#rOut{min-height:44px;padding:4px 16px;background:rgba(43,21,48,.94);font-weight:600}
+#sheet{opacity:.994;position:absolute;inset:auto 0 0;max-height:74%;background:#1a0b18;display:flex;flex-direction:column;z-index:6;padding:14px 14px max(14px,env(safe-area-inset-bottom));gap:10px}.land #sheet{inset:0 0 0 auto;width:min(60%,640px);max-height:none}
+#sheet .hd{display:flex;justify-content:space-between;align-items:center;gap:10px}#shB{overflow-y:auto;min-height:0;touch-action:pan-y;overscroll-behavior:contain;display:grid;gap:10px;align-content:start}#sheet h3{margin:8px 0 0;font-size:17px}
+.gr{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gr button{background:#2f1a34;text-align:left;padding:0 10px 10px;display:grid;gap:2px;align-content:start}.gr img{width:100%;height:92px;object-fit:contain;display:block}.gr b{font-size:17px;line-height:1.2;display:flex;justify-content:space-between}.gr u{text-decoration:none;color:var(--gold)}.gr span{font-size:13px;line-height:1.35;color:#e8d0c8}.gr em{font-style:normal;font-size:15px;font-weight:600}.gr :disabled,.gr .lk{opacity:.5}.land .gr{grid-template-columns:repeat(3,1fr)}
+.wl,.ms,.lg{list-style:none;margin:0;padding:0;display:grid;gap:7px}.wl li{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;background:#2f1a34;padding-right:10px}.wl img{width:64px;height:64px;object-fit:contain;display:block}.wl b,.ms b{display:block;line-height:1.25;font-size:16px}.wl span,.ms span{display:block;font-size:13px;color:#ffe2b0;line-height:1.35}.wl button,.ms button{min-height:44px;padding:4px 16px;background:var(--red);font-weight:600}.wl button:disabled,.ms button:disabled{opacity:.4}
+.ms li{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:#2f1a34;padding:10px 12px;min-height:64px}.ms .dn{background:#1c5a3a}.lg{font-size:14px;color:#ffe2b0;gap:3px}
+#cHint{position:absolute;inset:auto 14px 34%;margin:auto;max-width:420px;background:#1a0b18;padding:16px;display:grid;gap:10px;pointer-events:auto;font-size:16px;line-height:1.45;border-left:4px solid var(--gold)}.land #cHint{bottom:22%}#cHint p{margin:0}
+@media(max-height:380px){.pn{padding:8px 14px;gap:6px}.pn h2{font-size:20px}.land .gr img{height:64px}.cbn .cta{min-height:44px;font-size:16px}}
+</style>
+<section class="scr" id="hub"><div class="res"><span class="gd" id="hG"></span><span class="rc" id="hR"></span></div>
+<div class="mn"><button class="m1" data-go="duel"><b>ดวล</b><span>สู้บอท หรือชวนเพื่อนออนไลน์</span></button><button class="m1 m2" data-go="tower"><b>หอคอยสวรรค์</b><span id="hT"></span></button><button data-go="city"><b>อาณาจักร</b><span id="hK"></span></button><button data-go="hero"><b>ตัวละคร</b><span id="hM"></span></button><button data-go="rank"><b>อันดับ</b><span>3 กระดาน นับใหม่ทุกวัน</span></button></div></section>
+<section class="scr" id="tower"><div class="pn"><h2>หอคอยสวรรค์</h2><div class="inf"><img id="tHero" alt=""><div id="tInf"></div></div><ul id="fls"></ul><div class="go"><button class="cta" id="tGo">ขึ้นสู้</button><button class="cta alt" data-go="hero">เปลี่ยนตัวละคร</button></div><button class="cta alt" data-go="hub">กลับ</button></div></section>
+<section class="scr" id="tend"><h2 id="teT"></h2><p id="teS"></p><div id="teR"></div><div class="row"><button class="cta" id="teN">ชั้นต่อไป</button><button class="cta alt" id="teA"></button><button class="cta alt" id="teB">กลับหอคอย</button></div></section>
+<section class="scr" id="hero"><div class="pn"><div id="hrC"></div><div class="sc"><div><h2 id="hrN"></h2><p class="note" id="hrT"></p></div><ul id="hrS"></ul><div id="hrW"></div></div><div id="hrK"></div><p class="note" id="hrL"></p><div class="go"><button class="cta" id="hrU"></button><button class="cta alt" id="hrTry">ลองเล่น</button></div><button class="cta alt" data-go="hub">กลับ</button></div></section>
+<section class="scr" id="rank"><div class="pn"><div class="tb"><button data-bk="win">ชนะมากสุด</button><button data-bk="city">เมืองสูงสุด</button><button data-bk="time">ออนไลน์นานสุด</button></div><p class="note" id="rkP"></p><ul id="rkL"></ul><div id="rkN" hidden><label for="rkI" class="note">ชื่อที่จะขึ้นกระดาน</label><input id="rkI" maxlength="12" enterkeyhint="done"></div><p class="note"><span id="rkM"></span><br><span id="rkT"></span></p><button class="cta alt" data-go="hub">กลับ</button></div></section>
+<div id="cy"></div><div id="cLab"></div><div id="cLab2"></div>
+<section class="scr" id="city"><div class="ctb"><div class="chip"><span class="gd" id="cG"></span></div><div class="chip"><span class="rc" id="cR"></span></div><div class="chip"><small>ทหาร</small><span id="cA"></span></div><div class="chip"><small>เมือง</small><span id="cH"></span></div><button class="chip" id="cSt" hidden></button></div>
+<div class="btm"><div class="sd2"><button id="cFree" hidden>ภารกิจกู้เมือง</button><button id="cHold" hidden>เมืองที่ยึดได้ <b></b></button></div><div class="bp" id="bp" hidden><b id="bpN"></b><p id="bpD"></p><p id="bpS"></p><div class="row"><button class="cta" id="bpU"></button><button class="cta alt" id="bpM">ย้าย</button><button class="cta alt" id="bpX">ปิด</button></div></div>
+<div class="cbn"><button class="cta" id="cWar">บุก</button><button class="cta gold" id="cBuild">สร้าง</button><button class="cta gold" id="cArmy">ทหาร</button><button class="cta alt" data-go="hub">กลับ</button></div></div>
+<div id="cHint" hidden><p>นี่คือเมืองของคุณ แตะฟองเพื่อเก็บทองกับข้าว สร้างป้อมไว้กันเมือง แล้วฝึกทหารออกไปบุกยึดเมืองอื่น</p><button class="cta">เริ่มสร้าง</button></div></section>
+<section class="scr" id="place"><div class="bx"><span id="plT"></span><div class="row"><button class="cta" id="plOk">วางตรงนี้</button><button class="cta alt" id="plNo">ยกเลิก</button></div></div></section>
+<section class="scr" id="raid"><div class="ctb"><div class="chip"><span id="rN"></span></div><div class="chip"><span id="rT">3:00</span></div><div class="chip"><span id="rP"></span><span class="st" id="rS"></span></div><div class="chip" id="rLoot"></div><button id="rOut">ถอย</button></div><div id="rMid" hidden></div><div><div id="rTip">เลือกทหารด้านล่าง แล้วแตะนอกเขตแดงเพื่อปล่อยทัพ กดค้างเพื่อปล่อยรัว</div><div id="rCards"></div></div></section>
+<section class="scr" id="rend"><h2 id="reT"></h2><span class="st" id="reS"></span><p id="reG"></p><p class="note" id="reL"></p><div class="row"><button class="cta" id="reB">กลับเมือง</button><button class="cta alt" id="reM">บุกต่อ</button></div></section>
+<div id="sheet" hidden><div class="hd"><h2 id="shT"></h2><button class="ic" id="shX" aria-label="ปิด"><svg viewBox="0 0 32 32"><path d="M8 8l16 16M24 8 8 24"/></svg></button></div><div id="shB"></div></div>
+<div id="toast" role="status"></div>
+<div class="tr" id="tr"><button class="ic rot-b rot" aria-label="หมุนเป็นแนวนอน"><svg viewBox="0 0 32 32"><rect x="4" y="12" width="24" height="15" rx="2"/><path d="M9 7a10 10 0 0 1 13 0M22 3v4h-4"/></svg></button><button class="ic mute" aria-label="เปิดปิดเสียง"><svg viewBox="0 0 32 32"><path d="M5 12v8h5l7 6V6l-7 6zM22 11c3 3 3 7 0 10M26 7c5 5 5 13 0 18"/></svg></button><button class="ic how" aria-label="วิธีเล่น"><svg viewBox="0 0 32 32"><path d="M10 12a6 6 0 1 1 9 5c-2 1-3 2-3 4M16 27v.1"/></svg></button></div>
 <div class="ovl" id="pause" hidden><h2>พักก่อน</h2><button class="cta" id="res">สู้ต่อ</button><div class="row"><button class="cta alt" id="rst">เริ่มใหม่</button><button class="cta alt how">วิธีเล่น</button><button class="cta alt quit">ออก</button></div><div class="row"><button class="cta alt mute">เสียง</button><button class="cta alt rot rot-b">หมุนจอ</button></div></div>
 <div class="ovl" id="help" hidden><div class="in"><h2>วิธีเล่น</h2><ul class="sk" id="sk"></ul><ul class="tip">
-<li><b>คอมโบหลัก</b> โจมตี 3 ครั้ง ต่อสกิล 1, 2, 3 จะได้ไตรคอมโบ ตีแรงกว่าปกติ</li><li><b>กัน</b> ดันคันโยกถอยหลังตอนศัตรูตี</li><li><b>พุ่ง</b> สะบัดคันโยกทางเดิมสองครั้งเร็วๆ</li><li><b>กระโดด</b> ดันคันโยกขึ้น แล้วกดโจมตีกลางอากาศได้</li><li><b>อวตาร</b> เกจเต็มแล้วปุ่มบัวจะสว่าง กดเรียกร่างยักษ์</li><li><b>คีย์บอร์ด</b> A D เดิน, W กระโดด, J ตี, K หนัก, U I O สกิล, L เคาน์เตอร์, P อวตาร</li></ul><button class="cta" id="helpX">เข้าใจแล้ว</button></div></div>
+<li><b>คอมโบหลัก</b> โจมตี 3 ครั้ง ต่อสกิล 1, 2, 3 จะได้ไตรคอมโบ ตีแรงกว่าปกติ</li><li><b>กัน</b> ดันคันโยกถอยหลังตอนศัตรูตี</li><li><b>พุ่ง</b> สะบัดคันโยกทางเดิมสองครั้งเร็วๆ</li><li><b>กระโดด</b> ดันคันโยกขึ้น แล้วกดโจมตีกลางอากาศได้</li><li><b>สกิลพิเศษ</b> เกจครึ่งหลอดกดปุ่มม่วงได้ แต่ต้องเลือกว่าจะเก็บไว้เรียกอวตารไหม</li><li><b>อวตาร</b> เกจเต็มแล้วปุ่มบัวจะสว่าง กดเรียกร่างยักษ์</li><li><b>คีย์บอร์ด</b> A D เดิน, W กระโดด, J ตี, K หนัก, U I O สกิล, L เคาน์เตอร์, N สกิลพิเศษ, P อวตาร</li></ul><button class="cta" id="helpX">เข้าใจแล้ว</button></div></div>
 </div>
 <script>
 {const say=t=>{const e=document.getElementById('load');if(!e.hidden)e.textContent=t};let gl=null;try{const c=document.createElement('canvas');gl=c.getContext('webgl2')||c.getContext('webgl')}catch(e){}
 if(!gl)say('เบราว์เซอร์นี้เปิดภาพ 3D ไม่ได้ ลองเปิดลิงก์ด้วย Chrome หรือ Safari');
-addEventListener('error',e=>{if(gl)say('โหลดเกมไม่สำเร็จ แตะที่นี่เพื่อลองใหม่'+(e.message?' ('+String(e.message).slice(0,80)+')':''));document.getElementById('load').onclick=()=>location.reload()},true)}
+addEventListener('error',e=>{if(gl&&(e.message||(e.target&&e.target.tagName=='SCRIPT')))say('โหลดเกมไม่สำเร็จ แตะที่นี่เพื่อลองใหม่'+(e.message?' ('+String(e.message).slice(0,80)+')':''));document.getElementById('load').onclick=()=>location.reload()},true)}
 </script><script src="lib/three.min.js"></script><script src="lib/peerjs.min.js"></script>
-<script src="js/rig.js"></script><script src="js/maps.js"></script><script src="js/fx.js"></script><script src="js/snd.js"></script><script src="js/moves.js"></script><script src="js/net.js"></script><script src="js/game.js"></script>
+<script src="js/rig.js?v=082718"></script><script src="js/maps.js?v=082718"></script><script src="js/fx.js?v=082718"></script><script src="js/chars.js?v=082718"></script><script src="js/snd.js?v=082718"></script><script src="js/moves.js?v=082718"></script><script src="js/moves2.js?v=082718"></script><script src="js/foes.js?v=082718"></script><script src="js/net.js?v=082718"></script><script src="js/profile.js?v=082718"></script><script src="js/fighter.js?v=082718"></script><script src="js/game.js?v=082718"></script><script src="js/fxe.js?v=082718"></script><script src="js/build.js?v=082718"></script><script src="js/city.js?v=082718"></script><script src="js/world.js?v=082718"></script><script src="js/tower.js?v=082718"></script><script src="js/hub.js?v=082718"></script><script src="js/boot.js?v=082718"></script>
 </body></html>
