@@ -56,19 +56,22 @@ const POOL: [number, Row[]][] = [
   [6, FOOD], [2, [['s_morning', 8, 20], ['s_chili', 6, 15], ['s_corn', 6, 15], ['s_pumpkin', 4, 10]]],
   [3, [['nails', 30, 90], ['rope', 2, 6], ['wire', 2, 5], ['tape', 1, 4], ['battery', 3, 8], ['plank', 4, 10], ['rag', 5, 12], ['gascan', 1, 2], ['lighter', 2, 5]]],
   [2, [['knife', 1, 3], ['hammer', 1, 2], ['saw', 1, 2], ['screwdriver', 1, 2], ['wrench', 1, 2], ['rod', 1, 2], ['pot', 1, 2], ['pan', 1, 2], ['flashlight', 1, 2], ['hoe', 1, 2], ['shovel', 1, 2], ['sickle', 1, 2], ['machete', 1, 1]]],
+  [1, [['lifevest', 1, 2], ['tentkit', 1, 1], ['binocs', 1, 1], ['alarmclk', 1, 3], ['cutter', 1, 1], ['exting', 1, 2], ['stretcher', 1, 1], ['guitar', 1, 1], ['bolt', 8, 16], ['tmap', 1, 1], ['bicycle', 1, 1], ['pushcart', 1, 1]]],
   [2, [['bandage', 3, 8], ['para', 1, 3], ['betadine', 1, 2], ['ors', 3, 10], ['coldmed', 1, 3], ['inhaler', 1, 3], ['mask', 2, 5], ['splint', 1, 3]]],
   [1, [['pakaoma', 1, 3], ['raincoat', 1, 3], ['jacket', 1, 1], ['helmet', 1, 1], ['yam', 1, 2], ['schoolbag', 1, 1], ['hardhat', 1, 2]]],
   [1, [['antibio', 1, 2], ['suture', 1, 2], ['saline', 1, 2], ['tire', 1, 2], ['gunkit', 1, 1], ['walkie', 1, 2], ['hikingbag', 1, 1], ['ammo9', 10, 30], ['shell', 6, 16], ['slingshot', 1, 1], ['firstaid', 1, 1]]],
 ];
 /** สั่งล่วงหน้าได้ มัดจำครึ่งหนึ่ง มากับรถรอบหน้า */
-export const CATALOG = ['serum', 'firstaid', 'antibio', 'walkie', 'generator', 'carbatt', 'tire', 'gascan', 'hikingbag', 'vest', 'gunkit', 'takrut'].map(T);
+export const CATALOG = ['serum', 'firstaid', 'antibio', 'walkie', 'generator', 'carbatt', 'tire', 'gascan', 'hikingbag', 'vest', 'gunkit', 'takrut', 'bicycle', 'pushcart', 'lifevest', 'tentkit', 'binocs', 'crossbow', 'bolt', 'drone'].map(T);
 export const deposit = (v: number): number => Math.ceil(v / 2);
 /** หนึ่งคนสั่งค้างไว้ได้กี่อย่าง */
 export const ORDERS = 2;
 /** ของที่ชาวเมืองหาหรือทำเองได้ ใช้สุ่มว่าวันนี้อยากได้อะไร */
 const WANT: Row[] = [['morning', 5, 10], ['chili', 8, 16], ['corn', 5, 10], ['pumpkin', 2, 4], ['egg', 6, 14], ['fish', 3, 6], ['grillfish', 2, 5], ['grillcorn', 4, 8], ['friedrice', 2, 4], ['stirveg', 2, 5], ['omelet', 2, 5], ['mango', 5, 10], ['banana', 8, 16], ['coconut', 3, 6], ['chicken', 2, 4], ['grillchicken', 1, 3], ['scrap', 6, 12], ['elec', 3, 6], ['wire', 3, 6], ['bamboo', 5, 10], ['bottle', 8, 16], ['rope', 3, 6]];
+/** ของที่ต้องไปหาเอง ไม่มีขายบนรถ แต่เขารับซื้อ */
+const FOUND = new Set(['dynamite', 'nvg', 'zcloak']);
 /** ของใหม่ที่ใส่ราคาไว้ในไอเท็มเองก็มีสิทธิ์มากับรถด้วย (ผักใหม่ ของแต่งบ้าน พลุ …) */
-const extra = (): Row[] => ITEMS.filter((d, t) => d.val !== undefined && t !== CASH && d.cat !== 'quest' && !VAL[d.id]).map(d => [d.id, 1, d.val! > 400 ? 1 : d.st ? Math.min(d.st, d.val! < 30 ? 8 : 3) : 2]);
+const extra = (): Row[] => ITEMS.filter((d, t) => d.val !== undefined && t !== CASH && d.cat !== 'quest' && !VAL[d.id] && !FOUND.has(d.id)).map(d => [d.id, 1, d.val! > 400 ? 1 : d.st ? Math.min(d.st, d.val! < 30 ? 8 : 3) : 2]);
 /** จัดของขึ้นรถหนึ่งรอบ: 16–20 รายการ และของที่อยากได้ 2–3 อย่าง */
 export function loadUp(r: Rng): { l: [number, number][]; w: [number, number][] } {
   const l: [number, number][] = [], add = (q: Row): void => { const t = T(q[0]); if (!l.some(o => o[0] === t)) l.push([t, r.int(q[1], q[2])]); };

@@ -13,7 +13,7 @@ import { ACT3 } from '../src/shared/gear/acts';
 import { CART, LITTER } from '../src/shared/gear/wheels';
 import { count } from '../src/shared/inv';
 import { T, def } from '../src/shared/items';
-import { decodeSnap, type S2C } from '../src/shared/net';
+import { VF, decodeSnap, type S2C } from '../src/shared/net';
 import { SIG } from '../src/shared/sig';
 import { edgeKey, idx } from '../src/shared/world';
 import { ZT } from '../src/shared/zombies';
@@ -74,7 +74,8 @@ test('ปั่นจักรยาน: เร็วกว่าวิ่ง �
   for (const i of g.w.floor.keys()) if (g.w.floor[i] !== FL.water) g.w.floor[i] = r.s.w.floor[i] = FL.asphalt; loud = 0; const st0 = r.p.s.st, x0 = v.x, z0 = v.z; const loop = (gas: number): void => { r.ride(gas, .9); m.step(); }; go(g, 8, () => loop(.4)); assert.ok(r.p.s.st > st0 - 4, `ปั่นเบา ๆ แรงเหลือ ${r.p.s.st}`); let d = 0, px = v.x, pz = v.z; void x0; void z0;
   go(g, 4, () => { loop(1); d += Math.hypot(v.x - px, v.z - pz); px = v.x; pz = v.z; }); assert.ok(d / 4 > 5 && d / 4 < VEHS[v.k].top + .3, `เร็ว ${(d / 4).toFixed(2)} ม./วิ`); assert.ok(Math.hypot(v.x - r.s.x, v.z - r.s.z) < 1.2, 'ตำแหน่งสองฝั่งต้องตรงกัน'); assert.ok(Math.hypot(m.p.x - v.x, m.p.z - v.z) < .01); assert.ok(loud < 7, `ดัง ${loud}`);
   r.p.s.st = 30; r.s.stam = 30; r.s.me.st = 30; let slow = 9; go(g, 30, () => { loop(1); if (r.s.kit.wheels.tired) slow = Math.min(slow, v.v); }); assert.ok(slow < 4, `หมดแรงแล้วต้องช้าลง ${slow}`); assert.equal(v.fuel, 0);
-  r.s.cmd({ k: 'leave' }); all(.6); go(g, 3, () => loop(0)); r.s.cmd({ k: 'leave' }); m.s.cmd({ k: 'leave' }); all(.8); assert.equal(r.p.veh, 0); assert.equal(m.p.veh, 0); assert.ok(Math.hypot(r.p.x - v.x, r.p.z - v.z) < 1.6); assert.deepEqual(v.seats, [0, 0]);
+  r.s.car!.s.fl ^= VF.lights; go(g, .5, () => loop(0)); assert.ok(v.fl & VF.lights, 'เปิดไฟหน้าได้');
+  r.s.cmd({ k: 'leave' }); all(.6); go(g, 3, () => loop(0)); r.s.cmd({ k: 'leave' }); m.s.cmd({ k: 'leave' }); all(.8); assert.equal(r.p.veh, 0); assert.equal(m.p.veh, 0); assert.ok(Math.hypot(r.p.x - v.x, r.p.z - v.z) < 1.6); assert.deepEqual(v.seats, [0, 0]); assert.equal(v.fl, 0, 'ลงแล้วไฟต้องดับ');
 });
 
 test('จักรยาน: ชนซอมบี้แล้วล้มได้ พังแล้วขี่ไม่ได้ ซ่อมด้วยประแจ ไม่ระเบิด', () => {
