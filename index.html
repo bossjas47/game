@@ -50,7 +50,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #ch [aria-pressed=true],#hrC [aria-pressed=true]{background:var(--red)}#ch [aria-pressed=true] img,#hrC [aria-pressed=true] img{opacity:1}
 .lock::after{content:'';position:absolute;right:5px;top:5px;width:20px;height:20px;background:#12060f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffc53a' stroke-width='2'%3E%3Crect x='5' y='9' width='10' height='7'/%3E%3Cpath d='M7 9V6a3 3 0 0 1 6 0v3'/%3E%3C/svg%3E") center/contain;border-radius:50%}
 #ch .lock img,#hrC .lock img{filter:grayscale(.7) brightness(.6)}
-#maps,#nmaps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#maps,#nmaps{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;touch-action:pan-x;overscroll-behavior:contain}#maps button,#nmaps button{flex:0 0 92px}
 #maps button,#nmaps button{position:relative;height:66px;background:linear-gradient(var(--a),var(--b));overflow:hidden;display:flex;align-items:flex-end;opacity:.6}
 #maps svg,#nmaps svg{position:absolute;inset:auto 0 0;width:100%;height:60%;fill:rgba(12,4,16,.55)}#maps b,#nmaps b{position:relative;font-size:13px;line-height:1.15;font-weight:600;padding:5px 7px;text-align:left;text-shadow:0 1px 4px #000}
 #maps [aria-pressed=true],#nmaps [aria-pressed=true]{opacity:1;outline:3px solid var(--gold);outline-offset:-3px}
@@ -61,7 +61,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media(max-height:380px){.land #maps button,.land #nmaps button{height:46px}.land #ch b{display:none}.land .cta{min-height:46px;font-size:21px}.land .alt{font-size:15px}.land #setup .note{display:none}.land #lvs button{min-height:40px}}
 </style>
 <section class="scr" id="setup"><div class="pan">
-<div id="ch"><button data-c="lian"><img alt=""><b>เหลียน</b></button><button data-c="heng"><img alt=""><b>อู๋เหิง</b></button><button data-c="tang"><img alt=""><b>ถังซัมจั๋ง</b></button><button data-c="bajie"><img alt=""><b>ตือโป๊ยก่าย</b></button><button data-c="wujing"><img alt=""><b>ซัวเจ๋ง</b></button><button data-c="aobing"><img alt=""><b>อ่าวปิง</b></button></div>
+<div class="tb md"><button data-tm="0">1 ต่อ 1</button><button data-tm="1">2 ต่อ 2</button></div><div id="t2" hidden></div>
+<div id="ch"></div>
 <p class="note" id="cdesc"></p>
 <div id="maps"></div><p class="note" id="mapsub"></p>
 <div id="lvs"></div>
@@ -77,7 +78,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #code{font-weight:900;font-size:64px;line-height:1;letter-spacing:.08em;color:var(--gold);font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
 .cdr{display:flex;gap:16px;align-items:center;flex-wrap:wrap}[data-l=room] #code{font-size:36px}[data-l=room] .shr{min-height:44px;font-size:18px}
 #netMsg{margin:0;min-height:22px;font-size:15px;color:#ffd27a;overflow-wrap:anywhere}
-.slots{display:grid;grid-template-columns:1fr 1fr;gap:8px}.slots>div{display:grid;grid-template-columns:52px 1fr;gap:9px;align-items:center;background:#2b1530}.slots .mine{background:var(--red)}.slots img{width:52px;height:52px;display:block}.slots b{display:block;font-size:17px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slots span{font-size:13px;color:#ffd9a8}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:8px}.slots>button{text-align:left;padding:0;min-width:0;display:grid;grid-template-columns:52px 1fr;gap:9px;align-items:center;background:#2b1530}.slots .mine{background:var(--red)}.slots img{width:52px;height:52px;display:block}.slots b{display:block;font-size:17px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slots span{font-size:13px;color:#ffd9a8}
 .pk{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.pk button{min-height:44px;background:#2b1530;font-weight:600}.pk [aria-pressed=true]{background:var(--gold);color:#2a1004}
 #nmaps button:disabled{cursor:default}
 @media(max-height:380px){.land #code{font-size:44px}.land #s-net input{min-height:42px}.land #s-net h2{font-size:22px}}
@@ -85,13 +86,13 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <section class="scr" id="s-net"><div class="pan">
 <div class="cdr" data-n="menu busy off"><h2>ดวลออนไลน์</h2></div>
 <div data-n="menu"><label for="nick">ชื่อของคุณ</label><input id="nick" maxlength="12" autocomplete="nickname" enterkeyhint="done"></div>
-<button class="cta" id="nNew" data-n="menu">สร้างห้อง</button>
+<div class="go" data-n="menu"><button class="cta" id="nNew">ห้อง 1 ต่อ 1</button><button class="cta" id="nNew4">ห้อง 2 ต่อ 2</button></div>
 <div class="jn" data-n="menu"><div><label for="room">เลขห้องของเพื่อน</label><input id="room" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="12345"></div><button class="cta gold" id="nJoin">เข้าห้อง</button></div>
 <p class="note" data-n="off">โหมดออนไลน์เล่นได้บนหน้าเว็บของเกมเท่านั้น หน้านี้เล่นกับบอทและฝึกซ้อมได้</p>
 <div data-n="wait room"><p class="note">เลขห้อง</p><div class="cdr"><div id="code"></div><button class="cta gold shr">ชวนเพื่อน</button></div></div>
 <p class="note" data-n="wait">รอเพื่อนเข้ามา ส่งเลขห้องหรือลิงก์ให้เพื่อนได้เลย</p>
-<div class="slots" data-n="room"><div id="sl0"><img id="si0" alt=""><div><b id="sn0"></b><span id="sc0"></span></div></div><div id="sl1"><img id="si1" alt=""><div><b id="sn1"></b><span id="sc1"></span></div></div></div>
-<div class="pk" data-n="room"><button data-o="lian">เหลียน</button><button data-o="heng">อู๋เหิง</button><button data-o="tang">ถังซัมจั๋ง</button><button data-o="bajie">ตือโป๊ยก่าย</button><button data-o="wujing">ซัวเจ๋ง</button><button data-o="aobing">อ่าวปิง</button></div>
+<div class="slots" data-n="room"><button id="sl0"><img id="si0" alt=""><div><b id="sn0"></b><span id="sc0"></span></div></button><button id="sl1"><img id="si1" alt=""><div><b id="sn1"></b><span id="sc1"></span></div></button><button id="sl2"><img id="si2" alt=""><div><b id="sn2"></b><span id="sc2"></span></div></button><button id="sl3"><img id="si3" alt=""><div><b id="sn3"></b><span id="sc3"></span></div></button></div>
+<div class="pk" data-n="room"></div>
 <div id="nmaps" data-n="room"></div>
 <button class="cta" id="nStart" data-n="room">เริ่มสู้</button><p class="note" id="nWait" data-n="room">รอเจ้าของห้องกดเริ่ม</p>
 <p id="netMsg" role="status"></p><button class="cta alt" id="nBack" data-n="menu busy wait room off">กลับ</button>
@@ -127,7 +128,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #ov,#flash{position:absolute;inset:0;pointer-events:none}#flash{opacity:0}
 #ult{position:absolute;left:0;right:0;bottom:2%;height:calc(var(--u)*17);display:grid;place-items:center;opacity:0;pointer-events:none}.port #ult{bottom:41%}
 #ult{background:linear-gradient(90deg,transparent,var(--u1,#a80f1a) 30%,var(--u1,#a80f1a) 70%,transparent)}#ult.on{animation:ult 1.5s both}
-#ult.tang{--u1:#b8841a}#ult.bajie{--u1:#b03a62}#ult.wujing{--u1:#8a6420}#ult.aobing{--u1:#1c6ab0}#ult.heng{--u1:#c07c10}
+#ult.tang{--u1:#b8841a}#ult.bajie{--u1:#b03a62}#ult.wujing{--u1:#8a6420}#ult.aobing{--u1:#1c6ab0}#ult.erlang{--u1:#2a5ab8}#ult.houyi{--u1:#c0641a}#ult.change{--u1:#6a4ab8}#ult.baishe{--u1:#1a8a6a}#ult.niumo{--u1:#a82a10}#ult.zhong{--u1:#1a6a54}#ult.heng{--u1:#c07c10}
 #ult b{font-weight:900;font-style:italic;font-size:calc(var(--u)*9);text-shadow:0 4px 0 rgba(0,0,0,.45);white-space:nowrap}
 @keyframes ult{0%{opacity:0;transform:scaleY(.1)}14%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:scaleY(.1)}}
 #joy{position:absolute;left:0;bottom:0;width:44%;height:62%;pointer-events:auto;touch-action:none}.port #joy{height:34%;width:42%}
@@ -151,8 +152,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media (hover:hover) and (pointer:fine){.sb small{display:block}.sb:not(.b-a) svg{margin-bottom:12%}}
 </style>
 <section class="scr" id="hud"><div id="ov"></div><div id="flash"></div>
-<div id="top"><div class="sd"><img id="ptL" alt=""><div><div class="nm"><span id="nmL"></span><span class="pt" id="wL"></span></div><div class="bar" id="hpL"><i></i><i></i></div><div class="pw"><i id="pwL"></i></div></div></div><div id="time">60</div><div class="sd r"><div><div class="nm"><span id="nmR"></span><span class="pt" id="wR"></span></div><div class="bar" id="hpR"><i></i><i></i></div><div class="pw"><i id="pwR"></i></div></div><img id="ptR" alt=""></div></div>
-<div id="ehp"></div><div id="wv"></div><div id="ping" hidden></div><div id="wait" hidden>รอสัญญาณจากเพื่อน</div><div class="cb" id="cbL"></div><div class="cb" id="cbR"></div><div id="callL" class="call l"></div><div id="callR" class="call r"></div><div id="ult"><b></b></div><div id="mid" role="status"></div>
+<div id="top"><div class="sd"><img id="ptL" alt=""><div><div class="nm"><span id="nmL"></span><span class="pt" id="wL"></span></div><div class="bar" id="hpL"><i></i><i></i></div><div class="pw"><i id="pwL"></i></div><div class="mt" id="mnL"></div></div></div><div id="time">60</div><div class="sd r"><div><div class="nm"><span id="nmR"></span><span class="pt" id="wR"></span></div><div class="bar" id="hpR"><i></i><i></i></div><div class="pw"><i id="pwR"></i></div><div class="mt" id="mnR"></div></div><img id="ptR" alt=""></div></div>
+<div id="tags"></div><div id="ehp"></div><div id="wv"></div><div id="ping" hidden></div><div id="wait" hidden>รอสัญญาณจากเพื่อน</div><div class="cb" id="cbL"></div><div class="cb" id="cbR"></div><div id="callL" class="call l"></div><div id="callR" class="call r"></div><div id="ult"><b></b></div><div id="mid" role="status"></div>
 <div id="joy"><div id="stick"><div id="nub"></div></div></div>
 <button class="sb a b-a" data-b="a" aria-label="โจมตี"><svg viewBox="0 0 32 32"></svg><small>J</small></button><button class="sb b-h" data-b="h" aria-label="ท่าหนัก"><svg viewBox="0 0 32 32"></svg><small>K</small></button>
 <button class="sb k b-s1" data-b="s1" aria-label="สกิล 1"><svg viewBox="0 0 32 32"></svg><small>U</small></button><button class="sb k b-s2" data-b="s2" aria-label="สกิล 2"><svg viewBox="0 0 32 32"></svg><small>I</small></button><button class="sb k b-s3" data-b="s3" aria-label="สกิล 3"><svg viewBox="0 0 32 32"></svg><small>O</small></button>
@@ -184,7 +185,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #hub .mn button{grid-column:span 3;text-align:left;padding:10px 12px 12px;background:rgba(43,21,48,.92);min-height:62px;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
 #hub .mn b{display:block;font-weight:900;font-style:italic;font-size:21px;line-height:1.15}#hub .mn span{display:block;font-size:13px;line-height:1.3;color:#ffd9a8}#hub .mn .bad{color:#ff8a7a;font-weight:600}
 #hub .mn .m1{grid-column:span 3;background:var(--red);min-height:92px}#hub .mn .m2{background:#a8620c}#hub .mn .m1 b{font-size:28px}#hub .mn .m1 span{color:#fff}
-.land #hub{background:none}.land #hub .mn{width:min(52%,560px);align-self:flex-end}.land #hub .mn button{min-height:52px;padding:6px 12px 7px}.land #hub .mn .m1{min-height:72px}.land .res{padding-left:180px}
+.land #hub{background:none}.land #hub .mn{width:min(52%,560px);align-self:flex-end}.land #hub .mn button{min-height:52px;padding:6px 12px 7px}.land #hub .mn .m1{min-height:72px}.land .res{padding-left:236px}
 #tower,#rank,#hero{flex-direction:column;justify-content:flex-end}
 .land #tower,.land #rank,.land #hero{align-items:flex-end}
 .pn{display:flex;flex-direction:column;gap:10px;background:rgba(18,6,15,.9);padding:14px 16px max(14px,env(safe-area-inset-bottom));max-height:66%;min-height:0;width:100%}.land .pn{width:min(54%,600px);max-height:100%;height:100%}
@@ -220,6 +221,24 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #visit{justify-content:space-between}#visit .cbn{grid-template-columns:1fr 1fr}
 .mk{display:grid;gap:6px}.mk button{min-height:46px;background:#2f1a34;font-weight:600;padding:4px 14px;text-align:left}.mk :disabled{opacity:.4}
 #city .btm .bp .row{flex-wrap:wrap;gap:8px}.port .chip{padding:4px 9px 5px;font-size:15px;min-height:31px}.port .ctb{gap:5px}
+#fps{position:absolute;left:8px;bottom:6px;font-size:12px;font-weight:600;color:#8ae08a;text-shadow:0 1px 3px #000;z-index:9;pointer-events:none}#sheet .tb button{min-height:50px;font-size:17px}
+/* two against two */
+.tm .call{font-size:calc(var(--u)*4.6);padding:2px 22px 3px}.port.tm .call{top:max(140px,17.5%)}.port.tm .call.r{top:max(140px,17.5%)}.tm .cb b{font-size:calc(var(--u)*12)}.port #ult b{font-size:calc(var(--u)*7.3)}
+#sheet{z-index:30!important}#help{z-index:31}
+.port #hub .res{flex-wrap:wrap;max-width:165px;row-gap:4px}.land #hero .sc{flex:1 0 96px}.land #hero .pn{overflow-y:auto}
+#maps,#nmaps{min-height:70px}.land #ch img,.land #hrC img{aspect-ratio:1.45;object-fit:cover;object-position:50% 20%}
+.land #setup .pan>.go:not(.two),.land #s-net #nStart:not([hidden]){position:sticky;bottom:0;z-index:2}.land #mapsub{display:none}
+
+.md{margin:0;grid-template-columns:1fr 1fr!important}.md button{min-height:40px!important;font-size:16px!important}
+#t2{display:grid;grid-template-columns:1fr 1fr auto 1fr 1fr;gap:6px;align-items:center}#t2[hidden]{display:none}#t2 span{font-weight:900;font-style:italic;color:var(--gold);padding:0 2px}
+#t2 button{display:grid;grid-template-columns:38px 1fr;gap:6px;align-items:center;background:#2b1530;height:38px;overflow:hidden;text-align:left;padding:0}#t2 img,#t2 em{width:38px;height:38px;display:grid;place-items:center;font-style:normal;font-size:13px;background:#12060f}#t2 b{font-size:clamp(9.500px,2.700vw,13px);line-height:1.1;font-weight:600;overflow:hidden}
+#t2 .al{box-shadow:inset 0 -3px #4ab8ff}#t2 .en{box-shadow:inset 0 -3px #ff5a3a}#t2 [aria-pressed=true]{background:var(--red);outline:2px solid var(--gold);outline-offset:-2px}
+.port #t2 button{grid-template-columns:34px 1fr}.port #t2 img,.port #t2 em{width:34px}
+.slots .tB{border-right:0;box-shadow:inset 4px 0 #ff9a2a}.t4 .slots>button:not(.tB){box-shadow:inset 4px 0 #4ab8ff}.t4 .slots>button>div{padding-left:0}.t4 .slots img{margin-left:4px;width:46px;height:46px}
+.mt{display:none}.tm .mt{display:flex;gap:5px;align-items:center;margin-top:5px}.r .mt{flex-direction:row-reverse}.mt img{width:max(20px,calc(var(--u)*5.500))!important;height:max(20px,calc(var(--u)*5.500))!important;clip-path:none!important}.mt i{flex:0 0 46%;height:max(7px,calc(var(--u)*2));background:rgba(18,6,15,.75);overflow:hidden}.mt u{display:block;height:100%;background:#7ad86a;transform-origin:0 0}.r .mt u{transform-origin:100% 0}.mt.dd{opacity:.4;filter:grayscale(1)}
+#tags{position:absolute;inset:0;pointer-events:none}#tags>div{position:absolute;left:0;top:0;text-align:center;--k:#ff6a4a}#tags .al{--k:#4ab8ff}#tags .me{--k:#ffc53a}#tags b{display:block;font-weight:600;font-size:max(11px,calc(var(--u)*2.900));line-height:1.2;white-space:nowrap;color:var(--k);text-shadow:0 1px 3px #000,0 0 5px #000}#tags i{display:block;width:calc(var(--u)*12);height:5px;margin:1px auto 0;background:rgba(18,6,15,.75)}#tags u{display:block;height:100%;background:var(--k);transform-origin:0 0}#tags>div::after{content:'';display:block;margin:2px auto 0;width:0;border:5px solid transparent;border-top-color:var(--k);border-bottom:0}#tags .off::after{border:7px solid transparent;border-left-color:var(--k);border-right:0;margin-right:0}#tags .off.lf::after{border-left:0;border-right:7px solid var(--k);margin-left:0}#tags [hidden]{display:none}
+#ch b,#hrC b,.pk button{letter-spacing:-.01em}
+.pk{grid-template-columns:repeat(4,1fr)!important}.pk button{min-height:40px!important;font-size:clamp(11px,3.100vw,15px)!important;padding:2px;line-height:1.1}
 /* kingdom */
 #cy{position:absolute;inset:0;touch-action:none;display:none}[data-s=city] #cy,[data-s=place] #cy,[data-s=raid] #cy,[data-s=build] #cy,[data-s=paint] #cy,[data-s=visit] #cy{display:block}
 #city,#place,#raid,#build,#paint,#visit{pointer-events:none;flex-direction:column;justify-content:space-between}#city button,#place button,#raid button,#build button,#build .bx,#paint button,#visit button,#city .bp{pointer-events:auto}
@@ -266,9 +285,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <section class="scr" id="raid"><div class="ctb"><div class="chip"><span id="rN"></span></div><div class="chip"><span id="rT">3:00</span></div><div class="chip"><span id="rP"></span><span class="st" id="rS"></span></div><div class="chip" id="rLoot"></div><button id="rOut">ถอย</button></div><div id="rMid" hidden></div><div><div id="rTip">เลือกทหารด้านล่าง แล้วแตะนอกเขตแดงเพื่อปล่อยทัพ กดค้างเพื่อปล่อยรัว</div><div id="rCards"></div></div></section>
 <section class="scr" id="rend"><h2 id="reT"></h2><span class="st" id="reS"></span><p id="reG"></p><p class="note" id="reL"></p><div class="row"><button class="cta" id="reB">กลับเมือง</button><button class="cta alt" id="reM">บุกต่อ</button></div></section>
 <div id="sheet" hidden><div class="hd"><h2 id="shT"></h2><button class="ic" id="shX" aria-label="ปิด"><svg viewBox="0 0 32 32"><path d="M8 8l16 16M24 8 8 24"/></svg></button></div><div id="shB"></div></div>
-<div id="toast" role="status"></div>
-<div class="tr" id="tr"><button class="ic rot-b rot" aria-label="หมุนเป็นแนวนอน"><svg viewBox="0 0 32 32"><rect x="4" y="12" width="24" height="15" rx="2"/><path d="M9 7a10 10 0 0 1 13 0M22 3v4h-4"/></svg></button><button class="ic mute" aria-label="เปิดปิดเสียง"><svg viewBox="0 0 32 32"><path d="M5 12v8h5l7 6V6l-7 6zM22 11c3 3 3 7 0 10M26 7c5 5 5 13 0 18"/></svg></button><button class="ic how" aria-label="วิธีเล่น"><svg viewBox="0 0 32 32"><path d="M10 12a6 6 0 1 1 9 5c-2 1-3 2-3 4M16 27v.1"/></svg></button></div>
-<div class="ovl" id="pause" hidden><h2>พักก่อน</h2><button class="cta" id="res">สู้ต่อ</button><div class="row"><button class="cta alt" id="rst">เริ่มใหม่</button><button class="cta alt how">วิธีเล่น</button><button class="cta alt quit">ออก</button></div><div class="row"><button class="cta alt mute">เสียง</button><button class="cta alt rot rot-b">หมุนจอ</button></div></div>
+<div id="fps" hidden></div><div id="toast" role="status"></div>
+<div class="tr" id="tr"><button class="ic rot-b rot" aria-label="หมุนเป็นแนวนอน"><svg viewBox="0 0 32 32"><rect x="4" y="12" width="24" height="15" rx="2"/><path d="M9 7a10 10 0 0 1 13 0M22 3v4h-4"/></svg></button><button class="ic mute" aria-label="เปิดปิดเสียง"><svg viewBox="0 0 32 32"><path d="M5 12v8h5l7 6V6l-7 6zM22 11c3 3 3 7 0 10M26 7c5 5 5 13 0 18"/></svg></button><button class="ic gfx" aria-label="ตั้งค่าภาพ"><svg viewBox="0 0 32 32"><path d="M5 9h12M23 9h4M5 23h4M15 23h12"/><circle cx="20" cy="9" r="3"/><circle cx="12" cy="23" r="3"/></svg></button><button class="ic how" aria-label="วิธีเล่น"><svg viewBox="0 0 32 32"><path d="M10 12a6 6 0 1 1 9 5c-2 1-3 2-3 4M16 27v.1"/></svg></button></div>
+<div class="ovl" id="pause" hidden><h2>พักก่อน</h2><button class="cta" id="res">สู้ต่อ</button><div class="row"><button class="cta alt" id="rst">เริ่มใหม่</button><button class="cta alt how">วิธีเล่น</button><button class="cta alt quit">ออก</button></div><div class="row"><button class="cta alt mute">เสียง</button><button class="cta alt gfx">ภาพ</button><button class="cta alt rot rot-b">หมุนจอ</button></div></div>
 <div class="ovl" id="help" hidden><div class="in"><h2>วิธีเล่น</h2><ul class="sk" id="sk"></ul><ul class="tip">
 <li><b>คอมโบหลัก</b> โจมตี 3 ครั้ง ต่อสกิล 1, 2, 3 จะได้ไตรคอมโบ ตีแรงกว่าปกติ</li><li><b>กัน</b> ดันคันโยกถอยหลังตอนศัตรูตี</li><li><b>พุ่ง</b> สะบัดคันโยกทางเดิมสองครั้งเร็วๆ</li><li><b>กระโดด</b> ดันคันโยกขึ้น แล้วกดโจมตีกลางอากาศได้</li><li><b>สกิลพิเศษ</b> เกจครึ่งหลอดกดปุ่มม่วงได้ แต่ต้องเลือกว่าจะเก็บไว้เรียกอวตารไหม</li><li><b>อวตาร</b> เกจเต็มแล้วปุ่มบัวจะสว่าง กดเรียกร่างยักษ์</li><li><b>คีย์บอร์ด</b> A D เดิน, W กระโดด, J ตี, K หนัก, U I O สกิล, L เคาน์เตอร์, N สกิลพิเศษ, P อวตาร</li></ul><button class="cta" id="helpX">เข้าใจแล้ว</button></div></div>
 </div>
@@ -277,5 +296,5 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 if(!gl)say('เบราว์เซอร์นี้เปิดภาพ 3D ไม่ได้ ลองเปิดลิงก์ด้วย Chrome หรือ Safari');
 addEventListener('error',e=>{if(gl&&(e.message||(e.target&&e.target.tagName=='SCRIPT')))say('โหลดเกมไม่สำเร็จ แตะที่นี่เพื่อลองใหม่'+(e.message?' ('+String(e.message).slice(0,80)+')':''));document.getElementById('load').onclick=()=>location.reload()},true)}
 </script><script src="lib/three.min.js"></script><script src="lib/peerjs.min.js"></script>
-<script src="js/rig.js?v=085608"></script><script src="js/maps.js?v=085608"></script><script src="js/fx.js?v=085608"></script><script src="js/chars.js?v=085608"></script><script src="js/snd.js?v=085608"></script><script src="js/moves.js?v=085608"></script><script src="js/moves2.js?v=085608"></script><script src="js/foes.js?v=085608"></script><script src="js/net.js?v=085608"></script><script src="lib/schnorr.min.js"></script><script src="js/sync.js?v=085608"></script><script src="js/profile.js?v=085608"></script><script src="js/fighter.js?v=085608"></script><script src="js/game.js?v=085608"></script><script src="js/fxe.js?v=085608"></script><script src="js/build.js?v=085608"></script><script src="js/city.js?v=085608"></script><script src="js/world.js?v=085608"></script><script src="js/friends.js?v=085608"></script><script src="js/tower.js?v=085608"></script><script src="js/hub.js?v=085608"></script><script src="js/boot.js?v=085608"></script>
+<script src="js/rig.js?v=090870"></script><script src="js/maps.js?v=090870"></script><script src="js/fx.js?v=090870"></script><script src="js/chars.js?v=090870"></script><script src="js/chars2.js?v=090870"></script><script src="js/snd.js?v=090870"></script><script src="js/moves.js?v=090870"></script><script src="js/moves2.js?v=090870"></script><script src="js/moves3.js?v=090870"></script><script src="js/foes.js?v=090870"></script><script src="js/net.js?v=090870"></script><script src="lib/schnorr.min.js"></script><script src="js/sync.js?v=090870"></script><script src="js/profile.js?v=090870"></script><script src="js/fighter.js?v=090870"></script><script src="js/game.js?v=090870"></script><script src="js/info2.js?v=090870"></script><script src="js/gfx.js?v=090870"></script><script src="js/fxe.js?v=090870"></script><script src="js/fxe2.js?v=090870"></script><script src="js/spirits2.js?v=090870"></script><script src="js/build.js?v=090870"></script><script src="js/maps2.js?v=090870"></script><script src="js/city.js?v=090870"></script><script src="js/world.js?v=090870"></script><script src="js/friends.js?v=090870"></script><script src="js/tower.js?v=090870"></script><script src="js/team.js?v=090870"></script><script src="js/hub.js?v=090870"></script><script src="js/boot.js?v=090870"></script>
 </body></html>
