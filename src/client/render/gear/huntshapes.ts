@@ -24,12 +24,21 @@ export function bowGeo(g: Geo, a: number, b: number, k = 0, bolt = false, cord =
   if (bolt) { g.push().move(0, .142, z + .004); boltGeo(g, 1.15); g.pop(); }
 }
 
+/** ถังดับเพลิง: ก้นถังที่ y=0 มือจับที่ TANK_H หน้าถังอยู่ +z jet = ยกสายขึ้นมา ปากพ่นชี้ไปข้างหน้า */
+export const TANK_H = .475;
+export function tankGeo(g: Geo, a: number, b: number, jet = false): void {
+  g.mat = M.plain; g.lathe(0, 0, 0, [[.058, 0], [.066, .012], [.068, .3], [.062, .335], [.045, .362], [.024, .376], [.02, .378]], a, 14); g.cyl(0, -.004, 0, .0695, .026, b, 14); g.cyl(0, .15, 0, .0688, .1, 0xe9e4d2, 14); g.box(0, .165, .0688, .05, .07, .002, shade(a, .8), { lo: 1 }); g.box(0, .19, .0702, .034, .012, .002, 0xf4f0e2, { lo: 1 });
+  g.mat = M.metal; g.cyl(0, .376, 0, .019, .036, 0xb8953f, 8); g.rod([.012, .395, .0], [.03, .395, .022], .014, 0xc8ccd0, 8); g.mat = M.plain; g.push().move(0, .418, -.022).rotX(.1).box(0, 0, .04, .019, .012, .12, b, { lo: 1, bottom: true }).pop(); g.push().move(0, .452, -.03).rotX(-.24).box(0, 0, .045, .017, .01, .125, shade(b, 1.5), { lo: 1, bottom: true }).pop(); g.box(0, .412, -.026, .016, .05, .014, b, { lo: 1 });
+  const H = shade(b, .8), P: V3[] = jet ? [[.0, .395, .018], [.034, .43, .09], [.026, .425, .19], [.0, .405, .27]] : [[.0, .395, .018], [.05, .385, .05], [.082, .3, .035], [.084, .19, .02], [.08, .13, .016]]; for (let i = 0; i + 1 < P.length; i++) g.rod(P[i], P[i + 1], .0095, H, 6);
+  if (jet) g.rod([.0, .405, .265], [-.012, .398, .37], .013, H, 8, .026); else { g.rod([.08, .14, .016], [.078, .03, .014], .012, H, 8, .024); g.box(.07, .1, .016, .03, .016, .02, 0x2a2c2e, { lo: 1, bottom: true }); }
+}
+
 export const HUNT_SHAPES: Shapes = {
   // ในมือใช้รูปใน hunt3d แทน รูปนี้พลิกให้คันธนูแผ่ออก วางบนพื้นแล้วนอนแบน และเห็นเป็นหน้าไม้ในช่องกระเป๋า
   crossbow: (g, a, b) => { g.push().rotY(-PI / 2 + .3); bowGeo(g, a, b, 1, false, .0125); g.pop(); },
   // ปักเฉียงอยู่กับพื้น เห็นหางแดงได้ไกล
   bolt: g => { g.push().move(.05, .335, -.03).rotZ(PI - .3).rotX(.22); boltGeo(g, 1.35); g.pop(); },
-  exting: (g, a) => { g.box(0, 0, 0, .16, .16, .16, a); },
+  exting: (g, a, b) => tankGeo(g, a, b),
   tmap: (g, a) => { g.box(0, 0, 0, .16, .16, .16, a); },
 };
 export const HUNT_PROPS: Props = {};
