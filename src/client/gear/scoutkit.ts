@@ -8,10 +8,11 @@ import type { KitPart, Spy } from './kit';
 
 export class ScoutKit implements KitPart {
   /** กำลังส่องกล้อง */ look = false; /** จุดที่มองเทียบกับตัว */ lx = 0; lz = 0; /** ทิศที่มอง */ la = 0; /** ตามองอยู่ที่อื่น: ซอมบี้ใกล้ตัวกี่ตัว */ near = 0; /** เลื่อนจุดที่มองด้วยเมาส์ (ทิศในโลก 0–1) */ px = 0; pz = 0; /** กล้องส่องซูมออกกี่เท่า จอตั้งกว้างกว่า */ wide = 1.5;
+  /** กลิ่นบนเสื้อคลุมที่ใส่อยู่ (%) 0 = ไม่มี และซอมบี้ยังแยกไม่ออกอยู่ไหม */ smell = 0; masked = false; /** ใครมีเลือดซอมบี้ทาอยู่ */ stains = new Set<number>();
   private v = 0; private t = 0; private moved = false; private readonly eye: Spy = { x: 0, z: 0, a: 0, half: 1, near: 3.6, far: 50 }; private readonly spot = { x: 0, z: 0, wide: 1.5, up: 0 };
   constructor(private s: Sim) {}
-  msg(m: S2C): void { if (m.k !== 'gear') return; if (m.o === 'look') this.look = !!m.on; else if (m.o === 'near') this.near = m.n ?? 0; }
-  clear(): void { this.look = false; this.near = this.v = this.px = this.pz = 0; }
+  msg(m: S2C): void { if (m.k !== 'gear') return; if (m.o === 'look') this.look = !!m.on; else if (m.o === 'near') this.near = m.n ?? 0; else if (m.o === 'smell') { this.smell = m.n ?? 0; this.masked = !!m.on; } else if (m.o === 'stain') this.stains = new Set(m.l); }
+  clear(): void { this.look = this.masked = false; this.near = this.v = this.px = this.pz = this.smell = 0; this.stains.clear(); }
   /** ตาไม่ได้อยู่กับตัว */
   get away(): boolean { return this.look; }
   /** เริ่มหรือเลิกส่องกล้อง */

@@ -4,10 +4,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Game } from '../src/server/game';
 import type { Pl, Zed } from '../src/server/types';
-import { angTo } from '../src/shared/const';
 import { ACT3 } from '../src/shared/gear/acts';
-import { LOOK } from '../src/shared/gear/scout';
-import { encodeMove } from '../src/shared/net';
+import { LOOK, SMELL } from '../src/shared/gear/scout';
+import { WK } from '../src/shared/body';
+import { angTo } from '../src/shared/const';
+import { encodeMove, PF } from '../src/shared/net';
+import { PROFS } from '../src/shared/recipes';
+import { corpseOps } from '../src/shared/state';
+import { ZS } from '../src/shared/zombies';
 import type { Bot } from './bots';
 import { heal, kit, open, secs, solo } from './kit';
 
@@ -37,4 +41,47 @@ test('ส่องกล้อง: จะตี ทำงานอื่น ห�
   const { g, p, b } = yard(); kit(g, p, ['binocs', 1], ['water', 1]); const go = (): void => { look(b, p, 20, 0, true); run(g, .1); assert.ok(g.gear!.eye(p)); };
   go(); b.cmd({ k: 'chat', m: 'เห็นฝูงใหญ่' } as never); run(g, .1); assert.ok(g.gear!.eye(p), 'คุยไม่หลุด'); b.cmd({ k: 'atk', a: 0 }); run(g, .1); assert.equal(g.gear!.eye(p), undefined, 'จะตีก็เลิกส่อง'); run(g, 2);
   go(); b.cmd({ k: 'drop', u: p.inv.find(i => i.n === 1)!.u, n: 1 } as never); run(g, .2); assert.equal(g.gear!.eye(p), undefined, 'วางของก็เลิกส่อง'); kit(g, p, ['binocs', 1]); go(); b.cmd({ k: 'dodge', a: 0 }); run(g, .1); assert.equal(g.gear!.eye(p), undefined, 'หลบก็เลิกส่อง');
+});
+
+/** ใส่เสื้อคลุมที่ทาเลือดแล้ว c % */
+function cloaked(c = 100): ReturnType<typeof yard> { const r = yard(12); kit(r.g, r.p, ['zcloak', 1]); r.p.inv[0].c = c; r.p.eq.body = r.p.inv[0].u; r.g.s.rain = 0; r.g.zeds.noise = () => { /* ฝีเท้าเรียกมันมาชนตัวได้ แต่ข้อนี้ดูแค่การมองเห็น */ }; run(r.g, 1.1); return r; }
+/** เดินไปทางขวาทีละก้าว ความเร็ว v เมตรต่อวินาที */
+const walk = (g: Game, p: Pl, b: Bot, s: number, v: number, fl = 0, each?: () => void): void => { const x0 = p.x; let t = 0; run(g, s, () => { t += .05; const x = x0 + Math.sin(t * v / 3) * 3; b.send(encodeMove(x, p.z, 1.57, fl)); each?.(); }); };
+
+test('เสื้อคลุม: ทาจากศพซอมบี้ได้เต็ม ศพคนทาไม่ได้ และหมดเองใน 4–5 ชั่วโมงเกม', () => {
+  const { g, p, b } = yard(); kit(g, p, ['zcloak', 1]); assert.equal(p.inv[0].c, 0, 'เริ่มจากไม่มีกลิ่น'); p.eq.body = p.inv[0].u; const z = zed(g, p, 1, 0); g.zeds.kill(z, null, ''); run(g, .1); const c = [...g.corpses.values()].at(-1)!; const me = { inv: p.inv, prof: PROFS[p.prof], xp: p.xp, pk: p.pk }; assert.ok(corpseOps(g.s, me, c).some(o => o.op === 'smear' && o.ok)); assert.ok(!corpseOps(g.s, me, { ...c, p: { name: 'ก', prof: 0, look: { skin: 0, hair: 0, style: 0 } } as never }).some(o => o.op === 'smear'), 'ศพคนไม่มีกลิ่นนี้');
+  b.cmd({ k: 'op', o: 'corpse', id: c.id, op: 'smear' }); run(g, SMELL.JOB + .3); assert.ok(p.inv[0].c! > 99, 'เต็มหลอด'); assert.ok((gears(b, 'smell').at(-1)?.n ?? 0) >= 99); assert.deepEqual(gears(b, 'stain').at(-1)?.l, [p.id]); const h0 = g.hour; g.s.rain = 0; let h1 = 0; run(g, 500, () => { g.s.rain = 0; heal(p); if (!h1 && !p.inv[0].c) h1 = g.hour; }); assert.ok(h1 - h0 > 4 && h1 - h0 < 5, `จางหมดใน ${(h1 - h0).toFixed(2)} ชม.`); assert.equal(gears(b, 'smell').at(-1)?.n, 0); assert.ok(p.inv[0], 'เสื้อยังอยู่ ทาใหม่ได้');
+});
+
+test('เสื้อคลุม: ฝนชะหมดเร็วเมื่ออยู่กลางแจ้ง ลงน้ำหมดทันที', () => {
+  const { g, p, b } = cloaked(); let s = 0; g.gear!.update = (u => dt => { u.call(g.gear, dt); g.s.rain = 1; })(g.gear!.update); run(g, 60, () => { g.s.rain = 1; if (p.inv[0].c) s += .05; }); assert.ok(s > 15 && s < 45, `กลางฝนหนักหมดใน ${s.toFixed(0)} วินาที`); assert.ok(told(b).some(m => m.includes('ฝนชะ')));
+  p.inv[0].c = 100; const wet = g.w.isWater; g.w.isWater = () => true; run(g, 1.1); g.w.isWater = wet; assert.equal(p.inv[0].c, 0); assert.ok(told(b).some(m => m.includes('น้ำชะ')));
+});
+
+test('เสื้อคลุม: ซอมบี้มองไม่ออก แต่วิ่ง ตี หรือตะโกนแล้วรู้ตัว เงียบไปพักหนึ่งก็หลงกลิ่นอีก', () => {
+  const { g, p, b } = cloaked(), z = zed(g, p, 4, 0, { sp: 0 }); g.gear!.scout.dice = () => 1; run(g, 3); assert.equal(z.tgt, 0, 'ยืนอยู่ตรงหน้ายังไม่รู้'); assert.ok(gears(b, 'smell').at(-1)?.on);
+  b.cmd({ k: 'atk', a: 0 }); run(g, 1); assert.equal(z.tgt, p.id, 'ตีแล้วรู้ตัว'); assert.equal(gears(b, 'smell').at(-1)?.on, false); z.x = p.x + 7; run(g, SMELL.LOUD + 10); assert.equal(z.tgt, 0, 'อยู่เฉย ๆ และห่างพอ มันหลงกลิ่นไปเอง');
+  z.x = p.x + 4; run(g, 2); assert.equal(z.tgt, 0); walk(g, p, b, 1.5, 4.2, PF.run); assert.equal(z.tgt, p.id, 'วิ่งแล้วรู้ตัว'); z.x = p.x + 8; z.tgt = 0; z.mem = 0; run(g, SMELL.LOUD + 2); p.vo = 1; p.vox = 3; p.voxT = g.time + 2; z.x = p.x + 4; run(g, 1); assert.equal(z.tgt, p.id, 'ตะโกนแล้วรู้ตัว');
+  p.vox = 0; z.x = p.x + 2; run(g, SMELL.LOUD + 6); assert.equal(z.tgt, p.id, 'ตัวที่ไล่อยู่ใกล้ ๆ ไม่หลงกลิ่นจนกว่าจะทิ้งห่าง'); p.eq.body = 0; run(g, .6); assert.equal(g.gear!.hide(p, z), false, 'ถอดแล้วไม่มีผล');
+});
+
+test('เสื้อคลุม: เดินเฉียดเสี่ยง ย่องไม่เสี่ยง ตัวกรีดร้องกับผีไม่หลงกลิ่น ตัวคลานรู้เมื่อใกล้', () => {
+  const { g, p, b } = cloaked(), z = zed(g, p, .7, 0, { sp: 0 }); let dice = 1; g.gear!.scout.dice = () => dice; run(g, 1); assert.equal(z.tgt, 0); dice = 0; walk(g, p, b, 1, 1, PF.sneak, () => { z.x = p.x + .7; }); assert.equal(z.tgt, 0, 'ย่องแล้วปลอดภัย'); walk(g, p, b, 1, 2, 0, () => { z.x = p.x + .7; }); assert.equal(z.tgt, p.id, 'เดินเฉียดแล้วโดนจับได้'); assert.ok(told(b).some(m => m.includes('ได้กลิ่นคน')));
+  g.zeds.drop(z); dice = 1; run(g, SMELL.LOUD + 1); const at = (k: number, d: number): boolean => { const q = zed(g, p, d, 0, { sp: 0 }, k), r = g.gear!.hide(p, q); g.zeds.drop(q); return r; }; assert.ok(at(0, 1.5) && at(ZS.brute, 1.5) && at(ZS.soldier, 1.5)); assert.equal(at(ZS.screamer, 6), false); assert.equal(at(ZS.crawler, 1.5), false); assert.equal(at(ZS.crawler, 4), true);
+});
+
+test('เสื้อคลุม: มีแผลเปิดต้องกดซ้ำก่อนทา เสี่ยงติดเชื้อเฉพาะห้องที่เปิดไว้', () => {
+  for (const infect of [true, false]) {
+    const { g, p, b } = yard(); g.opt.infect = infect; kit(g, p, ['zcloak', 1]); p.eq.body = p.inv[0].u; g.gear!.scout.dice = () => 0; const z = zed(g, p, 1, 0); g.zeds.kill(z, null, ''); run(g, .1); const c = [...g.corpses.values()].at(-1)!; p.s.w = [{ k: WK.cut, p: 2, q: 0, i: 0, h: 0 } as never]; const go = (): void => { b.cmd({ k: 'op', o: 'corpse', id: c.id, op: 'smear' }); run(g, .1); };
+    go(); if (infect) { assert.equal(p.job, null, 'ครั้งแรกเตือนก่อน'); assert.ok(told(b).some(m => m.includes('อาจติดเชื้อ'))); assert.equal(p.infected, false); go(); } assert.ok(p.job); run(g, SMELL.JOB + .2); assert.equal(p.inv[0].c! > 99, true); assert.equal(p.infected, infect, infect ? 'ดวงแย่สุดก็ติดเชื้อ' : 'ห้องนี้ไม่มีการติดเชื้อ');
+  }
+  const { g, p, b } = cloaked(); g.opt.infect = true; g.gear!.scout.dice = () => 0; p.s.w = [{ k: WK.cut, p: 2, q: 0, i: 0, h: 0 } as never]; run(g, 1); assert.ok(told(b).some(m => m.includes('รีบพันแผล')), 'เตือนก่อน'); assert.equal(p.infected, false); run(g, 12); assert.equal(p.infected, true, 'ปล่อยไว้นานก็เสี่ยง');
+});
+
+test('เสื้อคลุม: เดินผ่านกลางฝูงสิบสองตัว ทาเลือดแล้วรอด ไม่ทาโดนรุม', () => {
+  const cross = (c: number, v: number, fl: number): number => {
+    const r = yard(12), { g, p, b } = r; kit(g, p, ['zcloak', 1]); p.inv[0].c = c; p.eq.body = p.inv[0].u; run(g, 1.1); const x0 = p.x, z0 = p.z; g.combat.dice = () => 1; for (let i = 0; i < 12; i++) zed(g, p, 4 + (i % 4) * 1.7, (Math.floor(i / 4) - 1) * 1.9 + (i % 2 ? .5 : -.4), { cd: 0 });
+    let x = x0; run(g, 13 / v, () => { x += v * .05; heal(p); b.send(encodeMove(x, z0, 1.57, fl)); if (p.s.hp < 100) p.kills++; }); return b.msgs.filter(m => m.k === 'fx' && m.t === 'hurt').length + p.kills;
+  };
+  const bare = cross(0, 1.3, PF.sneak), sneak = cross(100, 1.3, PF.sneak), slow = cross(100, 2, 0); console.log(`# โดนตี: ไม่ทา ${bare} · ย่องทาแล้ว ${sneak} · เดินทาแล้ว ${slow}`); assert.ok(bare > 0, 'ไม่ทาต้องโดน'); assert.equal(sneak, 0, 'ย่องผ่านได้ไม่โดน'); assert.ok(slow <= bare, 'เดินปกติเสี่ยงบ้าง');
 });

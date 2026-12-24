@@ -14,7 +14,7 @@ const WIND = ['เหนือ', 'ตะวันออกเฉียงเห�
 const EYE: Look = { face: null, aim: false };
 
 export class ScoutUi implements UiPart {
-  /** ภาพในกล้อง: กรอบมืดกับช่องกลม ข้อความ และคำเตือน */ private glass?: HTMLElement; private on = false; private w = 0; private h = 0; private t = 0; /** เมาส์เคยอยู่กลางจอแล้ว ขอบจอจึงเลื่อนภาพได้ ไม่เลื่อนทันทีที่กดปุ่มริมจอ */ private free = false;
+  /** ภาพในกล้อง: กรอบมืดกับช่องกลม ข้อความ และคำเตือน */ private glass?: HTMLElement; private on = false; private w = 0; private h = 0; private t = 0; /** เมาส์เคยอยู่กลางจอแล้ว ขอบจอจึงเลื่อนภาพได้ ไม่เลื่อนทันทีที่กดปุ่มริมจอ */ private free = false; private ct = 0;
   constructor(private app: App) {}
   private get kit(): ScoutKit { return this.app.sim.kit.scout; }
 
@@ -47,7 +47,12 @@ export class ScoutUi implements UiPart {
     const svg = this.glass!.firstElementChild!; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = `<defs><radialGradient id="lnsa"><stop offset=".88"/><stop offset="1" stop-opacity="0"/></radialGradient><radialGradient id="lnsb"><stop offset=".62" stop-color="#0a140c" stop-opacity="0"/><stop offset=".93" stop-color="#0a140c" stop-opacity=".5"/><stop offset="1" stop-color="#0a140c" stop-opacity=".2"/></radialGradient><mask id="lnsm"><rect width="100%" height="100%" fill="#fff"/>${c(cx - dx, 'url(#lnsa)')}${c(cx + dx, 'url(#lnsa)')}</mask></defs><rect width="100%" height="100%" fill="#020403" mask="url(#lnsm)"/><rect class="dim" width="100%" height="100%" fill="#02060a"/>${c(cx - dx, 'url(#lnsb)')}${c(cx + dx, 'url(#lnsb)')}<path d="M${cx - 58} ${cy}h44M${cx + 14} ${cy}h44M${cx} ${cy - 40}v26M${cx} ${cy + 14}v26${m}"/>`;
     this.glass!.style.setProperty('--gy', `${Math.round(cy + R * .8)}px`); this.glass!.style.setProperty('--gt', `${Math.round(Math.max(cy - R * .84, 46))}px`);
   }
+  /** ข้างนาฬิกา: กลิ่นบนเสื้อคลุมเหลือกี่ % แดงเมื่อซอมบี้รู้ตัว */
+  private chip(): void {
+    const { smell: n, masked } = this.kit, host = this.app.hud.root.querySelector('.clk')!; let e = host.querySelector<HTMLElement>('.sml'); if (!n) { e?.remove(); return; } if (!e) host.append((e = el('span', 'sml'))); put(e, `${ui(masked ? 'blood' : 'eye')}${n}%`); cls(e, 'bad', !masked); cls(e, 'low', n < 20); e.title = masked ? 'กลิ่นซอมบี้บนเสื้อคลุม' : 'ซอมบี้รู้ตัวแล้ว';
+  }
   frame(dt: number): void {
+    if ((this.ct -= dt) <= 0) { this.ct = .2; this.chip(); }
     const { app, kit } = this, s = app.sim, v = app.view, on = kit.look && s.on && !s.dead; if (on !== this.on) { this.on = on; if (on) this.glass ??= this.build(); cls(this.glass!, 'on', on); cls(app.hud.root, 'eyed', on); this.t = 0; } if (!on || !v) return;
     if (this.w !== v.width || this.h !== v.height) this.lay(v.width, v.height); if ((this.t -= dt) > 0) return; this.t = .15;
     const d = Math.hypot(kit.lx, kit.lz), x = s.x + kit.lx, z = s.z + kit.lz; let n = 0; for (const q of s.zeds.values()) if (q.alpha > .4 && (q.x - x) ** 2 + (q.z - z) ** 2 < 170) n++;
