@@ -30,7 +30,7 @@ export const clock = (h: number): string => { const m = Math.floor(((h % 24) + 2
 /** สภาพของ: สัดส่วน 0–1 หรือ -1 ถ้าไม่มี */
 export function wear(i: Item): number { const d = def(i.t), m = d.gun ? d.gun.mag : maxC(d); return m ? Math.max(0, Math.min(1, (i.c ?? m) / m)) : -1; }
 export function wearText(i: Item, hour: number): string {
-  const d = def(i.t), r: string[] = []; if (d.gun) { r.push(`กระสุน ${i.c ?? 0}/${d.gun.mag}`); if (i.j) r.push('ขัดลำอยู่'); if (d.id !== 'slingshot') r.push((i.d ?? 0) < .2 ? 'ลำกล้องสะอาด' : (i.d ?? 0) < .5 ? 'มีเขม่า ควรล้าง' : 'เขม่าหนา ขัดลำง่าย'); } else if (d.uses) r.push(`เหลือ ${Math.floor(i.c ?? 0)}/${d.uses} ${d.unit ?? 'ครั้ง'}`); else if (d.melee?.cond) r.push(`ความทน ${Math.round((i.c ?? d.melee.cond) / d.melee.cond * 100)}%`); if (d.id === 'water' && i.f === -1) r.push('น้ำยังไม่ได้ต้ม');
+  const d = def(i.t), r: string[] = []; if (d.gun) { r.push(`กระสุน ${i.c ?? 0}/${d.gun.mag}`); if (i.j) r.push('ขัดลำอยู่'); if (d.id !== 'slingshot' && !d.gun.bow) r.push((i.d ?? 0) < .2 ? 'ลำกล้องสะอาด' : (i.d ?? 0) < .5 ? 'มีเขม่า ควรล้าง' : 'เขม่าหนา ขัดลำง่าย'); } else if (d.uses) r.push(`เหลือ ${Math.floor(i.c ?? 0)}/${d.uses} ${d.unit ?? 'ครั้ง'}`); else if (d.melee?.cond) r.push(`ความทน ${Math.round((i.c ?? d.melee.cond) / d.melee.cond * 100)}%`); if (d.id === 'water' && i.f === -1) r.push('น้ำยังไม่ได้ต้ม');
   if (d.spoil) { const f = freshness(i, hour); r.push(f <= 0 ? 'เน่าแล้ว' : f < .35 ? 'ใกล้เสีย' : 'ยังสด'); } return r.join(' · ');
 }
 /** คำอธิบายความสามารถของชิ้นนี้ */

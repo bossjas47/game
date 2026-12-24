@@ -23,6 +23,9 @@ import { depthAt, wade, type Tide } from '../shared/flood';
 import { boatDrive } from './boat';
 import { ACT2, WIND } from '../shared/combat';
 import { Dash } from './dash';
+import { Kit } from './gear/kit';
+import { pedal } from './gear/wheelskit';
+import { isGearAct } from '../shared/gear/acts';
 import { applyHome, type HomeMsg, type Redraw } from '../shared/home';
 import type { Keep, Look } from './render/chars';
 
@@ -69,6 +72,7 @@ export class Sim implements State {
   x = 0; z = 0; a = 0; vx = 0; vz = 0; ph = 0; fl = 0; dead = false; act = 0; actT = -9; actD = 1; cool = 0; stam = 100; /** ความนิ่งของมือตอนเล็ง */ steady = newSteady(); /** เซจนถึงเวลานี้เพราะเพิ่งโดนตี */ slowT = 0;
   private off = -Infinity; private jit = 40; private sent = { t: 0, x: 0, z: 0, a: 0, fl: 0 }; private carHit = 0; now = 0; job: { n: string; t: number; d: number } | null = null; ping = 0;
   /** ก้าวหลบและตอนโดนจับ */ dodge = new Dash(this);
+  /** ไอเทมใช้งาน: เข็นรถ หามเปล ว่ายน้ำ ส่องกล้อง บังคับโดรน */ kit = new Kit(this);
   /** บ้านของผู้เล่นเปลี่ยน ต้องวาดใหม่ตรงไหนบ้าง */ onHome: (m: HomeMsg, r: Redraw) => void = () => undefined;
   constructor(public send: (d: string | Uint8Array) => void, private h: Handlers) {}
   /** ส่งคำสั่ง โดยส่งตำแหน่งล่าสุดนำไปก่อน เซิร์ฟเวอร์จะได้วัดระยะจากจุดที่ยืนอยู่จริง ไม่ใช่จุดเมื่อครู่ */
@@ -110,7 +114,7 @@ export class Sim implements State {
       case 'hi': {
         const back = this.on && this.seed === m.seed; if (back || this.w.rev > this.w0) this.build(m.seed, true); else this.build(m.seed); const w = this.w; this.id = m.id; this.token = m.token; this.opt = m.opt; startAt(w, m.opt.home, m.seed); this.hour = m.hour; this.q = m.q; this.story = m.story; this.power = m.power; this.water = m.water; this.rain = m.rain; this.off = -Infinity;
         for (const id of m.del) w.removeObj(id); for (const o of m.add) w.addObj({ id: o[0], t: o[1], x: o[2], z: o[3], r: o[4], v: o[5] }); for (const [e, k, s] of m.edges) w.setEdge(e, k, s); this.os = new Map(m.os); this.eh = new Map(m.eh); this.siege = m.siege; this.up = m.up; this.lit = new Set(m.lit); this.items = new Map(m.items.map(i => [i.u, i])); this.fires = new Map(m.fires.map(f => [f.id, f])); this.corpses.clear(); this.who.clear(); for (const c of m.corpses) this.corpse(c, true);
-        this.vehs.clear(); for (const v of m.vehs) this.veh(v); this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.pls.clear(); this.zeds.clear(); this.beasts.clear(); this.x = m.x; this.z = m.z; this.dead = this.pub?.dead ?? false; this.job = null; this.act = 0; this.dodge.clear(); const first = !this.on; this.on = true; this.h.ready(first); break;
+        this.vehs.clear(); for (const v of m.vehs) this.veh(v); this.pubs.clear(); for (const p of m.ps) this.pubs.set(p.id, p); this.pls.clear(); this.zeds.clear(); this.beasts.clear(); this.x = m.x; this.z = m.z; this.dead = this.pub?.dead ?? false; this.job = null; this.act = 0; this.dodge.clear(); this.kit.clear(); const first = !this.on; this.on = true; this.h.ready(first); break;
       }
       case 'p': this.pubs.set(m.p.id, m.p); { const r = this.pls.get(m.p.id); if (r) r.lk = ''; } break;
       case 'bye': this.pubs.delete(m.id); this.pls.delete(m.id); break;
@@ -140,21 +144,21 @@ export class Sim implements State {
       case 'q': this.q = m.q; break; case 'st': this.story = m.s; break; case 'dead': this.dead = true; this.job = null; this.dodge.clear(); break; case 'pong': this.ping = Math.round(performance.now() - m.t); break;
       case 'fx': if (m.t === 'hurt' && m.p === this.id) { this.cool = Math.max(this.cool, this.now + .12); this.slowT = this.now + .55; } if (m.t === 'shot') { const r = this.pls.get(m.p ?? 0); if (r) r.rec = 1; } break;
     }
-    this.h.msg(m);
+    this.kit.msg(m); this.h.msg(m);
   }
   /** w.rev หลังสร้างเมืองเสร็จใหม่ ๆ ใช้ดูว่ามีการแก้ไขแล้วหรือยัง */
   private get w0(): number { return this._w === this.w ? this._r : ((this._w = this.w), (this._r = this.w.rev)); }
   private _w?: World; private _r = 0;
   private corpse(c: CorpseS, old: boolean): void { if (c.p) this.who.set(c.id, c.p); this.corpses.set(c.id, { c, keep: {}, t: old ? -9 : this.now }); const z = this.zeds.get(c.id); if (z) this.zeds.delete(c.id); }
   private veh(d: VehS): void {
-    const o = this.vehs.get(d.id); if (!o) { const v = mk<RV>({ id: d.id, d, s: { id: d.id, x: d.x, z: d.z, a: d.a, v: 0, steer: 0, fl: d.fl }, roll: 0 }); v.x = d.x; v.z = d.z; v.a = d.a; this.vehs.set(d.id, v); return; } const mine = o.d.seats[0] === this.id && d.seats[0] === this.id; o.d = d; o.s.fl = mine ? (o.s.fl & ~VF.engine) | (d.fl & VF.engine) | (d.fl & VF.lights) : d.fl; if (!mine || Math.hypot(o.x - d.x, o.z - d.z) > 3) { o.x = o.s.x = d.x; o.z = o.s.z = d.z; o.a = o.s.a = d.a; if (mine) o.s.v = 0; }
+    const o = this.vehs.get(d.id); if (!o) { const v = mk<RV>({ id: d.id, d, s: { id: d.id, x: d.x, z: d.z, a: d.a, v: 0, steer: 0, fl: d.fl }, roll: 0 }); v.x = d.x; v.z = d.z; v.a = d.a; this.vehs.set(d.id, v); return; } const mine = (o.d.seats[0] === this.id && d.seats[0] === this.id) || this.kit.owns(d.id); o.d = d; o.s.fl = mine ? (o.s.fl & ~VF.engine) | (d.fl & VF.engine) | (d.fl & VF.lights) : d.fl; if (!mine || Math.hypot(o.x - d.x, o.z - d.z) > 3) { o.x = o.s.x = d.x; o.z = o.s.z = d.z; o.a = o.s.a = d.a; if (mine) o.s.v = 0; }
   }
   snap(s: Snap): void {
     const t = s.time, now = performance.now(), o = t - now; if (o > this.off) this.off = this.off === -Infinity ? o : o; else { this.jit += ((this.off - o) - this.jit) * .05; this.off -= .4; } const n = this.now;
     for (const p of s.ps) { let r = this.pls.get(p.id); if (!r) this.pls.set(p.id, r = mk<RP>({ id: p.id, s: p, act: 0, actN: p.act >> 6, actT: -9, actD: 1, lk: '', aim: 0, rec: 0, sn: 0, fl2: 0 })); r.push(t, p.x, p.z, p.a); const c = p.act & 63, k = p.act >> 6; if (c !== r.act || (k !== r.actN && c)) { r.act = c; r.actN = k; r.actT = n; const M = def(p.held).melee; r.actD = c <= 3 && c && M ? M.time : c === ACT.reload ? def(p.held).gun?.reload ?? 1.8 : actDur(c); } r.s = p; r.seen = t; }
     for (const z of s.zs) { let r = this.zeds.get(z.id); if (!r) { this.zeds.set(z.id, r = mk<RZ>({ id: z.id, s: z, st: z.st, stT: n - 2, alpha: 0, flash: 0, vis: false, chk: 0 })); r.ph = z.id * 1.7; if (this.corpses.has(z.id)) this.corpses.delete(z.id); } r.push(t, z.x, z.z, z.a); if (z.st !== r.st || (z.st === ZT.attack && n - r.stT > 1.1)) { r.st = z.st; r.stT = n; } r.s = z; r.seen = t; }
     for (const a of s.as) { let r = this.beasts.get(a.id); if (!r) this.beasts.set(a.id, r = mk<RA>({ id: a.id, s: a, c0: a.st, t0: a.id * .37, c1: a.st, t1: 0, w: 0, fl2: 0 })); r.push(t, a.x, a.z, a.a); if (a.st !== r.c0) { r.c1 = r.c0; r.t1 = r.t0; r.w = 1; r.c0 = a.st; r.t0 = 0; } r.s = a; r.seen = t; }
-    for (const v of s.vs) { const r = this.vehs.get(v.id); if (!r) continue; if (r.d.seats[0] === this.id && this.pls.get(this.id)?.s.veh === v.id) { r.seen = t; continue; } r.push(t, v.x, v.z, v.a); r.s = v; r.seen = t; }
+    for (const v of s.vs) { const r = this.vehs.get(v.id); if (!r) continue; if ((r.d.seats[0] === this.id && this.pls.get(this.id)?.s.veh === v.id) || this.kit.owns(v.id)) { r.seen = t; continue; } r.push(t, v.x, v.z, v.a); r.s = v; r.seen = t; }
     for (const m of [this.pls, this.zeds, this.beasts] as Map<number, Track>[]) for (const [k, r] of m) if (r.seen !== t) m.delete(k);
   }
   /** เดินเวลาและเกลี่ยตำแหน่งทุกตัวในเฟรมนี้ */
@@ -164,17 +168,19 @@ export class Sim implements State {
     for (const r of this.zeds.values()) { r.at(t, dt); r.ph += r.v * dt * TAU / (r.v > 1.9 ? 2 : 1.15); r.flash = Math.max(0, r.flash - dt * 7); }
     for (const r of this.beasts.values()) { r.at(t, dt); r.w = Math.max(0, r.w - dt * 5); } stepSteady(this.steady, (this.fl & PF.aim) > 0, Math.hypot(this.vx, this.vz), this.lv('guns'), dt);
     for (const r of this.corpses.values()) { const o = r.to; if (!o) continue; const c = r.c, k = 1 - Math.exp(-dt * 9), dx = o[0] - c.x, dz = o[1] - c.z; c.x += dx * k; c.z += dz * k; c.a += angDiff(c.a, o[2]) * k; r.keep.row = undefined; if (Math.abs(dx) + Math.abs(dz) < .01) r.to = undefined; }
-    for (const v of this.vehs.values()) if (!(v === this.car && this.seat === 0)) { v.at(t, dt); if (v.seen < t - 1500) v.v = 0; }
+    for (const v of this.vehs.values()) if (!(v === this.car && this.seat === 0) && !this.kit.owns(v.id)) { v.at(t, dt); if (v.seen < t - 1500) v.v = 0; }
   }
   /** เดินตามปุ่ม: mx,mz ทิศในโลก ความแรง 0–1 */
   walk(dt: number, mx: number, mz: number, o: { run: boolean; sneak: boolean; aim: boolean; face: number | null }): void {
     this.me.wd = this.up || this.car ? 1 : wade(depthAt(this, this.x, this.z));
     if (this.dodge.step(dt)) return;
+    if (this.kit.step(dt, mx, mz)) { this.vx = this.vz = 0; return; }
     const ok = this.ghostOk() || (this.down && !this.dead); let m = Math.min(1, Math.hypot(mx, mz)), v = 0; if (!ok || this.car) { this.vx = this.vz = 0; return; }
     if (this.up) { this.vx = this.vz = 0; const to = o.face ?? (m > .08 ? angTo(mx, mz) : this.a); this.a += angDiff(this.a, to) * (1 - Math.exp(-dt * (o.face !== null ? 24 : 9))); this.stam = Math.min(100, this.stam + dt * 9); this.fl = (o.aim ? PF.aim : 0) | (o.sneak ? PF.sneak : 0); this.push(); return; }
-    const run = o.run && !o.sneak && !o.aim && this.me.st > 1 && this.stam > 1 && m > .5 && !noRun(this.me), my = this.pls.get(this.id), hold = (this.now < this.slowT ? .55 : 1) * (my?.act === ACT.puke && this.now - my.actT < 1.8 ? .15 : 1); if (this.act === ACT.climb && this.now - this.actT < this.actD) m = 0;
-    if (m > .08) { v = moveSpeed({ sneak: o.sneak, run, aim: o.aim, down: this.down }, this.me, this.load, this.cap, this.lv('fit'), this) * (run ? 1 : Math.max(.35, m)) * hold; const l = Math.hypot(mx, mz), x0 = this.x, z0 = this.z; let dx = mx / l * v * dt, dz = mz / l * v * dt; [dx, dz] = this.bump(dx, dz); [this.x, this.z] = this.w.move(this.x, this.z, dx, dz, PLAYER_R); for (const q of this.vehs.values()) { const c = carPush({ k: q.d.k, x: q.x, z: q.z, a: q.a }, this.x, this.z, PLAYER_R); if (c) [this.x, this.z] = this.w.move(this.x, this.z, c[0] - this.x, c[1] - this.z, PLAYER_R); } const f = 1 - Math.exp(-dt * 14); this.vx += ((this.x - x0) / dt - this.vx) * f; this.vz += ((this.z - z0) / dt - this.vz) * f; }
-    else { const k = Math.exp(-dt * 16); this.vx *= k; this.vz *= k; } const to = o.face ?? (m > .08 ? angTo(mx, mz) : this.a); this.a += angDiff(this.a, to) * (1 - Math.exp(-dt * (o.face !== null ? 24 : 13)));
+    const run = o.run && !o.sneak && !o.aim && this.me.st > 1 && this.stam > 1 && m > .5 && !noRun(this.me) && !this.kit.calm(), swim = this.kit.swim(), X0 = this.x, Z0 = this.z, my = this.pls.get(this.id), hold = (this.now < this.slowT ? .55 : 1) * (my?.act === ACT.puke && this.now - my.actT < 1.8 ? .15 : 1); if (this.act === ACT.climb && this.now - this.actT < this.actD) m = 0;
+    if (m > .08) { v = moveSpeed({ sneak: o.sneak, run, aim: o.aim, down: this.down }, this.me, this.load, this.cap, this.lv('fit'), this) * (run ? 1 : Math.max(.35, m)) * hold * this.kit.pace(); const l = Math.hypot(mx, mz), x0 = this.x, z0 = this.z; let dx = mx / l * v * dt, dz = mz / l * v * dt; [dx, dz] = this.bump(dx, dz); [this.x, this.z] = this.w.move(this.x, this.z, dx, dz, PLAYER_R, swim); for (const q of this.vehs.values()) { const c = this.kit.owns(q.id) ? null : carPush({ k: q.d.k, x: q.x, z: q.z, a: q.a }, this.x, this.z, PLAYER_R); if (c) [this.x, this.z] = this.w.move(this.x, this.z, c[0] - this.x, c[1] - this.z, PLAYER_R, swim); } const f = 1 - Math.exp(-dt * 14); this.vx += ((this.x - x0) / dt - this.vx) * f; this.vz += ((this.z - z0) / dt - this.vz) * f; }
+    else { const k = Math.exp(-dt * 16); this.vx *= k; this.vz *= k; } const to = o.face ?? (m > .08 ? angTo(mx, mz) : this.a); const tn = this.kit.turn() * dt; this.a += clamp(angDiff(this.a, to) * (1 - Math.exp(-dt * (o.face !== null ? 24 : 13))), -tn, tn);
+    this.kit.after(dt, X0, Z0);
     const s = Math.hypot(this.vx, this.vz); this.ph += s * dt * TAU / (s > 3.2 ? 2.35 : o.sneak ? 1.05 : 1.5) * (this.back() ? -1 : 1); this.stam = clamp(run && s > 3 ? Math.min(this.stam, this.me.st + 3) - dt * 8 * mul(this, 'lungs', .67) : this.stam + dt * 9, 0, Math.min(100, this.me.st + 10)); this.fl = (o.aim ? PF.aim : 0) | (o.sneak ? PF.sneak : 0) | (run && s > 2.8 ? PF.run : 0); this.push();
   }
   back(): boolean { return this.vx * Math.sin(this.a) + this.vz * Math.cos(this.a) < -.25; }
@@ -193,6 +199,7 @@ export class Sim implements State {
   /** ขับรถ: gas -1..1, steer -1..1 หรือ dir = ทิศที่อยากไป (จอยสติ๊กบนมือถือ) */
   drive(dt: number, gas: number, steer: number, o: { brake: boolean; horn: boolean }): number {
     const bt = this.car; if (bt && this.seat === 0 && VEHS[bt.d.k].boat) return boatDrive(this, bt, dt, gas, steer, o.brake);
+    if (bt && this.seat === 0 && VEHS[bt.d.k].pedal) return pedal(this, bt, dt, gas, steer, o.brake);
     const v = this.car; if (!v || this.seat !== 0) return 0; const D = VEHS[v.d.k], s = v.s, on = (s.fl & VF.engine) > 0, flat = !!v.d.flat, tune = can(this, 'tune'), top = D.top * (v.d.hp < D.hp * .25 ? .6 : 1) * (flat ? .5 : 1) * (tune ? 1.15 : 1), acc = D.acc * (tune ? 1.25 : 1); let sp = s.v; const w = this.w, fl = inMap(Math.floor(v.x), Math.floor(v.z)) ? w.floor[idx(Math.floor(v.x), Math.floor(v.z))] : 0, soft = fl === 8 ? .35 : fl === 0 || fl === 1 ? .72 : 1;
     if (on && gas) { if (gas > 0) sp += (sp < 0 ? 12 : acc * (1 - Math.max(0, sp) / (top * soft))) * gas * dt; else sp += (sp > .3 ? -13 : -D.acc * .7 * (1 + sp / 5)) * -gas * dt; } const drag = (o.brake ? 16 : on && gas ? .25 : 2.2) + (Math.abs(sp) > top * soft ? 8 : 0); sp = Math.abs(sp) < drag * dt ? 0 : sp - Math.sign(sp) * drag * dt; sp = clamp(sp, -5, top);
     s.steer += clamp(steer - s.steer, -4.5 * dt, 4.5 * dt); v.a += (s.steer * D.turn * (flat ? .75 : 1) * clamp(sp / 4.5, -1, 1) * (1 - .45 * Math.abs(sp) / D.top) + (flat ? sp * .018 : 0)) * dt; let hit = 0; const nx = v.x + Math.sin(v.a) * sp * dt, nz = v.z + Math.cos(v.a) * sp * dt, r = Math.min(D.hw, .8), L = D.hl - r * .8; let px = 0, pz = 0;

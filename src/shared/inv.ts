@@ -24,7 +24,7 @@ export function take(inv: Item[], id: string, n: number): boolean {
   return true;
 }
 /** ภาชนะที่ใช้หมดแล้วยังอยู่ */
-export const KEEP = new Set(['water', 'gascan', 'lighter', 'flashlight', 'pakaoma', 'walkie']);
+export const KEEP = new Set(['water', 'gascan', 'lighter', 'flashlight', 'pakaoma', 'walkie', 'drone', 'nvg', 'zcloak', 'exting']);
 export const needsMet = (inv: readonly Item[], need: readonly [string, number][]): boolean => need.every(n => count(inv, n[0]) >= n[1]);
 /** ใส่ของ ซ้อนกับกองเดิมถ้าได้ */
 export function put(inv: Item[], it: Item): void {
@@ -39,7 +39,7 @@ export const totalW = (inv: readonly Item[], eq?: Eq): number => { let w = 0; fo
 export const bagOf = (inv: readonly Item[], eq: Eq): number => { const b = inv.find(i => i.u === eq.bag); return b ? def(b.t).bag ?? 0 : 0; };
 export const capOf = (inv: readonly Item[], eq: Eq, prof: Prof, fit: number, me?: Able): number => (prof.id === 'rescue' ? 18 : 13) + fit * .6 + bagOf(inv, eq) + (me && can(me, 'mule') ? 6 : 0);
 export function fresh(t: number, u: number, n: number, hour: number): Item {
-  const d = def(t), i: Item = { u, t, n }; const c = d.gun ? 0 : maxC(d); if (c !== undefined) i.c = c; if (d.spoil) i.f = hour; return i;
+  const d = def(t), i: Item = { u, t, n }; const c = d.gun ? 0 : d.c0 ?? maxC(d); if (c !== undefined) i.c = c; if (d.spoil) i.f = hour; return i;
 }
 
 export interface Mv { sneak: boolean; run: boolean; aim: boolean; down: boolean }
@@ -59,4 +59,4 @@ export function craftWhy(r: Recipe, c: CraftCtx): string {
   return needsMet(c.inv, r.need) ? '' : 'วัตถุดิบไม่ครบ';
 }
 export const cleanWater = (inv: readonly Item[]): number => count(inv, 'water');
-export const TOOL_N: Record<string, string> = { knife: 'มีด', chop: 'ขวานหรือพร้า', saw: 'เลื่อย', hammer: 'ค้อน', dig: 'จอบหรือพลั่ว', fire: 'ไฟแช็ก', cook: 'กระทะหรือหม้อ', boil: 'หม้อ', wrench: 'ประแจ', screw: 'ไขควง', pry: 'ชะแลง', gas: 'แกลลอนน้ำมัน', fishing: 'คันเบ็ด', harvest: 'เคียว', keys: 'พวงกุญแจ', hear: 'หูฟังแพทย์' };
+export const TOOL_N: Record<string, string> = { knife: 'มีด', chop: 'ขวานหรือพร้า', saw: 'เลื่อย', hammer: 'ค้อน', dig: 'จอบหรือพลั่ว', fire: 'ไฟแช็ก', cook: 'กระทะหรือหม้อ', boil: 'หม้อ', wrench: 'ประแจ', screw: 'ไขควง', pry: 'ชะแลง', gas: 'แกลลอนน้ำมัน', fishing: 'คันเบ็ด', harvest: 'เคียว', keys: 'พวงกุญแจ', hear: 'หูฟังแพทย์', cut: 'คีมตัดเหล็ก' };

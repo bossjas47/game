@@ -104,3 +104,5 @@ SOUNDS.grab = () => norm(sum(1, [voice(.95, { f0: [96, 150, 118, 82], form: [[52
 SOUNDS.tug = () => norm(sum(.28, [shape(filt(noise(.22), 1, [1500, 2600, 1100], .8), [0, 1, .3, .7, 0]), .7], [shape(filt(noise(.2), 1, [560, 900], 1.5), [0, .8, 0]), .55, .05]), .55);
 SOUNDS.freed = () => norm(sum(.62, [shape(filt(noise(.26), 1, [600, 1700, 750], .9), [0, 1, .4, 0]), .8], [env(tone(.22, [112, 56]), .001, .06), 1, .1], [shape(filt(noise(.42), 1, [950, 500], 1.2), [0, .7, .4, 0]), .45, .17]), .8);
 SOUNDS.legs = () => norm(sum(.5, [wood(400, .2), .9], [wood(650, .16), .7, .05], [env(filt(noise(.22), 1, [700, 340], 1), .002, .055), .9, .05]), .85);
+/** ชิ้นส่วนพื้นฐานให้ไฟล์เสียงของชุดอื่นใช้ (src/client/gear/*snd.ts) */
+export { noise, filt, env, shape, tone, mix, drive, norm, echo, sum, loopy, strike, crackle, gun, metal, wood, buf, lin, nz, pat, ranat };

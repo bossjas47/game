@@ -11,7 +11,7 @@ export interface Melee {
 }
 export interface Gun {
   dmg: number; range: number; spread: number; time: number; mag: number; ammo: string;
-  pellets?: number; noise: number; reload: number; two?: boolean; pierce?: number;
+  pellets?: number; noise: number; reload: number; two?: boolean; pierce?: number; /** ไม่ใช้ดินปืน: ไม่มีเขม่า ไม่ขัดลำ ไม่มีแรงถีบ และเก็บลูกคืนได้ */ bow?: boolean;
 }
 export interface Eat {
   h?: number; t?: number; rest?: number; stam?: number; panic?: number; sick?: number; hp?: number;
@@ -31,7 +31,8 @@ export interface ItemDef {
   spoil?: number; raw?: boolean;
   eat?: Eat; melee?: Melee; gun?: Gun; med?: Med;
   tool?: string[]; bag?: number; armor?: { slot: 'head' | 'body'; def: number; bite: number }; /** ใส่แล้วอุ่นขึ้นกี่องศา และกันฝนได้กี่ส่วน */ warm?: number; dry?: number;
-  light?: { r: number; cone: boolean }; throws?: 'fire' | 'noise' | 'stone';
+  light?: { r: number; cone: boolean }; throws?: 'fire' | 'noise' | 'stone' | 'blast';
+  /** หาได้มาแล้วมีกี่หน่วย ไม่ใส่ = เต็ม */ c0?: number; /** ใส่แล้วลอยน้ำได้ */ swim?: boolean; /** ใส่แล้วเห็นในที่มืด */ nv?: boolean; /** ทาเลือดซอมบี้กลบกลิ่นคนได้ */ smell?: boolean;
   seed?: string; place?: string;
   /** ราคากลางเป็นบาท ไม่ใส่ = คิดจากหมวดและน้ำหนัก */ val?: number;
 }

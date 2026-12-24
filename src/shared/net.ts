@@ -123,6 +123,7 @@ export type S2C =
   | /** ฝูงเร่ร่อนที่มีคนเห็น */ { k: 'roam'; s: import('./roam').HerdS[] }
   | /** รถพุ่มพวง */ { k: 'shop'; s: import('./shop').ShopS }
   | /** กิจกรรมกับเพื่อน */ { k: 'fun'; s: import('./play').FunS }
+  | /** ไอเทมใช้งาน */ import('./gear/net').GearMsg
   | /** บ้านของเรา: พื้น หลังคา สี ป้าย ของที่ย้าย */ import('./home').HomeMsg
   | /** กติกาเมืองเปลี่ยน */ { k: 'opt'; opt: Options }
   | /** เราโดนซอมบี้จับอยู่กี่ตัว (0 = หลุดแล้ว) g ดิ้นไปแล้วกี่ส่วนร้อย l โดนดึงขาจนล้ม */ { k: 'hold'; n: number; g?: number; l?: 1 }

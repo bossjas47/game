@@ -149,7 +149,7 @@ export class World {
   isWater(x: number, z: number): boolean { return inMap(x, z) && this.floor[idx(x, z)] === FL.water; }
 
   /** ดันวงกลมออกจากสิ่งกีดขวาง คืนตำแหน่งใหม่ */
-  private push(x: number, z: number, r: number): [number, number] {
+  private push(x: number, z: number, r: number, swim: boolean): [number, number] {
     for (let it = 0; it < 3; it++) {
       let moved = false;
       const x0 = Math.floor(x - r) - 1, x1 = Math.floor(x + r) + 1, z0 = Math.floor(z - r) - 1, z1 = Math.floor(z + r) + 1;
@@ -173,7 +173,7 @@ export class World {
             moved = true;
           }
         }
-        if ((this.floor[i] === FL.water && !this.bridge(tx, tz)) || shut(tx, tz)) {
+        if ((!swim && this.floor[i] === FL.water && !this.bridge(tx, tz)) || shut(tx, tz)) {
           const p = pushBox(x, z, r, tx, tz, tx + 1, tz + 1);
           if (p) { x = p[0]; z = p[1]; moved = true; }
         }
@@ -200,12 +200,12 @@ export class World {
   }
   bridge(_x: number, _z: number): boolean { return false; }
 
-  /** เคลื่อนวงกลมโดยไม่ทะลุกำแพง */
-  move(x: number, z: number, dx: number, dz: number, r: number): [number, number] {
+  /** เคลื่อนวงกลมโดยไม่ทะลุกำแพง swim = ลงน้ำได้ */
+  move(x: number, z: number, dx: number, dz: number, r: number, swim = false): [number, number] {
     const len = Math.hypot(dx, dz);
     const steps = Math.max(1, Math.ceil(len / 0.16));
     for (let i = 0; i < steps; i++) {
-      [x, z] = this.push(x + dx / steps, z + dz / steps, r);
+      [x, z] = this.push(x + dx / steps, z + dz / steps, r, swim);
     }
     const lo = r + 0.5, hi = MAP - r - 0.5;
     return [x < lo ? lo : x > hi ? hi : x, z < lo ? lo : z > hi ? hi : z];

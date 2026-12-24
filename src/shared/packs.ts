@@ -3,6 +3,7 @@
 import { CITY } from './citydata';
 import { COAST } from './coastdata';
 import type { ObjDef } from './defs';
+import { GEAR } from './geardata';
 import { HAUL } from './hauldata';
 import { HILLS } from './hilldata';
 import type { ItemDef, Loot } from './items';
@@ -21,4 +22,4 @@ export interface Pack {
   /** ชื่อเขต (places.k) → ครึ่งกว้าง ครึ่งลึก คำบอกสั้น ๆ ตอนเดินเข้า · ความสำคัญของป้ายบนแผนที่ 1–8 */
   areas?: Record<string, [number, number, string]>; rank?: Record<string, number>;
 }
-export const PACKS: readonly Pack[] = [CITY, TURF, HAUL, COAST, HILLS];
+export const PACKS: readonly Pack[] = [CITY, TURF, HAUL, COAST, HILLS, GEAR];

@@ -12,6 +12,7 @@ import { ZS, ZT, isGhost } from '../shared/zombies';
 import { die, down } from './fight';
 import { nursed } from './perks';
 import type { Game } from './game';
+import type { Why } from './gear/part';
 import type { Pl } from './types';
 
 const R = Math.random, rnd = (a: number, b: number): number => a + R() * (b - a);
@@ -25,7 +26,7 @@ function note(g: Game, p: Pl, k: string, on: boolean, off: boolean, m: string, c
 
 /** อากาศรอบตัว: รู้สึกกี่องศา ตัวแห้งเร็วแค่ไหน โดนฝนไหม */
 function around(g: Game, p: Pl): { feel: number; dry: number; rain: number } {
-  const w = g.w, roof = !!w.indoor(p.x, p.z), v = p.veh ? g.vehs.get(p.veh) : undefined, d = v && VEHS[v.k], cab = !!d && (!d.open && !(d.id === 'pickup' && p.seat > 1)), air = airTemp(g.hour, g.rain), sun = roof || cab ? 0 : sunAt(g.hour, g.rain);
+  const w = g.w, roof = !!w.indoor(p.x, p.z) || !!g.gear?.roof(p), v = p.veh ? g.vehs.get(p.veh) : undefined, d = v && VEHS[v.k], cab = !!d && (!d.open && !(d.id === 'pickup' && p.seat > 1)), air = airTemp(g.hour, g.rain), sun = roof || cab ? 0 : sunAt(g.hour, g.rain);
   let feel = cab && v!.fl & VF.engine ? 25 : air + sun * 3.5 + (roof ? (g.night > .5 ? 1 : -2.5) : 0) + (p.sleep ? 1.5 : 0), dry = 21 * (1 + clamp((air - 25) * .12, 0, 1.4)) * (1 + sun * .6);
   w.near(p.x, p.z, 4, o => { const id = OBJS[o.t].id, q = w.objDist(o, p.x, p.z); if ((id === 'campfire' || id === 'torchstand') && q < 2.4 && (g.s.os.get(o.id)?.fire ?? 0) > 0) { const big = id === 'campfire'; feel += big ? 9 : 4; dry *= big ? 5 : 2; } else if (id === 'fan' && q < 3 && powered(g.s, o.x, o.z)) { feel -= 3.5; dry *= 1.5; } });
   return { feel, dry, rain: roof || cab || d?.id === 'tuktuk' ? 0 : g.rain };
@@ -79,7 +80,7 @@ export function survive(g: Game, dt: number): void {
 }
 
 // ───────── ลากศพ ─────────
-export function letGo(g: Game, p: Pl): void { if (!p.drag) return; const c = g.corpses.get(p.drag); p.drag = 0; delete p.s.dg; p.meKey = ''; if (c) g.all({ k: 'cm', id: c.id, x: +c.x.toFixed(2), z: +c.z.toFixed(2), a: +c.a.toFixed(2) }); }
+export function letGo(g: Game, p: Pl, why: Why = ''): void { g.gear?.drop(p, why); if (!p.drag) return; const c = g.corpses.get(p.drag); p.drag = 0; delete p.s.dg; p.meKey = ''; if (c) g.all({ k: 'cm', id: c.id, x: +c.x.toFixed(2), z: +c.z.toFixed(2), a: +c.a.toFixed(2) }); }
 /** ศพตามหลังคนลากเหมือนผูกเชือกสั้น ๆ */
 export function dragStep(g: Game, p: Pl): void {
   const c = g.corpses.get(p.drag); if (!c || p.veh || p.down > 0 || p.dead || p.sleep) { letGo(g, p); return; } const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz); if (d > 3) { letGo(g, p); return; } if (d < .82) return;

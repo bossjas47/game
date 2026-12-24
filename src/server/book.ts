@@ -48,7 +48,7 @@ export class Book {
   kill(z: Zed, by: Pl | null, how: string): void {
     if (!by) { const q = this.g.pls.get(how ? this.burner(z) : this.trapper(z)); if (q) this.add(q, how ? 'fire' : 'trap'); return; } if (by.id >= NPC0) return;
     const u = by.eq.main, held = u ? by.inv.find(i => i.u === u) : undefined, id = held ? def(held.t).id : '', a = by.anim; let k: Stat = 'toss';
-    if (how === 'gun') k = id === 'slingshot' ? 'sling' : 'gun'; else if (by.veh && by.seat === 0) k = 'car'; else if (a === ACT.stomp) k = 'stomp'; else if (a === ACT.shove || a === ACT.muay) k = 'push'; else if (a === ACT.punch) k = 'fist';
+    if (how === 'gun') k = id === 'slingshot' || id === 'crossbow' ? 'sling' : 'gun'; else if (by.veh && by.seat === 0) k = 'car'; else if (a === ACT.stomp) k = 'stomp'; else if (a === ACT.shove || a === ACT.muay) k = 'push'; else if (a === ACT.punch) k = 'fist';
     else if (a === ACT.swing || a === ACT.swing2 || a === ACT.stab) { k = 'melee'; if (KITCHEN.has(id)) this.add(by, 'kit'); } else if (this.g.beasts.list.some(b => b.own === by.id && !b.dead && Math.hypot(b.x - z.x, b.z - z.z) < 1.8)) k = 'dogk';
     this.add(by, 'kill'); this.add(by, k); if (SPECIAL.has(z.kind)) this.add(by, 'boss');
   }

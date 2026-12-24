@@ -12,6 +12,7 @@ import { edgeSolid, idx, inMap, type Obj, type World } from './world';
 import { BASE_R, isWin } from './const';
 import { homeOps, layWhy, taken } from './home';
 import { FARM_FRUIT } from './farmdata';
+import { gearCorpse, gearEdge, gearObj, gearVeh, type Body } from './gear/ops';
 import { farmOps, farmWhy, plotOps, sunny, treeOps } from './farm';
 import { can, mul } from './perks';
 import { safeOps, steelOps } from './haul';
@@ -73,6 +74,7 @@ function baseOps(s: State, me: Actor, o: Obj): Op[] {
   if (farmOps(s, me, o, st, r)) return r;
   if (turfOps(s, me, o, r)) return r;
   if (safeOps(s, me, o, r)) return r;
+  if (gearObj(s, me, o, st, r)) return r;
   if (d.id === 'plot') {
     const c = st?.crop;
     if (!c) { for (const k in CROPS) if (has(me, CROPS[k].seed)) r.push(O('plant:' + k, 'ปลูก' + CROPS[k].n, fast(me, 'farm', 2))); if (!r.length) r.push(O('plant', 'ปลูกผัก', 0, false, 'ไม่มีเมล็ดพันธุ์')); }
@@ -160,6 +162,7 @@ function sideOps(s: State, me: Actor, e: number): Op[] {
   } else if (k === E.glass) { if (!(t & ES.broken)) r.push(O('smash', 'ทุบกระจก', .6, true, '', 18)); }
   else if (k === E.lowfence || k === E.rail) r.push(O('climb', 'ข้าม' + n, .9));
   else if (k === E.blockwall || k === E.mesh) r.push(O('climb', 'ปีน' + n, 2, true, '', 5));
+  gearEdge(s, me, e, k, t, r);
   if (canPlank(k) && p < 4 && !(DOORY.has(k) && t & ES.open && !(t & ES.broken))) r.push(O('plank', `ตอกไม้กั้น (${p}/4)`, fast(me, 'build', 3), ham && mat(BARRICADE), ham ? NEEDS.plank : 'ต้องมีค้อน', 12));
   if (canMetal(k) && mt < 2 && !(DOORY.has(k) && t & (ES.open | ES.broken))) r.push(O('metal', `เสริมแผ่นเหล็ก (${mt}/2)`, fast(me, 'build', 4), ham && mat(PLATE), ham ? NEEDS.plate : 'ต้องมีค้อน', 13));
   if (DOORY.has(k) && t & ES.broken && !p) { const m = k === E.shutter || k === E.gate ? 'iron' : 'wood'; r.push(O('rehang', `ตั้ง${n}ใหม่`, fast(me, 'build', 6), ham && mat(REHANG[m]), ham ? NEEDS[`${m}2`] : 'ต้องมีค้อน', 12)); }
@@ -175,15 +178,15 @@ export function waterOps(me: Actor): Op[] {
 export const waterNear = (w: World, x: number, z: number): boolean => { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, tx = Math.floor(x + Math.sin(a) * 1.1), tz = Math.floor(z + Math.cos(a) * 1.1); if (inMap(tx, tz) && w.floor[idx(tx, tz)] === FL.water) return true; } return false; };
 
 /** รถคันข้าง ๆ ที่พ่วงแบตได้ */
-export function donorFor<T extends { id: number; k: number; x: number; z: number; bat: number }>(v: { id: number; k: number; x: number; z: number }, all: Iterable<T>): T | undefined { for (const o of all) if (o.id !== v.id && o.bat >= 40 && VEHS[o.k].id !== 'moto' && Math.hypot(o.x - v.x, o.z - v.z) < VEHS[o.k].hl + VEHS[v.k].hl + 3.2) return o; return undefined; }
+export function donorFor<T extends { id: number; k: number; x: number; z: number; bat: number }>(v: { id: number; k: number; x: number; z: number }, all: Iterable<T>): T | undefined { for (const o of all) if (o.id !== v.id && o.bat >= 40 && VEHS[o.k].id !== 'moto' && !VEHS[o.k].box && Math.hypot(o.x - v.x, o.z - v.z) < VEHS[o.k].hl + VEHS[v.k].hl + 3.2) return o; return undefined; }
 /** ศพ: ค้น ลาก ฝัง เผา */
-export function corpseOps(s: State, me: Actor, c: Pick<CorpseS, 'x' | 'z'>): Op[] {
+export function corpseOps(s: State, me: Actor, c: Body): Op[] {
   const x = Math.floor(c.x), z = Math.floor(c.z), i = idx(x, z), f = s.w.floor[i], soil = inMap(x, z) && (f === FL.grass || f === FL.dirt) && !s.w.bld[i] && !s.w.at[i], dig = tool(me, 'dig'), fire = tool(me, 'fire'), fuel = has(me, 'gascan') || has(me, 'stick') || has(me, 'plank') || has(me, 'bamboo');
-  return [O('cont', 'ค้นศพ'), O('drag', 'ลากศพ', .6), O('bury', 'ฝังศพ', fast(me, 'fit', 7), dig && soil, dig ? 'ต้องลากไปฝังบนพื้นดินหรือหญ้า' : 'ต้องมีจอบหรือพลั่ว', 6), O('burn', 'เผาศพ', 2.5, fire && fuel, fire ? 'ต้องมีน้ำมันหรือไม้เป็นเชื้อเพลิง' : 'ต้องมีไฟแช็ก')];
+  return gearCorpse(s, me, c, [O('cont', 'ค้นศพ'), O('drag', 'ลากศพ', .6), O('bury', 'ฝังศพ', fast(me, 'fit', 7), dig && soil, dig ? 'ต้องลากไปฝังบนพื้นดินหรือหญ้า' : 'ต้องมีจอบหรือพลั่ว', 6), O('burn', 'เผาศพ', 2.5, fire && fuel, fire ? 'ต้องมีน้ำมันหรือไม้เป็นเชื้อเพลิง' : 'ต้องมีไฟแช็ก')]);
 }
 export function vehOps(me: Actor, v: VehS, seat: number, donor = false): Op[] {
   if (VEHS[v.k].boat) return []; // เรือใช้ boatOps
-  const d = VEHS[v.k], r: Op[] = [];
+  const d = VEHS[v.k], r: Op[] = []; if (gearVeh(me, v, seat, r)) return r;
   if (seat >= 0) r.push(O('seat:' + seat, seat ? 'นั่ง' + d.n : 'ขับ' + d.n, .5)); else r.push(O('seat', 'ขึ้น' + d.n, 0, false, 'ที่นั่งเต็ม'));
   r.push(O('cont', d.id === 'moto' ? 'เปิดใต้เบาะ' : 'เปิดท้ายรถ'));
   r.push(O('vgas', `เติมน้ำมัน (${Math.floor(v.fuel)}/${d.tank} ลิตร)`, 3, has(me, 'gascan') && v.fuel < d.tank - 1, v.fuel >= d.tank - 1 ? 'ถังเต็มแล้ว' : 'ไม่มีน้ำมัน'));

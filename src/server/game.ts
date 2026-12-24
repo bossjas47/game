@@ -28,6 +28,8 @@ import { Farm } from './farm';
 import { tough } from '../shared/home';
 import { Story } from './story';
 import { dragStep, letGo, survive } from './body';
+import { Gear } from './gear';
+import { isGearAct } from '../shared/gear/acts';
 import { fight, fires, hurt } from './fight';
 import type { Beast, Conn, Corpse, Pl, Veh, Zed } from './types';
 import { Zeds } from './zeds';
@@ -67,6 +69,7 @@ export class Game {
   /** ยึดย่าน: รัง ด่าน จุดพัก */ turf!: Turf;
   /** ฝูงเร่ร่อน */ roam!: Roam;
   /** ตู้เซฟ ห้องล็อก และของที่กลับมาเอง */ haul?: Haul;
+  /** ไอเทมใช้งาน: จักรยาน โดรน เปลหาม ฯลฯ */ gear?: Gear;
   time = 0; tickN = 0; rate = 0;
   pls = new Map<number, Pl>(); conns = new Set<Conn>(); who = new Map<Conn, Pl>();
   vehs = new Map<number, Veh>(); corpses = new Map<number, Corpse>(); items = new Map<number, GItem>(); fires = new Map<number, FireS>(); conts = new Map<string, Item[]>();
@@ -87,7 +90,7 @@ export class Game {
   reset(seed: number, opt: Options = this.opt): void {
     this.seed = seed >>> 0 || 1; this.opt = { ...opt }; this.time = 0; this.hourN = START_HOUR; this.rainTo = 0; this.heliLanded = false; this.waveT = this.leaveT = 0; this.nid = 100000; this.uid = 1;
     for (const m of [this.pls, this.who, this.vehs, this.corpses, this.items, this.fires, this.conts, this.edges, this.added, this.edgeHp, this.questAt]) m.clear(); this.gone.clear(); this.lit.clear(); this.later = []; this.live = this.tg = [];
-    this.news.clear(); this.turf = this.roam = undefined!;
+    this.news.clear(); this.turf = this.roam = undefined!; this.gear = undefined;
     this.world(); const r = new Rng(hash(this.seed ^ 0x51ed));
     this.w.vehs.forEach((v, i) => { const d = VEHS[v.k], id = i + 1; this.vehs.set(id, { id, k: v.k, c: v.c, x: v.x, z: v.z, a: v.a, hp: Math.round(d.hp * r.range(.45, 1)), fuel: r.range(.08, .5) * d.tank, key: r.chance(.5), seats: d.seats.map(() => 0), fl: 0, bat: Math.round(r.chance(.3) ? r.range(0, 11) : r.range(30, 100)), flat: r.chance(.14), v: 0, steer: 0, budget: 0, noise: 0, smoke: 0 }); });
     const last = this.w.lands[OPEN]?.v ?? 255; for (const id of [...this.vehs.keys()]) if (id > last) this.vehs.delete(id); /* รถในผืนที่ยังปิด grow.ts เติมให้ตอนเปิดผืน ถ้าใส่ไว้ก่อนจะซ้อนกันสองคัน */
@@ -103,6 +106,7 @@ export class Game {
     this.home = new Home(this);
     this.farm = new Farm(this);
     this.turf = new Turf(this); this.roam = new Roam(this); this.haul = undefined; this.haul = new Haul(this);
+    this.gear = new Gear(this);
   }
   private world(): void { this.w = generate(this.seed); startAt(this.w, this.opt.home, this.seed); this.s = { w: this.w, os: new Map(), eh: new Map(), hour: START_HOUR, rain: 0, power: true, water: true, q: { parts: 0, eta: 0, done: false }, opt: this.opt }; }
   /** ซ่อนชิ้นส่วนวิทยุ 4 ชิ้นไว้คนละสถานที่ */
@@ -153,7 +157,7 @@ export class Game {
   private room(again = false): S2C { return { k: 'room', code: this.code, day: this.day, opt: this.opt, ps: [...this.pls.values()].map(p => this.pub(p)), max: MAX_PLAYERS, fresh: this.pls.size === 0 && this.time < 1, v: SIG, seed: this.seed, hour: +this.s.hour.toFixed(2), ...(again ? { again } : {}) }; }
   connect(c: Conn): void { this.conns.add(c); c.send(JSON.stringify([this.room()])); }
   disconnect(c: Conn): void {
-    this.conns.delete(c); const p = this.who.get(c); this.who.delete(c); if (!p || p.conn !== c) return; this.wake(p); letGo(this, p); p.conn = null; p.job = null; p.cont = ''; p.vo = p.vox = 0; if (p.veh) this.exitVeh(p); this.refresh(); this.all({ k: 'p', p: this.pub(p) }); this.say(`${p.name} ออกจากเกม`, 'dim'); this.dirty = true;
+    this.conns.delete(c); const p = this.who.get(c); this.who.delete(c); if (!p || p.conn !== c) return; this.wake(p); letGo(this, p, 'gone'); p.conn = null; p.job = null; p.cont = ''; p.vo = p.vox = 0; if (p.veh) this.exitVeh(p); this.refresh(); this.all({ k: 'p', p: this.pub(p) }); this.say(`${p.name} ออกจากเกม`, 'dim'); this.dirty = true;
   }
   private join(c: Conn, m: C2S): void {
     if (this.who.has(c)) return; const err = (t: string): void => c.send(JSON.stringify([{ k: 'err', m: t }])); if (m.v !== SIG) { err('เกมอัปเดตแล้ว ปิดหน้านี้แล้วเปิดลิงก์ใหม่'); return; } const tok = text(m.token, 40); let p = tok ? [...this.pls.values()].find(q => q.token === tok) : undefined;
@@ -201,6 +205,7 @@ export class Game {
     this.play.hello(p);
     this.home.hello(p);
     this.turf.hello(p); this.roam.hello(p);
+    this.gear?.hello(p);
   }
   respawn(p: Pl, m: C2S): void {
     if (!p.dead || this.s.q.done) return; const L = (m.look ?? p.look) as unknown as Record<string, unknown>, prof = Math.floor(num(m.prof, 0, PROFS.length - 1, p.prof)), look = { skin: Math.floor(num(L.skin, 0, 7)), hair: Math.floor(num(L.hair, 0, 9)), style: Math.floor(num(L.style, 0, 7)) }, name = text(m.name, 16) || p.name;
@@ -264,7 +269,7 @@ export class Game {
   // ───────── ของในที่เก็บ ─────────
   open(key: string): Item[] | null {
     const c = this.conts.get(key); if (c) return c; const id = +key.slice(1); let table = '', r = new Rng(hash(this.seed ^ Math.imul(id, 2654435761)));
-    if (key[0] === 'o') { const o = this.w.objs.get(id); if (!o) return null; table = o.loot ?? OBJS[o.t].cont ?? ''; if (!OBJS[o.t].cont) return null; } else if (key[0] === 'c') { const q = this.corpses.get(id); if (!q) return null; table = ZKINDS[q.kind]?.loot ?? ''; r = new Rng(hash(id * 977 ^ this.seed)); } else if (key[0] === 'v') { if (!this.vehs.has(id)) return null; table = 'trunk'; } else return null;
+    if (key[0] === 'o') { const o = this.w.objs.get(id); if (!o) return null; table = o.loot ?? OBJS[o.t].cont ?? ''; if (!OBJS[o.t].cont) return null; } else if (key[0] === 'c') { const q = this.corpses.get(id); if (!q) return null; table = ZKINDS[q.kind]?.loot ?? ''; r = new Rng(hash(id * 977 ^ this.seed)); } else if (key[0] === 'v') { const v = this.vehs.get(id); if (!v) return null; table = VEHS[v.k].box ? '' : 'trunk'; } else return null;
     const box = key[0] === 'o' ? this.w.objs.get(id) : undefined, out = this.roll(table, r, box && this.haul?.boost(box)), q = box && this.opt.story ? this.questAt.get(id) : undefined; if (q) out.unshift(this.item(q)); this.conts.set(key, out); this.dirty = true; return out;
   }
   /** up = ของดีกว่าปกติ (ดู haul.ts) few = ได้ไม่เกินกี่อย่าง */
@@ -281,7 +286,7 @@ export class Game {
     const id = +key.slice(1); if (key[0] === 'o') { const o = this.w.objs.get(id); if (!o) return null; const d = OBJS[o.t], [x, z] = this.w.objCenter(o); return { n: d.n, cap: d.cap ?? 20, x, z, d: (a, b) => this.w.objDist(o, a, b) }; }
     if (key[0] === 'c') { const c = this.corpses.get(id); return c ? { n: c.p ? `ศพของ${c.p.name}` : `ศพ${ZKINDS[c.kind].n}`, cap: 80, x: c.x, z: c.z, d: (a, b) => Math.hypot(a - c.x, b - c.z) - .4 } : null; }
     const b = this.vehs.get(id); if (b && isBoat(b.k)) return { n: VEHS[b.k].n, cap: VEHS[b.k].cap, x: b.x, z: b.z, d: (x, z) => this.vehDist(b, x, z) };
-    const v = this.vehs.get(id); return v ? { n: VEHS[v.k].id === 'moto' ? 'ใต้เบาะ' : 'ท้ายรถ', cap: VEHS[v.k].cap, x: v.x, z: v.z, d: (a, b) => this.vehDist(v, a, b) } : null;
+    const v = this.vehs.get(id); return v ? { n: VEHS[v.k].box ?? (VEHS[v.k].id === 'moto' ? 'ใต้เบาะ' : 'ท้ายรถ'), cap: VEHS[v.k].cap, x: v.x, z: v.z, d: (a, b) => this.vehDist(v, a, b) } : null;
   }
   showCont(key: string, only?: Pl): void { const i = this.contInfo(key), items = this.open(key); for (const p of only ? [only] : this.pls.values()) if (p.cont === key || only) this.to(p, { k: 'cont', c: key, n: i?.n ?? '', cap: i?.cap ?? 0, items: i ? items : null }); }
 
@@ -290,7 +295,7 @@ export class Game {
   /** ระยะจากจุดถึงตัวถังรถ */
   vehDist(v: Veh, x: number, z: number): number { const d = VEHS[v.k], dx = x - v.x, dz = z - v.z, s = Math.sin(v.a), c = Math.cos(v.a), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.hypot(Math.max(0, Math.abs(lx) - d.hw), Math.max(0, Math.abs(lz) - d.hl)); }
   vehMsg(v: Veh): void { this.all({ k: 'v', v: vehS(v) }); }
-  hurtVeh(v: Veh, dmg: number): void { if (isBoat(v.k)) return; const was = v.hp; v.hp = Math.max(0, v.hp - dmg); if (v.hp <= 0 && was > 0) { v.fl &= ~VF.engine; this.fx('boom', v.x, v.z, { r: 90 }); this.fire(v.x, v.z, 2.2, 16); this.noise(v.x, v.z, 40); for (const q of v.seats) { const p = this.body(q); if (p) { this.exitVeh(p); hurt(this, p, 18, 'burn', 'รถระเบิด', v.x, v.z); } } } if (Math.floor(was / 40) !== Math.floor(v.hp / 40)) this.vehMsg(v); }
+  hurtVeh(v: Veh, dmg: number): void { if (isBoat(v.k)) return; if (VEHS[v.k].box) { this.gear?.wheels.bump(v, dmg); return; } const was = v.hp; v.hp = Math.max(0, v.hp - dmg); if (v.hp <= 0 && was > 0) { v.fl &= ~VF.engine; this.fx('boom', v.x, v.z, { r: 90 }); this.fire(v.x, v.z, 2.2, 16); this.noise(v.x, v.z, 40); for (const q of v.seats) { const p = this.body(q); if (p) { this.exitVeh(p); hurt(this, p, 18, 'burn', 'รถระเบิด', v.x, v.z); } } } if (Math.floor(was / 40) !== Math.floor(v.hp / 40)) this.vehMsg(v); }
   exitVeh(p: Pl): void {
     if (land(this, p)) return;
     const v = this.vehs.get(p.veh); p.veh = 0; if (!v) return; const d = VEHS[v.k], st = d.seats[p.seat] ?? d.seats[0]; v.seats[p.seat] = 0; if (p.seat === 0) { v.fl &= ~(VF.engine | VF.horn); v.v = 0; } const side = st[0] >= 0 ? 1 : -1;
@@ -330,15 +335,16 @@ export class Game {
       case 'horde': if (!p.dead && p.down <= 0) this.base.call(p, Math.floor(num(m.n, 1, 3))); return;
       case 'shop': this.shop.answer(p, m); return;
       case 'fun': this.play.answer(p, m); return;
+      case 'gear': if (!p.dead && p.down <= 0 && !this.s.q.done) this.gear?.hear(p, m); return;
       default: act(this, p, m);
     }
   }
   again(): void { this.reset(Math.floor(R() * 4294967295)); const m = JSON.stringify([this.room(true)]); for (const c of this.conns) c.send(m); }
   private move(p: Pl, x: number, z: number, a: number, fl: number): void {
-    if (this.combat.still(p, x, z, a)) return;
+    if (this.combat.still(p, x, z, a) || this.gear?.still(p, x, z, a)) return;
     if (p.veh) { p.a = a; return; } if (p.up) { p.a = a; p.fl = fl & (PF.aim | PF.sneak); return; } if (!Number.isFinite(x + z)) return; const d = Math.hypot(x - p.x, z - p.z); p.a = a; p.fl = fl & (PF.aim | PF.sneak | PF.run); if (p.sleep) { if (d > .25) this.wake(p); else return; } if (d < .004) return;
     if (d > p.budget + .3 || this.w.ray(p.x, p.z, x, z, edgeSolid) >= 0) { p.budget = Math.max(p.budget, 1); this.to(p, { k: 'tp', x: p.x, z: p.z }); return; }
-    if (d > .03 && p.anim >= ACT.wai + HOLD) p.anim = 0; p.budget -= d; p.mv += d; p.x = x; p.z = z; if (p.job) { if (this.time < p.job.t0 + .5) { p.job.x = x; p.job.z = z; } else if (Math.hypot(x - p.job.x, z - p.job.z) > .6) this.stop(p); } if (p.cont) { const i = this.contInfo(p.cont); if (!i || i.d(x, z) > 2.6) { this.to(p, { k: 'cont', c: p.cont, n: '', cap: 0, items: null }); p.cont = ''; } }
+    if (d > .03 && p.anim >= ACT.wai + HOLD && !isGearAct(p.anim)) p.anim = 0; p.budget -= d; p.mv += d; p.x = x; p.z = z; this.gear?.moved(p, d); if (p.job) { if (this.time < p.job.t0 + .5) { p.job.x = x; p.job.z = z; } else if (Math.hypot(x - p.job.x, z - p.job.z) > .6) this.stop(p); } if (p.cont) { const i = this.contInfo(p.cont); if (!i || i.d(x, z) > 2.6) { this.to(p, { k: 'cont', c: p.cont, n: '', cap: 0, items: null }); p.cont = ''; } }
   }
 
   // ───────── เดินเวลา ─────────
@@ -353,7 +359,7 @@ export class Game {
     this.gang.update(DT);
     this.shop.update(DT);
     this.play.update(DT);
-    this.turf.update(DT); this.roam.update(DT); this.haul?.update(DT);
+    this.turf.update(DT); this.roam.update(DT); this.haul?.update(DT); this.gear?.update(DT);
     this.folk.update(DT); cars(this, DT); fires(this, DT); this.zeds.update(DT); this.beasts.update(DT); this.zeds.hordes(DT);
     this.combat.update();
     this.slow += DT; if (this.slow > .499) { this.slow = 0; survive(this, .5); this.events(.5); }
@@ -365,7 +371,7 @@ export class Game {
   private envMsg(p: Pl): void { const s = this.s; this.to(p, { k: 'env', hour: +s.hour.toFixed(4), rain: +s.rain.toFixed(2), power: s.power, water: s.water, rate: this.live.length ? this.rate : 0, time: Math.round(this.time * 1000) }); }
   private stepPl(p: Pl, dt: number): void {
     this.flood.feet(p, dt);
-    const s = p.s, v = p.mv / dt; p.run = (p.fl & PF.run) > 0 && !p.veh; p.spd += (Math.min(9, v) - p.spd) * .2; stepSteady(p.gunS, (p.fl & PF.aim) > 0, v, this.lv(p, 'guns'), dt); if (p.drag) dragStep(this, p); const max = Math.max(1.2, moveSpeed({ sneak: false, run: true, aim: false, down: p.down > 0 }, s, 0, 1, this.lv(p, 'fit'))) * 1.25; p.budget = Math.min(p.budget + max * dt, max * 1.6);
+    const s = p.s, v = p.mv / dt; p.run = (p.fl & PF.run) > 0 && !p.veh; p.spd += (Math.min(9, v) - p.spd) * .2; stepSteady(p.gunS, (p.fl & PF.aim) > 0, v, this.lv(p, 'guns'), dt); if (p.drag) dragStep(this, p); this.gear?.step(p, dt); const max = Math.max(1.2, moveSpeed({ sneak: false, run: true, aim: false, down: p.down > 0 }, s, 0, 1, this.lv(p, 'fit'))) * 1.25; p.budget = Math.min(p.budget + max * dt, max * 1.6);
     if (p.anim && this.time > p.animEnd) p.anim = 0; if (p.job && this.time >= p.job.end) { const j = p.job; p.job = null; this.to(p, { k: 'act0', ok: true }); j.done(); }
     // แรง
     const load = totalW(p.inv, p.eq) / this.cap(p), fit = this.lv(p, 'fit'); if (p.run && v > .5) { s.st = Math.max(0, s.st - 7 * dt * (load > 1 ? 1.5 : 1) * (1 - fit * .06) * mul(p, 'lungs', .67)); if (R() < dt * .5) this.xp(p, 'fit', 1); if (s.st <= 0) p.run = false; } else s.st = Math.min(Math.max(s.st - 6 * dt, stamCap(s)), s.st + (v > .3 ? 5 : 9) * dt * (1 + fit * .05) * (s.hu < 15 || s.th < 15 ? .5 : 1) * (s.bt >= 38 ? .6 : 1) * (s.co >= 35 ? .75 : 1) * (s.po > 30 ? .7 : 1) * (s.bl < 75 ? .75 : 1) * (p.buff.energy > this.s.hour ? 1.6 : 1)); if (p.drag && v > .4) s.st = Math.max(0, s.st - 6 * dt);
@@ -385,7 +391,7 @@ export class Game {
   /** ทุกชั่วโมงเกม */
   private hourly(): void {
     const s = this.s, h = this.hourN; if (h % 24 === 0) { const d = h / 24 + 1; this.big(`วันที่ ${d}`, d === 2 && this.opt.zed && this.opt.wave ? 'ระวังคืนนี้ให้ดี' : s.power ? '' : 'เมืองนี้มืดสนิทแล้ว'); this.dirty = true; }
-    this.farm.hourly(); this.haul?.hourly();
+    this.farm.hourly(); this.haul?.hourly(); this.gear?.hourly();
     for (const [id, o] of s.os) {
       const b = this.w.objs.get(id); if (!b) { s.os.delete(id); continue; } let ch = false;
       if (o.crop) { const c = o.crop, C = CROPS[c.k]; if (c.g < 1 && c.w > .05) { const up = this.opt.grow / C.hours * ((c.b ?? 0) & 1 ? 1.33 : 1); c.g = Math.min(1, c.g + up); ch = Math.floor(c.g * 8) !== Math.floor((c.g - up) * 8) || c.g >= 1; } c.w = clamp(c.w - ((c.b ?? 0) & 2 ? .0175 : .035) + s.rain * .5, 0, 1); }
@@ -441,11 +447,11 @@ export class Game {
 
   // ───────── ส่งสถานะ ─────────
   private snaps(): void {
-    const snap = (p: Pl): SnapP => { let fl = p.fl; if (p.light) fl |= PF.light; if (p.down > 0) fl |= PF.down; if (p.sleep) fl |= PF.sleep; if ((this.time < p.talk + 3 && p.talk > 0) || (p.vox && this.time < p.voxT)) fl |= PF.chat; return { id: p.id, x: p.x, z: p.z, a: p.a, fl, held: p.inv.find(i => i.u === p.eq.main)?.t ?? 0, act: p.anim | (p.animN << 6), hp: clamp(p.s.hp, 0, 255), veh: p.veh, seat: p.seat, up: p.up > 0, ail: (p.s.w.some(w => ['bandage', 'stitch', 'splint'].includes(needOf(w))) ? 1 : 0) | (p.drag ? 2 : 0) | (p.s.bt < 35.9 || p.s.co >= 35 || p.s.po > 45 || p.s.bl < 65 ? 4 : 0) | (p.s.w.some(w => w.p >= 5 && w.k > 1 && w.h < .7) ? 8 : 0) }; }, ps = this.live.map(snap), men = this.folk.seen().map(snap);
+    const snap = (p: Pl): SnapP => { let fl = p.fl; if (p.light) fl |= PF.light; if (p.down > 0) fl |= PF.down; if (p.sleep) fl |= PF.sleep; if ((this.time < p.talk + 3 && p.talk > 0) || (p.vox && this.time < p.voxT)) fl |= PF.chat; return { id: p.id, x: p.x, z: p.z, a: p.a, fl, held: p.inv.find(i => i.u === p.eq.main)?.t ?? 0, act: (p.anim || this.gear?.act(p) || 0) | (p.animN << 6), hp: clamp(p.s.hp, 0, 255), veh: p.veh, seat: p.seat, up: p.up > 0, ail: (p.s.w.some(w => ['bandage', 'stitch', 'splint'].includes(needOf(w))) ? 1 : 0) | (p.drag ? 2 : 0) | (p.s.bt < 35.9 || p.s.co >= 35 || p.s.po > 45 || p.s.bl < 65 ? 4 : 0) | (p.s.w.some(w => w.p >= 5 && w.k > 1 && w.h < .7) ? 8 : 0) }; }, ps = this.live.map(snap), men = this.folk.seen().map(snap);
     for (const b of this.gang.men) men.push({ ...snap(b.p), hp: b.p.s.hp / b.max * 100 });
     if (this.shop.out) men.push(snap(this.shop.p));
     for (const p of this.pls.values()) {
-      if (!p.conn) continue; const eye = p.dead ? this.live.find(q => q.id === p.watch) ?? this.live[0] ?? p : p, X = eye.x, Z = eye.z, R2 = VIEW_R * VIEW_R, vs: SnapV[] = [], as: SnapA[] = []; let zs: SnapZ[] = []; for (const v of this.vehs.values()) if (v.seats[0] || Math.abs(v.v) > .05 || (v.x - X) ** 2 + (v.z - Z) ** 2 < 900) if ((v.x - X) ** 2 + (v.z - Z) ** 2 < 14400) vs.push(v);
+      if (!p.conn) continue; const eye = p.dead ? this.live.find(q => q.id === p.watch) ?? this.live[0] ?? p : p, [X, Z] = this.gear?.eye(eye) ?? [eye.x, eye.z], R2 = VIEW_R * VIEW_R, vs: SnapV[] = [], as: SnapA[] = []; let zs: SnapZ[] = []; for (const v of this.vehs.values()) if (v.seats[0] || Math.abs(v.v) > .05 || (v.x - X) ** 2 + (v.z - Z) ** 2 < 900) if ((v.x - X) ** 2 + (v.z - Z) ** 2 < 14400) vs.push(v);
       if (this.shop.here && (this.shop.v.x - X) ** 2 + (this.shop.v.z - Z) ** 2 < 14400) vs.push(this.shop.v);
       for (const b of this.play.balls) if ((b.x - X) ** 2 + (b.z - Z) ** 2 < 2116) as.push(b.snap);
       const far: [number, Zed][] = []; for (const z of this.zeds.on) { const d = (z.x - X) ** 2 + (z.z - Z) ** 2; if (d < R2) far.push([d, z]); } if (far.length > 110) { far.sort((a, b) => a[0] - b[0]); far.length = 110; } zs = far.map(([, z]) => ({ id: z.id, x: z.x, z: z.z, a: z.a, st: z.st, kind: z.kind, blood: z.blood, fire: z.fire > 0, low: z.lame }));
@@ -470,7 +476,7 @@ export class Game {
       ver: 1, seed: this.seed, opt: this.opt, time: this.time, hour: s.hour, rain: s.rain, rainTo: this.rainTo, power: s.power, water: s.water, q: s.q, os: [...s.os], plan: this.plan, nid: this.nid, uid: this.uid, hourN: this.hourN,
       edges: [...this.edges], added: [...this.added.values()], gone: [...this.gone], edgeHp: [...this.edgeHp], lit: [...this.lit], questAt: [...this.questAt], conts: [...this.conts], items: [...this.items.values()], corpses: [...this.corpses.values()], vehs: [...this.vehs.values()].map(v => ({ ...v, seats: v.seats.map(() => 0), fl: v.fl & VF.lights, v: 0 })),
       flood: this.flood.save(),
-      turf: this.turf.save(), roam: this.roam.save(), haul: this.haul?.save(),
+      turf: this.turf.save(), roam: this.roam.save(), haul: this.haul?.save(), gear: this.gear?.save(),
       zeds: this.zeds.list.filter(z => !z.hd).map(z => [z.kind, +z.x.toFixed(1), +z.z.toFixed(1), Math.round(z.hp), z.id, z.who ?? 0, z.loot ?? 0, ...(z.lame ? [1] : [])]), beasts: this.beasts.list, pls: [...this.pls.values()].map(p => ({ ...p, conn: null, out: [], job: null, cont: '', veh: 0, sleep: false, meKey: '', drag: 0, vo: 0, vox: 0 })), story: this.story.save(), folk: this.folk.save(),
       book: this.book.save(),
       gang: this.gang.save(),
@@ -498,7 +504,7 @@ export class Game {
       this.play = new Play(this); this.play.load(d.play);
       this.farm = new Farm(this);
       this.turf = new Turf(this, d.turf); this.roam = new Roam(this, d.roam);
-      this.story = new Story(this); this.folk = new Folk(this); this.folk.load(d.folk); if (d.story) this.story.load(d.story); else this.story.place(); this.haul = undefined; this.haul = new Haul(this, d.haul); return true;
+      this.story = new Story(this); this.folk = new Folk(this); this.folk.load(d.folk); if (d.story) this.story.load(d.story); else this.story.place(); this.haul = undefined; this.haul = new Haul(this, d.haul); this.gear = new Gear(this, d.gear); return true;
     } catch (e) { console.error('โหลดเซฟไม่ได้', e); for (const m of [this.pls, this.vehs, this.corpses, this.items, this.conts, this.edges, this.added, this.edgeHp, this.questAt]) m.clear(); this.gone.clear(); this.lit.clear(); return false; }
   }
 }

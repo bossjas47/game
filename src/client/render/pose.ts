@@ -2,6 +2,7 @@
 import { ACT, HOLD, clamp, lerp } from '../../shared/const';
 import type { Bone } from './models';
 import { poseGrip, poseLame, poseMove } from './pose2';
+import { poseGear } from './gear/pose';
 import { ZT } from '../../shared/zombies';
 import { B } from './skin';
 
@@ -85,6 +86,7 @@ export function posePlayer(p: Pose, a: PAnim): void {
   else if (ho === 4) { e[18] = lerp(-.45, -.95, am); e[20] = lerp(-.05, -.28, am); e[21] = lerp(-1.05, -1.2, am); e[22] = lerp(0, .25, am); e[9] = lerp(-.75, -1.32, am); e[11] = lerp(-.4, -.42, am); e[12] = lerp(-.75, -.38, am); e[4] += lerp(-.1, -.35, am); e[7] += .35 * am; e[8] = -.12 * am; }
   if (a.recoil > 0) { const k = a.recoil; e[18] -= .28 * k; e[9] -= .2 * k; e[3] -= .12 * k; e[21] -= .2 * k; r[4] -= .03 * k; }
   if (a.act > 22 && a.act < 30) { poseMove(p, a); return; }
+  if (a.act >= 48) { poseGear(p, a); return; }
   // การกระทำ
   const held = a.act >= ACT.wai + HOLD, q = held ? .5 : a.at, up = v > .4 ? UP : undefined;
   switch (held ? a.act - HOLD : a.act) {

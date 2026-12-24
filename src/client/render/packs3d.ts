@@ -7,6 +7,11 @@ import type { Geo } from './geo';
 import { HILL_PROPS, HILL_SHAPES, HILL_SHELLS } from './hills3d';
 import { HAUL_SHAPES } from './haul3d';
 import { TURF_PROPS } from './turf3d';
+import { BLAST_PROPS, BLAST_SHAPES } from './gear/blastshapes';
+import { CAMP_PROPS, CAMP_SHAPES } from './gear/campshapes';
+import { HUNT_PROPS, HUNT_SHAPES } from './gear/huntshapes';
+import { SCOUT_PROPS, SCOUT_SHAPES } from './gear/scoutshapes';
+import { WHEELS_PROPS, WHEELS_SHAPES } from './gear/wheelsshapes';
 
 export type Props = Record<string, (g: Geo, r: Rng, v: number) => void>;
 export type Shapes = Record<string, (g: Geo, a: number, b: number, c: number) => void>;
@@ -15,5 +20,5 @@ export type Shapes = Record<string, (g: Geo, a: number, b: number, c: number) =>
 export type Sign = (text: string, color: number, w: number, h: number, x: number, y: number, z: number, glow?: boolean, turn?: number) => void;
 export type Shells = Record<string, (g: Geo, b: Building, W: number, D: number, T: number, r: Rng, sign: Sign) => void>;
 export const PACK_SHELLS: Shells = { ...CITY_SHELLS, ...COAST_SHELLS, ...HILL_SHELLS };
-export const PACK_PROPS: Props = { ...CITY_PROPS, ...COAST_PROPS, ...HILL_PROPS, ...TURF_PROPS };
-export const PACK_SHAPES: Shapes = { ...CITY_SHAPES, ...HAUL_SHAPES, ...COAST_SHAPES, ...HILL_SHAPES };
+export const PACK_PROPS: Props = { ...CITY_PROPS, ...COAST_PROPS, ...HILL_PROPS, ...TURF_PROPS, ...WHEELS_PROPS, ...CAMP_PROPS, ...SCOUT_PROPS, ...BLAST_PROPS, ...HUNT_PROPS };
+export const PACK_SHAPES: Shapes = { ...CITY_SHAPES, ...HAUL_SHAPES, ...COAST_SHAPES, ...HILL_SHAPES, ...WHEELS_SHAPES, ...CAMP_SHAPES, ...SCOUT_SHAPES, ...BLAST_SHAPES, ...HUNT_SHAPES };

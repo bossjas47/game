@@ -189,7 +189,7 @@ export interface VehDef {
   id: string; n: string; seats: [number, number, number][]; /** ครึ่งกว้าง ครึ่งยาว */ hw: number; hl: number;
   top: number; acc: number; turn: number; tank: number; use: number; hp: number; cap: number; noise: number; mass: number; open: boolean;
 }
-export interface VehDef { /** เรือ: ลอยได้เฉพาะบนน้ำ ไม่ใช้กุญแจ แบตเตอรี่ และยาง */ boat?: 'oar' | 'motor' }
+export interface VehDef { /** เรือ: ลอยได้เฉพาะบนน้ำ ไม่ใช้กุญแจ แบตเตอรี่ และยาง */ boat?: 'oar' | 'motor'; /** จักรยาน: ถีบเอง ไม่มีเครื่อง */ pedal?: boolean; /** รถเข็น: เดินเข็น ไม่มีที่นั่ง */ cart?: boolean; /** ชื่อที่เก็บของของรถที่ไม่มีเครื่องยนต์ (ไม่มีของให้ค้นตอนแรก) */ box?: string }
 export const VEHS: VehDef[] = [
   { id: 'pickup', n: 'รถกระบะ', hw: .92, hl: 2.45, top: 15, acc: 5.5, turn: 1.5, tank: 60, use: .02, hp: 700, cap: 90, noise: 26, mass: 1, open: false,
     seats: [[-.42, .55, .45], [.42, .55, .45], [-.42, .75, -.75], [.42, .75, -.75], [-.42, .75, -1.35], [.42, .75, -1.35], [-.42, .75, -1.95], [.42, .75, -1.95]] },
@@ -203,6 +203,9 @@ export const VEHS: VehDef[] = [
     seats: [[0, .33, -1.02], [0, .31, -.12], [0, .31, .5], [0, .34, 1.08]] },
   { id: 'longtail', n: 'เรือหางยาว', hw: .64, hl: 3.05, top: 9, acc: 3, turn: 1.1, tank: 20, use: .012, hp: 400, cap: 90, noise: 30, mass: .5, open: true, boat: 'motor',
     seats: [[0, .4, -1.95], [-.26, .33, -.95], [.26, .33, -.95], [-.26, .33, .02], [.26, .33, .02], [0, .33, 1.2]] },
+  { id: 'bicycle', n: 'จักรยาน', hw: .26, hl: .88, top: 7.6, acc: 3.4, turn: 2.9, tank: 1, use: 0, hp: 120, cap: 9, noise: 0, mass: .09, open: true, pedal: true, box: 'ตะกร้าจักรยาน',
+    seats: [[0, .9, -.2], [0, .74, -.62]] },
+  { id: 'pushcart', n: 'รถเข็น', hw: .36, hl: .62, top: 3, acc: 3, turn: 2, tank: 1, use: 0, hp: 200, cap: 120, noise: 0, mass: .12, open: true, cart: true, box: 'รถเข็น', seats: [] },
 ];
 
 /** ดันวงกลมรัศมี r ออกจากตัวรถ คืนตำแหน่งใหม่และทิศเลียบข้างรถไปหาปลายที่ใกล้กว่า */
