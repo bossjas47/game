@@ -64,7 +64,7 @@ export class Blast implements Part {
     if (p.veh) { no('ลงจากรถก่อน'); return; } if (p.up) { no('ลงจากหอคอยก่อน'); return; }
     if (set) { const o = g.w.objs.get(set); if (o?.t !== CLOCK) { no('นาฬิกาไม่อยู่ตรงนี้แล้ว'); return; } if (Math.hypot(o.x + .5 - p.x, o.z + .5 - p.z) > 2.2 || !g.w.reach(p.x, p.z, o.x + .5, o.z + .5)) { no('ไกลไปนิด เข้าใกล้อีกหน่อย'); return; } g.job(p, 'ตั้งนาฬิกาปลุก', .8, ACT.craft, () => { if (g.w.objs.get(o.id) === o) go(o); else no('นาฬิกาไม่อยู่ตรงนี้แล้ว'); }); return; }
     const i = p.inv.find(q => q.u === m.id && def(q.t).id === 'alarmclk'); if (!i) { no('ไม่มีนาฬิกาปลุกในกระเป๋า'); return; } const at = this.spot(p); if (typeof at === 'string') { no(at); return; }
-    g.job(p, 'ตั้งนาฬิกาแล้ววาง', 1, ACT.craft, () => { const c = this.spot(p); if (typeof c === 'string') { no(c); return; } if (!this.spend(p, i)) return; go(g.addObj(CLOCK, c[0], c[1], ((Math.round(p.a / (Math.PI / 2)) % 4) + 6) % 4)); });
+    g.job(p, 'ตั้งนาฬิกาแล้ววาง', 1, ACT.craft, () => { const c = this.spot(p); if (typeof c === 'string') { no(c); return; } if (!this.spend(p, i)) { no('นาฬิกาไม่อยู่ในกระเป๋าแล้ว'); return; } go(g.addObj(CLOCK, c[0], c[1], ((Math.round(p.a / (Math.PI / 2)) % 4) + 6) % 4)); });
   }
   /** เรือนที่ตั้งไว้ ตรวจทุก .25 วินาที */
   private ring(): void {
@@ -90,7 +90,7 @@ export class Blast implements Part {
   private lay(p: Pl, u: number): void {
     const { g } = this, no = (s: string): void => g.tell(p, s, 'warn'), i = p.inv.find(q => q.u === u && def(q.t).throws === 'blast'); if (p.veh) { no('ลงจากรถก่อน'); return; } if (p.up) { no('ลงจากหอคอยก่อน'); return; } if (!i) { no('ไม่มีแท่งระเบิดในกระเป๋า'); return; } if (!hasTool(p.inv, 'fire')) { no('ต้องมีไฟแช็ก'); return; }
     const at = (): [number, number] => g.w.move(p.x, p.z, Math.sin(p.a) * .55, Math.cos(p.a) * .55, .12); if (this.wet(...at())) { no('ตรงนี้เปียก จุดชนวนไม่ติด'); return; }
-    g.job(p, 'วางแล้วจุดชนวน', 1.3, ACT.search, () => { const l = hasTool(p.inv, 'fire'); if (!l) { no('ต้องมีไฟแช็ก'); return; } if (!this.spend(p, i)) return; l.c = (l.c ?? 1) - 1; const [x, z] = at(); this.light(p, x, z, x, z, FUSE_LAID); g.tell(p, 'จุดชนวนแล้ว วิ่งให้ห่างเกิน 5 เมตร!', 'bad'); });
+    g.job(p, 'วางแล้วจุดชนวน', 1.3, ACT.search, () => { const l = hasTool(p.inv, 'fire'); if (!l) { no('ต้องมีไฟแช็ก'); return; } if (!this.spend(p, i)) { no('แท่งระเบิดไม่อยู่ในกระเป๋าแล้ว'); return; } l.c = (l.c ?? 1) - 1; const [x, z] = at(); this.light(p, x, z, x, z, FUSE_LAID); g.tell(p, 'จุดชนวนแล้ว วิ่งให้ห่างเกิน 5 เมตร!', 'bad'); });
   }
   private wet(x: number, z: number): boolean { return this.g.w.floor[idx(Math.floor(x), Math.floor(z))] === FL.water || depthAt(this.g.s, x, z) > 25; }
   /** ชนวนกำลังไหม้: ตกที่ x, z แล้วกลิ้งไปหยุดที่ tx, tz */
