@@ -1,3 +1,13 @@
 /** เสียงของกลุ่ม hunt: ชื่อเสียง → วิธีสร้าง (เสียงวนใช้ชื่อขึ้นต้น l_) และเหตุการณ์ fx → [เสียง, ความดัง, ระยะได้ยิน] */
-export const HUNT_SOUNDS: Record<string, () => Float32Array> = {};
-export const HUNT_FX: Record<string, [string, number, number]> = {};
+import { crackle, drive, env, filt, noise, norm, shape, sum, tone, wood } from '../synth';
+
+export const HUNT_SOUNDS: Record<string, () => Float32Array> = {
+  // สายดีดตึ้ง ลมวืดตามลูกไป
+  bow: () => norm(sum(.5, [env(tone(.44, [172, 128, 104], 'tri', 1, .06, 31), .0008, .075), 1], [env(tone(.2, [468, 330], 'tri', 1, .04, 44), .0005, .032), .5], [env(filt(noise(.12), 1, [2300, 900], 1), .0006, .016), .9], [shape(filt(noise(.26), 1, [2600, 1500, 900], 1.6), [0, .8, .3, 0]), .28, .03], [wood(236, .14), .45, .012]), .9),
+  // หัวเหล็กปักเนื้อไม้หรือดิน
+  boltin: () => norm(sum(.3, [wood(318, .2), 1], [env(filt(noise(.1), 1, [1500, 480], .9), .0005, .018), .8], [env(tone(.12, [150, 84]), .001, .03), .7]), .85),
+  // ดึงสายเอี๊ยด ล็อกแกร๊ก แล้ววางลูก
+  bowload: () => norm(sum(1.75, [shape(filt(tone(.8, [58, 74, 96, 122], 'saw', 1, .09, 17), 1, [520, 760, 1050], 3.2), [0, .5, .8, 1, .6, 0]), .5, .16], [shape(crackle(.78, 34, 1500, .004), [.2, .6, 1, .3]), .55, .16], [env(filt(noise(.05), 1, [2700], 2.2), .0004, .007), 1, .95], [wood(520, .12), .8, .955], [shape(filt(noise(.18), 1, [1200, 2100], 1.4), [0, .8, 0]), .3, 1.3], [wood(760, .1), .55, 1.46]), .75),
+  boltx: () => norm(drive(sum(.3, [crackle(.1, 170, 2300, .005), 1], [wood(560, .16), .9, .006], [wood(830, .12), .5, .04]), 1.3), .8),
+};
+export const HUNT_FX: Record<string, [string, number, number]> = { boltx: ['boltx', .5, 18] };

@@ -14,6 +14,7 @@ export interface Doll { x: number; y: number; z: number; a: number; /** ขอ�
 export interface Part3 {
   /** ทุกเฟรม หลังรถและก่อนตัวละคร */ draw?(dt: number): void;
   /** ก่อนวาดผู้เล่นหนึ่งคน act = ท่าค้าง (ACT3) หรือ 0 */ doll?(r: RP, me: boolean, act: number, d: Doll): void;
+  /** เพิ่งวางของชนิด t ไว้ในมือของคนล่าสุดที่ doll() เรียก เปลี่ยนรูปหรือเมทริกซ์ของ m ได้ */ grip?(m: import('three').Mesh, t: number): void;
   /** ก่อนวางรถหนึ่งคัน แก้ตำแหน่งหรือความเอียงของ m ได้ */ veh?(r: RV, m: import('three').Mesh, dt: number): void;
   /** เอฟเฟกต์จากเซิร์ฟเวอร์ คืน true ถ้าทำครบแล้ว (เสียงใน *_FX ของ sound เล่นให้เองเมื่อคืน false) */ event?(m: Fx): boolean;
   /** โลกใหม่: ลบทุกอย่างที่เพิ่มไว้ในฉาก */ reset?(): void;
@@ -23,6 +24,7 @@ export class Gear3 {
   constructor(sc: Scene) { this.parts = [new Wheels3(sc), new Camp3(sc), new Scout3(sc), new Blast3(sc), new Hunt3(sc)]; }
   draw(dt: number): void { for (const p of this.parts) p.draw?.(dt); }
   doll(r: RP, me: boolean, act: number, d: Doll): void { for (const p of this.parts) p.doll?.(r, me, act, d); }
+  grip(m: import('three').Mesh, t: number): void { for (const p of this.parts) p.grip?.(m, t); }
   veh(r: RV, m: import('three').Mesh, dt: number): void { for (const p of this.parts) p.veh?.(r, m, dt); }
   event(m: Fx): boolean { return this.parts.some(p => p.event?.(m)); }
   reset(): void { for (const p of this.parts) p.reset?.(); }
