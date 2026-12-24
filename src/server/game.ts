@@ -41,6 +41,7 @@ import { NEWS, grow, open, settle } from './grow';
 import { Board } from './board';
 import { setRules } from './rules';
 import { startAt } from '../shared/start';
+import { openHome, tidy } from './tidy';
 import { dropAt, landOf, refill } from './spread';
 import { Book } from './book';
 import { GRID, Turf } from './turf';
@@ -107,7 +108,9 @@ export class Game {
     this.farm = new Farm(this);
     this.turf = new Turf(this); this.roam = new Roam(this); this.haul = undefined; this.haul = new Haul(this);
     this.gear = new Gear(this);
+    openHome(this); this.tidied = tidy(this, true);
   }
+  /** ของในบ้านที่เลื่อนให้พ้นประตูไปแล้วกี่ชิ้น ไม่นับเป็นของที่ผู้เล่นสร้าง */ tidied = 0;
   private world(): void { this.w = generate(this.seed); startAt(this.w, this.opt.home, this.seed); this.s = { w: this.w, os: new Map(), eh: new Map(), hour: START_HOUR, rain: 0, power: true, water: true, q: { parts: 0, eta: 0, done: false }, opt: this.opt }; }
   /** ซ่อนชิ้นส่วนวิทยุ 4 ชิ้นไว้คนละสถานที่ */
   private hideParts(r: Rng): void {
@@ -484,6 +487,7 @@ export class Game {
       shop: this.shop.save(),
       play: this.play.save(),
       home: this.home.save(),
+      tidy: this.tidied,
     });
   }
   private load(str: string): boolean {
@@ -504,7 +508,7 @@ export class Game {
       this.play = new Play(this); this.play.load(d.play);
       this.farm = new Farm(this);
       this.turf = new Turf(this, d.turf); this.roam = new Roam(this, d.roam);
-      this.story = new Story(this); this.folk = new Folk(this); this.folk.load(d.folk); if (d.story) this.story.load(d.story); else this.story.place(); this.haul = undefined; this.haul = new Haul(this, d.haul); this.gear = new Gear(this, d.gear); return true;
+      this.story = new Story(this); this.folk = new Folk(this); this.folk.load(d.folk); if (d.story) this.story.load(d.story); else this.story.place(); this.haul = undefined; this.haul = new Haul(this, d.haul); this.gear = new Gear(this, d.gear); this.tidied = d.tidy ?? tidy(this, false); return true;
     } catch (e) { console.error('โหลดเซฟไม่ได้', e); for (const m of [this.pls, this.vehs, this.corpses, this.items, this.conts, this.edges, this.added, this.edgeHp, this.questAt]) m.clear(); this.gone.clear(); this.lit.clear(); return false; }
   }
 }

@@ -58,7 +58,7 @@ export class Home {
     const f = this.full(b.on === 'edge'); if (f) this.g.tell(p, f, 'warn'); return !!f;
   }
   /** ของที่ผู้เล่นสร้างหรือย้ายเต็มห้องหรือยัง กันเซฟบวมและมือถือรับไม่ไหว */
-  private full(edge = false): string { const { g } = this; let n = g.added.size - g.turf.props - (g.haul?.props ?? 0); if (n < MAX_OBJ && edge) for (const [k] of g.edges.values()) if (isMine(k)) n++; return n >= MAX_OBJ ? `ของที่สร้างในเมืองนี้เต็ม ${MAX_OBJ.toLocaleString('en')} ชิ้นแล้ว รื้อที่ไม่ใช้ก่อน` : ''; }
+  private full(edge = false): string { const { g } = this; let n = g.added.size - g.turf.props - (g.haul?.props ?? 0) - g.tidied; if (n < MAX_OBJ && edge) for (const [k] of g.edges.values()) if (isMine(k)) n++; return n >= MAX_OBJ ? `ของที่สร้างในเมืองนี้เต็ม ${MAX_OBJ.toLocaleString('en')} ชิ้นแล้ว รื้อที่ไม่ใช้ก่อน` : ''; }
 
   // ───────── ย้าย ยก วางลง ─────────
   /** มีคนใช้ของชิ้นนี้อยู่ หรือของอยู่ในสภาพที่ขยับไม่ได้ */

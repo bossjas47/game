@@ -67,13 +67,14 @@ export class Haul {
     const S: { x: number; z: number }[] = []; for (const o of w.objs.values()) if (o.t === SAFE) S.push(o); const have = S.length, K = L.filter(b => !isHome(b.kind) || R() < .06).map(b => [(RICH[b.kind.replace(/\d+$/, '')] ?? (isHome(b.kind) ? 1.5 : .6)) * (1 + tierAt(b.x, b.z) * .25) * rnd(.4, 1.6), b] as const).sort((a, b) => b[0] - a[0]);
     for (const [, b] of K) { if (S.length - have >= SAFES[l]) break; if (!far(b.x + b.w / 2, b.z + b.d / 2, S, 30)) continue; const c = this.nook(b); if (c) { const o = g.addObj(SAFE, ...c); S.push(o); } }
   }
-  /** มุมห้องที่ตั้งตู้เซฟได้: หลังชนผนัง ข้างหนึ่งชนผนังหรือของ ข้างหน้ามีที่ยืน ไม่ขวางประตู */
+  /** มุมห้องที่ตั้งตู้เซฟได้: หลังชนผนัง ข้างหนึ่งชนผนังหรือของ ข้างหน้ามีที่ยืน ไม่ขวางประตู ทั้งช่องติดประตูและช่องที่เป็นทางเดียวออกจากหน้าประตู */
   private nook(b: Building): [number, number, number] | null {
     const { w } = this.g, out: [number, number, number][] = []; for (const q of this.dens(b)) {
-      if (this.room.has(q.r) || q.cells.length < 4 || !(q.doors.length || q.open)) continue; const own = new Set(q.cells);
+      if (this.room.has(q.r) || q.cells.length < 4 || !(q.doors.length || q.open)) continue; const own = new Set(q.cells), step = [-MAP, 1, MAP, -1], edges = (i: number): number[] => [i * 2, (i + 1) * 2 + 1, (i + MAP) * 2, i * 2 + 1].map(e => w.getK(e));
+      const choke = (i: number): boolean => step.some(d => { const n = i + d; if (!own.has(n) || w.block[n]) return false; const s = edges(n); return s.includes(E.door) && !step.some((f, j) => n + f !== i && !s[j] && own.has(n + f) && !w.block[n + f]); });
       for (const i of q.cells) {
-        const x = i % MAP, z = (i / MAP) | 0; if (w.at[i]?.length || w.block[i] || w.post[i]) continue; const sides = [i * 2, (i + 1) * 2 + 1, (i + MAP) * 2, i * 2 + 1].map(e => w.getK(e)); if (sides.some(k => k && k !== E.wall)) continue;
-        for (let r = 0; r < 4; r++) { if (w.getK(backEdge(x, z, r)) !== E.wall) continue; const step = [-MAP, 1, MAP, -1], front = i + step[(r + 2) & 3], a = i + step[(r + 1) & 3], c = i + step[(r + 3) & 3], shut = (j: number, k: number): boolean => k === E.wall || !own.has(j) || !!w.block[j]; if (sides[(r + 2) & 3] || !own.has(front) || w.block[front]) continue; if (shut(a, sides[(r + 1) & 3]) || shut(c, sides[(r + 3) & 3])) out.push([x, z, r]); }
+        const x = i % MAP, z = (i / MAP) | 0; if (w.at[i]?.length || w.block[i] || w.post[i]) continue; const sides = edges(i); if (sides.some(k => k && k !== E.wall) || choke(i)) continue;
+        for (let r = 0; r < 4; r++) { if (w.getK(backEdge(x, z, r)) !== E.wall) continue; const front = i + step[(r + 2) & 3], a = i + step[(r + 1) & 3], c = i + step[(r + 3) & 3], shut = (j: number, k: number): boolean => k === E.wall || !own.has(j) || !!w.block[j]; if (sides[(r + 2) & 3] || !own.has(front) || w.block[front]) continue; if (shut(a, sides[(r + 1) & 3]) || shut(c, sides[(r + 3) & 3])) out.push([x, z, r]); }
       }
     } return out.length ? out[Math.floor(R() * out.length)] : null;
   }
