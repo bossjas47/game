@@ -151,7 +151,7 @@ const RAID={
   bars(){const box=$('#cLab'),L=CITY.L.filter(e=>!e.dead&&e.hp<e.mh&&tgt(e.b.t)).slice(0,14).map(e=>[e.x,1.9,e.z,e.hp/e.mh,'']);for(const h of[CITY.hA,CITY.hD])if(h&&h.hp>0)L.push([h.x,1.75,h.z,h.hp/h.mx,h.def?'en':'al']);while(box.children.length<L.length){const d=document.createElement('div');d.className='lw';box.append(d)}[...box.children].forEach((d,i)=>{const q=L[i];d.hidden=!q;if(!q)return;const h=`<div class="hb ${q[4]}"><i style="width:${Math.round(q[3]*100)}%"></i></div>`;if(d.h!=h)d.innerHTML=d.h=h;_v.set(q[0],q[1],q[2]).project(CITY.cam);d.style.transform=`translate(${(_v.x*.5+.5)*W}px,${(-_v.y*.5+.5)*H}px)`})}
 };
 // ---------- sheets
-function sheet(k,t,h){CITY.sheet=k;$('#shT').textContent=t;$('#shB').innerHTML=h;$('#sheet').hidden=false;$('#shB').scrollTop=0}
+function sheet(k,t,h){CITY.sheet=k;$('#sheet').dataset.k=k;$('#shT').textContent=t;$('#shB').innerHTML=h;$('#sheet').hidden=false;$('#shB').scrollTop=0}
 function closeSheet(){$('#sheet').hidden=true;CITY.sheet=null}
 const mineD=l=>150*Math.pow(1.19,Math.max(1,l)-1),mkR=l=>.55+.035*l;
 let trC='eco';

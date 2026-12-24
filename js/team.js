@@ -1,7 +1,7 @@
 // Two against two: everyone is on the field at once. Same Fighter and G as duels.
 class TeamFight{
   constructor(P,o={}){this.P=P;this.net=!!o.net;if(!o.net){G.mi=0;G.names=null}G.f&&G.f.forEach(f=>f.kill());G.pj=[];G.pv=[];G.tw=null;G.tm=this;G.train=false;G.solo=false;if(!o.net)setMap(cfg.map);
-    G.f=P.map((p,i)=>{const S=SKINS[p.c][p.s||0],f=new Fighter(p.c,i%2?1:-1,S,{hp:1.2,alt:P.slice(0,i).some(q=>q.c==p.c&&(q.s||0)==(p.s||0))});f.nm=p.n||INFO[p.c].s||INFO[p.c].n;f.z=i<2?0:-.6;f.bot=p.b?this.mk(f):null;return f});this.aim();
+    G.f=P.map((p,i)=>{const S=SKINS[p.c][p.s||0],f=new Fighter(p.c,i%2?1:-1,S,{hp:1.2,alt:P.slice(0,i).some(q=>q.c==p.c&&(q.s||0)==(p.s||0))});f.nm=p.n||INFO[p.c].s||INFO[p.c].n;f.z=i<2?0:-.6;f.bot=p.b?this.mk(f):null;return f});if(!NET.on)MA.wear(G.f[G.mi],MA.eq(G.f[G.mi].id));this.aim();
     $('#ping').hidden=!o.net;$('#dum').hidden=true;$('#ehp').innerHTML='';$('#wv').textContent='';G.koW=G.over=null;G.round=1;G.best=0;G.bot=null;ui('fight');SND.music(MAPS[map.i].music);SND.duck(1);
     $('#tags').innerHTML=G.f.map((f,i)=>`<div class="${f.team==G.me.team?'al':'en'}${i==G.mi?' me':''}"><b>${i==G.mi?'คุณ':f.nm}</b><i><u></u></i></div>`).join('');this.tg=[...$('#tags').children];this.round(1)}
   mk(f){const b=new Bot(f,cfg.lv);f.lvd=LV[cfg.lv].d*.92;return b}
