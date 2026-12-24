@@ -78,7 +78,7 @@ test('ซอมบี้ไม่ลงน้ำตาม และมองค�
 // ───────── เต็นท์พกพา ─────────
 const tents = (g: Game): Obj[] => [...g.w.objs.values()].filter(o => o.t === PTENT);
 /** กลางที่โล่ง กลางคืน ฝนตก มีเต็นท์ในเป้ */
-function field(...more: [string, number][]): { g: Game; p: Pl; b: Bot; x: number; z: number } { const { g, p, b } = solo(), [x, z] = open(g, p, 7); for (const v of [...g.vehs.values()]) if (Math.hypot(v.x - x, v.z - z) < 14) g.vehs.delete(v.id); g.s.hour = 46; p.prot = g.time + 1e9; kit(g, p, ['tentkit', 1], ...more); heal(p); secs(g, .2); return { g, p, b, x, z }; }
+function field(...more: [string, number][]): { g: Game; p: Pl; b: Bot; x: number; z: number } { const { g, p, b } = solo(), [x, z] = open(g, p, 7); g.s.hour = 46; p.prot = g.time + 1e9; kit(g, p, ['tentkit', 1], ...more); heal(p); secs(g, .2); return { g, p, b, x, z }; }
 const pitch = (g: Game, b: Bot, x: number, z: number, r = 0): void => { b.cmd({ k: 'build', id: 'ptent', x: x + 1, z, r }); secs(g, 3.4); };
 const op = (b: Bot, o: Obj, k: string): void => b.cmd({ k: 'op', o: 'obj', id: o.id, op: k });
 
