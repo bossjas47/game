@@ -1,13 +1,14 @@
 /** นาฬิกาปลุก คีมตัดเหล็ก และแท่งระเบิด: ฝั่งเซิร์ฟเวอร์ */
-import { ACT, FL, angTo } from '../../shared/const';
+import { ACT, E, ES, FL, angTo } from '../../shared/const';
 import { OBJS } from '../../shared/defs';
 import { depthAt } from '../../shared/flood';
-import { BELLS, CLOCK, RING_R, bellAt } from '../../shared/gear/blast';
-import { def, type Item } from '../../shared/items';
+import { BELLS, CLOCK, CUT, RING_R, bellAt, canSnip } from '../../shared/gear/blast';
+import { def, hasTool, type Item } from '../../shared/items';
 import type { C2S } from '../../shared/net';
 import type { Op } from '../../shared/state';
 import { idx, inMap, type Obj } from '../../shared/world';
 import { ZS, ZT, isGhost } from '../../shared/zombies';
+import { linked } from '../acts';
 import type { Game } from '../game';
 import type { Pl } from '../types';
 import type { Part } from './part';
@@ -27,6 +28,16 @@ export class Blast implements Part {
   obj(p: Pl, o: Obj, f: Op): boolean {
     if (o.t !== CLOCK) return false; const { g } = this; if (f.op === 'aset') { this.wind(p, { k: 'gear', o: 'aset', n: o.id, t: 1 }); return true; } if (f.op !== 'apick') return false;
     g.job(p, f.n, f.t, ACT.search, () => { if (g.w.objs.get(o.id) !== o) { g.tell(p, 'นาฬิกาไม่อยู่ตรงนี้แล้ว', 'warn'); return; } const on = !!g.s.os.get(o.id)?.bell; this.bells.delete(o.id); g.delObj(o.id); g.give(p, g.item('alarmclk')); g.fx(on ? 'aclkoff' : 'pick', o.x + .5, o.z + .5, { r: 20 }); g.dirty = true; }); return true;
+  }
+  /** คีมตัดเหล็ก: รั้วตาข่ายกลายเป็นช่องที่ใครก็เดินผ่านได้ แม่กุญแจหลุดแล้วประตูยังปิดอยู่แต่เปิดได้ */
+  edge(p: Pl, e: number, f: Op): boolean {
+    if (f.op !== 'snip') return false; const { g } = this, w = g.w, k = w.getK(e), [x, z] = w.edgeMid(e), ok = (): boolean => w.getK(e) === k && canSnip(k, w.getS(e)); if (!ok()) return true;
+    g.job(p, f.n, f.t, ACT.craft, () => {
+      if (!hasTool(p.inv, 'cut')) { g.tell(p, 'ไม่มีคีมตัดเหล็กในกระเป๋าแล้ว', 'warn'); return; } if (!ok()) { g.tell(p, 'ตรงนี้ถูกตัดไปแล้ว', 'info'); return; } g.zeds.noise(x, z, f.snd ?? 3); g.xp(p, 'build', 4);
+      if (k === E.mesh) { g.setEdge(e, E.opening, CUT, p.id); g.wear(e); g.fx('snipx', x, z, { a: e & 1, r: 26 }); g.tell(p, 'ตัดเป็นช่องแล้ว ซอมบี้ก็เดินผ่านช่องนี้ได้', 'warn'); return; }
+      for (const q of linked(g, e)) { const s = w.getS(q); if (canSnip(k, s)) g.setEdge(q, k, s & ~ES.locked, p.id); } g.fx('snipk', x, z, { r: 20 }); g.tell(p, 'แม่กุญแจขาดแล้ว เปิดได้เลย', 'good');
+    });
+    const j = p.job; for (let t = 0; t < f.t - .3; t += .85) g.after(t, () => { if (j && p.job === j) g.fx('snip', x, z, { p: p.id, r: 18 }); }); return true;
   }
   /** หักของออกจากกระเป๋าหนึ่งชิ้น คืน false ถ้าไม่ได้ถืออยู่แล้ว (ทิ้งหรือส่งให้เพื่อนไประหว่างทำ) */
   private spend(p: Pl, i: Item): boolean { const n = p.inv.indexOf(i); if (n < 0 || i.n < 1) return false; if (--i.n <= 0) p.inv.splice(n, 1); p.dInv = true; return true; }

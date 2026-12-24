@@ -1,21 +1,26 @@
 /** สิ่งที่กลุ่ม blast วาดเองในฉาก: นาฬิกาปลุก */
 import * as THREE from 'three';
 import { bellAt } from '../../../shared/gear/blast';
+import { T } from '../../../shared/items';
 import type { Scene } from '../../scene';
+import type { RP } from '../../world';
 import { Geo } from '../geo';
 import { clockBody } from './blastshapes';
-import type { Fx, Part3 } from './index';
+import type { Doll, Fx, Part3 } from './index';
 
 /** นาฬิกาที่วางไว้ขยายให้เห็นชัดบนจอมือถือ */
 const CLOCK_K = 2;
 export class Blast3 implements Part3 {
-  private pool: THREE.Mesh[] = []; private beat = 0; private wave = 0;
+  private pool: THREE.Mesh[] = []; private beat = 0; private wave = 0; /** คนที่กำลังใช้คีม → วาดคีมในมือถึงเวลาไหน */ private snips = new Map<number, number>();
   constructor(private sc: Scene) {}
   draw(dt: number): void { this.clocks(dt); }
-  reset(): void { for (const m of this.pool) m.removeFromParent(); this.pool = []; }
+  reset(): void { for (const m of this.pool) m.removeFromParent(); this.pool = []; this.snips.clear(); }
+  doll(r: RP, _me: boolean, _act: number, d: Doll): void { const t = this.snips.get(r.id); if (t === undefined) return; if (t > this.sc.s.now) d.hold = T('cutter'); else this.snips.delete(r.id); }
   event(m: Fx): boolean {
     const { sc } = this, F = sc.v.fx, x = m.x, z = m.z, y = sc.v.w.groundY(x, z);
-    if (m.t === 'aclkx') { F.chips(x, y + .2, z, 0xc8322a, 9); F.chips(x, y + .2, z, 0xd2a64a, 9); this.sparks(x, y + .2, z, 8); F.puff(x, y + .2, z, [.5, .48, .42], 3, .3); } else if (m.t === 'aclkhit') this.sparks(x, y + .25, z, 4); return false;
+    if (m.t === 'aclkx') { F.chips(x, y + .2, z, 0xc8322a, 9); F.chips(x, y + .2, z, 0xd2a64a, 9); this.sparks(x, y + .2, z, 8); F.puff(x, y + .2, z, [.5, .48, .42], 3, .3); } else if (m.t === 'aclkhit') this.sparks(x, y + .25, z, 4);
+    else if (m.t === 'snip') { if (m.p) this.snips.set(m.p, sc.s.now + 1); this.sparks(x, y + .5 + Math.random() * .6, z, 2); } else if (m.t === 'snipx') { F.chips(x, y + .9, z, 0x9aa3a6, 9); F.puff(x, y + .1, z, [.5, .46, .38], 3, .5); } else if (m.t === 'snipk') { F.chips(x, y + 1, z, 0xd2a64a, 4); this.sparks(x, y + 1, z, 5); }
+    return false;
   }
   private sparks(x: number, y: number, z: number, n: number): void { for (let i = 0; i < n; i++) this.sc.v.fx.spawn({ x, y, z, vx: (Math.random() - .5) * 4, vy: 1 + Math.random() * 2.5, vz: (Math.random() - .5) * 4, g: 9.8, s0: .04, s1: .02, life: .45, r: 4, gg: 2.4, b: .8, add: 1, type: 1, floor: y - .2 }); }
 

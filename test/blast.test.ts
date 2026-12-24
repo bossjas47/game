@@ -5,11 +5,12 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Game } from '../src/server/game';
 import type { Pl, Zed } from '../src/server/types';
-import { FL, MAP } from '../src/shared/const';
-import { BELLS, CLOCK, RING_S } from '../src/shared/gear/blast';
+import { E, ES, FL, MAP, STEEL } from '../src/shared/const';
+import { BELLS, CLOCK, CUT, RING_S } from '../src/shared/gear/blast';
 import { count } from '../src/shared/inv';
-import { objOps } from '../src/shared/state';
-import type { Obj } from '../src/shared/world';
+import { BUILDS } from '../src/shared/recipes';
+import { buildWhy, edgeOps, objOps } from '../src/shared/state';
+import { idx, type Obj } from '../src/shared/world';
 import { ZT } from '../src/shared/zombies';
 import type { Bot } from './bots';
 import { heal, join, kit, open, solo } from './kit';
@@ -71,4 +72,28 @@ test('นาฬิกาปลุก: เซฟตอนกำลังเดิ
   // ห้องไม่เดินเวลาถ้าไม่มีคน เข้ามาแล้วเดินต่อจากเดิม
   const r = join(h, 'คนใหม่', 1); r.p.x = x - 9; r.p.z = z - 9; r.p.prot = 1e9; clear(h); const q = zed(h, x + 20, z); while (h.time * 1000 < at - 300) { h.tick(); q.x = x + 20; q.z = z; q.tgt = 0; } assert.ok(q.mem <= 0); run(h, 1); assert.ok(q.mem > 15, 'โหลดกลับมาแล้วต้องยังดังตามเวลา'); run(h, RING_S + 1, () => clear(h)); assert.equal(h.s.os.get(o.id)?.bell ?? 0, 0);
   const old = JSON.parse(readFileSync('test/old1024.json', 'utf8')).save, k = new Game('OLD', 1, JSON.stringify(old)); run(k, .5); assert.equal(clocks(k).length, 0);
+});
+
+// ───────── คีมตัดเหล็ก ─────────
+/** กรงตาข่ายสี่เหลี่ยมกลางลาน (ขอบ x0..x1, z0..z1) คืนรหัสขอบด้านเหนือช่องกลาง */
+function pen(g: Game, x0: number, z0: number, n: number): number { for (let i = 0; i < n; i++) for (const e of [idx(x0 + i, z0) * 2, idx(x0 + i, z0 + n) * 2, idx(x0, z0 + i) * 2 + 1, idx(x0 + n, z0 + i) * 2 + 1]) g.setEdge(e, E.mesh, 0); return idx(x0 + (n >> 1), z0) * 2; }
+const ops = (g: Game, p: Pl, e: number): string[] => edgeOps(g.s, g.actor(p), e).map(q => `${q.op}${q.ok ? '' : '!'}`);
+test('คีมตัดเหล็ก: รั้วตาข่ายกลายเป็นช่อง เงียบ ซอมบี้เดินผ่านช่องได้ และสร้างรั้วปิดใหม่ได้', () => {
+  reseed(4); const { g, p, b, x, z } = yard(12), w = g.w, X = x - 3, Z = z + 1, e = pen(g, X, Z, 7), cx = X + 3.5; p.x = cx; p.z = Z - .7; kit(g, p); assert.ok(ops(g, p, e).includes('snip!')); assert.equal(edgeOps(g.s, g.actor(p), e).find(q => q.op === 'snip')!.why, 'ต้องมีคีมตัดเหล็ก'); b.cmd({ k: 'op', o: 'edge', id: e, op: 'snip' }); run(g, .1); assert.equal(p.job, null); assert.ok(told(b, /ต้องมีคีม/) >= 1);
+  // ซอมบี้ในกรง เห็นคนอยู่นอกกรงแต่ออกไม่ได้
+  let q = zed(g, cx, Z + 3.5, { hp: 1e6, sp: 1.6 }); const chase = (): void => { q.tgt = p.id; q.gx = p.x; q.gz = p.z; q.mem = 9; q.cd = 9; }; run(g, 6, chase); assert.ok(q.z > Z, 'ยังไม่ตัด ซอมบี้ต้องอยู่ในกรง');
+  const L: number[] = [], f = g.zeds.noise; g.zeds.noise = (u, v, r, h) => { L.push(r); f.call(g.zeds, u, v, r, h); }; kit(g, p, ['cutter', 1]); b.cmd({ k: 'op', o: 'edge', id: e, op: 'snip' }); assert.ok(p.job); run(g, 3.2, () => clear(g)); assert.equal(w.getK(e), E.mesh, 'ต้องใช้เวลา'); run(g, .6, () => clear(g)); g.zeds.noise = f; assert.ok(L.length && Math.max(...L) <= 3, `ดังเกินไป ${Math.max(...L)} เมตร`); assert.equal(w.getK(e), E.opening); assert.equal(w.getS(e), CUT); assert.ok(fxs(b, 'snip') >= 3 && fxs(b, 'snipx') === 1);
+  q = zed(g, cx, Z + 3.5, { hp: 1e6, sp: 1.6 }); p.z = Z - 5; run(g, 6, chase); assert.ok(q.z < Z, `ซอมบี้ต้องออกมาทางช่อง ${q.z.toFixed(1)}`); assert.deepEqual(edgeOps(g.s, g.actor(p), e), []); assert.equal(count(p.inv, 'cutter'), 1);
+  // เดินผ่านเอง และปิดช่องด้วยรั้วใหม่
+  clear(g); p.x = cx; p.z = Z - .6; [p.x, p.z] = w.move(p.x, p.z, 0, 1.2, .27); assert.ok(p.z > Z + .5); const B = BUILDS.find(q => q.id === 'fence')!; assert.equal(buildWhy(g.s, { ...g.actor(p), inv: [g.item('hammer'), g.item('plank', 9), g.item('nails', 40)] }, B, cx | 0, Z, 0, e, cx, Z - .7), '');
+  // เซฟแล้วโหลด ช่องยังอยู่
+  const h = new Game('BASE', 1, g.save()); assert.equal(h.w.getK(e), E.opening); assert.equal(h.w.getS(e), CUT);
+});
+test('คีมตัดเหล็ก: ตัดแม่กุญแจประตู ประตูรั้วทั้งแผง และประตูม้วนได้ แต่ประตูเหล็กกับประตูที่ตอกไม้ไม่ได้', () => {
+  const { g, p, b, x, z } = yard(), w = g.w, e = idx(x, z + 1) * 2; kit(g, p, ['cutter', 1]); p.x = x + .5; p.z = z + .4; const cut = (): void => { b.cmd({ k: 'op', o: 'edge', id: e, op: 'snip' }); run(g, 3.6, () => clear(g)); };
+  for (const k of [E.door, E.pdoor, E.shutter]) { g.setEdge(e, k, ES.locked); assert.ok(ops(g, p, e).includes('snip'), String(k)); cut(); assert.equal(w.getS(e), 0, 'ปลดล็อกแล้วยังปิดอยู่'); assert.ok(ops(g, p, e).includes('open')); b.cmd({ k: 'op', o: 'edge', id: e, op: 'open' }); assert.equal(w.getS(e) & ES.open, ES.open); }
+  for (const d of [-1, 0, 1]) g.setEdge(e + d * 2, E.gate, ES.locked); cut(); for (const d of [-1, 0, 1]) assert.equal(w.getS(e + d * 2), 0, 'ประตูรั้วทั้งแผงต้องปลดล็อกพร้อมกัน'); g.setEdge(e - 2, E.none, 0); g.setEdge(e + 2, E.none, 0);
+  g.setEdge(e, E.door, ES.locked | (STEEL << ES.metalShift)); assert.ok(!ops(g, p, e).some(q => q.startsWith('snip'))); cut(); assert.ok(w.getS(e) & ES.locked, 'ประตูเหล็กต้องไม่ขาด'); g.setEdge(e, E.door, ES.locked | (2 << ES.plankShift)); assert.ok(!ops(g, p, e).some(q => q.startsWith('snip'))); g.setEdge(e, E.door, 0); assert.ok(!ops(g, p, e).some(q => q.startsWith('snip')));
+  // สองคนตัดพร้อมกัน และคนที่ส่งคีมให้เพื่อนกลางคัน
+  const { p: q, b: c } = join(g, 'เพื่อน', 1); q.x = p.x; q.z = p.z; q.prot = 1e9; q.inv = []; g.setEdge(e, E.door, ES.locked); b.cmd({ k: 'op', o: 'edge', id: e, op: 'snip' }); run(g, 1, () => clear(g)); b.cmd({ k: 'give', to: q.id, u: p.inv[0].u, n: 1 }); run(g, 3, () => clear(g)); assert.ok(w.getS(e) & ES.locked, 'ไม่มีคีมแล้วต้องตัดไม่ได้'); assert.equal(every(g, 'cutter'), 1); void c;
 });

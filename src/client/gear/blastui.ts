@@ -1,6 +1,8 @@
 /** ปุ่มและหน้าจอของกลุ่ม blast */
+import { E, ES } from '../../shared/const';
 import { BELLS, CLOCK, bellAt } from '../../shared/gear/blast';
 import type { Item, ItemDef } from '../../shared/items';
+import type { S2C } from '../../shared/net';
 import { ui } from '../icons';
 import type { App } from '../main';
 import type { Target } from '../near';
@@ -13,6 +15,7 @@ export class BlastUi implements UiPart {
   constructor(private app: App) {}
   clear(): void { this.set = null; for (const e of this.tags.values()) e.remove(); this.tags.clear(); }
 
+  msg(m: S2C): void { if (m.k === 'edge' && m.t === E.opening && m.s & ES.broken) this.app.view?.terrain.breach(m.e); }
   buttons(_i: Item, d: ItemDef): [string, string, string?][] { return d.id === 'alarmclk' ? [['aset', 'ตั้งปลุก', 'pri']] : []; }
   item(a: string, i: Item): void { if (a === 'aset') this.ask(i.u, 0); }
   tap(t: Target, op: string): boolean { if (op !== 'aset' || t.kind !== 'obj' || this.app.sim.w.objs.get(t.id)?.t !== CLOCK) return false; this.app.snd.play('tap', .35); this.ask(0, t.id); return true; }
