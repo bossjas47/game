@@ -6,14 +6,14 @@ import { Game } from '../src/server/game';
 import type { Conn, Pl } from '../src/server/types';
 import { FL, MAP, SPEED } from '../src/shared/const';
 import { ACT3 } from '../src/shared/gear/acts';
-import { SWIM, deep } from '../src/shared/gear/camp';
+import { PTENT, SWIM, deep, tentAt } from '../src/shared/gear/camp';
 import { T } from '../src/shared/items';
 import { decodeSnap, encodeMove, type S2C } from '../src/shared/net';
 import { SIG } from '../src/shared/sig';
-import { idx } from '../src/shared/world';
+import { idx, type Obj } from '../src/shared/world';
 import { ZT } from '../src/shared/zombies';
 import type { Bot } from './bots';
-import { heal, join, kit, secs, solo } from './kit';
+import { heal, join, kit, open, secs, solo } from './kit';
 
 const told = (b: Bot): string[] => b.msgs.flatMap(m => (m.k === 'msg' ? [m.m] : [])), has = (p: Pl, id: string): number => p.inv.reduce((n, i) => n + (i.t === T(id) ? i.n : 0), 0);
 /** เครื่องผู้เล่นตัวจริง (Sim) ต่อกับเซิร์ฟเวอร์ผ่านสายที่หน่วงเที่ยวละ lag วินาที */
@@ -70,4 +70,49 @@ test('แช่น้ำนานแล้วหนาว ข้ามแป๊�
 test('ซอมบี้ไม่ลงน้ำตาม และมองคนว่ายน้ำไม่ค่อยเห็น', () => {
   const { g, p } = solo(), [a, , z] = ford(g); g.s.hour = 47; p.prot = 0; wear(g, p); p.x = a - .6; p.z = z + .5; secs(g, .1); p.x = a + 3.2; secs(g, .1); g.opt.infect = false;
   const far = g.zeds.add(0, a - 2.5, z + .5, { st: ZT.idle }), sp = far.sp; far.a = Math.PI / 2; far.sp = 0; for (let i = 0; i < 80; i++) { far.x = a - 2.5; far.a = Math.PI / 2; g.tick(); } assert.notEqual(far.tgt, p.id, 'กลางคืนห่างหกเมตรมองไม่เห็น'); far.sp = sp; far.tgt = p.id; far.gx = p.x; far.gz = p.z; far.mem = 9; for (let i = 0; i < 600; i++) { p.s.hp = 100; for (const q of [...g.zeds.list]) if (q !== far) g.zeds.drop(q); g.tick(); assert.ok(!deep(g.w, far.x, far.z)); } assert.equal(p.s.w.length, 0); assert.ok(deep(g.w, p.x, p.z));
+});
+
+// ───────── เต็นท์พกพา ─────────
+const tents = (g: Game): Obj[] => [...g.w.objs.values()].filter(o => o.t === PTENT);
+/** กลางที่โล่ง กลางคืน ฝนตก มีเต็นท์ในเป้ */
+function field(...more: [string, number][]): { g: Game; p: Pl; b: Bot; x: number; z: number } { const { g, p, b } = solo(), [x, z] = open(g, p, 7); g.s.hour = 46; p.prot = g.time + 1e9; kit(g, p, ['tentkit', 1], ...more); heal(p); secs(g, .2); return { g, p, b, x, z }; }
+const pitch = (g: Game, b: Bot, x: number, z: number, r = 0): void => { b.cmd({ k: 'build', id: 'ptent', x: x + 1, z, r }); secs(g, 3.4); };
+const op = (b: Bot, o: Obj, k: string): void => b.cmd({ k: 'op', o: 'obj', id: o.id, op: k });
+
+test('เต็นท์: กางจากเป้ นอนแห้งและอุ่นกลางฝน เก็บแล้วกลับเข้าเป้หนึ่งหลังเท่าเดิม', () => {
+  const { g, p, b, x, z } = field(); pitch(g, b, x, z); assert.equal(tents(g).length, 1); assert.equal(has(p, 'tentkit'), 0); const o = tents(g)[0]; (g as unknown as { rainTo: number }).rainTo = 1; g.s.rain = 1; p.s.wt = 60; p.s.bt = 36; p.s.re = 30; op(b, o, 'sleep'); secs(g, .2); assert.ok(p.sleep); assert.ok(g.gear!.roof(p)); assert.ok(Math.hypot(p.x - o.x - 1, p.z - o.z - 1) < .6);
+  const wt = p.s.wt, bt = p.s.bt; for (let i = 0; i < 60 && p.sleep; i++) { g.s.rain = 1; secs(g, .1); } assert.ok(p.s.wt < wt - 5, `แห้งขึ้น ${wt.toFixed(0)} → ${p.s.wt.toFixed(0)}`); assert.ok(p.s.bt > bt, 'อุ่นขึ้น'); assert.ok(p.s.re > 30.5);
+  b.msgs.length = 0; b.cmd({ k: 'wake' }); secs(g, .2); assert.ok(!p.sleep); assert.ok(!g.gear!.roof(p)); assert.ok(Math.hypot(p.x - x - .5, p.z - z - .5) < .5, 'ลุกมายืนที่เดิม'); g.s.rain = 1; const w2 = p.s.wt; for (let i = 0; i < 30; i++) { g.s.rain = 1; secs(g, .1); } assert.ok(p.s.wt > w2, 'ออกมาข้างนอกก็เปียก');
+  op(b, o, 'tentup'); secs(g, 1); assert.equal(tents(g).length, 1, 'ยังเก็บไม่เสร็จ'); secs(g, 2); assert.equal(tents(g).length, 0); assert.equal(has(p, 'tentkit'), 1);
+});
+test('เต็นท์: คนสองคนกดเก็บพร้อมกันได้เต็นท์หลังเดียว มีคนนอนอยู่เก็บไม่ได้ นอนได้สองคนคนละฝั่ง', () => {
+  const { g, p, b, x, z } = field(), { p: q, b: c } = join(g, 'เพื่อน'), { p: r, b: d } = join(g, 'คนที่สาม'); for (const k of [q, r]) { k.prot = g.time + 1e9; k.inv = []; heal(k); k.x = x + .5; k.z = z + 1.5; } pitch(g, b, x, z); const o = tents(g)[0]; assert.ok(o); q.x = r.x = x + .4; for (const k of [p, q, r]) k.s.re = 40;
+  op(b, o, 'sleep'); secs(g, .1); op(c, o, 'sleep'); secs(g, .1); assert.ok(p.sleep && q.sleep); assert.ok(Math.abs(p.x - q.x) > .8, 'คนละฝั่งกัน'); d.msgs.length = 0; op(d, o, 'sleep'); secs(g, .1); assert.ok(!r.sleep); assert.ok(told(d).some(t => t.includes('เต็มแล้ว'))); op(d, o, 'tentup'); secs(g, 3); assert.equal(tents(g).length, 1); assert.ok(told(d).some(t => t.includes('มีคนนอน')));
+  b.cmd({ k: 'wake' }); c.cmd({ k: 'wake' }); secs(g, .2); op(b, o, 'tentup'); op(c, o, 'tentup'); secs(g, 3.2); assert.equal(tents(g).length, 0); assert.equal(has(p, 'tentkit') + has(q, 'tentkit') + [...g.items.values()].filter(i => i.t === T('tentkit')).length, 1);
+});
+test('เต็นท์: กางไม่สำเร็จไม่หาย กดซ้ำไม่เพิ่ม โดนทิ้งระหว่างกางก็ไม่งอก', () => {
+  const { g, p, b, x, z } = field(); b.cmd({ k: 'build', id: 'ptent', x: x + 1, z, r: 0 }); b.cmd({ k: 'build', id: 'ptent', x: x + 1, z: z + 1, r: 0 }); secs(g, .5); b.cmd({ k: 'cancel' }); secs(g, 4); assert.equal(tents(g).length, 0); assert.equal(has(p, 'tentkit'), 1);
+  b.cmd({ k: 'build', id: 'ptent', x: x + 1, z, r: 0 }); secs(g, 1); const u = p.inv[0].u; g.dropItem(p.inv.splice(0, 1)[0], p.x, p.z); secs(g, 3); assert.equal(tents(g).length, 0, 'เต็นท์ไม่อยู่ในเป้แล้ว กางไม่ได้'); assert.ok(g.items.has(u)); b.msgs.length = 0; pitch(g, b, x, z); assert.equal(tents(g).length, 0); assert.ok(told(b).some(t => t.includes('ไม่มีเต็นท์')));
+  kit(g, p, ['tentkit', 1]); pitch(g, b, x, z); assert.equal(tents(g).length, 1); b.cmd({ k: 'undo' }); secs(g, .5); assert.equal(has(p, 'tentkit') + tents(g).length, 1, 'ปุ่มย้อนกลับไม่ทำให้ได้สองหลัง'); const o = tents(g)[0]; b.cmd({ k: 'op', o: 'obj', id: o.id, op: 'dis' }); b.cmd({ k: 'op', o: 'obj', id: o.id, op: 'lift' }); secs(g, 5); assert.equal(tents(g).length, 1, 'รื้อหรือยกแบบเครื่องเรือนไม่ได้');
+});
+test('เต็นท์ในเมืองที่สร้างฟรี: เต็นท์ฟรีเก็บแล้วไม่ได้ของ เต็นท์จากเป้ได้คืน', () => {
+  const { g, p, b, x, z } = field(); g.opt.free = true; p.inv = []; pitch(g, b, x, z); assert.equal(tents(g).length, 1); op(b, tents(g)[0], 'tentup'); secs(g, 3); assert.equal(tents(g).length, 0); assert.equal(has(p, 'tentkit'), 0, 'ไม่งอกเต็นท์จากอากาศ');
+  kit(g, p, ['tentkit', 1]); pitch(g, b, x, z); assert.equal(has(p, 'tentkit'), 0); op(b, tents(g)[0], 'tentup'); secs(g, 3); assert.equal(has(p, 'tentkit'), 1);
+});
+test('เต็นท์พังตอนหลับ: คนข้างในตื่น เต็นท์หายไป ซอมบี้ทุบพังได้ และเซฟจำเต็นท์ที่กางไว้', () => {
+  const { g, p, b, x, z } = field(); pitch(g, b, x, z); const o = tents(g)[0], s1 = g.save(), g2 = new Game('BASE', 77, s1), o2 = tents(g2)[0]; assert.ok(o2 && o2.v === 1 && o2.x === o.x && o2.z === o.z); const s2 = g2.save(), g3 = new Game('BASE', 77, s2); assert.equal(tents(g3).length, 1);
+  p.s.re = 40; op(b, o, 'sleep'); secs(g, .2); assert.ok(p.sleep); b.msgs.length = 0; for (let i = 0; i < 12 && tents(g).length; i++) g.base.hit(o, 6); assert.equal(tents(g).length, 0, 'ทุบสิบครั้งก็พัง'); secs(g, .2); assert.ok(!p.sleep); assert.ok(told(b).some(t => t.includes('เต็นท์พัง'))); assert.equal(has(p, 'tentkit'), 0);
+});
+test('เต็นท์: ซอมบี้ที่มาถึงทุบเต็นท์ก่อน กัดคนหลับทะลุผ้าใบไม่ได้ โดนทุบครั้งแรกคนข้างในตื่น', () => {
+  for (const [dx, dz] of [[3, .5], [1, 4], [-1, -4]]) {
+    const { g, p, b, x, z } = field(); pitch(g, b, x, z); const o = tents(g)[0], [cx, cz] = g.w.objCenter(o); op(b, o, 'sleep'); secs(g, .3); assert.ok(p.sleep); p.prot = 0; b.msgs.length = 0; const q = g.zeds.add(0 as never, cx + dx, cz + dz, { st: ZT.walk }); q.tgt = p.id; q.mem = 9; q.gx = p.x; q.gz = p.z;
+    let t = 0; for (; t < 20 * 20 && p.sleep; t++) { for (const k of [...g.zeds.list]) if (k !== q) { g.zeds.list.splice(g.zeds.list.indexOf(k), 1); g.zeds.by.delete(k.id); } g.tick(); } assert.ok(!p.sleep, 'ตื่นแล้ว'); assert.equal(p.s.w.length, 0, 'ยังไม่โดนกัดตอนหลับ'); assert.ok((g.s.os.get(o.id)?.hp ?? 60) < 60, 'เต็นท์โดนทุบ'); assert.ok(told(b).some(k => k.includes('ทุบเต็นท์'))); assert.equal(tents(g).length, 1);
+  }
+});
+test('เต็นท์: เซฟหรือหลุดจากเกมตอนหลับ กลับมายืนข้างเต็นท์ ไม่ค้างข้างใน', () => {
+  const { g, p, b, x, z } = field(); pitch(g, b, x, z); op(b, tents(g)[0], 'sleep'); secs(g, .3); assert.ok(p.sleep && tentAt(g.w, p.x, p.z)); const g2 = new Game('BASE', 77, g.save()), q = [...g2.pls.values()][0]; assert.ok(!q.sleep); assert.ok(!tentAt(g2.w, q.x, q.z), 'เปิดเซฟแล้วอยู่นอกเต็นท์'); assert.ok(Math.hypot(q.x - x - .5, q.z - z - .5) < .6);
+  g.disconnect(p.conn!); assert.ok(!p.sleep); assert.ok(!tentAt(g.w, p.x, p.z)); assert.ok(!g.gear!.roof(p)); assert.equal(tents(g).length, 1);
+});
+test('เซฟเก่าที่ไม่มีข้อมูลไอเทมใช้งาน: เปิดได้ เซฟซ้ำแล้วเหมือนเดิม', () => {
+  const { g, p } = field(['guitar', 1], ['lifevest', 1]); p.eq.body = p.inv[2].u; const d = JSON.parse(g.save()); delete d.gear; const g2 = new Game('BASE', 77, JSON.stringify(d)), q = [...g2.pls.values()][0]; assert.equal(q.inv.length, 3); assert.equal(q.eq.body, p.eq.body); const g3 = new Game('BASE', 77, g2.save()), r = [...g3.pls.values()][0]; assert.deepEqual(r.inv.map(i => [i.u, i.t, i.n]), q.inv.map(i => [i.u, i.t, i.n]));
 });
