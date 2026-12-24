@@ -10,6 +10,7 @@ import { isGhost } from '../../shared/zombies';
 import { FLAG } from '../base';
 import type { Game } from '../game';
 import { B } from '../thug';
+import { REST } from '../turf';
 import type { Pl } from '../types';
 
 /** ระยะที่ประตู รั้ว ผนังไม้ และของพัง กับระยะที่กำแพงปูนทะลุ (เมตร) */
@@ -58,7 +59,7 @@ export function wave(g: Game, x: number, z: number, by: Pl | null, id: number): 
   for (const [o, d] of objs) {
     if (!w.objs.has(o.id)) continue; const D = OBJS[o.t], key = 'o' + o.id, [cx, cz] = w.objCenter(o);
     if (o.t === SAFE) { if (d <= BREAK && dialed(g.s, o.id) < DIGITS) { g.setOs(o.id, { ...g.s.os.get(o.id), lock: DIGITS }); if (by) g.book.add(by, 'safe'); g.fx('safe', cx, cz, { r: 20 }); } continue; }
-    if (KEEP.has(D.id) || g.questAt.has(o.id) || (o.t === FLAG && !g.opt.pvp)) continue;
+    if (KEEP.has(D.id) || g.questAt.has(o.id) || ((o.t === FLAG || o.t === REST) && !g.opt.pvp)) continue;
     if (o.t === TNT) { const c = g.open(key), l = c ? c.filter(i => i.t === T('dynamite')) : [], n = l.reduce((s, i) => s + i.n, 0); if (c) for (const i of l) c.splice(c.indexOf(i), 1); g.delObj(o.id, true); for (let i = 0; i < Math.min(5, n); i++) more.push([cx, cz]); continue; }
     const hp = tough(o.t), dmg = 620 * (1 - d / 3.2); if (!hp || d > BREAK) continue; if (D.cont && dmg >= (g.s.os.get(o.id)?.hp ?? hp)) g.open(key); g.objHp(o, dmg);
   }
