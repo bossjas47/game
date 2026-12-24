@@ -4,6 +4,7 @@ import { World, idx, inMap } from '../../shared/world';
 import { hash, hash01 } from '../../shared/rng';
 import { PLANS, isHome } from '../../shared/plans';
 import { Geo, M, cutOf, shade, mixHex } from './geo';
+import { torn } from './gear/blastshapes';
 import { paintOf, windowWall } from './home';
 
 const LEAF = [0x8a5a34, 0x6f4528, 0xa87848, 0x4f6f62, 0xb9b4a6, 0x5a6f86];
@@ -23,6 +24,7 @@ export function edgeMeshes(w: World, X: number, Z: number, anim: Map<number, num
   const g = new Geo(), q = new Geo();
   const one = (x: number, z: number, west: boolean): void => {
     const i = idx(x, z), k = west ? w.kW[i] : w.kN[i], ds = west ? w.sW[i] : w.sN[i], mt = metalOf(ds);
+    if (k === E.opening && ds & ES.broken) torn(g, w, x, z, west, ds);
     if (!k || k === E.wall || k === E.opening || k === E.blockwall || k === E.rail) return;
     const s = west ? w.sW[i] : w.sN[i], e = i * 2 + (west ? 1 : 0), fx = west ? x - 1 : x, bz = west ? z : z - 1;
     const bf = inMap(fx, z) ? w.bld[idx(fx, z)] : 0, bb = inMap(x, bz) ? w.bld[idx(x, bz)] : 0, num = bf || bb, cut = cutOf(num), h = hash(e);

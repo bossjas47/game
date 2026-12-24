@@ -91,6 +91,8 @@ export class Terrain {
     c.edge = this.mesh(c, this.geo(a), this.mMain, c.edge, true); c.glass = this.mesh(c, this.geo(b), this.mGlass, c.glass, false, false); if (c.glass) c.glass.renderOrder = 5; c.dE = false;
   }
   at(x: number, z: number): Chunk { return this.chunks[Math.min(CN - 1, Math.max(0, Math.floor(z / CHUNK))) * CN + Math.min(CN - 1, Math.max(0, Math.floor(x / CHUNK)))]; }
+  /** กำแพงหรือรั้วถาวรกลายเป็นช่อง: สร้างส่วนที่ไม่ขยับของชิ้นนั้นใหม่ในเฟรมนี้ */
+  breach(e: number): void { const i = e >> 1; this.at(i % MAP, (i / MAP) | 0).ready = false; }
   dirtyObj(x: number, z: number): void { this.at(x, z).dP = true; this.shade(x - 3, z - 3, x + 4, z + 4); }
   dirtyEdge(e: number, openFrom?: number, openTo?: number): void {
     const i = e >> 1; this.at(i % MAP, (i / MAP) | 0).dE = true;
