@@ -156,3 +156,9 @@ test('เจ็ดคนโดนจับพร้อมกันเซิร�
   const { g, p } = ring(1, 12), all = [p]; for (let i = 0; i < 6; i++) { const q = join(g, 'คน' + i).p; q.x = p.x - 8 + i * 2.4; q.z = p.z + 5; q.prot = 0; all.push(q); } run(g, .1); for (const q of all) for (const d of [-.6, .6]) g.combat.seize(zed(g, q, d, 0, { hp: 900 }), q); assert.equal(g.combat.holds.size, 7); for (const h of g.combat.holds.values()) h.t0 = h.bite = 1e9;
   const t0 = performance.now(); for (let i = 0; i < 4000; i++) g.combat.update(); const ms = (performance.now() - t0) / 4000; console.log(`รอบละ ${ms.toFixed(4)} มิลลิวินาที`); assert.ok(ms < .3, `${ms}`); assert.equal(g.combat.holds.size, 7);
 });
+
+test('เพิ่งเข้าเมืองหรือล้มอยู่คนเดียว ยังเห็นซอมบี้ที่ยืนนิ่งรอบตัว และมันยังไม่เล่นงาน', () => {
+  const { g, p, b } = ring(), z = zed(g, p, 5, 0, { sp: 0 }), seen = (): boolean => !!b.snap?.zs.some(q => q.id === z.id);
+  p.prot = 1e9; run(g, 2.5, () => { z.mem = 0; }); assert.ok(seen(), 'มีเกราะเวลาอยู่ต้องเห็น'); assert.equal(z.tgt, 0); assert.equal(p.s.hp, 100);
+  p.prot = 0; p.down = 60; p.s.hp = 1; run(g, 2.5, () => { z.mem = 0; z.tgt = 0; p.down = 60; }); assert.ok(seen(), 'ล้มอยู่ต้องเห็น');
+});

@@ -71,7 +71,7 @@ function riot(seed: number, sec: number, crowd: number): void {
           case 12: if (g.items.size && R() < .7) { const L = [...g.items.values()].filter(i => Math.hypot(i.x - p.x, i.z - p.z) < 2.2); if (L.length) b.cmd({ k: 'grab', u: pick(L).u }); } else if (u) b.cmd(R() < .5 ? { k: 'drop', u } : { k: 'give', to: pick(bots).p.id, u }); break;
           case 13: { const c = p.cont ? g.conts.get(p.cont) : undefined; b.send(JSON.stringify(R() < .5 ? { k: 'put', u, n: 1 } : c?.length ? { k: 'take', u: pick(c).u } : { k: 'takeall' })); break; }
           case 17: { const t = pick(NEW)[1], i = p.inv.find(q => def(q.t).id === t); if (i) b.cmd({ k: 'use', u: i.u }); break; }
-          case 14: if (R() < .5) b.send(JSON.stringify({ k: 'build', b: 'ptent', x: Math.floor(p.x) + 1, z: Math.floor(p.z), r: 0 })); else if (p.veh) b.cmd({ k: 'leave' }); else if (R() < .15) { const tok = b.tok, i = bots.indexOf(q); g.disconnect(q.c); g.tick(); bots[i] = enter(p.name, p.prof, tok); } break;
+          case 14: if (R() < .5) b.send(JSON.stringify({ k: 'build', id: 'ptent', x: Math.floor(p.x) + 1, z: Math.floor(p.z), r: 0 })); else if (p.veh) b.cmd({ k: 'leave' }); else if (R() < .15) { const tok = b.tok, i = bots.indexOf(q); g.disconnect(q.c); g.tick(); bots[i] = enter(p.name, p.prof, tok); } break;
         }
       }
       g.tick(); if (errs.length) assert.fail(errs[0].slice(0, 600)); if (n % 20 === 19) { sane(g, `วินาที ${(n + 1) / 20}`); const c = census(g); for (const [i, k] of c) if (!loose.has(i)) assert.ok(k <= (base.get(i) ?? 0), `${i} งอกจาก ${base.get(i) ?? 0} เป็น ${k} วินาที ${(n + 1) / 20}`); base = c; }
