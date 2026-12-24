@@ -25,6 +25,7 @@ import { boatMarks, damp, legend, sheet } from './flood';
 import { spotName } from './zone';
 import { shopMarks } from './shop';
 import { funMarks } from './play';
+import { digMarks } from '../gear/huntpage';
 import { dots, foldSkill, perkButton, perkPage } from './perks';
 import { foldPart, turfMarks, turfPaint } from './turf';
 import { PACKS } from '../../shared/packs';
@@ -142,6 +143,7 @@ export class Panels {
     for (const g of S.board.p) L(g.x, g.z, 'pl pn' + (g.id === this.pinSel ? ' on' : '') + (g.i === 6 ? ' bad' : ''), `${ui(PIN_K[g.i][0])}${esc(g.n)}`);
     shopMarks(S, L);
     funMarks(S, L);
+    digMarks(S, L);
     for (const g of S.pubs.values()) { const o = S.pls.get(g.id); if (g.id === S.id) continue; if (o) L(o.x, o.z, 'pp', `<i></i>${esc(g.name)}`); } L(S.x, S.z, 'me', `<i style="transform:rotate(${(Math.PI - S.a).toFixed(2)}rad)">${ui('up')}</i>`); put(m, h.join(''));
   }
   /** ชื่อสถานที่: ย่อจนซ้อนกันเมื่อไรเหลือที่สำคัญกว่า ซูมเข้าไปแล้วเห็นครบ */

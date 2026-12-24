@@ -7,7 +7,7 @@ import { T, def } from '../../../shared/items';
 import type { Scene } from '../../scene';
 import type { RP } from '../../world';
 import { Geo } from '../geo';
-import { TANK_H, boltGeo, bowGeo, tankGeo } from './huntshapes';
+import { TANK_H, boltGeo, bowGeo, spotGeo, tankGeo } from './huntshapes';
 import type { Doll, Fx, Part3 } from './index';
 
 const XB = T('crossbow'), BT = T('bolt'), EX = T('exting'), V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -72,7 +72,14 @@ export class Hunt3 implements Part3 {
     }
   }
 
-  draw(dt: number): void { if (this.darts.length) this.fly(dt); if (this.jets.size) this.spray(dt); this.glint(dt); }
+  // ───────── ลายแทง ─────────
+  /** จุดขุดที่อยู่ใกล้: กองดินกับไม้ไขว้ มีได้ไม่เกินจำนวนจุดในห้อง */ private digs = new Map<number, THREE.Mesh>(); private digT = 0;
+  private mounds(dt: number): void {
+    const { s, v, root } = this.sc, S = s.kit.hunt.spots; if (!S.length && !this.digs.size) return; if ((this.digT -= dt) < 0) { this.digT = .4; for (const [id, m] of this.digs) if (!S.some(q => q.id === id && Math.hypot(q.x - s.x, q.z - s.z) < 52)) { m.removeFromParent(); this.digs.delete(id); } for (const q of S) { if (this.digs.has(q.id) || Math.hypot(q.x - s.x, q.z - s.z) > 46) continue; const m = new THREE.Mesh(this.sc.geo('xspot', () => { const g = new Geo(); spotGeo(g); return g; }), v.terrain.mMain); m.position.set(q.x, v.w.groundY(q.x, q.z), q.z); m.rotation.y = q.id * 1.7 % 6.28; m.receiveShadow = true; root.add(m); this.digs.set(q.id, m); } }
+    for (const m of this.digs.values()) { m.material = v.terrain.mMain; m.castShadow = v.q.dyn; const d = Math.hypot(m.position.x - s.x, m.position.z - s.z); if (d > 2.4 && d < 26) v.fx.glow(m.position.x, m.position.y + .45, m.position.z, .9, [1.5, .8, .35], (.07 + .12 * (.5 + .5 * Math.sin(s.now * 2.4)) ** 2) * clamp((26 - d) / 6, 0, 1)); }
+  }
+
+  draw(dt: number): void { if (this.darts.length) this.fly(dt); if (this.jets.size) this.spray(dt); this.glint(dt); this.mounds(dt); }
   event(m: Fx): boolean {
     const { s, snd, v } = this.sc; switch (m.t) {
       case 'shot': if (m.i !== XB) return false; if (m.p !== s.id && m.p !== undefined) this.empty.set(m.p, 0); snd.at('bow', m.x, m.z, .7, 18); this.loose(m); return true;
@@ -81,5 +88,5 @@ export class Hunt3 implements Part3 {
       case 'boltx': v.fx.chips(m.x, v.w.groundY(m.x, m.z) + .1, m.z, 0xb08d58, 5); return false;
     } return false;
   }
-  reset(): void { for (const q of this.darts) q.m.removeFromParent(); this.darts = []; this.spare = []; this.empty.clear(); this.lie.length = 0; this.jets.clear(); }
+  reset(): void { for (const q of this.darts) q.m.removeFromParent(); this.darts = []; this.spare = []; this.empty.clear(); this.lie.length = 0; this.jets.clear(); for (const m of this.digs.values()) m.removeFromParent(); this.digs.clear(); this.digT = 0; }
 }
