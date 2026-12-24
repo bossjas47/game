@@ -1,6 +1,8 @@
 /** ปุ่มและหน้าจอของกลุ่ม camp */
-import { SWIM } from '../../shared/gear/camp';
 import { isBoat } from '../../shared/boat';
+import { SWIM } from '../../shared/gear/camp';
+import type { Item, ItemDef } from '../../shared/items';
+import { buildOf, buildWhy } from '../../shared/state';
 import type { App } from '../main';
 import { vehDist } from '../near';
 import type { Look, UiPart } from './ui';
@@ -11,6 +13,14 @@ export class CampUi implements UiPart {
   clear(): void { this.on = false; this.sayT = -9; }
   /** ปุ่มสู้จางลงตอนมือไม่ว่าง จะได้รู้ก่อนกด */
   frame(): void { this.app.hud.root.classList.toggle('busyh', this.app.sim.kit.camp.wet); }
+
+  // ───────── กระเป๋า ─────────
+  buttons(_i: Item, d: ItemDef): [string, string, string?][] { return d.id === 'tentkit' ? [['pitch', 'กางเต็นท์', 'pri']] : []; }
+  item(a: string, _i: Item): void { if (a === 'pitch') this.pitch(); }
+  /** เปิดโหมดวางเต็นท์ เลือกที่ว่างตรงหน้าและหันปากเต็นท์เข้าหาตัวให้ก่อน แตะพื้นเพื่อย้ายได้ตามปกติ */
+  private pitch(): void {
+    const { app } = this, s = app.sim; app.place('ptent'); const q = app.placing; if (!q) return; let best: [number, number, number] | null = null; for (const d of [1.75, 2.1]) for (const k of [0, .4, -.4, .8, -.8, 1.3, -1.3, 1.9, -1.9, 2.6, -2.6, 3.1]) { const a = s.a + k, x = s.x + Math.sin(a) * d, z = s.z + Math.cos(a) * d; if (!best) best = [x, z, a]; if (!buildWhy(s, s.actor, buildOf('ptent')!, Math.floor(x - .5), Math.floor(z - .5), 0, 0, s.x, s.z)) { best = [x, z, a]; s.a = a; q.at = [x, z]; q.r = Math.round(-(a + Math.PI) / (Math.PI / 2)) & 3; return; } } q.at = [best![0], best![1]];
+  }
 
   // ───────── ว่ายน้ำ ─────────
   /** ว่ายอยู่ตีและยิงไม่ได้ กดแล้วต้องบอกว่าทำไม */

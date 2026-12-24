@@ -1,6 +1,7 @@
 /** สิ่งที่กลุ่ม camp วาดเองในฉาก: ตัวจมน้ำครึ่งตัวกับวงคลื่นตอนว่าย รอยเท้าเปียก */
 import { surface } from '../../../shared/boat';
-import { deep } from '../../../shared/gear/camp';
+import { deep, tentAt } from '../../../shared/gear/camp';
+import { PF } from '../../../shared/net';
 import type { Scene } from '../../scene';
 import type { RP } from '../../world';
 import { PT } from '../fx';
@@ -18,7 +19,9 @@ export class Camp3 implements Part3 {
   constructor(private sc: Scene) {}
   reset(): void { this.wet.clear(); }
   draw(dt: number): void { this.dt = dt; this.n++; if (this.n % 64 === 0) for (const [k, q] of this.wet) if (this.n - q.seen > 200) this.wet.delete(k); }
-  doll(r: RP, me: boolean, _act: number, d: Doll): void { if (!r.s.veh && !r.s.up) this.float(r, me, d); }
+  doll(r: RP, me: boolean, _act: number, d: Doll): void { if (r.s.veh || r.s.up) return; if (r.s.fl & PF.sleep) this.nap(r, d); else this.float(r, me, d); }
+  /** หลับในเต็นท์: นอนบนที่นอนข้างใน ไม่ใช่บนหลังคา */
+  private nap(r: RP, d: Doll): void { if (!tentAt(this.sc.v.w, r.s.x, r.s.z)) return; d.x = r.s.x; d.z = r.s.z; d.a = r.s.a; d.y = .1; d.shade = 0; }
 
   // ───────── ว่ายน้ำ ─────────
   private float(r: RP, me: boolean, d: Doll): void {

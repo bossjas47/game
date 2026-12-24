@@ -1,7 +1,9 @@
 /** เสื้อชูชีพ เต็นท์พกพา และกีตาร์: กติกาที่เซิร์ฟเวอร์กับหน้าจอใช้ร่วมกัน */
+import { OBJS, OT } from '../defs';
 import { def, type Item } from '../items';
 import type { Eq } from '../net';
-import type { World } from '../world';
+import { idx, inMap, type Obj, type World } from '../world';
+import { mkOp } from './op';
 import type { OpsPart } from './ops';
 
 // ───────── ว่ายน้ำ ─────────
@@ -13,4 +15,12 @@ export const deep = (w: World, x: number, z: number): boolean => w.isWater(Math.
 /** สวมของที่ช่วยให้ลอยน้ำได้อยู่ */
 export const afloat = (inv: readonly Item[], eq: Eq): boolean => eq.body > 0 && inv.some(i => i.u === eq.body && !!def(i.t).swim);
 
-export const CAMP_OPS: OpsPart = {};
+// ───────── เต็นท์ ─────────
+/** เลขวัตถุของเต็นท์ที่กางแล้ว ค่า v ของวัตถุ: 1 = กางด้วยเต็นท์จากกระเป๋า เก็บแล้วได้คืน 0 = กางฟรีในเมืองที่สร้างฟรี เก็บแล้วไม่ได้อะไร */
+export const PTENT = OT('ptent');
+/** เต็นท์หลังที่จุดนี้อยู่ข้างใน */
+export function tentAt(w: World, x: number, z: number): Obj | undefined { const X = Math.floor(x), Z = Math.floor(z); if (inMap(X, Z)) for (const id of w.at[idx(X, Z)] ?? []) { const o = w.objs.get(id); if (o?.t === PTENT) return o; } return undefined; }
+
+export const CAMP_OPS: OpsPart = {
+  obj: (_s, _me, o, _st, r) => { if (OBJS[o.t].id !== 'ptent') return false; r.push(mkOp('sleep', 'นอนในเต็นท์'), mkOp('tentup', o.v === 1 ? 'เก็บเต็นท์' : 'รื้อเต็นท์', 2.5)); return true; },
+};
