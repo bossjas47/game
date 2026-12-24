@@ -10,7 +10,7 @@ const code = id => { let v = BigInt("0x" + id.slice(0, 10)), s = ""; for (let i 
 const lc = n => n.toLowerCase().replace(/\s+/g, "");
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 const sha = async s => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
-const CH = ["lian", "heng", "tang", "bajie", "wujing", "aobing"];
+const CH = ["lian", "heng", "tang", "bajie", "wujing", "aobing", "erlang", "houyi", "change", "baishe", "niumo", "zhong"];
 const name = s => String(s || "").replace(/[<>&"'\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, 12) || "นักสู้";
 const hallOf = b => Math.max(1, ...b.filter(x => x.t == "hall").map(x => x.l));
 const score = b => hallOf(b) * 100 + Math.round(b.reduce((a, x) => a + (x.t == "wall" || x.t == "mine" ? x.l * .1 : DECO[x.t] ? 0 : x.l), 0));

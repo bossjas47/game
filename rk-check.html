@@ -1,8 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>relay check</title><pre id="o">running</pre>
-<script src="lib/schnorr.min.js"></script><script>
-const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),now=()=>Date.now(),DAYH=ms=>Math.floor((ms+7*36e5)/864e5),ACC={name:'',cur:''},cfg={nick:'test',me:'lian'},WORLD={url:''},G={state:'title'},ORDER=['lian'];
-const r8=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
-const PRO={d:{uid:r8(8),key:r8(16),city:null},has:()=>1,idx:()=>0,save(){}},DD={s:600,w:0},PLAY={day:()=>DD},NET={clean:s=>String(s).slice(0,12),pick:c=>c};
-</script><script src="js/sync.js"></script><script src="js/rank.js"></script><script>
-(async()=>{const o=document.getElementById('o');RANK.K='bualf-check-';const L=[];try{for(let i=0;i<3;i++){PRO.d.uid=r8(8);cfg.nick='t'+i;DD.s=600+i*60;RANK.last='';const n=await RANK.post(1);L.push('post '+n+' '+JSON.stringify(RANK.pl))}cfg.nick='';await new Promise(y=>setTimeout(y,1500));PRO.d.uid=r8(8);const t=Date.now(),b=await RANK.tops(DAYH(now()));L.push('board '+(Date.now()-t)+'ms '+JSON.stringify(b),'read '+JSON.stringify(RANK.gl))}catch(e){L.push('ERR '+e.stack)}o.textContent=L.join('\n')+'\ndone'})()
-</script>
