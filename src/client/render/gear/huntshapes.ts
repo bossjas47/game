@@ -1,9 +1,34 @@
 /** โมเดลของกลุ่ม hunt: SHAPES = ของในมือและไอคอน (จับที่จุดกำเนิด ปลายชี้ +y) PROPS = วัตถุที่วางในโลก (กึ่งกลางที่ 0,0 หน้า +z) */
+import { M, shade, type Geo } from '../geo';
 import type { Props, Shapes } from '../packs3d';
 
+const PI = Math.PI, SHAFT = 0xb08d58, FLETCH = 0xc03a2a, STEEL = 0x9aa2a8, CORD = 0xe6dcc2;
+type V3 = [number, number, number];
+
+/** ลูกหน้าไม้หนึ่งดอก โคนอยู่ที่จุดกำเนิด หัวชี้ +y ยาว .37 เมตร */
+export function boltGeo(g: Geo, k = 1): void {
+  g.mat = M.wood; g.cyl(0, 0, 0, .0066 * k, .325, SHAFT, 5, .006 * k); g.mat = M.metal; g.lathe(0, .318, 0, [[.0072 * k, 0], [.0105 * k, .014], [.0005, .058]], STEEL, 6);
+  g.mat = M.fabric; for (let i = 0; i < 3; i++) { const t = i * PI * 2 / 3 + PI / 2, c = Math.cos(t), s = Math.sin(t), p = (r: number, y: number): V3 => [c * r * k, y, s * r * k]; g.quad(p(.005, .012), p(.03, .004), p(.026, .06), p(.005, .096), i ? FLETCH : 0xe8dcc0, [1, 1, 1, 1], true); } g.mat = M.wood; g.cyl(0, -.006, 0, .0085 * k, .014, shade(SHAFT, .6), 5);
+}
+/** หน้าไม้: k = ขึ้นสายไปแล้วเท่าไร 0–1 bolt = มีลูกวางอยู่บนราง cord = ความหนาของสาย */
+export function bowGeo(g: Geo, a: number, b: number, k = 0, bolt = false, cord = .0046): void {
+  const tx = .315 - .05 * k, ty = .405 - .075 * k, sy = ty + (.135 - ty) * k, z = .031;
+  // ราง ร่องวางลูก และพานท้ายแบบไม้ชิ้นเดียว
+  g.mat = M.wood; g.box(0, -.07, 0, .038, .59, .046, a, { lo: .92, bottom: true, tx: .82 }); g.box(0, .15, .0232, .012, .35, .002, shade(a, .5), { lo: 1 }); g.push().move(0, -.055, .002).rotX(PI + .16).box(0, 0, -.006, .036, .3, .048, shade(a, .94), { tz: 1.85, lo: 1 }).pop(); g.push().move(0, .02, -.02).rotX(PI - .5).box(0, 0, 0, .028, .1, .034, shade(a, .86), { lo: 1 }).pop();
+  // คันธนูโค้งสองข้าง ปลายงอเข้าหาคนยิงเมื่อขึ้นสาย
+  for (const s of [-1, 1]) { const P: V3[] = [[0, .478, .012], [s * .11, .472 - .006 * k, .014], [s * .215, .448 - .035 * k, .019], [s * tx, ty, .026]], r = [.019, .016, .0125, .008]; for (let i = 0; i < 3; i++) g.rod(P[i], P[i + 1], r[i], shade(0xc8a262, 1 - i * .06), 6, r[i + 1]); }
+  g.mat = M.fabric; g.box(0, .452, .001, .05, .05, .062, 0x8a6a3c, { lo: 1, bottom: true }); for (const y of [.458, .474, .49]) g.box(0, y, .001, .053, .006, .065, 0xcbb07a, { lo: 1, bottom: true });
+  g.mat = M.plain; for (const s of [-1, 1]) { g.rod([s * tx, ty, .028], [0, sy, z], cord, CORD, 4); g.rod([s * tx, ty - .012, .026], [s * tx, ty + .014, .026], .0095, CORD, 5); }
+  // ลิ้นล็อกสาย ไกปืน และห่วงเหยียบด้านหน้า
+  g.mat = M.metal; g.box(0, .108, .023, .026, .034, .012, b, { lo: 1 }); g.push().move(0, .055, -.022).rotX(-.35).box(0, 0, -.022, .009, .014, .046, b, { lo: 1, bottom: true }).pop(); for (const s of [-1, 1]) g.rod([s * .02, .505, 0], [s * .042, .585, 0], .0055, b, 4); g.rod([-.042, .585, 0], [.042, .585, 0], .0055, b, 4);
+  if (bolt) { g.push().move(0, .142, z + .004); boltGeo(g, 1.15); g.pop(); }
+}
+
 export const HUNT_SHAPES: Shapes = {
-  crossbow: (g, a) => { g.box(0, 0, 0, .16, .16, .16, a); },
-  bolt: (g, a) => { g.box(0, 0, 0, .16, .16, .16, a); },
+  // ในมือใช้รูปใน hunt3d แทน รูปนี้พลิกให้คันธนูแผ่ออก วางบนพื้นแล้วนอนแบน และเห็นเป็นหน้าไม้ในช่องกระเป๋า
+  crossbow: (g, a, b) => { g.push().rotY(-PI / 2 + .3); bowGeo(g, a, b, 1, false, .0125); g.pop(); },
+  // ปักเฉียงอยู่กับพื้น เห็นหางแดงได้ไกล
+  bolt: g => { g.push().move(.05, .335, -.03).rotZ(PI - .3).rotX(.22); boltGeo(g, 1.35); g.pop(); },
   exting: (g, a) => { g.box(0, 0, 0, .16, .16, .16, a); },
   tmap: (g, a) => { g.box(0, 0, 0, .16, .16, .16, a); },
 };

@@ -82,6 +82,7 @@ export class Scene {
   private grip(t: number, scale = 1): void {
     let h = this.held[this.nHeld]; if (!h) { h = { k: -1, m: new THREE.Mesh() }; h.m.matrixAutoUpdate = false; h.m.frustumCulled = false; this.root.add(h.m); this.held.push(h); } this.nHeld++; const id = def(t).id;
     if (h.k !== t) { h.k = t; h.m.geometry = this.geo('i' + t, () => itemGeo(t)); } h.m.material = this.v.terrain.mMain; h.m.visible = true; h.m.castShadow = this.v.q.dyn; h.m.receiveShadow = true; h.m.matrix.multiplyMatrices(this.hand, isGun(t) || id === 'flashlight' ? GUN : GRIP); if (scale !== 1) h.m.matrix.scale(v3.set(scale, scale, scale)); h.m.matrixWorldNeedsUpdate = true;
+    this.gear.grip(h.m, t);
   }
   /** อยู่ในจอไหม (เผื่อขอบไว้ให้ตัวละครทั้งตัว) */
   private onScreen(x: number, z: number, m = .28): boolean { v3.set(x, .8, z).project(this.v.cam); return v3.z < 1 && Math.abs(v3.x) < 1 + m && Math.abs(v3.y) < 1 + m * 1.5; }
