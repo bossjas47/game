@@ -1,7 +1,8 @@
 /** กล้องส่องทางไกล เสื้อคลุมกลิ่นซอมบี้ กล้องมองกลางคืน และโดรน: ปุ่มและหน้าจอ */
 import { angTo } from '../../shared/const';
 import { count } from '../../shared/inv';
-import { T, type Item, type ItemDef } from '../../shared/items';
+import { NIGHT } from '../../shared/gear/scout';
+import { T, def, type Item, type ItemDef } from '../../shared/items';
 import type { S2C } from '../../shared/net';
 import { item, ui } from '../icons';
 import type { App } from '../main';
@@ -19,17 +20,25 @@ export class ScoutUi implements UiPart {
   private get kit(): ScoutKit { return this.app.sim.kit.scout; }
 
   // ───────── ปุ่ม ─────────
-  buttons(_: Item, d: ItemDef): [string, string, string?][] { return d.id === 'binocs' ? [['look', 'ส่องกล้อง', 'pri']] : []; }
-  item(a: string): void { if (a === 'look') this.gaze(); }
-  press(a: string): boolean { if (a === 'look') this.gaze(); else if (a === 'unlook') this.unlook(); else return false; return true; }
-  key(k: string): boolean { const { app } = this; if (this.kit.look && (k === 'Escape' || k === 'KeyO')) { this.unlook(); return true; } if (k !== 'KeyO' || app.panels.cur || !count(app.sim.inv, 'binocs')) return false; this.gaze(); return true; }
-  quick(): string { const s = this.app.sim; return !this.kit.away && count(s.inv, 'binocs') ? `<button data-a="g:look">${item(T('binocs'))}<em>ส่องกล้อง</em></button>` : ''; }
+  buttons(_: Item, d: ItemDef): [string, string, string?][] { return d.id === 'binocs' ? [['look', 'ส่องกล้อง', 'pri']] : d.nv ? [['nv', this.kit.nv ? 'ปิดกล้อง' : 'เปิดกล้อง', 'pri']] : []; }
+  item(a: string): void { if (a === 'look') this.gaze(); else if (a === 'nv') this.dark(); }
+  press(a: string): boolean { if (a === 'look') this.gaze(); else if (a === 'unlook') this.unlook(); else if (a === 'nv') this.dark(); else return false; return true; }
+  key(k: string): boolean {
+    const { app } = this; if (k === 'KeyU' && !app.panels.cur && app.sim.inv.some(i => def(i.t).nv)) { this.dark(); return true; }
+    if (this.kit.look && (k === 'Escape' || k === 'KeyO')) { this.unlook(); return true; } if (k !== 'KeyO' || app.panels.cur || !count(app.sim.inv, 'binocs')) return false; this.gaze(); return true;
+  }
+  quick(): string {
+    const { app, kit } = this, s = app.sim, w = s.inv.find(i => i.u === s.eq.head && def(i.t).nv), nv = w && (kit.nv || (app.view?.isNight ?? 0) > .12) ? `<button class="${kit.nv ? 'act' : ''}" data-a="g:nv">${item(w.t)}<em>${kit.nv ? 'ปิดกล้อง' : 'มองมืด'}</em></button>` : ''; if (kit.away) return nv;
+    return nv + (count(s.inv, 'binocs') ? `<button data-a="g:look">${item(T('binocs'))}<em>ส่องกล้อง</em></button>` : '');
+  }
   bar(): { h: string; only?: boolean } | null { return this.kit.look ? { h: `<button class="go" data-a="g:unlook">${ui('eye')}<b>เลิกส่อง</b></button>`, only: true } : null; }
   private no(m: string): void { this.app.hud.say(m, 'warn'); this.app.snd.play('no', .35); }
   private gaze(): void {
     const { app, kit } = this, s = app.sim; if (kit.look) { this.unlook(); return; } if (s.car) { this.no('ลงจากรถก่อนถึงจะส่องกล้องได้'); return; } if (!s.ghostOk() || s.dodge.held) return;
     app.panels.close(); app.snd.play('lens', .5); this.free = false; kit.gaze(true);
   }
+  /** เปิดปิดกล้องมองกลางคืน */
+  private dark(): void { const { app, kit } = this, s = app.sim; if (!s.ghostOk()) return; if (!kit.nv && !s.inv.some(i => def(i.t).nv && (i.c ?? 0) > 0)) { this.no('ถ่านกล้องหมดแล้ว ใส่ถ่านไฟฉายเพื่อชาร์จ'); return; } app.snd.play('switch', .5); kit.dark(!kit.nv); if (kit.nv) { if ((app.view?.isNight ?? 1) < .1) app.hud.say('แสงจ้าเกินไป ภาพจะขาวโพลน ใช้ตอนมืดดีกว่า', 'warn'); if (innerWidth < 1000) app.panels.close(); } }
   private unlook(): void { this.kit.gaze(false); this.app.snd.play('lens', .4, 0, 0, .8); }
   /** ตามองอยู่ที่อื่น จอยและเมาส์จึงเลื่อนภาพแทนการหันตัว */
   combat(): Look | null {
@@ -49,11 +58,14 @@ export class ScoutUi implements UiPart {
   }
   /** ข้างนาฬิกา: กลิ่นบนเสื้อคลุมเหลือกี่ % แดงเมื่อซอมบี้รู้ตัว */
   private chip(): void {
-    const { smell: n, masked } = this.kit, host = this.app.hud.root.querySelector('.clk')!; let e = host.querySelector<HTMLElement>('.sml'); if (!n) { e?.remove(); return; } if (!e) host.append((e = el('span', 'sml'))); put(e, `${ui(masked ? 'blood' : 'eye')}${n}%`); cls(e, 'bad', !masked); cls(e, 'low', n < 20); e.title = masked ? 'กลิ่นซอมบี้บนเสื้อคลุม' : 'ซอมบี้รู้ตัวแล้ว';
+    const { smell: n, masked } = this.kit, host = this.app.hud.root.querySelector('.clk')!; let e = host.querySelector<HTMLElement>('.zsm'); if (!n) { e?.remove(); return; } if (!e) host.append((e = el('span', 'sml zsm'))); put(e, `${ui(masked ? 'blood' : 'eye')}${n}%`); cls(e, 'bad', !masked); cls(e, 'low', n < 20); e.title = masked ? 'กลิ่นซอมบี้บนเสื้อคลุม' : 'ซอมบี้รู้ตัวแล้ว';
   }
+  /** ถ่านของกล้องมองกลางคืนที่เปิดอยู่ */
+  private cell(): void { const s = this.app.sim, w = this.kit.nv ? s.inv.find(i => i.u === s.eq.head && def(i.t).nv) : undefined, host = this.app.hud.root.querySelector('.clk')!; let e = host.querySelector<HTMLElement>('.nvc'); if (!w) { e?.remove(); return; } if (!e) host.append((e = el('span', 'sml nvc'))); const n = Math.ceil(w.c ?? 0); put(e, `${ui('battery')}${n}%`); cls(e, 'low', n <= NIGHT.LOW); }
   frame(dt: number): void {
-    if ((this.ct -= dt) <= 0) { this.ct = .2; this.chip(); }
-    const { app, kit } = this, s = app.sim, v = app.view, on = kit.look && s.on && !s.dead; if (on !== this.on) { this.on = on; if (on) this.glass ??= this.build(); cls(this.glass!, 'on', on); cls(app.hud.root, 'eyed', on); this.t = 0; } if (!on || !v) return;
+    if ((this.ct -= dt) <= 0) { this.ct = .2; this.chip(); this.cell(); }
+    const { app, kit } = this, s = app.sim, v = app.view; if (v) { const u = v.post.fin.uniforms.nv, k = kit.nv && s.on && !s.dead ? 1 : 0; u.value += (k - u.value) * Math.min(1, dt * (k ? 5 : 11)); }
+    const on = kit.look && s.on && !s.dead; if (on !== this.on) { this.on = on; if (on) this.glass ??= this.build(); cls(this.glass!, 'on', on); cls(app.hud.root, 'eyed', on); this.t = 0; } if (!on || !v) return;
     if (this.w !== v.width || this.h !== v.height) this.lay(v.width, v.height); if ((this.t -= dt) > 0) return; this.t = .15;
     const d = Math.hypot(kit.lx, kit.lz), x = s.x + kit.lx, z = s.z + kit.lz; let n = 0; for (const q of s.zeds.values()) if (q.alpha > .4 && (q.x - x) ** 2 + (q.z - z) ** 2 < 170) n++;
     put(this.glass!.children[1] as HTMLElement, `<b>${Math.round(d)}</b> ม. ทิศ${wind(kit.lx, kit.lz)}${n ? `<i>เห็นซอมบี้ ${n} ตัว</i>` : ''}`); this.warn(kit.near); this.glass!.style.setProperty('--dim', (v.isNight * .3).toFixed(2));
