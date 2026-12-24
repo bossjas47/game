@@ -6,7 +6,7 @@ import { rotten } from '../shared/body';
 import { ACT, FL, HOLD, MAP, SPOT_HALF, SPOT_R, TAU, TOWER_H, angDiff, angTo, clamp, lerp } from '../shared/const';
 import { ACT2 } from '../shared/combat';
 import { OBJS, OT, VEHS } from '../shared/defs';
-import { T as OTI, def } from '../shared/items';
+import { T as OTI, def, hasTool } from '../shared/items';
 import { FIRE_GROW, PF, VF, type GItem, type Look3, type S2C } from '../shared/net';
 import { hash01 } from '../shared/rng';
 import { PROFS } from '../shared/recipes';
@@ -44,6 +44,8 @@ import { tilt } from '../shared/arch';
 /** ท่าที่เล่นครั้งเดียวจบ (ของตัวเราเล่นทันทีในเครื่อง ไม่รอเซิร์ฟเวอร์) */
 export const LOCAL = new Set<number>([ACT.swing, ACT.swing2, ACT.stab, ACT.shove, ACT.stomp, ACT.throw, ACT.shoot, ACT.punch, ACT.muay]);
 /** ท่าที่ต้องวางอาวุธก่อน */
+/** ขุดดินด้วยจอบเสมอ แม้ถืออย่างอื่นค้างไว้ */
+const HOE = OTI('hoe');
 const EMPTY = new Set<number>([ACT.search, ACT.craft, ACT.eat, ACT.drink, ACT.heal, ACT.revive, ACT.wai, ACT.wave, ACT.dance, ACT.sit, ACT.clap, ACT.ram, ACT.climb, ACT.puke, ACT.cough]);
 for (const a of [ACT2.pull, ACT2.trip]) EMPTY.add(a);
 for (const a of [ACT2.dodge, ACT2.wind, ACT2.heavy, ACT2.low, ACT2.pull]) LOCAL.add(a);
@@ -96,7 +98,7 @@ export class Scene {
     const { s, v } = this, c = v.chars, me = r.id === s.id, p = s.pubOf(r.id), now = s.now; if (!p) return; const id = (t: number): string => (t ? def(t).id : ''); if (r.id >= NPC0) r.look ??= npcLook(r.id - NPC0); else { const k = `${p.prof},${p.look.skin},${p.look.hair},${p.look.style},${p.head},${p.body},${p.bag}`; if (r.lk !== k || !r.look) { r.lk = k; r.look = playerLook(p.prof, p.look, { head: id(p.head), body: id(p.body), bag: id(p.bag) }); } }
     const fl = me ? s.fl | (r.s.fl & ~(PF.aim | PF.sneak | PF.run)) : r.s.fl, vx = me ? s.vx : r.vx, vz = me ? s.vz : r.vz, a = me ? s.a : r.a; let x = me ? s.x : r.x, z = me ? s.z : r.z, act = r.act, at = clamp((now - r.actT) / r.actD, 0, 1); if (at >= 1 && (LOCAL.has(act) || act === ACT.hit || act === ACT.climb || act === ACT.puke || act === ACT.cough)) act = 0;
     if (me) { if (LOCAL.has(act) || act >= 48) act = 0; act ||= s.kit.act(); if (s.act) { const q = (now - s.actT) / s.actD; if (q < 1) { act = s.act; at = q; } else s.act = 0; } r.aim += ((fl & PF.aim ? 1 : 0) - r.aim) * Math.min(1, dt * 10); r.rec = Math.max(0, r.rec - dt * 5); }
-    r.sn += ((fl & PF.sneak ? 1 : 0) - r.sn) * Math.min(1, dt * 9); let held = me ? s.held?.t ?? 0 : r.s.held, sp = Math.hypot(vx, vz), fw = vx * Math.sin(a) + vz * Math.cos(a), sd = vx * Math.cos(a) - vz * Math.sin(a), seat = r.s.veh ? this.seatPose(r) : null; const up = me ? s.up > 0 : r.s.up; let y = v.w.groundY(x, z) + (up ? TOWER_H : 0), ang = a;
+    r.sn += ((fl & PF.sneak ? 1 : 0) - r.sn) * Math.min(1, dt * 9); let held = me ? s.held?.t ?? 0 : r.s.held; if (act === ACT.dig && !def(held)?.tool?.includes('dig')) held = (me && hasTool(s.inv, 'dig')?.t) || HOE; let sp = Math.hypot(vx, vz), fw = vx * Math.sin(a) + vz * Math.cos(a), sd = vx * Math.cos(a) - vz * Math.sin(a), seat = r.s.veh ? this.seatPose(r) : null; const up = me ? s.up > 0 : r.s.up; let y = v.w.groundY(x, z) + (up ? TOWER_H : 0), ang = a;
     if (r.s.veh && !seat) return; if (seat) { x = seat.x; y = seat.y; z = seat.z; ang = seat.a; if (y < -50) { this.label(r, p.name, x, 1.7, z, fl); return; } }
     if (fl & PF.sleep) { y = .02; const at2 = v.w.at[idx(Math.floor(x), Math.floor(z))] ?? []; for (const q of at2) { const d = OBJS[v.w.objs.get(q)!.t]; if (d.sleep) y = Math.max(y, d.h - (d.id === 'mat' ? 0 : .12)); } }
     // ลากศพ: หันหน้าเข้าหาศพแล้วเดินถอยหลัง

@@ -4,7 +4,7 @@ import { isHeld } from '../../shared/combat';
 import { ACT, angDiff, angTo } from '../../shared/const';
 import { SPRAY, TANK } from '../../shared/gear/hunt';
 import { count } from '../../shared/inv';
-import { T, def, type Item, type ItemDef } from '../../shared/items';
+import { T, def, hasTool, type Item, type ItemDef } from '../../shared/items';
 import type { S2C } from '../../shared/net';
 import { edgeReach } from '../../shared/world';
 import { ZT } from '../../shared/zombies';
@@ -21,7 +21,7 @@ const TANK_T = T('exting'), MAP_T = T('tmap');
 export class HuntUi implements UiPart {
   /** ขึ้นสายไปแล้ว รอเซิร์ฟเวอร์ยืนยันว่ามีลูกอยู่บนหน้าไม้ถึงเมื่อไร */ private wait = 0; /** ยืนนิ่งว่างมือมานานเท่าไร */ private idle = 0;
   /** พ่นจังหวะต่อไปได้เมื่อไร */ private next = 0; /** ปุ่มโจมตีกดอยู่ตั้งแต่เฟรมก่อน */ private on = false; /** กดรอบนี้พ่นหรือทุบไปแล้ว */ private did = false; /** ผงหมดระหว่างกดค้าง รอยกนิ้วก่อนค่อยทุบ */ private dry = false;
-  /** แผ่นลายแทงที่กางอยู่ */ private page?: HTMLElement; /** แผ่นนี้คือจุดไหน และเลือดเราตอนเฟรมก่อน */ private which = 0; private hp = 0;
+  /** แผ่นลายแทงที่กางอยู่ */ private page?: HTMLElement; /** แผ่นนี้คือจุดไหน และเลือดเราตอนเฟรมก่อน */ private which = 0; private hp = 0; /** จุดที่ให้ลูกศรนำทางไปหา 0 = ไม่ต้อง และเลือกไว้ในห้องไหน (หลุดแล้วต่อใหม่ยังนำทางต่อ) */ private go = 0; private town = '';
   constructor(private app: App) {}
 
   // ───────── หน้าไม้ ─────────
@@ -58,13 +58,14 @@ export class HuntUi implements UiPart {
   private near(d: number): Spot | undefined { const s = this.app.sim; let b: Spot | undefined; for (const q of s.kit.hunt.spots) { const e = Math.hypot(q.x - s.x, q.z - s.z); if (e < d) { d = e; b = q; } } return b; }
   /** กางแผ่นลายแทงขึ้นมาดู เกมไม่หยุด แตะตรงไหนก็เก็บได้ */
   private show(q: Spot): void {
-    const { app } = this, s = app.sim; app.panels.close(); this.fold(); const e = this.page = el('div', 'dmap', `<i data-a="g:lok"></i><section><canvas></canvas><article>${words(s, q)}</article></section>`); e.addEventListener('pointerdown', v => { if (!(v.target as HTMLElement).closest('[data-a]')) v.stopPropagation(); }); app.hud.root.append(e); sketch($<HTMLCanvasElement>('canvas', e), s.w, q, [s.x, s.z]); this.which = q.id; this.hp = s.me.hp; app.snd.play('page', .55);
+    const { app } = this, s = app.sim; app.panels.close(); this.fold(); const e = this.page = el('div', 'dmap', `<i data-a="g:lok"></i><section><canvas></canvas><article>${words(s, q, this.go === q.id)}</article></section>`); e.addEventListener('pointerdown', v => { if (!(v.target as HTMLElement).closest('[data-a]')) v.stopPropagation(); }); app.hud.root.append(e); sketch($<HTMLCanvasElement>('canvas', e), s.w, q, [s.x, s.z]); this.which = q.id; this.hp = s.me.hp; app.snd.play('page', .55);
   }
   /** ซ่อนก่อนแล้วค่อยเอาออก ถ้าเอาออกทันทีที่นิ้วแตะ เบราว์เซอร์จะส่งการแตะนั้นไปโดนสิ่งที่อยู่ข้างใต้ */
   private fold(): boolean { const e = this.page; if (!e) return false; e.style.display = 'none'; setTimeout(() => e.remove(), 700); this.page = undefined; this.which = 0; return true; }
   buttons(i: Item, _d: ItemDef): [string, string, string?][] { return i.t === MAP_T ? [['map', 'กางลายแทง', 'pri']] : []; }
   item(a: string, i: Item): void { if (a === 'map' && i.t === MAP_T) this.app.sim.cmd({ k: 'use', u: i.u }); }
-  way(): [string, string, number, number, string] | undefined { const q = this.near(260); return q ? ['dig', 'dig', q.x, q.z, 'จุดขุด'] : undefined; }
+  private lead(id: number): void { this.go = id; this.town = this.app.room; }
+  way(): [string, string, number, number, string] | undefined { const q = this.go ? this.app.sim.kit.hunt.spots.find(o => o.id === this.go) : undefined; return q ? ['dig', 'dig', q.x, q.z, 'จุดขุด'] : undefined; }
   key(k: string): boolean { if (!this.page || !['Escape', 'Enter', 'Space', 'KeyE', 'KeyF'].includes(k)) return false; this.app.snd.play('page', .3); return this.fold(); }
 
   // ───────── จุดต่อ ─────────
@@ -74,14 +75,15 @@ export class HuntUi implements UiPart {
   loose(A: Aim): boolean { const it = this.tank, s = this.app.sim; if (it && !s.dodge.held) { if (!A.cancel && !(this.on && this.did)) this.puff(it, A.man ? A.a : this.seek()); this.on = this.did = this.dry = false; return true; } return this.late; }
   quick(): string { return this.lend() + this.peek(); }
   /** ใกล้จุดขุดแล้ว กางแผ่นดูอีกทีได้ */
-  private peek(): string { return this.app.sim.ghostOk() && !this.app.sim.car && this.near(45) ? `<button data-a="g:lsee">${item(MAP_T)}<em>ลายแทง</em></button>` : ''; }
+  private peek(): string { const s = this.app.sim, q = s.ghostOk() && !s.car ? this.near(45) : undefined; return q && (q.id === this.go || hasTool(s.inv, 'dig')) ? `<button data-a="g:lsee">${item(MAP_T)}<em>ลายแทง</em></button>` : ''; }
   /** ถังที่ยังมีผงอยู่ในกระเป๋า แต่ไม่ได้ถือ และแถวนี้มีเรื่องให้ใช้ */
   private lend(): string {
     const s = this.app.sim; if (!s.ghostOk() || s.car || s.up || this.tank) return ''; const i = s.inv.find(q => q.t === TANK_T && (q.c ?? 0) > 0); if (!i) return ''; let near = false; for (const f of s.fires.values()) if (f.t > s.server && Math.hypot(f.x - s.x, f.z - s.z) < f.r + 7) near = true; if (!near) for (const r of s.pls.values()) if (r.id !== s.id && isHeld(r.act) && Math.hypot(r.x - s.x, r.z - s.z) < 12) near = true;
     return near ? `<button data-a="g:tank">${item(TANK_T)}<em>ถังดับเพลิง</em></button>` : '';
   }
   press(a: string): boolean {
-    if (a === 'lok') { this.app.snd.play('page', .3); this.fold(); return true; } if (a === 'lsee') { const q = this.near(45); if (q) this.show(q); return true; } if (a === 'lmap') { const q = this.app.sim.kit.hunt.spots.find(o => o.id === this.which); this.fold(); if (q) this.app.panels.open('map', [q.x, q.z]); return true; }
+    if (a === 'lok') { this.app.snd.play('page', .3); this.fold(); return true; } if (a === 'lsee') { const q = this.near(45); if (q) this.show(q); return true; } if (a.startsWith('lopen')) { const q = this.app.sim.kit.hunt.spots.find(o => o.id === +a.slice(5)); if (q) this.show(q); return true; }
+    if (a === 'lgo') { this.lead(this.go === this.which ? 0 : this.which); this.app.snd.play('tap', .4); this.fold(); return true; } if (a === 'lmap') { const q = this.app.sim.kit.hunt.spots.find(o => o.id === this.which); this.fold(); if (q) this.app.panels.open('map', [q.x, q.z]); return true; }
     if (a !== 'tank') return false; const s = this.app.sim, i = s.inv.find(q => q.t === TANK_T && (q.c ?? 0) > 0); if (i) { s.cmd({ k: 'eq', s: 'main', u: i.u }); this.app.snd.play('equip', .4); } return true;
   }
   frame(dt: number): void {
@@ -89,7 +91,7 @@ export class HuntUi implements UiPart {
     if (this.tank) { const e = this.app.hud.atk.children[1]; if (e) put(e as HTMLElement, item(TANK_T)); }
   }
   msg(m: S2C): void {
-    const s = this.app.sim; if (m.k === 'gear' && m.o === 'digs' && m.id) { const q = s.kit.hunt.spots.find(o => o.id === m.id); if (q && m.p === s.id) this.show(q); else this.app.snd.play('page', .25); } if (m.k === 'act' && s.job && s.job.n === 'บรรจุกระสุน' && s.held && def(s.held.t).gun?.bow) s.job.n = 'ขึ้นสายหน้าไม้';
+    const s = this.app.sim; if (m.k === 'gear' && m.o === 'digs' && m.id) { const q = s.kit.hunt.spots.find(o => o.id === m.id); if (q && m.p === s.id) { this.lead(q.id); this.show(q); } else this.app.snd.play('page', .25); } if (m.k === 'act' && s.job && s.job.n === 'บรรจุกระสุน' && s.held && def(s.held.t).gun?.bow) s.job.n = 'ขึ้นสายหน้าไม้';
   }
-  clear(): void { this.fold(); this.idle = this.wait = this.next = 0; this.on = this.did = this.dry = false; }
+  clear(): void { this.fold(); if (this.town !== this.app.room) this.go = 0; this.idle = this.wait = this.next = 0; this.on = this.did = this.dry = false; }
 }

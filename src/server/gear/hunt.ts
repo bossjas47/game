@@ -23,11 +23,13 @@ const pass = (k: number, s: number): boolean => !k || !edgeSolid(k, s) || edgeCl
 
 export class Hunt implements Part {
   /** พ่นถังอยู่ถึงเมื่อไร (เลขผู้เล่น → เวลา) */ private jet = new Map<number, number>(); /** ซอมบี้ที่ผงเข้าตา มองไม่เห็นถึงเมื่อไร */ private blind = new WeakMap<Zed, number>();
-  /** จุดที่กางลายแทงแล้วแต่ยังไม่มีใครขุด เป็นของทั้งห้อง คนกางออกไปแล้วเพื่อนก็ยังขุดได้ */ readonly spots: Spot[] = []; private nid = 1; /** กางลายแทงได้อีกทีเมื่อไร */ private rest = new WeakMap<Pl, number>();
+  /** จุดที่กางลายแทงแล้วแต่ยังไม่มีใครขุด เป็นของทั้งห้อง คนกางออกไปแล้วเพื่อนก็ยังขุดได้ */ readonly spots: Spot[] = []; private nid = 1; /** กางลายแทงได้อีกทีเมื่อไร */ private rest = new WeakMap<Pl, number>(); /** กล่องที่ขุดขึ้นมาแล้ว หยิบของหมดเมื่อไรก็หายไป */ private boxes: number[] = []; private tidyT = 0;
   constructor(private g: Game, d?: unknown) {
-    const L = (d as { s?: unknown } | null | undefined)?.s; if (Array.isArray(L)) for (const q of L) { if (!Array.isArray(q) || this.spots.length >= DIG.max) continue; const [id, x, z] = q as unknown[]; if (Number.isInteger(id) && (id as number) > 0 && Number.isInteger(x) && Number.isInteger(z) && inMap(x as number, z as number) && !this.spots.some(o => o.id === id)) this.spots.push({ id: id as number, x: x as number, z: z as number }); } this.nid = Math.max(0, ...this.spots.map(q => q.id)) + 1;
+    const L = (d as { s?: unknown } | null | undefined)?.s; if (Array.isArray(L)) for (const q of L) { if (!Array.isArray(q) || this.spots.length >= DIG.max) continue; const [id, x, z] = q as unknown[]; if (Number.isInteger(id) && (id as number) > 0 && Number.isInteger(x) && Number.isInteger(z) && inMap(x as number, z as number) && !this.spots.some(o => o.id === id)) this.spots.push({ id: id as number, x: x as number, z: z as number }); } this.nid = Math.max(0, ...this.spots.map(q => q.id)) + 1; const C = (d as { c?: unknown } | null | undefined)?.c; if (Array.isArray(C)) this.boxes = C.filter((q): q is number => Number.isInteger(q) && g.w.objs.get(q as number)?.t === CHEST);
   }
-  save(): unknown { return this.spots.length ? { s: this.spots.map(q => [q.id, q.x, q.z]) } : undefined; }
+  save(): unknown { return this.spots.length || this.boxes.length ? { s: this.spots.map(q => [q.id, q.x, q.z]), ...(this.boxes.length ? { c: this.boxes } : {}) } : undefined; }
+  /** เก็บกล่องเปล่าที่ไม่มีใครเปิดดูอยู่ เมืองจะได้ไม่มีกล่องค้างไปตลอด */
+  update(): void { const { g } = this; if (!this.boxes.length || g.time < this.tidyT) return; this.tidyT = g.time + 2; this.boxes = this.boxes.filter(id => { const o = g.w.objs.get(id), k = 'o' + id; if (!o || o.t !== CHEST) return false; const c = g.conts.get(k); if (!c || c.length || g.live.some(p => p.cont === k && Math.hypot(p.x - o.x - .5, p.z - o.z - .5) < 4)) return true; g.delObj(id); g.dirty = true; return false; }); }
   hello(p: Pl): void { if (this.spots.length) this.g.to(p, this.digs()); }
   drop(p: Pl): void { this.jet.delete(p.id); }
   act(p: Pl): number { const t = this.jet.get(p.id); if (t === undefined) return 0; if (t > this.g.time) return ACT3.spray; this.jet.delete(p.id); return 0; }
@@ -69,7 +71,8 @@ export class Hunt implements Part {
   /** ขุดเสร็จ: ลบจุดก่อนเสมอ สองคนขุดพร้อมกันก็ได้กล่องเดียว */
   private found(p: Pl, q: Spot, x: number, z: number): void {
     const { g } = this, k = this.spots.indexOf(q); if (k < 0) { g.tell(p, 'เพื่อนขุดเจอไปก่อนแล้ว', 'warn'); return; } if (!hasTool(p.inv, 'dig')) { g.tell(p, 'ไม่มีจอบหรือพลั่วแล้ว ขุดต่อไม่ได้', 'warn'); return; } this.spots.splice(k, 1); g.all(this.digs()); for (const o of g.live) if (o !== p && o.job?.n === DIG_N && Math.hypot(o.x - x, o.z - z) < DIG.r + 1) { g.stop(o); g.tell(o, `${p.name} ขุดเจอก่อนแล้ว`, 'good'); }
-    const L = g.roll('buried', new Rng(Math.floor(R() * 4294967296))), at = this.lay(q.x, q.z); if (at) { const o = g.addObj(CHEST, at[0], at[1], Math.floor(R() * 4)); g.conts.set('o' + o.id, L); } else for (const i of L) g.dropItem(i, x, z); g.dirty = true;
+    const roll = (): Item[] => g.roll('buried', new Rng(Math.floor(R() * 4294967296))); let L = roll(); for (let n = 0; n < 9 && new Set(L.map(i => i.t)).size < 3; n++) L = roll(); const at = this.lay(q.x, q.z); // ขุดตั้งนานต้องได้ของอย่างน้อยสามอย่าง
+    if (at) { const o = g.addObj(CHEST, at[0], at[1], Math.floor(R() * 4)); g.conts.set('o' + o.id, L); this.boxes.push(o.id); } else for (const i of L) g.dropItem(i, x, z); g.dirty = true;
     p.s.st = Math.max(0, p.s.st - 18); p.meKey = ''; g.xp(p, 'fit', 8); g.fx('dig', x, z); g.fx('open', x, z, { r: 16 }); g.say(`${p.name} ขุดเจอกล่องที่ฝังไว้แล้ว`, 'good'); if (g.opt.zed > 0 && R() < DIG.bad) this.rise(p, x, z);
   }
   /** ช่องว่างใกล้หลุมที่วางกล่องได้ ปกติคือตรงหลุมพอดี */

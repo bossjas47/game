@@ -75,9 +75,9 @@ export function clue(s: Sim, q: Spot): [string, string, string] {
   const { w } = s, f = s.flag, o = sight(w, q.x, q.z); let n = '', d = 1e9, a = 0; for (const p of w.places) { const e = Math.hypot(p.x - q.x, p.z - q.z); if (e < d) { d = e; n = p.n; a = Math.round(Math.atan2(q.x - p.x, q.z - p.z) / (Math.PI / 4) + 8) % 8; } }
   return [spotName(w, q.x, q.z, f ? { x: f.x + .5, z: f.z + .5 } : null), d < 18 ? `อยู่ติดกับ${n}` : `จาก${n} ไปทาง${DIR_N[a]} ราว ${Math.round(d / 5) * 5} เมตร`, `ฝังไว้${o ? 'ข้าง' + OBJS[o.t].n : 'กลางที่โล่ง'} สังเกตไม้ไขว้สีแดงบนกองดิน`];
 }
-/** ข้อความกับปุ่มใต้ภาพ */
-export function words(s: Sim, q: Spot): string {
-  const [a, b, c] = clue(s, q); return `<h3>ลายแทงเก่า</h3><b>${esc(a)}</b><p>${esc(b)}</p><p>${esc(c)}</p>${hasTool(s.inv, 'dig') ? '' : '<p class="need">พกจอบหรือพลั่วไปด้วย ไม่อย่างนั้นขุดไม่ได้</p>'}<div><button data-a="g:lmap">${ui('map')}ดูในแผนที่</button><button class="pri" data-a="g:lok">เก็บลายแทง</button></div>`;
+/** ข้อความกับปุ่มใต้ภาพ on = ลูกศรนำทางไปจุดนี้อยู่ */
+export function words(s: Sim, q: Spot, on: boolean): string {
+  const [a, b, c] = clue(s, q); return `<h3>ลายแทงเก่า</h3><b>${esc(a)}</b><p>${esc(b)}</p><p>${esc(c)}</p>${hasTool(s.inv, 'dig') ? '' : '<p class="need">พกจอบหรือพลั่วไปด้วย ไม่อย่างนั้นขุดไม่ได้</p>'}<div><button data-a="g:lmap">${ui('map')}ดูในแผนที่</button><button data-a="g:lgo">${ui('dig')}${on ? 'เลิกนำทาง' : 'นำทาง'}</button><button class="pri" data-a="g:lok">เก็บลายแทง</button></div>`;
 }
 /** หมุดในหน้าแผนที่ */
 export function digMarks(s: Sim, L: (x: number, z: number, k: string, n: string) => void): void { for (const q of s.kit.hunt.spots) L(q.x, q.z, 'pl dgm', `${ui('dig')}จุดในลายแทง`); }

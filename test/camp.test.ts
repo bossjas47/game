@@ -5,7 +5,7 @@ import { Sim } from '../src/client/world';
 import { Game } from '../src/server/game';
 import type { Conn, Pl } from '../src/server/types';
 import { FL, MAP, SPEED } from '../src/shared/const';
-import { OT } from '../src/shared/defs';
+import { OT, VEHS } from '../src/shared/defs';
 import { ACT3 } from '../src/shared/gear/acts';
 import { AIR_N, Fingers, score } from '../src/client/gear/campsong';
 import { STRINGS, stringOf } from '../src/client/gear/campsnd';
@@ -122,7 +122,7 @@ const strums = (b: Bot): Strum[] => b.msgs.flatMap(m => (m.k === 'gear' && m.o =
 const tune = (b: Bot, n: number): void => b.cmd({ k: 'gear', o: 'strum', n, on: true });
 const guitar = (g: Game, p: Pl): void => { kit(g, p, ['guitar', 1], ['machete', 1]); p.eq.main = p.inv[0].u; heal(p); };
 /** ลานโล่ง กลางวัน ไม่มีซอมบี้ คนเล่นหนึ่ง คนฟังหนึ่ง */
-function stage(hour = 34): { g: Game; p: Pl; b: Bot; q: Pl; c: Bot; x: number; z: number } { const { g, p, b } = solo(), [x, z] = open(g, p, 7); g.s.hour = hour; g.s.rain = 0; const { p: q, b: c } = join(g, 'คนฟัง'); for (const k of [p, q]) { k.prot = g.time + 1e9; heal(k); } guitar(g, p); q.inv = []; q.x = x + 3; q.z = z + .5; secs(g, .3); return { g, p, b, q, c, x, z }; }
+function stage(hour = 34): { g: Game; p: Pl; b: Bot; q: Pl; c: Bot; x: number; z: number } { const { g, p, b } = solo(), [x, z] = open(g, p, 7); g.s.hour = hour; g.s.rain = g['rainTo'] = 0; g.plan.rainAt = 1e9; const { p: q, b: c } = join(g, 'คนฟัง'); for (const k of [p, q]) { k.prot = g.time + 1e9; heal(k); } guitar(g, p); q.inv = []; q.x = x + 3; q.z = z + .5; secs(g, .3); return { g, p, b, q, c, x, z }; }
 /** ความกลัวที่ลดลงใน s วินาที เริ่มจาก 90 */
 const calmed = (g: Game, q: Pl, s = 3): number => { q.s.pa = 90; secs(g, s); return 90 - q.s.pa; };
 
@@ -141,6 +141,10 @@ test('กีตาร์: เดิน โดนตี ชักมีด ใช
   again(); for (let i = 0; i < 12; i++) { b.send(encodeMove(p.x + .1, p.z, 0, 0)); g.tick(); } assert.ok(!on(), 'เดินแล้วหยุด'); assert.equal(strums(c).at(-1)!.on, false, 'เพื่อนรู้ว่าหยุดแล้ว'); again(); p.prot = 0; g.hurt(p, 5, 'zed', 'ทดสอบ', p.x + 1, p.z); p.prot = g.time + 1e9; assert.ok(!on(), 'โดนตีแล้วหยุด'); again(); b.cmd({ k: 'shove', a: 0 }); secs(g, .2); assert.ok(!on(), 'ผลักแล้วหยุด');
   again(); b.cmd({ k: 'eq', s: 'main', u: p.inv[1].u }); secs(g, .1); assert.ok(!on(), 'ชักมีดแล้วหยุด'); b.msgs.length = 0; tune(b, 0); secs(g, .1); assert.ok(!on()); assert.ok(told(b).some(t => t.includes('ถือกีตาร์'))); assert.equal(strums(b).at(-1)!.on, false); again(); b.cmd({ k: 'gear', o: 'strum', on: false }); secs(g, .1); assert.ok(!on(), 'กดหยุด'); again(); b.cmd({ k: 'drop', u: p.inv[0].u }); secs(g, .1); assert.ok(!on(), 'ทิ้งกีตาร์แล้วหยุด'); assert.equal([...g.items.values()].filter(i => i.t === T('guitar')).length, 1);
   guitar(g, p); again(); tune(b, 99); tune(b, -1); b.cmd({ k: 'gear', o: 'strum', on: true }); secs(g, .1); assert.ok(on(), 'เลขเพลงแปลก ๆ ไม่มีผล'); g.disconnect(p.conn!); secs(g, .1); assert.ok(!on()); assert.equal(strums(c).at(-1)!.on, false);
+});
+test('กีตาร์: เริ่มเล่นตอนเพิ่งหยุดวิ่งเพลงไม่ขาด และเริ่มเข็นรถเข็นแล้วเลิกเล่นเอง', () => {
+  const { g, p, b } = stage(), on = (): boolean => g.gear!.act(p) === ACT3.strum; let x = p.x; for (let i = 0; i < 6; i++) { b.send(encodeMove(x += .2, p.z, 0, 0)); g.tick(); } tune(b, 1); for (let i = 0; i < 4; i++) { b.send(encodeMove(x += .2, p.z, 0, 0)); g.tick(); } assert.ok(on(), 'ก้าวสุดท้ายที่มาถึงช้าทำให้เพลงหยุด'); secs(g, 1); for (let i = 0; i < 3; i++) { b.send(encodeMove(x += .02, p.z, 0, 0)); g.tick(); } assert.ok(on()); for (let i = 0; i < 5; i++) { b.send(encodeMove(x += .15, p.z, 0, 0)); g.tick(); } assert.ok(!on(), 'เดินออกไปแล้วยังเล่น');
+  p.cool = 0; secs(g, .5); tune(b, 1); secs(g, .7); assert.ok(on()); const v = g.gear!.wheels['make'](VEHS.findIndex(d => d.cart), p.x, p.z + 1.5, 0, 100)!; secs(g, .1); b.cmd({ k: 'op', o: 'veh', id: v.id, op: 'push' }); secs(g, 1.6); assert.equal(g.gear!.act(p), ACT3.push, told(b).join()); assert.equal(strums(b).at(-1)!.on, false, 'เข็นรถเข็นแล้วเพลงยังดังอยู่');
 });
 test('กีตาร์สองตัว: เข้าเพลงและจังหวะเดียวกัน เปลี่ยนเพลงเปลี่ยนด้วยกัน คนแรกเลิกคนที่สองรับทำนองต่อ คนที่เพิ่งเข้าเมืองได้ยินด้วย', () => {
   const { g, p, b, q, c, x } = stage(); guitar(g, q); tune(b, 1); secs(g, 5); tune(c, 3); secs(g, .2); const A = strums(c).filter(s => s.p === p.id).at(-1)!, B = strums(c).filter(s => s.p === q.id).at(-1)!; assert.ok(A.on && B.on); assert.equal(B.n, 1, 'คนที่สองเข้าเพลงที่เล่นอยู่'); assert.equal(B.t, A.t, 'จังหวะเดียวกัน'); assert.deepEqual([A.a, B.a], [0, 1]);

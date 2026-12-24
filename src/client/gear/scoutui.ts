@@ -46,7 +46,7 @@ export class ScoutUi implements UiPart {
   }
   private recall(): void { this.kit.recall(); this.app.snd.play('drbeep', .4, 0, 0, .75); }
   /** ลูกศรไปหาโดรนที่ตก จนกว่าจะมีคนเก็บ */
-  way(): [string, string, number, number, string] | undefined { const f = this.kit.fell; if (!f) return undefined; if (!this.app.sim.items.has(f.u)) { if (this.app.sim.now > this.lost + 3) this.kit.fell = null; return undefined; } this.lost = this.app.sim.now; return ['drone', 'full', f.x, f.z, 'โดรน']; }
+  way(): [string, string, number, number, string] | undefined { const f = this.kit.fell; if (!f) return undefined; if (!this.app.sim.items.has(f.u)) { if (this.app.sim.now > this.lost + 3) this.kit.fell = null; return undefined; } this.lost = this.app.sim.now; return ['drone', 'drone', f.x, f.z, 'โดรน']; }
   /** เปิดปิดกล้องมองกลางคืน */
   private dark(): void { const { app, kit } = this, s = app.sim; if (!s.ghostOk()) return; if (!kit.nv && !s.inv.some(i => def(i.t).nv && (i.c ?? 0) > 0)) { this.no('ถ่านกล้องหมดแล้ว ใส่ถ่านไฟฉายเพื่อชาร์จ'); return; } app.snd.play('switch', .5); kit.dark(!kit.nv); if (kit.nv) { if ((app.view?.isNight ?? 1) < .1) app.hud.say('แสงจ้าเกินไป ภาพจะขาวโพลน ใช้ตอนมืดดีกว่า', 'warn'); if (innerWidth < 1000) app.panels.close(); } }
   private unlook(): void { this.kit.gaze(false); this.app.snd.play('lens', .4, 0, 0, .8); }

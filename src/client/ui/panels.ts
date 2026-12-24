@@ -220,7 +220,7 @@ export class Panels {
   private put(x: number, z: number): void { this.pinOn = false; this.pinAt = [+x.toFixed(1), +z.toFixed(1)]; this.app.sim.cmd({ k: 'pin', a: 'add', x: this.pinAt[0], z: this.pinAt[1], i: 0 }); this.app.snd.play('ping', .5); this.stale = true; this.t = 0; }
   /** แตะแผนที่: ปักหมุดถ้ากำลังเลือกจุด เปิดหมุดที่แตะโดน ไม่งั้นชี้ให้เพื่อนเห็น */
   private tapMap(x: number, z: number, k: number): void {
-    const s = this.app.sim; if (this.pinOn) { this.put(x, z); return; } const near = s.board.p.map(p => ({ p, d: Math.hypot(p.x - x, p.z - z) * k })).sort((a, b) => a.d - b.d)[0]; if (near && near.d < 24) { this.pinSel = near.p.id; this.app.snd.play('tap', .35); this.stale = true; this.t = 0; return; }
+    const s = this.app.sim; if (this.pinOn) { this.put(x, z); return; } const near = s.board.p.map(p => ({ p, d: Math.hypot(p.x - x, p.z - z) * k })).sort((a, b) => a.d - b.d)[0]; if (near && near.d < 24) { this.pinSel = near.p.id; this.app.snd.play('tap', .35); this.stale = true; this.t = 0; return; } const dig = s.kit.hunt.spots.find(q => Math.hypot(q.x - x, q.z - z) * k < 26); if (dig) { this.app.gear.press('g:lopen' + dig.id); return; }
     if (this.pinSel) { this.pinSel = 0; (document.activeElement as HTMLElement | null)?.blur?.(); this.stale = true; this.t = 0; return; } s.cmd({ k: 'ping', x: +x.toFixed(1), z: +z.toFixed(1), t: 0 });
   }
   /** ส่งช่องพิมพ์ของเป้าหมายหรือชื่อหมุด คืน false ถ้าเป็นช่องแชท i = ชนิดหมุดใหม่ */
