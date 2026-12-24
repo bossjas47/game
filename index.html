@@ -173,6 +173,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div class="ovl" id="help" hidden><div class="in"><h2>วิธีเล่น</h2><ul class="sk" id="sk"></ul><ul class="tip">
 <li><b>คอมโบหลัก</b> โจมตี 3 ครั้ง ต่อสกิล 1, 2, 3 จะได้ไตรคอมโบ ตีแรงกว่าปกติ</li><li><b>กัน</b> ดันคันโยกถอยหลังตอนศัตรูตี</li><li><b>พุ่ง</b> สะบัดคันโยกทางเดิมสองครั้งเร็วๆ</li><li><b>กระโดด</b> ดันคันโยกขึ้น แล้วกดโจมตีกลางอากาศได้</li><li><b>อวตาร</b> เกจเต็มแล้วปุ่มบัวจะสว่าง กดเรียกร่างยักษ์</li><li><b>คีย์บอร์ด</b> A D เดิน, W กระโดด, J ตี, K หนัก, U I O สกิล, L เคาน์เตอร์, P อวตาร</li></ul><button class="cta" id="helpX">เข้าใจแล้ว</button></div></div>
 </div>
-<script src="lib/three.min.js"></script><script src="lib/peerjs.min.js"></script>
+<script>
+{const say=t=>{const e=document.getElementById('load');if(!e.hidden)e.textContent=t};let gl=null;try{const c=document.createElement('canvas');gl=c.getContext('webgl2')||c.getContext('webgl')}catch(e){}
+if(!gl)say('เบราว์เซอร์นี้เปิดภาพ 3D ไม่ได้ ลองเปิดลิงก์ด้วย Chrome หรือ Safari');
+addEventListener('error',e=>{if(gl)say('โหลดเกมไม่สำเร็จ แตะที่นี่เพื่อลองใหม่'+(e.message?' ('+String(e.message).slice(0,80)+')':''));document.getElementById('load').onclick=()=>location.reload()},true)}
+</script><script src="lib/three.min.js"></script><script src="lib/peerjs.min.js"></script>
 <script src="js/rig.js"></script><script src="js/maps.js"></script><script src="js/fx.js"></script><script src="js/snd.js"></script><script src="js/moves.js"></script><script src="js/net.js"></script><script src="js/game.js"></script>
 </body></html>
