@@ -10,7 +10,7 @@ const QU={
     if(q.w!==W_){const r=this.rnd(W_*97+3);for(let i=0;i<5;i++)r();const K=Object.keys(QW).filter(k=>k!='col'||P.city),L=[];while(L.length<4){const k=K[Math.floor(r()*K.length)];if(!L.some(e=>e.k==k))L.push({k,n:QW[k][1],v:0,g:1000,j:8,s:4})}q.w=W_;q.W=L;ch=1}if(ch)PRO.later();return q},
   name(e,w){if(e.k.startsWith('w_'))return`ชนะดวลด้วย ${INFO[e.k.slice(2)].n} ${e.n} ครั้ง`;return(w?QW:QP)[e.k][0].replace('{n}',e.n)},
   go(e,w){return e.k.startsWith('w_')?'duel':(w?QW[e.k][2]:QP[e.k][2])},
-  hit(k,n=1){if(!PRO.d||CUT.on||MV.on||G.train)return;const q=this.d;let ch=0;for(const[L,w]of[[q.L,0],[q.W,1]])for(const e of L)if(e.k==k&&e.v<e.n){e.v=Math.min(e.n,e.v+n);ch=1;if(e.v>=e.n)setTimeout(()=>{toast('ภารกิจสำเร็จ: '+this.name(e,w));SND.p('lv')},G.state=='play'?0:1600)}if(ch){PRO.later();this.badge()}},
+  hit(k,n=1){if(!PRO.d||CUT.on||MV.on||G.train||TN.spec)return;const q=this.d;let ch=0;for(const[L,w]of[[q.L,0],[q.W,1]])for(const e of L)if(e.k==k&&e.v<e.n){e.v=Math.min(e.n,e.v+n);ch=1;if(e.v>=e.n)setTimeout(()=>{toast('ภารกิจสำเร็จ: '+this.name(e,w));SND.p('lv')},G.state=='play'?0:1600)}if(ch){PRO.later();this.badge()}},
   ready(){const q=this.d;return(q.lg?0:1)+q.L.concat(q.W).filter(e=>e.v>=e.n&&!e.c).length+(q.L.every(e=>e.c)&&!q.bx?1:0)},
   badge(){const n=this.ready(),e=$('#hQ');if(!e)return;e.textContent=n?`รับรางวัลได้ ${n} อย่าง`:`ทำแล้ว ${this.d.L.filter(e=>e.c).length} จาก ${this.d.L.length} วันนี้`;e.closest('button').classList.toggle('dot',n>0)},
   pay(g,j,s){PRO.d.gold+=g;PRO.d.jade+=j;PRO.d.silk=(PRO.d.silk||0)+s;SND.p('coin');SND.p('lv');toast(`ได้ทอง ${g} หยก ${j}${s?` ไหมสวรรค์ ${s}`:''}`);PRO.save();if($('#app').dataset.s=='hub'){$('#hG').textContent=nf(PRO.d.gold)}this.badge()},

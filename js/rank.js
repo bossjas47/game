@@ -8,8 +8,8 @@ const RANK={K:'bualf-rk1-',st:'',vd:new Map(),last:'',at:0,opp:'',
   rc(){const d=PLAY.day();return d.rc||(d.rc=[])},
   // ---- receipts, passed between the two players of a duel
   msg(m,d,w,l){return this.h(['bualf-win',d,m,w,l].join('|'))},
-  async hello(){this.opp='';this.pend=0;if(!this.ok()||NET.tm)return;NET.send({k:'pk',p:(await this.key()).pub})},
-  async net(d){if(!this.ok()||NET.tm)return;const qk=NET.qk;if(d.k=='pk'){if(/^[0-9a-f]{64}$/.test(d.p)){this.opp=d.p;if(this.pend==NET.mid)this.lost()}return}
+  async hello(){this.opp='';this.pend=0;if(!this.ok()||NET.tm||NET.tn)return;NET.send({k:'pk',p:(await this.key()).pub})},
+  async net(d){if(!this.ok()||NET.tm||NET.tn)return;const qk=NET.qk;if(d.k=='pk'){if(/^[0-9a-f]{64}$/.test(d.p)){this.opp=d.p;if(this.pend==NET.mid)this.lost()}return}
     const me=await this.key(),D=DAYH(now()),r=[NET.mid,this.opp,String(d.s)],L=this.rc();if(!this.opp||this.opp==me.pub||d.m!==NET.mid||L.some(q=>q[0]==r[0])||L.length>=150)return;if(!await this.good(r,D,me.pub))return;if(L.filter(q=>q[1]==r[1]).length>=5){toast('ชนะคนเดิมเกิน 5 ครั้งวันนี้แล้ว ไม่นับขึ้นอันดับ');return}L.push(r);PRO.save();this.post(1);if(qk){LD.rcp(r,D);LD.post()}},
   async lost(){this.pend=NET.mid;if(!this.ok()||!this.opp||NET.tm)return;const me=await this.key(),m=NET.mid;NET.send({k:'rcp',m,s:SYNC.hex(SCH.sign(SYNC.un(await this.msg(m,DAYH(now()),this.opp,me.pub)),SYNC.un(me.sk)))})},
   async good(r,d,w){if(!Array.isArray(r)||!/^[0-9a-z]{4,12}$/.test(r[0])||!/^[0-9a-f]{64}$/.test(r[1])||!/^[0-9a-f]{128}$/.test(r[2])||r[1]==w)return false;const k=r[2]+d+w+r[0]+r[1];if(!this.vd.has(k)){let v=false;try{v=SCH.verify(SYNC.un(r[2]),SYNC.un(await this.msg(r[0],d,w,r[1])),SYNC.un(r[1]))}catch(e){}if(this.vd.size>4000)this.vd.clear();this.vd.set(k,v)}return this.vd.get(k)},

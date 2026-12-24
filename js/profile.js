@@ -29,7 +29,7 @@ const PRO={d:null,def(){return{v:1,uid:'',key:'',ch:['lian','heng'],sk:{},use:{}
   sig(){const{t,sec,day,...o}=this.d;return JSON.stringify(o)},
   save(){clearTimeout(this.sv);this.sv=0;const s=this.sig(),ch=s!==this.sg;if(ch){this.sg=s;this.d.t=Date.now()}try{localStorage[ACC.slot()]=JSON.stringify(this.d)}catch(e){}if(this.rdy){WORLD.cloud();if(ch)SYNC.touch()}},later(){if(!this.sv)this.sv=setTimeout(()=>this.save(),1500)},
   has(c){return this.d.ch.includes(c)},
-  own(c,i){return i==0||i<5&&(this.d.sk[c]||[]).includes(i)||i>=5&&this.d.rk.includes(['win','city','time','story','s1','s2','s3'][i-5])},
+  own(c,i){return i==0||i<5&&(this.d.sk[c]||[]).includes(i)||i==13&&((this.d.tr||{})[c]||0)>4||i>=5&&this.d.rk.includes(['win','city','time','story','s1','s2','s3','week'][i-5])},
   idx(c){const i=this.d.use[c]||0;return this.own(c,i)?i:0},skinOf(c){return SKINS[c][this.idx(c)]},
   wear(c,i){if(this.own(c,i)){this.d.use[c]=i;this.save()}},
   // returns what is new, for the reward card

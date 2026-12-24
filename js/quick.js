@@ -11,6 +11,6 @@ const QM={on:0,s:1,SL:3,
   found(){if(!this.on)return;this.end();NET.qk=1;const p=NET.peer;if(p){p.qd=1;setTimeout(()=>{try{p.disconnect()}catch(e){}},1200)}LD.live=null;G.rkb=0;if(CUT.on)CUT.stop();closeSheet();if(G.state!='title'){toast('เจอคู่แล้ว!');NET.toLobby(1)}else{lobby('room');netPreview()}SND.p('gong');$('#netMsg').textContent='เจอคู่แล้ว! เริ่มใน 3 วินาที';if(NET.host)setTimeout(()=>{if(NET.on&&NET.P[1]&&G.state=='title')NET.start()},3300)},
   end(){this.on=0;this.hosting=0;clearInterval(this.iv);$('#qp').hidden=true},
   cancel(){if(!this.on)return;this.end();NET.close()},
-  bot(){cfg.mode='vs';const t=cfg.tm;cfg.tm=0;G.mi=0;G.names=null;const l=cfg.lv,m=cfg.map,f=cfg.foe,rp=LD.d.rp,_=0;if(!PRO.has(cfg.me)){cfg.me='lian';sel()}cfg.lv=rp<200?0:rp<600?1:2;cfg.map=Math.floor(R(MAPS.length));cfg.foe='';setMap(cfg.map);G.startMatch();G.f[1].lvd=clamp(.68+rp/900*.42,.68,1.12);cfg.lv=l;cfg.map=m;cfg.foe=f;cfg.tm=t;save();G.rkb=1;LD.begin({bot:1,r:rp})}
+  bot(){G.nr='';G.ev=0;G.gh=null;cfg.mode='vs';const t=cfg.tm;cfg.tm=0;G.mi=0;G.names=null;const l=cfg.lv,m=cfg.map,f=cfg.foe,rp=LD.d.rp,_=0;if(!PRO.has(cfg.me)){cfg.me='lian';sel()}cfg.lv=rp<200?0:rp<600?1:2;cfg.map=Math.floor(R(MAPS.length));cfg.foe='';setMap(cfg.map);G.startMatch();G.f[1].lvd=clamp(.68+rp/900*.42,.68,1.12);cfg.lv=l;cfg.map=m;cfg.foe=f;cfg.tm=t;save();G.rkb=1;LD.begin({bot:1,r:rp})}
 };
 on('#qBot',()=>QM.bot());on('#qp',()=>{QM.cancel();toast('เลิกหาคู่แล้ว')});on('#qX',()=>{QM.cancel();hub()});on('#qk1',()=>QM.start());
