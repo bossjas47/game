@@ -101,6 +101,6 @@ test('ชื่อในทุกผืนไม่ทับกัน: วัต
 });
 
 test('เขาหินและทุ่ง: ห้องที่สร้างตอนผืนยังปิดไม่มีรถค้างอยู่ข้างใน เปิดผืนแล้วรถไม่ซ้อนกัน', () => {
-  const g = new Game('HILL', 77), all = g.w.vehs.length - g.w.lands[2].v, here = (q: Game): number => [...q.vehs.values()].filter(v => inHills(Math.floor(v.x), Math.floor(v.z))).length; assert.equal(here(g), OPEN > 2 ? all : 0); assert.equal([...g.vehs.values()].filter(v => !VEHS[v.k].boat).length, g.w.lands[OPEN]?.v ?? g.w.vehs.length, 'ผืนที่เปิดแล้วรถต้องครบ');
+  const g = new Game('HILL', 77), all = g.w.vehs.length - g.w.lands[2].v, here = (q: Game): number => [...q.vehs.values()].filter(v => !VEHS[v.k].box && inHills(Math.floor(v.x), Math.floor(v.z))).length; /* ไม่นับจักรยานกับรถเข็นที่วางเพิ่มตามเมือง */ assert.equal(here(g), OPEN > 2 ? all : 0); assert.equal([...g.vehs.values()].filter(v => !VEHS[v.k].boat && !VEHS[v.k].box).length, g.w.lands[OPEN]?.v ?? g.w.vehs.length, 'ผืนที่เปิดแล้วรถต้องครบ');
   const d = JSON.parse(g.save()) as { lands: number; vehs: { x: number; z: number }[] }; d.lands = Math.min(OPEN, 2); d.vehs = d.vehs.filter(v => !inHills(Math.floor(v.x), Math.floor(v.z))); const q = new Game('HILL', 1, JSON.stringify(d)); assert.equal(q.seed, 77); assert.equal(here(q), OPEN > 2 ? all : 0); assert.equal(new Set([...q.vehs.values()].map(v => `${v.x},${v.z}`)).size, q.vehs.size, 'รถสองคันอยู่ที่เดียวกัน');
 });
