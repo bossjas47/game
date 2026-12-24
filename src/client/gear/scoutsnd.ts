@@ -1,6 +1,6 @@
 /** เสียงของกล้องส่องทางไกล โดรน กล้องมองกลางคืน และเสื้อคลุม: ชื่อเสียง → วิธีสร้าง เหมือนใน synth.ts
  *  เสียงที่วนซ้ำขึ้นต้นด้วย l_ แล้วเรียก snd.loop('ชื่อ', …) */
-import { drive, env, filt, noise, norm, sum, tone } from '../synth';
+import { drive, env, filt, loopy, mix, noise, norm, sum, tone } from '../synth';
 
 export const SCOUT_SOUNDS: Record<string, () => Float32Array> = {
   /** ยกกล้องขึ้นส่อง: ยางรองตาแตะหน้า แล้วหมุนปรับชัด */
@@ -10,10 +10,18 @@ export const SCOUT_SOUNDS: Record<string, () => Float32Array> = {
   /** กล้องมองกลางคืน: คลิก แล้วเสียงหวีดของหลอดภาพไต่ขึ้นหรือตกลง */
   nvon: () => norm(sum(1.3, [env(filt(noise(.02), 1, [2900], 2), .0003, .004), .8], [env(tone(1.2, [2400, 6800, 7600, 7800], 'sin', 1, .002, 9), .12, .38), .3, .03], [env(tone(.5, [600, 1900]), .06, .12), .16, .03])),
   nvoff: () => norm(sum(.7, [env(filt(noise(.02), 1, [2300], 2), .0003, .005), .8], [env(tone(.6, [7000, 2600, 700]), .004, .14), .28, .02])),
+  /** ใบพัดสี่ตัวหมุนไม่ตรงกันนิดหน่อย จึงมีเสียงบี๊บเป็นคลื่น */
+  l_drone: () => { const o = filt(noise(2.4, .5), 1, [2300, 2700, 2300], .9); for (const [f, v] of [[196, 1], [203, .9], [211, .8], [392, .5], [407, .45], [596, .22]]) mix(o, filt(tone(2.4, [f, f * 1.012, f * .992, f], 'saw', 1, .004, 6), 0, [1500], .8), 0, v * .5); return loopy(norm(o, .7), .3); },
+  /** ใบพัดเร่งรอบขึ้นบิน */
+  drup: () => norm(sum(1.5, [env(filt(tone(1.4, [40, 120, 185, 200], 'saw', 1, .01, 11), 0, [700, 1900], .8), .3, .5), 1], [env(filt(noise(1.4), 1, [600, 2400], .9), .4, .4), .6])),
+  /** ลงจอด: รอบตก แล้วขาแตะพื้น */
+  drdown: () => norm(sum(1.1, [env(filt(tone(.8, [190, 120, 45], 'saw', 1, .01, 11), 0, [1500, 500], .8), .02, .3), .8], [env(filt(noise(.08), 1, [900, 400], 1), .001, .02), 1, .72], [env(filt(noise(.06), 1, [1300, 600], 1), .001, .014), .6, .8])),
+  drbeep: () => norm(sum(.24, [env(tone(.07, [1760, 1760], 'tri'), .002, .03), 1], [env(tone(.09, [2349, 2349], 'tri'), .002, .035), 1, .1])),
+  drlow: () => norm(sum(.8, ...[0, .22, .44].map((t): [Float32Array, number, number] => [env(tone(.12, [2093, 2050], 'sq'), .002, .05), 1, t]))),
   /** ปาดเลือดเหนียว ๆ ลงบนผ้าสามที */
   smear: () => norm(drive(sum(1.1, ...[0, .34, .66].flatMap((t, i): [Float32Array, number, number][] => [[env(filt(noise(.3), 0, [900 - i * 90, 1500, 380], 1.6), .05, .07), 1, t], [env(filt(noise(.12), 1, [2300, 900], 2.2), .01, .03), .35, t + .05]])), 1.5)),
   /** ซอมบี้สูดกลิ่นสองครั้งแล้วคำรามเบา ๆ */
   sniff: () => norm(sum(1.2, [env(filt(noise(.2), 1, [1500, 2600], 1.6), .07, .04), .8], [env(filt(noise(.24), 1, [1400, 2800], 1.6), .09, .05), 1, .27], [env(tone(.6, [92, 128, 84], 'saw', 1, .05, 17), .08, .2), .55, .58])),
 };
 /** เอฟเฟกต์ (fx) ที่มีแค่เสียง: ชื่อ → [เสียง, ความดัง, ได้ยินไกล] */
-export const SCOUT_FX: Record<string, [string, number, number]> = { smear: ['smear', .7, 16], sniff: ['sniff', .8, 20], nvon: ['nvon', .45, 9], nvoff: ['nvoff', .4, 9] };
+export const SCOUT_FX: Record<string, [string, number, number]> = { smear: ['smear', .7, 16], sniff: ['sniff', .8, 20], nvon: ['nvon', .45, 9], nvoff: ['nvoff', .4, 9], drup: ['drup', .6, 30], drdown: ['drdown', .7, 30], drlow: ['drlow', .35, 5] };

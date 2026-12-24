@@ -12,6 +12,8 @@ export const LOOK = { R: 40, V: 20, FIRST: 14, NEAR: 8 };
 export const SMELL = { WEAR: 22, RAIN: 240, WADE: 45, LOUD: 6, CHASE: 4.5, TOUCH: 1, SPOT: .08, JOB: 2.5, CUT: .12, SEEP: .2 };
 /** กล้องมองกลางคืน: USE = ถ่านที่ใช้ต่อชั่วโมงเกม (เต็มหลอดอยู่ได้ราวหนึ่งคืน) LOW = เตือนเมื่อเหลือเท่านี้ */
 export const NIGHT = { USE: 8.5, LOW: 15 };
+/** โดรน: V = บินเร็วสุดเมตรต่อวินาที BACK = เร็วตอนบินกลับเอง R = ไปได้ไกลสุดจากคนบังคับ UP = สูงจากพื้น USE = ถ่านต่อวินาที (เต็มหลอดราว 3 นาที) WET = ใช้ถ่านเพิ่มกี่เท่ากลางฝนหนัก MIN = ต้องมีถ่านเท่านี้ถึงปล่อยได้ LOW = เตือนเมื่อเหลือเท่านี้ NOISE = เสียงใบพัดล่อซอมบี้กี่เมตร ทุก EVERY วินาที */
+export const FLY = { V: 9, BACK: 11, R: 90, UP: 9, USE: 100 / 180, WET: 1.4, MIN: 10, LOW: 20, NOISE: 14, EVERY: 1.5 };
 /** เสื้อคลุมที่ควรทา: ตัวที่ใส่อยู่ก่อนถ้ายังไม่เต็ม ไม่งั้นตัวที่กลิ่นจางสุด */
 export function cloakOf(inv: readonly Item[], worn = 0): Item | undefined { const L = inv.filter(i => def(i.t).smell).sort((a, b) => (a.c ?? 0) - (b.c ?? 0)); return L.find(i => i.u === worn && (i.c ?? 0) < 90) ?? L[0]; }
 /** ศพซอมบี้ ไม่ใช่ศพคนหรือผี */
