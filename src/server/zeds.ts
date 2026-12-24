@@ -24,7 +24,7 @@ export class Zeds {
   /** ตัวที่ตื่นอยู่: ใกล้ใครสักคน หรือกำลังไปหาเสียง ที่เหลือยืนรอที่เดิม แผนที่กว้างเท่าไรงานต่อรอบจึงขึ้นกับจำนวนรอบตัวคนเท่านั้น */ on: Zed[] = []; private onT = 0; private onN = -1; private onL?: Zed[];
   constructor(private g: Game) { this.flows = new Flows(g.w); }
   /** จัดรายชื่อตัวที่ตื่นใหม่ ทุกวินาทีหรือเมื่อมีตัวเพิ่มหรือหายไป */
-  private wake(): void { const ps = [...this.g.alive(), ...this.g.targets()], D = AWAKE * AWAKE; /* คนที่เพิ่งเข้าเมืองหรือล้มอยู่ ซอมบี้ยังไม่เล่นงาน แต่ต้องเห็นมันอยู่รอบตัว */ this.onT = 1; this.onL = this.list; this.onN = this.list.length; this.on = this.list.filter(z => z.mem > 0 || z.fire > 0 || z.sg || isGhost(z.kind) || ps.some(p => (p.x - z.x) ** 2 + (p.z - z.z) ** 2 < D)); }
+  private wake(): void { const { g } = this, ps: { x: number; z: number }[] = [...g.alive(), ...g.targets()], D = AWAKE * AWAKE; /* คนที่เพิ่งเข้าเมืองหรือล้มอยู่ ซอมบี้ยังไม่เล่นงาน แต่ต้องเห็นมันอยู่รอบตัว และรอบจุดที่ส่องกล้องหรือบินโดรนไปดูด้วย */ for (const p of g.alive()) { const e = g.gear?.eye(p); if (e) ps.push({ x: e[0], z: e[1] }); } this.onT = 1; this.onL = this.list; this.onN = this.list.length; this.on = this.list.filter(z => z.mem > 0 || z.fire > 0 || z.sg || isGhost(z.kind) || ps.some(p => (p.x - z.x) ** 2 + (p.z - z.z) ** 2 < D)); }
   /** จำนวนในตัวเมืองเมื่อมีผู้เล่น n คน และจำนวนทั้งแผนที่ */
   town(n = Math.max(1, this.g.alive().length)): number { return Math.min(675, Math.round((230 + 45 * (n - 1)) * HARD.n[this.g.opt.diff] * this.g.opt.zed)); } // เพดานเท่ากับ 7 คนระดับโหดสุด
   get want(): number { return this.town() + Math.round(this.town() * WILD) + beyond(this.town()); }

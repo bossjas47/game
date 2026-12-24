@@ -62,7 +62,7 @@ const POOL: [number, Row[]][] = [
   [1, [['antibio', 1, 2], ['suture', 1, 2], ['saline', 1, 2], ['tire', 1, 2], ['gunkit', 1, 1], ['walkie', 1, 2], ['hikingbag', 1, 1], ['ammo9', 10, 30], ['shell', 6, 16], ['slingshot', 1, 1], ['firstaid', 1, 1]]],
 ];
 /** สั่งล่วงหน้าได้ มัดจำครึ่งหนึ่ง มากับรถรอบหน้า */
-export const CATALOG = ['serum', 'firstaid', 'antibio', 'walkie', 'generator', 'carbatt', 'tire', 'gascan', 'hikingbag', 'vest', 'gunkit', 'takrut', 'bicycle', 'pushcart', 'lifevest', 'tentkit', 'binocs', 'crossbow', 'bolt', 'drone'].map(T);
+export const CATALOG = ['serum', 'firstaid', 'antibio', 'walkie', 'generator', 'carbatt', 'tire', 'gascan', 'hikingbag', 'vest', 'gunkit', 'takrut', 'bicycle', 'pushcart', 'lifevest', 'tentkit', 'binocs', 'crossbow', 'drone'].map(T);
 export const deposit = (v: number): number => Math.ceil(v / 2);
 /** หนึ่งคนสั่งค้างไว้ได้กี่อย่าง */
 export const ORDERS = 2;

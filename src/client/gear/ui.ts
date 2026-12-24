@@ -46,7 +46,8 @@ export class GearUi {
   }
   loose(A: Aim): boolean { const e = this.eat || this.app.sim.kit.let(); this.eat = false; if (e) return true; return this.parts.some(p => p.loose?.(A)); }
   bar(): { h: string; only?: boolean } | null { let h = '', only = false; for (const p of this.parts) { const b = p.bar?.(); if (b) { h += b.h; only ||= !!b.only; } } return h ? { h, only } : null; }
-  quick(): string[] { return this.parts.map(p => p.quick?.() ?? '').filter(Boolean); }
+  /** ปุ่มลัด เรียงจากเรื่องด่วนก่อน จอตั้งมีที่ให้แค่ไม่กี่ปุ่ม */
+  quick(): string[] { return [this.hunt, this.wheels, this.camp, this.blast, this.scout].flatMap((p: UiPart) => (p.quick?.() ?? '').split(/(?=<button)/).filter(Boolean)); }
   ways(): [string, string, number, number, string][] { return this.parts.flatMap(p => { const w = p.way?.(); return w ? [w] : []; }); }
   msg(m: S2C): void { for (const p of this.parts) p.msg?.(m); }
   clear(): void { this.eat = this.on = false; for (const p of this.parts) p.clear?.(); }
