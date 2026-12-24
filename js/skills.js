@@ -146,13 +146,13 @@ Fighter.prototype.setLo=function(a){this.lo=LO.clean(a);if(SKX[this.id])this.M=m
  G.pjDraw=function(dt){D.call(this,dt);{const w=!!(this.cine&&this.cine.du)||(this.f||[]).some(f=>f.st=='atk'&&f.m&&/^x/.test(f.m.k0||''));this.sfT=w?.7:(this.sfT||0)-dt;this.soft=this.sfT>0}const c=this.atC||(this.atC={});for(const k in c)c[k].forEach(m=>m.visible=false);const n={};for(const f of this.f||[]){const M=f.m;if(f.st!='atk'||!M||!M.att)continue;for(const a of M.att){if(f.t<a.t[0]||f.t>a.t[1])continue;const L=c[a.k]=c[a.k]||[],i=n[a.k]=(n[a.k]??-1)+1;if(!L[i]){L[i]=new THREE.Mesh(L.g||(L.g=PJG[a.k]().geo()),G.attM||PVM);L[i].frustumCulled=false;sc.add(L[i])}const m=L[i],u=Math.min(1,(f.t-a.t[0])*9,(a.t[1]-f.t)*9);m.visible=true;const s=Math.max(.001,(a.s||1)*u);m.position.set(f.x+f.face*(a.x||0),f.y+(a.y||0)+.03*Math.sin(f.t*30),(f.z||0)+(a.z||0));m.scale.set(s*f.face,s,s);m.rotation.set((a.rx||0)*f.t,0,0)}}}}
 // ---- the loadout rides along with title, victory pose and aura, so every mode and every room already carries it
 {const E=MA.eq,C=MA.clean,W=MA.wear;
- MA.eq=function(c){return[...E.call(this,c),...LO.of(c),DUO.mine(c)]};
+ MA.eq=function(c){return[...E.call(this,c),...LO.of(c,kitOf(c)),DUO.mine(c)]};
  MA.clean=function(e){const a=C.call(this,e),l=Array.isArray(e)?e.slice(3,6):[];return[...a,...LO.clean(l),Array.isArray(e)?clamp(e[6]|0,0,ORDER.length):0]};
  MA.wear=function(f,e){W.call(this,f,e);f.setLo(f.cos.slice(3,6));f.du=f.cos[6]}}
 // somebody the computer plays
 const loBot=(f,lv)=>{if(!f||f.foe&&!CH[f.id]||!SKX[f.id])return;f.setLo(LO.bot(f.id,lv));f.du=lv>1?DUO.any(f.id):0;f.cos=[...(f.cos||[0,0,0]).slice(0,3),...f.lo,f.du]};
 {const s=G.startMatch,h=hud;
  G.startMatch=function(net,sk){s.call(this,net,sk);if(!net&&!G.tm&&G.f&&G.f[1]&&!this.train)loBot(G.f[1],cfg.lv)};
- hud=function(full){h(full);if(full&&G.me&&G.me.lo&&SKX[G.me.id])for(let i=0;i<3;i++){const s=btn['s'+(i+1)].querySelector('svg');if(s)s.innerHTML=LO.ic(G.me.id,G.me.lo[i])}}}
+ hud=function(full){h(full);if(full&&G.me&&G.me.lo&&SKX[G.me.id])for(let i=0;i<3;i++){const s=btn['s'+(i+1)].querySelector('svg');if(s)s.innerHTML=LO.ic(G.me.id,G.me.lo[i],G.me.god)}}}
 // lessons, combo exams and the weekly run are measured with the original three
 const loDef=()=>{const f=G.f&&G.f[0];if(!f||!SKX[f.id])return;f.setLo(LO.def);f.du=0;if(f.cos)f.cos=[...f.cos.slice(0,3),0,1,2,0];hud(1)};

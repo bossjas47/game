@@ -110,15 +110,16 @@ const ez={o:t=>1-Math.pow(1-t,3),i:t=>t*t*t,s:sm,l:t=>t,b:t=>{t-=1;return t*t*(2
 const SL=pose({hy:.83,ln:.14,tw:.8,ax:-.16,ay:-.33,az:.24,fax:-.36,faz:.13,fbx:.33,fbz:-.09,wa:.16,wy:-.1,g:.5});
 const SH=pose({hy:.8,ln:.2,tw:.85,hd:-.08,ax:-.2,ay:-.2,az:.25,bx:.34,by:-.14,bz:.1,fax:-.38,faz:.15,fbx:.34,fbz:-.09,wa:2.55,wy:.12});
 class Rig{
-  constructor(scene,id,skin){this.id=id;this.scene=scene;const D=defOf(id),li=id=='lian';this.D=D;SKM=skin&&skin.map?skinMap(skin.map):null;this.base=D.base;this.sc=D.sc||1;this.cur={...this.base};this.root=new THREE.Group();this.piv=new THREE.Group();this.root.add(this.piv);scene.add(this.root);
-    this.mat=MAT.body.clone();this.n={};const p=D.parts(id);for(const k in p){const m=p[k].mesh(this.mat);this.n[k]=m;this.piv.add(m)}
+  constructor(scene,id,skin){this.id=id;this.scene=scene;const BD=skin&&skin.body&&window.BODY_&&BODY_[skin.body],D=BD?{...defOf(id),...BD}:defOf(id),li=id=='lian';this.D=D;SKM=skin&&skin.map?skinMap(skin.map):null;this.base=D.base;this.sc=D.sc||1;this.cur={...this.base};this.root=new THREE.Group();this.piv=new THREE.Group();this.root.add(this.piv);scene.add(this.root);
+    this.mat=MAT.body.clone();this.n={};const p=this.gp=D.parts(id);for(const k in p){const m=p[k].mesh(this.mat);this.n[k]=m;this.piv.add(m)}
     this.n.head.scale.setScalar(D.hs||1.24);this.w=new THREE.Group();this.piv.add(this.w);
-    if(li){this.w.add(spearGB().mesh(this.mat));this.tip=1.36;this.wh=[0,1].map(()=>{const m=wheel().mesh(MAT.glow,false);m.visible=false;this.piv.add(m);return m});const rg=new GB();rg.add(tor(.36,.022,5,18,TAU*.88),'#ffcf4a',[0,0,0],[0,0,.5],1,.12);this.ring=rg.mesh(this.mat);this.piv.add(this.ring)}
+    if(BD)BD.build(this);
+    else if(li){this.w.add(spearGB().mesh(this.mat));this.tip=1.36;this.wh=[0,1].map(()=>{const m=wheel().mesh(MAT.glow,false);m.visible=false;this.piv.add(m);return m});const rg=new GB();rg.add(tor(.36,.022,5,18,TAU*.88),'#ffcf4a',[0,0,0],[0,0,.5],1,.12);this.ring=rg.mesh(this.mat);this.piv.add(this.ring)}
     else if(id=='heng'){this.mid=staffMid().mesh(this.mat);this.e1=staffEnd().mesh(this.mat);this.e2=staffEnd().mesh(this.mat);this.w.add(this.mid,this.e1,this.e2);this.tip=.98}
     else{D.weapon&&this.w.add(D.weapon().mesh(this.mat));this.tip=D.tip||1;if(D.weapon2){this.w2=new THREE.Group();this.w2.add(D.weapon2().mesh(this.mat));this.piv.add(this.w2)}}
     if(skin&&skin.deco)DECO[skin.deco](this);
     this.len=1;this.thick=1;this.face=1;this.flash=0;this.wheels=0;
-    this.rc=D.ropes||[];this.ropes=this.rc.map(r=>new Rope(scene,r[0],r[1],r[2],r[3],r[4],r[5]));SKM=null;
+    this.rc=D.ropes||[];this.ropes=this.rc.map(r=>r[5]=='P'?new Plume(scene,r[0],r[1],r[2],r[3],r[4],this.pm||(this.pm=new THREE.MeshLambertMaterial({}))):new Rope(scene,r[0],r[1],r[2],r[3],r[4],r[5]));SKM=null;
     this.tipW=new V3();this.midW=new V3();this.headW=new V3();this.chestW=new V3()}
   bone(m,a,b,hint){const y=_a.subVectors(a,b).normalize(),z=_b.crossVectors(hint,y);if(z.lengthSq()<1e-6)z.set(0,0,1);z.normalize();const x=_c.crossVectors(y,z);_m.makeBasis(x,y,z);m.quaternion.setFromRotationMatrix(_m);m.position.copy(a)}
   ik(S,T,l1,l2,pole,E){const d=_d.subVectors(T,S);let L=d.length();const mx=(l1+l2)*.999;if(L>mx){d.multiplyScalar(mx/L);T.copy(S).add(d);L=mx}L=Math.max(L,.05);d.normalize();const a=(l1*l1-l2*l2+L*L)/(2*L),h=Math.sqrt(Math.max(0,l1*l1-a*a));const p=_e.copy(pole).addScaledVector(d,-pole.dot(d)).normalize();E.copy(S).addScaledVector(d,a).addScaledVector(p,h)}
@@ -146,7 +147,7 @@ class Rig{
     if(this.wh){const s=this.wheels;this.wh.forEach((m,i)=>{m.visible=s>.03;m.position.copy(i?fB:fA);m.position.y-=.04;m.scale.setScalar(.2+s*.8);m.rotation.z-=dt*18});this.ring.position.copy(C).add(_v.set(-.17,-.12,-.02));this.ring.rotation.set(0,PI/2-.55,performance.now()*.0004,'YXZ')}
     if(this.flash>0){this.flash-=dt;this.mat.emissive.setRGB(1,1,1).multiplyScalar(clamp(this.flash*6,0,.5))}else this.mat.emissive.copy(this.em||BLK);
     this.root.updateMatrixWorld(true);
-    this.tipW.set(this.tip,0,0).applyMatrix4(this.w.matrixWorld);this.midW.set(this.tip*.68,0,0).applyMatrix4(this.w.matrixWorld);this.headW.set(0,0,0).applyMatrix4(n.head.matrixWorld);this.chestW.set(0,-.2,0).applyMatrix4(n.chest.matrixWorld);
+    this.tipW.set(this.tip,0,0).applyMatrix4(this.w.matrixWorld);this.midW.set(this.tip*(this.mk||.68),0,0).applyMatrix4(this.w.matrixWorld);this.headW.set(0,0,0).applyMatrix4(n.head.matrixWorld);this.chestW.set(0,-.2,0).applyMatrix4(n.chest.matrixWorld);
     // cloth
     const wd=this.wind||(this.wind=new V3());wd.set(-face*2.2+(o.wx||0),.9,.2);_side.set(0,0,1);
     const A=(m,x,y,z)=>new V3(x,y,z).applyMatrix4(m.matrixWorld);_dirw.set(-face*.9,.1,.15).normalize();

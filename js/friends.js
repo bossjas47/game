@@ -13,7 +13,7 @@ const FR={C:{},P:null,inv:null,
   dial(f){const p=this.P;if(!p||p.disconnected||f==this.code())return;const c=p.connect('bualf3u-'+f,{reliable:true,serialization:'json'});this.C[f]={c,open:0};this.wire(f,c);setTimeout(()=>{const q=this.C[f];if(q&&q.c===c&&!q.open){delete this.C[f];try{c.close()}catch(e){}this.draw()}},15000)},
   wire(f,c){const go=()=>{const o=this.C[f];if(o&&o.c!==c&&o.open)try{o.c.close()}catch(e){}const q=this.C[f]={c,open:1,au:0,nc:this.rnd()};c.send({k:'hi',...this.card(),nc:q.nc});const r=this.L()[f];if(r&&r.st=='out')c.send({k:'req',...this.card(),tok:r.tok});else if(r&&r.st=='ok'&&!r.au)c.send({k:'ok',tok:r.tok,...this.card()});this.draw()};c.open?go():c.on('open',go);
     c.on('data',d=>{const q=this.C[f];if(q&&q.c===c&&d&&typeof d=='object')this.got(f,d,q.au,q)});const end=()=>{if(this.C[f]&&this.C[f].c===c){delete this.C[f];this.draw()}};c.on('close',end);c.on('error',end)},
-  card_(d){return{n:NET.clean(d.n)||'นักสู้',ch:INFO[d.ch]?d.ch:'lian',s:NET.sk(d.s),fl:clamp(d.fl|0,0,TOWN),hl:clamp(d.hl|0,0,10)}},
+  card_(d){return{n:NET.clean(d.n)||'นักสู้',ch:INFO[d.ch]?d.ch:'lian',s:NET.sk(d.s,d.ch),fl:clamp(d.fl|0,0,TOWN),hl:clamp(d.hl|0,0,10)}},
   on(f){const q=this.C[f],r=this.L()[f];return!!(q&&q.open)||!!(r&&r.on&&Date.now()-r.on<9e4)},
   send(f,m){const q=this.C[f];if(q&&q.open){try{q.c.send(m);return 1}catch(e){}}if(WORLD.url){WORLD.call('fmsg',{to:f,m});return 1}return 0},
   async got(f,d,au,q){const L=this.L(),r=L[f];switch(d.k){
