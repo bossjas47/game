@@ -514,6 +514,7 @@ input[type=range]{width:min(320px,100%);height:34px;accent-color:#48b56e;touch-a
 .lens p{position:absolute;left:50%;margin:0;transform:translateX(-50%);white-space:nowrap;font-size:14px}.lens .lt{top:var(--gy,80%);padding:3px 12px;border-radius:13px;background:rgba(4,10,6,.55);color:#dcebdc;translate:0 -50%}.lens .lt b{font:700 18px Petch,Plex,sans-serif;margin-right:2px}.lens .lt i{display:block;font-style:normal;color:var(--warn);text-align:center;line-height:1.25}
 .lens .ln{top:var(--gt,18%);display:none;align-items:center;gap:7px;padding:5px 14px;border-radius:15px;background:var(--red);color:#fff;font-weight:700}.lens .ln.on{display:flex;animation:lnsn .7s infinite alternate}@keyframes lnsn{to{background:#7a1210}}
 .clk .sml{display:flex;align-items:center;gap:3px;font-size:14px;color:#b9e08a;margin-right:-4px}.clk .sml .ic{font-size:13px}.clk .sml.low{color:var(--warn)}.clk .sml.bad{color:#fff;background:var(--red);border-radius:5px;padding:0 6px;height:22px;animation:lnsn .5s infinite alternate}
+.lens.air>svg .k{stroke:rgba(236,244,236,.75);stroke-width:2}.lens .lt u{text-decoration:none;display:inline-flex;align-items:center;gap:4px;margin-right:9px;vertical-align:-1px;line-height:1;color:#b9e08a;font-weight:700}.lens .lt u.low{color:#ff9a8a}
 .pan .lens{display:none}.eyed .bar,.eyed .goal,.eyed .big,.eyed .snk,.eyed .rld{visibility:hidden}
 
 /* ==== จบ gear:scout ==== */

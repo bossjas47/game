@@ -22,6 +22,18 @@ export function goggles(g: Geo, a: number, b: number, on: boolean): void {
   }
   g.glow = on ? GLOW.always : GLOW.none; g.box(.05, .012, .1492, .008, .008, .003, on ? 0xff5040 : 0x3a1814); g.glow = GLOW.none;
 }
+/** จุดของมอเตอร์สี่ตัวบนโดรน [x, y, z] */
+export const ROTORS: V3[] = [[-.118, .052, -.105], [.118, .052, -.105], [-.118, .052, .105], [.118, .052, .105]];
+/** ตัวโดรน หน้าอยู่ +z มีกล้องใต้ท้อง  props = วาดใบพัดนิ่งด้วย (ตอนอยู่ในมือหรือบนพื้น) */
+export function drone(g: Geo, a: number, b: number, props: boolean): void {
+  g.mat = M.plain; g.glow = GLOW.gloss; g.box(0, -.018, -.004, .092, .042, .15, a, { tx: .8, tz: .84, bottom: true }); g.box(0, .023, -.012, .062, .012, .092, shade(a, .9), { tx: .8, tz: .8 }); g.glow = GLOW.none; g.box(0, .034, -.018, .03, .004, .05, b); g.box(0, -.006, .068, .05, .016, .008, b);
+  for (const [x, y, z] of ROTORS) { g.rod([x * .3, .008, z * .42], [x, y - .034, z], .0095, shade(a, .84), 6, .0075); g.cyl(x, y - .046, z, .0145, .036, b, 10); g.rod([x, y - .04, z], [x * 1.04, -.058, z * 1.04], .005, b, 4); g.box(x * 1.04, -.062, z * 1.04, .012, .006, .03, b, { bottom: true }); if (props) for (const s of [-1, 1]) g.box(x + s * .036 * Math.cos(z * 9 + x * 5), y - .006, z + s * .036 * Math.sin(z * 9 + x * 5), .074, .003, .013, shade(b, 1.5)); }
+  g.cyl(0, -.034, .05, .012, .018, b, 8); g.ball(0, -.044, .052, .017, 0x15181a, 1, 9, 6); g.push().move(0, -.044, .064).rotX(Math.PI / 2); g.glow = GLOW.gloss; g.cyl(0, 0, 0, .009, .006, 0x2a3c58, 9); g.pop(); g.glow = GLOW.always; g.box(-.034, .006, -.0805, .012, .006, .004, 0xff4a3a); g.box(.034, .006, -.0805, .012, .006, .004, 0x4aff7a); g.glow = GLOW.none;
+}
+/** ใบพัดหนึ่งตัว หมุนรอบ y */
+export function rotor(g: Geo, b: number): void { g.mat = M.plain; for (const s of [-1, 1]) g.box(s * .036, 0, s * .002, .074, .003, .014, shade(b, 1.6), { bottom: true }); g.cyl(0, -.002, 0, .007, .009, b, 7); }
+/** รีโมตสองคันบังคับ มีจอเล็กตรงกลาง หน้าจอหันเข้าหาคนถือ (-z) */
+export function remote(g: Geo): void { g.mat = M.plain; g.box(0, -.018, 0, .19, .032, .098, 0x2b3034, { tx: .94, tz: .9, bottom: true }); for (const s of [-1, 1]) { g.cyl(s * .058, .014, -.012, .011, .006, 0x15181a, 9); g.cyl(s * .058, .02, -.012, .0035, .018, 0xb8bec2, 6); g.cyl(s * .058, .037, -.012, .0075, .006, 0x15181a, 8); g.rod([s * .07, .01, .045], [s * .082, .098, .075], .0045, 0x15181a, 5); } g.push().move(0, .012, .034).rotX(-.75); g.box(0, 0, 0, .092, .064, .008, 0x15181a, { bottom: true }); g.glow = GLOW.always; g.box(0, .005, -.0055, .08, .052, .002, 0x4f8a6a); g.glow = GLOW.none; g.pop(); }
 export const SCOUT_SHAPES: Shapes = {
   /** กระบอกคู่ เลนส์หน้าอยู่ +y ช่องมองอยู่ -y */
   binocs: (g, a, b) => {
@@ -32,7 +44,7 @@ export const SCOUT_SHAPES: Shapes = {
     g.box(0, .0, 0, .03, .05, .018, shade(a, .8), { bottom: true }); g.cyl(0, -.028, .002, .0085, .076, b, 9); g.cyl(0, .012, .003, .0115, .016, 0x4a5054, 10);
     g.mat = M.fabric; g.rod([-.062, .02, 0], [-.075, -.05, -.012], .0035, 0x2a241c, 4); g.rod([.062, .02, 0], [.075, -.05, -.012], .0035, 0x2a241c, 4); g.rod([-.075, -.05, -.012], [0, -.115, -.02], .0035, 0x2a241c, 4); g.rod([.075, -.05, -.012], [0, -.115, -.02], .0035, 0x2a241c, 4);
   },
-  drone: (g, a) => { g.box(0, 0, 0, .16, .16, .16, a); }, nvg: (g, a, b) => { goggles(g, a, b, false); }, 
+  drone: (g, a, b) => { drone(g, a, b, true); }, nvg: (g, a, b) => { goggles(g, a, b, false); }, 
   zcloak: (g, a, b) => { g.push().scale(.3).move(0, -1.08, 0); cloak(g, a, b, true); g.pop(); },
 };
 export const SCOUT_PROPS: Props = {};
