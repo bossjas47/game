@@ -20,6 +20,7 @@ export class Fx {
       fragmentShader: `varying vec2 q; varying vec4 c; varying vec2 k; varying vec3 w; uniform vec3 amb; uniform sampler2D uNoise,uVis,uLit; uniform vec4 uReg; void main(){ float d=length(q),a; float t=k.y;
         if(t<.5) a=smoothstep(1.,.15,d)*(.55+.6*texture2D(uNoise,q*.18+w.xz*.05).g); else if(t<1.5) a=smoothstep(1.,.6,d); else if(t<2.5){ a=smoothstep(1.,.1,d+.25*texture2D(uNoise,q*.2+w.xy*.3).g); } else if(t<3.5) a=step(abs(q.x)*.8+abs(q.y)*1.6,1.); else if(t<4.5) a=smoothstep(.16,.0,abs(d-.8)); else if(t<5.5) a=max(0.,1.-abs(q.x*q.y)*9.)*smoothstep(1.,.0,d); else { a=max(0.,1.-d); a*=a*a; }
         vec2 u=(w.xz-uReg.xy)/uReg.z; vec3 L=mix(amb+texture2D(uLit,u).rgb*.6,vec3(1.),k.x); float al=a*c.a; if(al<(t>5.5?.0003:.004)) discard; gl_FragColor=vec4(c.rgb*L*al,al*(1.-k.x)); }` });
+    pm.side = THREE.DoubleSide; // วงแบนที่พื้น (PT.ring) หงายหลังให้กล้อง
     const m = new THREE.Mesh(this.geo, pm); m.frustumCulled = false; m.renderOrder = 20; scene.add(m);
     // เปลวไฟ: แผ่นตั้งหันหาคนดู รูปลิ้นไฟมาจากนอยซ์ที่ไหลขึ้น
     mk(this.fGeo); this.fA = at(this.fGeo, 'fa', MAXF); this.fB = at(this.fGeo, 'fb', MAXF); this.fGeo.instanceCount = 0;

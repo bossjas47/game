@@ -17,6 +17,14 @@ export function clockBody(g: Geo, a: number, b: number): void {
   g.rod([0, Y + .058, 0], [0, Y + .087, 0], .0032, dark, 4); g.box(0, Y + .082, 0, .022, .009, .009, 0x8a8f94); g.rod([-.026, Y + .087, 0], [0, Y + .112, 0], .004, dark, 5); g.rod([0, Y + .112, 0], [.026, Y + .087, 0], .004, dark, 5);
   g.push().move(0, Y, -.027).rotX(-PI / 2).cyl(0, 0, 0, .012, .008, brass, 8).pop();
 }
+/** ปลายชนวนของมัดแท่งระเบิด (เมตร จากจุดกำเนิดไปทาง +y) */
+export const WICK = .205;
+/** มัดแท่งแดงสามแท่งคาดเทปดำ ชนวนโผล่ด้านบน กึ่งกลางที่จุดกำเนิด a = สีกระดาษห่อ b = สีฝาหัวท้าย */
+export function bundle(g: Geo, a: number, b: number): void {
+  for (let i = 0; i < 3; i++) { const t = i / 3 * PI * 2 + .5, x = Math.sin(t) * .0265, z = Math.cos(t) * .0265, c = shade(a, .92 + i * .08); g.mat = M.plain; g.cyl(x, -.105, z, .024, .21, c, 12, .024, { lo: .86, bottom: true }); g.cyl(x, .105, z, .0205, .006, b, 12, .018); g.push().move(x, -.105, z).rotX(PI).cyl(0, 0, 0, .0205, .006, b, 12, .018).pop(); for (const y of [-.09, .083]) g.cyl(x, y, z, .0246, .005, shade(b, .9), 12, .0246, { cap: false }); }
+  g.mat = M.fabric; for (const y of [-.062, .036]) g.cyl(0, y, 0, .0535, .026, 0x24262a, 14, .0535, { lo: .9, bottom: true }); g.mat = M.plain; for (const y of [-.062, .036]) g.box(.034, y, .036, .03, .026, .012, 0x34373c);
+  const wick = 0xcbb98c; g.mat = M.fabric; const P: [number, number, number][] = [[0, .1, 0], [.004, .135, .004], [.017, .162, .002], [.02, .186, -.007], [.008, WICK, -.012]]; for (let i = 1; i < P.length; i++) g.rod(P[i - 1], P[i], .0055, i === 4 ? 0x3a3128 : wick, 5);
+}
 export const BLAST_SHAPES: Shapes = {
   alarmclk: (g, a, b) => { g.push().move(0, -.075, 0); clockBody(g, a, b); g.pop(); },
   /** คีมตัดเหล็กด้ามยาว ด้ามซ้ายพาดผ่านมือ */
@@ -25,7 +33,7 @@ export const BLAST_SHAPES: Shapes = {
     g.mat = M.metal; for (const s of [-1, 1]) { g.push().move(P, Y - .02, s * .016).box(0, 0, 0, .062, .062, .008, shade(b, .8), { bottom: true }).pop(); for (const y of [.004, .038]) g.ball(P, Y - .004 + y, s * .022, .009, 0xd8dcde, 2, 6); }
     for (const s of [-1, 1]) { g.push().move(P + s * .016, Y + .035, 0).rotZ(s * .2); g.box(0, 0, 0, .03, .05, .026, shade(b, .62), { lo: 1 }); g.box(-s * .004, .05, 0, .02, .035, .02, 0xc4cace, { lo: 1 }); g.pop(); }
   },
-  dynamite: (g, a) => { g.box(0, 0, 0, .16, .16, .16, a); },
+  dynamite: (g, a, b) => bundle(g, a, b),
 };
 /** นาฬิกาที่วางอยู่วาดใน blast3d.ts เพราะต้องสั่นตอนดัง */
 export const BLAST_PROPS: Props = { aclock: () => undefined };

@@ -139,11 +139,11 @@ export class Turf {
     if (r.burn >= 100) this.ash(r, x, z);
   }
   /** รังไหม้หมด ของของคนที่ไม่รอดตกอยู่ในกองเถ้า */
-  private ash(r: Row, x: number, z: number): void {
+  private ash(r: Row, x: number, z: number, v = 'เผา'): void {
     const { g } = this, q = new Rng(hash(r.nest * 71 ^ g.seed)), got: Item[] = []; this.of.delete(r.nest); g.delObj(r.nest); r.nest = r.burn = 0; r.s = 1; g.fx('scorch', x, z); g.fx('break', x, z);
     for (const t of ['guns', 'med', 'shop', 'tools']) got.push(...g.roll(t, q)); for (const i of got.slice(0, 7 + TURFS[r.i].lv)) g.dropItem(i, x + rnd(-1, 1), z + rnd(-1, 1));
     for (const p of g.live) if (Math.hypot(p.x - x, p.z - z) < 60) g.xp(p, 'melee', 25); const n = r.g.filter(k => k.hp <= 0).length;
-    if (n) g.big(`เผารัง${this.name(r)}แล้ว`, `ซอมบี้กลับมาน้อยลงครึ่งหนึ่ง ปิดทางเข้าอีก ${n} ทางย่านนี้จะสงบ`, 'good'); this.check(r); g.dirty = true;
+    if (n) g.big(`${v}รัง${this.name(r)}แล้ว`, `ซอมบี้กลับมาน้อยลงครึ่งหนึ่ง ปิดทางเข้าอีก ${n} ทางย่านนี้จะสงบ`, 'good'); this.check(r); g.dirty = true;
   }
   /** ดูว่าย่านนี้สงบหรือยัง */
   private check(r: Row, quiet = false): void {
@@ -187,6 +187,8 @@ export class Turf {
   }
   /** ขวดเพลิงตกใส่รัง */
   flame(p: Pl, x: number, z: number): void { if (!this.on) return; for (const r of this.rows) { const o = r.s || r.burn ? undefined : this.g.w.objs.get(r.nest); if (o && Math.hypot(o.x + 1 - x, o.z + 1 - z) < 2.6) this.ignite(r, p); } }
+  /** แรงระเบิด: รังพังทันที ด่านสึกหนัก */
+  burst(p: Pl | null, x: number, z: number, d: number): void { if (!this.on) return; for (const r of this.rows) { const o = r.s ? undefined : this.g.w.objs.get(r.nest); if (!o || this.g.w.objDist(o, x, z) > d) continue; if (p && !r.burn) this.g.book.add(p, 'nest'); this.ash(r, o.x + 1, o.z + 1, 'ระเบิด'); } for (const q of this.gates) if (q.hp > 0 && q.objs.some(id => { const o = this.g.w.objs.get(id); return !!o && this.g.w.objDist(o, x, z) <= d; })) this.wear(q, 45); }
   /** เพิ่งตั้งจุดพัก */
   built(p: Pl, id: string, x: number, z: number): void { if (id !== 'restpt') return; const i = turfAt(x, z), r = this.rows.find(q => q.i === i); this.g.big('ตั้งจุดพักทีมแล้ว', `${r ? this.name(r) + ' · ' : ''}ตายแล้วเลือกเกิดใหม่ที่นี่ได้`, 'good'); void p; this.publish(); }
   gone(o: Obj): void { if (o.t === REST) this.g.after(0, () => this.publish()); }
