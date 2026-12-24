@@ -1,5 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><title>sync test</title><pre id="o">running</pre><script src="lib/schnorr.min.js"></script><script src="js/sync.js"></script><script>
-(async()=>{const o=document.getElementById('o'),P=t=>o.textContent+='\n'+t;try{const t0=performance.now(),k=await SYNC.keys('synctest'+Math.random().toString(36).slice(2),'pw-test');P('keys '+Math.round(performance.now()-t0)+'ms');
-const sv=JSON.stringify({v:1,t:Date.now(),a:Array.from({length:900},(_,i)=>({t:'wall',x:i%32,y:(i*7)%32,l:i%10,r:Math.random()}))});P('size '+sv.length);
-P('pull new '+JSON.stringify(await SYNC.pull(k))+' '+JSON.stringify(SYNC.last));const at=Math.floor(Date.now()/1000);P('push '+await SYNC.push(k,sv,at)+' '+JSON.stringify(SYNC.last));const r=await SYNC.pull(k);P('pull '+(r.sv===sv)+' '+SYNC.last.map(q=>q.u+':'+(q.err||!!q.e)).join(' '));
-await SYNC.push(k,'{"v":2}',at+1);P('replace '+JSON.stringify(SYNC.last));const q=await SYNC.pull(k);P('after replace '+q.sv+' '+SYNC.last.map(q=>q.u+':'+(q.err||q.e&&q.e.created_at-at)).join(' '))}catch(e){P('ERR '+e.stack)}P('DONE')})()</script>
