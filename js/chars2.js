@@ -48,4 +48,4 @@ Object.assign(SKINS,{
  niumo:[sk('ต้นตำรับ',null,'#ff5a1a','#ffd87a'),sk('กระทิงเผือก',{r:'#4a7ab8',g:'#f0e4c0',k:'#8a94a8'},'#8ac8ff','#ffffff'),sk('กระทิงหินผา',{r:'#6a7a4a',g:'#c8d09a',k:'#3a3a34'},'#c8d86a','#fbffd8'),sk('กระทิงอสูร',{r:'#6a1ab0',g:'#d89aff',k:'#140a20'},'#b04aff','#f4d8ff'),sk('มหาราชาทองคำ',{r:'#e89a14',g:'#fff0a0',k:'#6a3a04'},'#ffc21a','#ffffff')],
  zhong:[sk('ต้นตำรับ',null,'#5affb0','#f0fff4'),sk('ตุลาการคราม',{r:'#2a5ab0',g:'#dce6f6'},'#6aa8ff','#eef6ff'),sk('ตุลาการเถ้า',{r:'#4a4a54',g:'#d84a2a',k:'#121216'},'#ff6a3a','#ffe4d0'),sk('ตุลาการม่วง',{r:'#7a2a9a',g:'#ffb0f0'},'#e06aff','#ffe8ff'),sk('มหาเทพปราบมาร',{r:'#d89a1c',g:'#fff4b0',k:'#5a1414'},'#ffd03a','#ffffff')]
 });
-for(const k of['erlang','houyi','change','baishe','niumo','zhong'])SKINS[k].push(RANKSK.win,RANKSK.city,RANKSK.time);
+for(const k of['erlang','houyi','change','baishe','niumo','zhong'])SKINS[k].push(RANKSK.win,RANKSK.city,RANKSK.time,RANKSK.story);

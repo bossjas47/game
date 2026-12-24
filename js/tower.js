@@ -25,7 +25,7 @@ class Tower{
     if(G.state=='intro'){G.it+=dt;if(G.it>1.1){G.say(this.F.boss&&this.F.waves.length==1?'บอส!':'ลุย!','go',600);SND.p('gong');G.state='play';G.lock=false}}
     if(G.state=='play'&&!G.fin&&!G.cine){G.time-=dt;if(G.time<=0){G.time=0;this.end(false,'หมดเวลา')}}
     this.aim();const ih=G.lock?{x:0,up:0}:this.auto?this.auto.think(dt):input();
-    if(G.cine){const f=G.cine.f;f.update(dt,{x:0,up:0});for(const e of G.f)if(e!==f&&(G.cine&&G.cine.t>1.15||e.air))e.update(dt,{x:0,up:0});G.ultStep(dt)}
+    if(G.cine){const f=G.cine.f;f.update(dt,{x:0,up:0});for(const e of G.f)if(e!==f&&(G.cine&&G.cine.t>1.15||e.air)){e.buf=[];e.update(dt,{x:e===h?ih.x:0,up:0})}if(G.cine)G.ultStep(dt)}
     else{h.update(dt,ih);for(const f of G.f)if(f.foe)f.update(dt,G.lock||this.st!='go'?{x:0,up:0}:f.bot.think(dt))}
     const L=G.f.filter(f=>!f.dead&&f.st!='down');for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j],d=b.x-a.x,ad=Math.abs(d),m=a.foe&&b.foe?.62:.74;if(ad<m&&Math.abs(a.y-b.y)<1.25){const s=(d>=0?1:-1)*(m-ad)*(a.foe&&b.foe?.12:.5);a.x=clamp(a.x-s*(a.foe||!b.boss_?1:1.6),-BIN,BIN);b.x=clamp(b.x+s,-BIN,BIN)}}
     for(const d of this.dead)d.k-=dt;const gone=this.dead.filter(d=>d.k<=0&&G.f.length>2);if(gone.length){this.dead=this.dead.filter(d=>!gone.includes(d));for(const d of gone){fx.smoke(d.f.x,.2,7,.5);d.f.kill();G.f=G.f.filter(f=>f!==d.f)}this.aim()}
@@ -34,7 +34,7 @@ class Tower{
   ko(w,l){if(l.dead)return;l.dead=1;l.hp=0;if(l===this.h){SND.voice(l.i.v+'ko',l.id);G.slow(.22,1.4);G.flash('#ffffff',.5);this.end(false);return}
     const last=!this.foes().length&&this.wi+1>=this.F.waves.length;this.dead.push({f:l,k:2.2});SND.p(l.boss_||last?'gong':'boom');if(l.boss_||last){G.slow(.25,1.2);G.stop(.18);G.flash('#ffffff',.4)}const n=l.boss_?20:6;for(let i=0;i<n;i++)fx.em(fx.rock,{x:l.x,y:l.y+1,z:.2,vx:R(-3,3),vy:R(4,8),vz:R(-1,1),g:18,d:R(.7,1.1),s:R(.1,.17),c:lin('#ffc93c'),b:1});SND.p('coin')}
   end(win,t){if(G.fin)return;G.fin=1;this.win=win;G.lock=true;G.after=win?1.7:2.1;G.say(win?'ผ่านด่าน!':t||'พ่ายแพ้',win?'tri':'ko',1700);if(win){SND.voice('n_clear');SND.p('lv')}}
-  done(){this.h.go('idle');if(this.win)G.f.forEach(f=>f.foe&&f.rig.show(false));if(this.win)SND.voice(this.h.i.v+'win',this.h.id);if(this.o.done){setTimeout(()=>{if(G.tw===this)this.o.done(this.win)},900);return}const F=this.F,first=this.win&&F.n>PRO.d.fl;let rw=[],g=0,r=0;if(this.win){g=first?F.gold:Math.round(F.gold*.3);r=first?F.rice:Math.round(F.rice*.3);PRO.d.gold+=g;PRO.d.rice+=r;if(first){PRO.d.fl=F.n;if(F.boss)PRO.d.jade+=3;rw=PRO.unlock(F)}for(let i=0;i<(first?1:0);i++)MISS.hit('floor');PRO.save();WORLD.push()}
+  done(){this.h.go('idle');if(this.win)G.f.forEach(f=>f.foe&&f.rig.show(false));if(this.win)SND.voice(this.h.i.v+'win',this.h.id);if(this.o.done){setTimeout(()=>{if(G.tw===this)this.o.done(this.win)},900);return}const F=this.F,first=this.win&&F.n>PRO.d.fl;let rw=[],g=0,r=0;if(this.win){QU.hit('floor');g=first?F.gold:Math.round(F.gold*.3);r=first?F.rice:Math.round(F.rice*.3);PRO.d.gold+=g;PRO.d.rice+=r;if(first){PRO.d.fl=F.n;if(F.boss)PRO.d.jade+=3;rw=PRO.unlock(F)}for(let i=0;i<(first?1:0);i++)MISS.hit('floor');PRO.save();WORLD.push()}
     setTimeout(()=>{if(G.state!='result'||G.tw!==this)return;towerEnd(this.win,F,g,r,rw)},900)}
   again(){new Tower(this.F,this.o)}
   quit(){G.f.forEach(f=>f.kill());G.f=null;G.tw=null;if(this.o.quit)this.o.quit();else openTower()}

@@ -54,6 +54,7 @@ class SpiritX{constructor(scene,id){this.id=id;this.g=new THREE.Group();this.mat
 const Spirit=function(scene,id){return id=='lian'||id=='heng'?new SpiritLH(scene,id):CH[id]?new SpiritX(scene,id):{g:new THREE.Group(),update(){}}};
 // ---------- prize decorations that float behind the winner of a ranking
 const DECO={
+  shards(r){const g=new GB();for(let i=0;i<11;i++){const a=i/11*TAU+.2,d=.42+.1*(i%3);g.add(oct(.07+.03*(i%2)),i%3?'#dff0ff':'#ff5a6a',[Math.cos(a)*d,Math.sin(a)*d,0],[a,a*2,0],[.5,1.7,.3],0)}g.add(tor(.33,.012,4,22,PI*1.6),'#bfe0ff',[0,0,0],[0,0,1],1,0);orbDeco(r,g,.6)},
   swords(r){const g=new GB();for(let i=0;i<7;i++){const a=PI/2+(i-3)*.42;const c=Math.cos(a),s=Math.sin(a);spike(g,[c*.34,s*.34,0],[c*.95,s*.95,0],.05,['#ff6a2a','#fff3c0',0,.9],4,.35);g.add(box(.05,.05,.12),'#ffcf4a',[c*.33,s*.33,0],[0,0,a])}g.add(tor(.3,.025,4,16),'#ffcf4a',[0,0,0]);orbDeco(r,g,1)},
   jade(r){const g=new GB();g.add(tor(.5,.045,6,20),'#3fd0a0',[0,0,0],[0,0,0],1,.1);for(let i=0;i<8;i++){const a=i/8*TAU;g.add(oct(.075),'#b8ffe4',[Math.cos(a)*.5,Math.sin(a)*.5,0],[0,0,a],[1,1.6,.6]);g.add(cone(.05,.18,4),'#ffd45a',[Math.cos(a)*.66,Math.sin(a)*.66,0],[0,0,a-PI/2],[1,1,.4])}orbDeco(r,g,.5)},
   moon(r){const g=new GB();for(let i=0;i<14;i++){const a=PI*.25+i/13*PI*1.5;g.add(ico(.06*(1-Math.abs(i-6.5)/9)+.02),'#e6e0ff',[Math.cos(a)*.52,Math.sin(a)*.52,0],[0,0,0],1,.05)}for(let i=0;i<9;i++){const a=i*2.4,d=.2+.06*i;g.add(oct(.028),'#fff7c8',[Math.cos(a)*d,Math.sin(a)*d,.02],[0,0,0],1,0)}orbDeco(r,g,-.35)}
@@ -73,6 +74,7 @@ const FO={};const defOf=id=>CH[id]||FO[id];const parts=id=>defOf(id).parts(id);
 // ---------- skins: colour families are swapped, the fx colours change with them
 const sk=(n,map,c1,c2,o={})=>({n,map,c1,c2,...o});
 const RANKSK={win:sk('จักรพรรดิเพลิงสวรรค์',{r:'#d8143c',g:'#ffcf4a',b:'#3a0a1c',k:'#2a0614',w:'#ffe9c0',e:'#8a1428'},'#ff3a1a','#fff0a0',{deco:'swords',fx:'phoenix',rank:'win'}),city:sk('เจ้านครหยก',{r:'#1c9a78',g:'#ffe08a',b:'#0f5a4c',k:'#07302c',w:'#e6fff4',e:'#2fbf94'},'#2ee6a8','#fff3b0',{deco:'jade',fx:'jade',rank:'city'}),time:sk('อมตะจันทรา',{r:'#7a5ad8',g:'#dcd6ff',b:'#2a2470',k:'#14103c',w:'#f4f0ff',e:'#5a4ac0'},'#a88aff','#fff7c8',{deco:'moon',fx:'star',rank:'time'})};
+RANKSK.story=sk('ผู้ทลายกระจก',{r:'#c8d8f0',g:'#e3242f',b:'#1a2a4a',k:'#0e1420',w:'#ffffff',e:'#5a7aa8'},'#bfe0ff','#ff5a6a',{deco:'shards',fx:'star',rank:'story'});
 const SKINS={
  lian:[sk('ต้นตำรับ'),sk('บัวน้ำแข็ง',{r:'#2f8fe0',g:'#d8ecff',k:'#0f1c38'},'#4ac0ff','#e8faff'),sk('บัวทมิฬ',{r:'#6a28b0',g:'#c08aff',w:'#cfc0e0',k:'#120818'},'#a03aff','#f0c8ff'),sk('บัวหยก',{r:'#1f9a6a',g:'#ffe49a',k:'#0c2420'},'#2ee68a','#f4ffc0'),sk('บัวสุริยา',{r:'#ff9a1c',g:'#fff2b0',k:'#5a2408',w:'#fffbe8'},'#ffc21a','#ffffff')],
  heng:[sk('ต้นตำรับ'),sk('วานรหิมะ',{r:'#8fa8c8',g:'#e4eef8',b:'#4a6a9a',k:'#22304a'},'#9fe0ff','#ffffff'),sk('วานรเหล็ก',{r:'#5a5f6a',g:'#c8342a',b:'#26282e',k:'#101114'},'#ff4a2a','#ffd0a0'),sk('วานรป่าลึก',{r:'#5a7a2a',g:'#d8e06a',b:'#1f4a2c',k:'#12240f'},'#a8e03a','#fbffd0'),sk('ราชันทองคำ',{r:'#ffb51e',g:'#fff0a8',b:'#a8201c',k:'#5a2a04',w:'#fffbe0'},'#ffd21a','#ffffff')],
@@ -81,5 +83,5 @@ const SKINS={
  wujing:[sk('ต้นตำรับ',null,'#f0b84a','#fff0c8'),sk('ทรายแดง',{e:'#8a2a1c',g:'#ffb46a',k:'#2a100c',r:'#e0c08a'},'#ff7a3a','#ffe4c0'),sk('พรานธารน้ำ',{e:'#1c5a7a',g:'#8ae0e8',k:'#0c2430',r:'#d8f0f0'},'#3ac8d8','#e8ffff'),sk('ผู้คุมสุสาน',{e:'#2c2c34',g:'#a8f06a',k:'#121216',r:'#e8e8e8'},'#8af04a','#f4ffd8'),sk('แม่ทัพม่านมุก',{e:'#c8a24a',g:'#fff4d0',k:'#4a3010',r:'#8a1c1c'},'#ffd86a','#ffffff')],
  aobing:[sk('ต้นตำรับ',null,'#5ac8ff','#f0fcff'),sk('มังกรชาด',{b:'#c82a34',e:'#c82a34',w:'#ffe8e0',k:'#3a0c14'},'#ff5a4a','#fff0e0'),sk('มังกรนิล',{b:'#2a2a3a',e:'#3a3a4c',w:'#8a8a9c',k:'#0c0c12'},'#8a9aff','#e8ecff'),sk('มังกรมรกต',{b:'#1c8a5a',e:'#2aa874',w:'#e4fff0',k:'#0c3020'},'#4af0a0','#f0ffe8'),sk('จ้าวทะเลบูรพา',{b:'#d8a83a',e:'#ffd86a',w:'#fffbe8',k:'#5a3c08'},'#ffe07a','#ffffff')]
 };
-for(const k in SKINS)SKINS[k].push(RANKSK.win,RANKSK.city,RANKSK.time);
+for(const k in SKINS)SKINS[k].push(RANKSK.win,RANKSK.city,RANKSK.time,RANKSK.story);
 const PALC={};const pal=(a,b)=>{const k=a+b;return PALC[k]||(PALC[k]=Object.assign([a,a,b,'#ffffff'].map(lin),{h:[a,b]}))};
