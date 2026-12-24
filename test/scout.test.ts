@@ -63,7 +63,7 @@ test('เสื้อคลุม: ซอมบี้มองไม่ออก
   const { g, p, b } = cloaked(), z = zed(g, p, 4, 0, { sp: 0 }); g.gear!.scout.dice = () => 1; run(g, 3); assert.equal(z.tgt, 0, 'ยืนอยู่ตรงหน้ายังไม่รู้'); assert.ok(gears(b, 'smell').at(-1)?.on);
   b.cmd({ k: 'atk', a: 0 }); run(g, 1); assert.equal(z.tgt, p.id, 'ตีแล้วรู้ตัว'); assert.equal(gears(b, 'smell').at(-1)?.on, false); z.x = p.x + 7; run(g, SMELL.LOUD + 10); assert.equal(z.tgt, 0, 'อยู่เฉย ๆ และห่างพอ มันหลงกลิ่นไปเอง');
   z.x = p.x + 4; run(g, 2); assert.equal(z.tgt, 0); walk(g, p, b, 1.5, 4.2, PF.run); assert.equal(z.tgt, p.id, 'วิ่งแล้วรู้ตัว'); z.x = p.x + 8; z.tgt = 0; z.mem = 0; run(g, SMELL.LOUD + 2); p.vo = 1; p.vox = 3; p.voxT = g.time + 2; z.x = p.x + 4; run(g, 1); assert.equal(z.tgt, p.id, 'ตะโกนแล้วรู้ตัว');
-  p.vox = 0; z.x = p.x + 2; run(g, SMELL.LOUD + 6); assert.equal(z.tgt, p.id, 'ตัวที่ไล่อยู่ใกล้ ๆ ไม่หลงกลิ่นจนกว่าจะทิ้งห่าง'); p.eq.body = 0; run(g, .6); assert.equal(g.gear!.hide(p, z), false, 'ถอดแล้วไม่มีผล');
+  p.vox = 0; z.x = p.x + 2; z.z = p.z; run(g, SMELL.LOUD + 6, () => { z.wx = z.x; z.wz = z.z; }); assert.equal(z.tgt, p.id, 'ตัวที่ไล่อยู่ใกล้ ๆ ไม่หลงกลิ่นจนกว่าจะทิ้งห่าง'); p.eq.body = 0; run(g, .6); assert.equal(g.gear!.hide(p, z), false, 'ถอดแล้วไม่มีผล');
 });
 
 test('เสื้อคลุม: เดินเฉียดเสี่ยง ย่องไม่เสี่ยง ตัวกรีดร้องกับผีไม่หลงกลิ่น ตัวคลานรู้เมื่อใกล้', () => {

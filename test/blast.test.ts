@@ -21,7 +21,7 @@ const clear = (g: Game): void => { g.zeds.list.length = 0; g.zeds.by.clear(); };
 const zed = (g: Game, x: number, z: number, o: Partial<Zed> = {}, kind = 0): Zed => g.zeds.add(kind, x, z, { st: ZT.idle, hp: 62, sp: 1, cd: 0, ...o });
 const clocks = (g: Game): Obj[] => [...g.w.objs.values()].filter(o => o.t === CLOCK);
 /** ลานโล่ง ไม่มีซอมบี้และโจรมากวน คนเดียวที่ไม่มีใครมองเห็น */
-function yard(R = 9, seed = 77): { g: Game; p: Pl; b: Bot; x: number; z: number } { const r = solo(1, seed), [x, z] = open(r.g, r.p, R); r.g.s.hour = 34; r.g.gang.update = () => { /* ไม่ให้โจรมากวน */ }; heal(r.p); r.p.prot = 1e9; clear(r.g); run(r.g, .1); return { ...r, x, z }; }
+function yard(R = 9, seed = 77): { g: Game; p: Pl; b: Bot; x: number; z: number } { const r = solo(1, seed), [x, z] = open(r.g, r.p, R); r.g.s.hour = 34; r.g.gang.update = () => { /* ไม่ให้โจรมากวน */ }; r.g.beasts.list.length = 0; r.g.beasts.update = () => { /* หมาเห่าเรียกซอมบี้ได้ และซอมบี้ไล่จับสัตว์ */ }; heal(r.p); r.p.prot = 1e9; clear(r.g); run(r.g, .1); return { ...r, x, z }; }
 /** ทุกคนในเกมมีนาฬิกากี่เรือน รวมที่วาง ที่พื้น และในกระเป๋า */
 const every = (g: Game, id: string): number => [...g.pls.values()].reduce((n, p) => n + count(p.inv, id), 0) + [...g.items.values()].reduce((n, i) => n + (i.t === g.item(id).t ? i.n : 0), 0);
 const setClock = (b: Bot, p: Pl, t: number): void => { b.cmd({ k: 'gear', o: 'aset', id: p.inv.find(i => i.t === CLOCK_I(p))!.u, t }); };
