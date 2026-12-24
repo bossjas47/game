@@ -1,7 +1,7 @@
 /** ซอมบี้และผี: การมองเห็น ได้ยิน เดินหาเหยื่อ พังประตู โจมตี */
 import { bleeding } from '../shared/body';
 import { BITE } from '../shared/combat';
-import { OBJS, carPush } from '../shared/defs';
+import { OBJS, VEHS, carPush } from '../shared/defs';
 import { E, FL, MAP, TAU, angDiff, angTo, clamp } from '../shared/const';
 import { edgeClimb, edgeSolid, idx, inMap, type Building } from '../shared/world';
 import { VF } from '../shared/net';
@@ -144,7 +144,7 @@ export class Zeds {
   private look(z: Zed, ps: Pl[], night: number): void {
     const { g } = this, w = g.w, H = HARD.sight[g.opt.diff]; let best: Pl | undefined, bd = 1e9; z.dz = night > .3 && g.base.beam(z.x, z.z);
     for (const p of ps) {
-      const d = Math.hypot(p.x - z.x, p.z - z.z); if (d > 27 || g.gear?.hide(p, z)) continue; let r = (13 - 5 * night) * H; if (night > .3) { if (p.light) r = Math.max(r, 14); if (p.lit) r = Math.max(r, 15); if (p.veh && g.vehs.get(p.veh)!.fl & VF.lights) r = Math.max(r, 19); } if (p.fl & 2) r *= p.hide ? .3 : .55; else if (p.run) r *= 1.3; if (p.veh) r *= 1.4; if (g.rain > .3) r *= .85; if (night > .3 && can(p, 'shade')) r *= .67;
+      const d = Math.hypot(p.x - z.x, p.z - z.z); if (d > 27 || g.gear?.hide(p, z)) continue; let r = (13 - 5 * night) * H; if (night > .3) { if (p.light) r = Math.max(r, 14); if (p.lit) r = Math.max(r, 15); if (p.veh && g.vehs.get(p.veh)!.fl & VF.lights) r = Math.max(r, 19); } if (p.fl & 2) r *= p.hide ? .3 : .55; else if (p.run) r *= 1.3; if (p.veh && !VEHS[g.vehs.get(p.veh)?.k ?? 0].pedal) r *= 1.4; if (g.rain > .3) r *= .85; if (night > .3 && can(p, 'shade')) r *= .67;
       if (Math.abs(angDiff(z.a, angTo(p.x - z.x, p.z - z.z))) > 1.25) r *= .35; if (z.tgt === p.id) r = r * 1.6 + 2; if (d < (p.fl & 2 ? 1.1 : 2.3)) r = 99; if (d < r && d < bd && (p.up ? w.ray(z.x, z.z, p.x, p.z, w.high) < 0 : w.los(z.x, z.z, p.x, p.z))) { best = p; bd = d; }
     }
     if (best) {

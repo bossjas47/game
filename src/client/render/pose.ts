@@ -2,7 +2,9 @@
 import { ACT, HOLD, clamp, lerp } from '../../shared/const';
 import type { Bone } from './models';
 import { poseGrip, poseLame, poseMove } from './pose2';
+import { ACT3 } from '../../shared/gear/acts';
 import { poseGear } from './gear/pose';
+import { poseRide } from './gear/wheelspose';
 import { ZT } from '../../shared/zombies';
 import { B } from './skin';
 
@@ -57,6 +59,7 @@ export function posePlayer(p: Pose, a: PAnim): void {
   p.e.fill(0); p.r.fill(0); const e = p.e, r = p.r, t = a.time;
   if (a.dead > 0) { layDown(p, a.dead, a.seed); return; }
   if (a.sleep > 0) { r[1] = -1.5; r[0] = -.78; e[3 * 3 + 2] = .25; e[6 * 3 + 2] = -.25; e[9 * 3] = -.15; e[10 * 3] = .3; e[3] = Math.sin(t * 1.4) * .015; return; }
+  if (a.act === ACT3.lie) { poseGear(p, a); return; }
   if (a.down > 0) { // ล้มรอเพื่อนช่วย
     r[0] = -.7; r[1] = 1.35; const c = a.speed > .05 ? Math.sin(a.ph * 2) : Math.sin(t * 1.5) * .12; e[6] = -1.0; e[9] = -2.7 + c * .5; e[12] = -.7 - c * .3; e[18] = -2.7 - c * .5; e[21] = -.7 + c * .3; e[27] = .1 - c * .2; e[30] = .4; e[36] = .1 + c * .2; e[39] = .3; e[4] = c * .15; return;
   }
@@ -72,6 +75,7 @@ export function posePlayer(p: Pose, a: PAnim): void {
   if (a.sneak > 0) { const k = a.sneak; r[0] -= .27 * k; e[27] -= .95 * k; e[36] -= .55 * k; e[30] += 1.35 * k; e[39] += 1.25 * k; e[33] -= .35 * k; e[42] -= .6 * k; e[3] += .5 * k; e[6] -= .45 * k; e[9] -= .3 * k; e[18] -= .3 * k; e[12] -= .5 * k; e[21] -= .5 * k; }
   if (a.limp) { r[2] += Math.max(0, s) * .1 * a.limp * mv; r[0] -= Math.max(0, s) * .05 * a.limp * mv; }
   // ท่าถือของ
+  if (a.seat > 3) { poseRide(p, a); return; }
   if (a.seat > 0) {
     if (a.seat === 2) { r[0] = -.12; e[27] = -1.15; e[36] = -1.15; e[29] = .2; e[38] = -.2; e[30] = 1.25; e[39] = 1.25; e[3] = .3; e[6] = -.25; e[9] = -.42; e[18] = -.42; e[12] = -1.25; e[21] = -1.25; e[11] = .28; e[20] = -.28; }
     else { r[0] = -.42; e[27] = -1.45; e[36] = -1.45; e[30] = 1.35; e[39] = 1.35; e[3] = -.05; e[9] = -.5; e[18] = -.5; e[12] = -.6; e[21] = -.6; if (a.seat === 3) { e[9] = -.55; e[18] = -.55; e[12] = -1.5; e[21] = -1.5; e[11] = .16; e[20] = -.16; } }

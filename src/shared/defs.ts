@@ -204,7 +204,7 @@ export const VEHS: VehDef[] = [
   { id: 'longtail', n: 'เรือหางยาว', hw: .64, hl: 3.05, top: 9, acc: 3, turn: 1.1, tank: 20, use: .012, hp: 400, cap: 90, noise: 30, mass: .5, open: true, boat: 'motor',
     seats: [[0, .4, -1.95], [-.26, .33, -.95], [.26, .33, -.95], [-.26, .33, .02], [.26, .33, .02], [0, .33, 1.2]] },
   { id: 'bicycle', n: 'จักรยาน', hw: .26, hl: .88, top: 7.6, acc: 3.4, turn: 2.9, tank: 1, use: 0, hp: 120, cap: 9, noise: 0, mass: .09, open: true, pedal: true, box: 'ตะกร้าจักรยาน',
-    seats: [[0, .9, -.2], [0, .74, -.62]] },
+    seats: [[0, .9, -.3], [0, .74, -.66]] },
   { id: 'pushcart', n: 'รถเข็น', hw: .36, hl: .62, top: 3, acc: 3, turn: 2, tank: 1, use: 0, hp: 200, cap: 120, noise: 0, mass: .12, open: true, cart: true, box: 'รถเข็น', seats: [] },
 ];
 

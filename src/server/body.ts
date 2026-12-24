@@ -35,7 +35,7 @@ function around(g: Game, p: Pl): { feel: number; dry: number; rain: number } {
 export function survive(g: Game, dt: number): void {
   const hr = g.rate * dt, hour = g.hour, S = soft(g), N = g.opt.need, sec = hr / (24 / (g.opt.dayMin * 60));
   for (const p of g.live) {
-    const s = p.s; if (p.down > 0) { p.down -= dt; if (p.down <= 0) die(g, p, p.downBy); continue; } if (p.saved) continue;
+    const s = p.s; if (p.down > 0) { p.down -= dt * (g.gear?.wheels.ease(p) ?? 1); if (p.down <= 0) die(g, p, p.downBy); continue; } if (p.saved) continue;
     // ── อากาศ ความเปียก อุณหภูมิ
     const A = around(g, p), b = p.eq.body ? p.inv.find(i => i.u === p.eq.body) : undefined, B = b && def(b.t), f0 = idx(Math.floor(p.x), Math.floor(p.z)), fast = p.run && p.spd > 2; let feel = A.feel + (fast ? 7 : p.spd > .5 ? .8 : 0); feel += (B?.warm ?? 0) * (feel > 30 ? .8 : 1);
     if (A.rain > .05) s.wt = Math.min(100, s.wt + 120 * A.rain * (1 - (B?.dry ?? 0)) * hr); else s.wt = Math.max(0, s.wt - A.dry * hr); if (!p.veh && g.w.floor[f0] === FL.paddy) s.wt = Math.max(s.wt, 35); else if (fast && feel > 36 && s.wt < 40) s.wt += 30 * hr;

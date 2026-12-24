@@ -125,7 +125,7 @@ export class Folk {
     const { g } = this; if (!g.live.length || g.s.q.done) return; this.slowT += dt; if (this.slowT >= .5) { this.slowT -= .5; this.slow(.5); }
     for (const f of this.men) {
       if (f.s < PS.follow || f.s > PS.home) continue; const p = f.p; if (p.anim && g.time > p.animEnd) p.anim = 0;
-      if (p.down > 0) { p.down -= dt; if (p.down <= 0) { if (g.opt.diff === 0) { p.down = 0; p.s.hp = 30; p.prot = g.time + 4; g.say(`${p.name} ฝืนลุกขึ้นมาได้เอง`, 'info'); } else this.die(f); } continue; }
+      if (p.down > 0) { p.down -= dt * (g.gear?.wheels.ease(p) ?? 1); if (p.down <= 0) { if (g.opt.diff === 0) { p.down = 0; p.s.hp = 30; p.prot = g.time + 4; g.say(`${p.name} ฝืนลุกขึ้นมาได้เอง`, 'info'); } else this.die(f); } continue; }
       p.run = false; p.fl &= ~(PF.run | PF.aim); if (f.climb > 0) { f.climb -= dt; if (f.climb <= 0) { [p.x, p.z] = g.w.move(f.cx, f.cz, 0, 0, PLAYER_R); p.anim = 0; f.nav = 0; f.ex = -1; } continue; }
       if (p.veh) { const v = g.vehs.get(p.veh), L = g.pls.get(f.l); if (!v) p.veh = 0; else if (!L || L.veh !== v.id) { if (Math.abs(v.v) < 1) g.exitVeh(p); } continue; }
       if (!this.close(p, 70)) { if (f.s === PS.follow) this.wait(f, 'รอก่อน! ตามไม่ทันแล้ว จะรออยู่ตรงนี้นะ'); continue; }

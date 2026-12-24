@@ -167,10 +167,10 @@ export function vehicleBody(kind: string, color: number, wreck = false): Geo {
 }
 /** ตำแหน่งไฟหน้าของรถแต่ละชนิด [x, y, z] */
 export const HEADLIGHTS: Record<string, [number, number, number][]> = {
-  sedan: [[-.6, .6, 2.05], [.6, .6, 2.05]], pickup: [[-.66, .76, 2.37], [.66, .76, 2.37]], tuktuk: [[0, .7, 1.14]], moto: [[0, .985, .58]],
+  sedan: [[-.6, .6, 2.05], [.6, .6, 2.05]], pickup: [[-.66, .76, 2.37], [.66, .76, 2.37]], tuktuk: [[0, .7, 1.14]], moto: [[0, .985, .58]], bicycle: [[0, .635, .57]],
 };
 export const TAILLIGHTS: Record<string, [number, number, number][]> = {
-  sedan: [[-.72, .69, -2.06], [.72, .69, -2.06]], pickup: [[-.845, .84, -2.44], [.845, .84, -2.44]], tuktuk: [[-.5, .54, -1.41], [.5, .54, -1.41]], moto: [[0, .745, -.93]],
+  sedan: [[-.72, .69, -2.06], [.72, .69, -2.06]], pickup: [[-.845, .84, -2.44], [.845, .84, -2.44]], tuktuk: [[-.5, .54, -1.41], [.5, .54, -1.41]], moto: [[0, .745, -.93]], bicycle: [[0, .642, -.885]],
 };
 export const CAR_COLORS = [0xd8dcdc, 0x2a2d32, 0x8a949a, 0xa82a24, 0x24427a, 0xc9b98a, 0x2f5a44, 0xd8782a];
 
