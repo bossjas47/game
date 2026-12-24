@@ -1,0 +1,13 @@
+// The game as an app: install button, offline copy, and the bits the Android shell needs.
+const APP={apk:!!window.BualfApp,ev:null,
+  get on(){return this.apk||navigator.standalone||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches},
+  ios:/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1,droid:/Android/.test(navigator.userAgent),
+  sheet(){const st=L=>`<ol class="ist">${L.map(x=>`<li>${x}</li>`).join('')}</ol>`,ap=`<a class="cta" href="bualf.apk" download="BuaPhloeng.apk">โหลดไฟล์ APK</a>${st(['กดโหลด แล้วเปิดไฟล์ที่โหลดมา','ถ้าเครื่องถาม ให้อนุญาตติดตั้งจากเบราว์เซอร์นี้','กดติดตั้ง'])}`,pw=this.ev?'<button class="cta gold" data-inst="1">ติดตั้งจากเบราว์เซอร์</button>':'';
+    sheet('app','ติดตั้งเป็นแอพ',(this.ios?`<h3>iPhone และ iPad</h3>${st(['เปิดหน้านี้ด้วย Safari','กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรชี้ขึ้น)','เลือก "เพิ่มไปยังหน้าจอโฮม"'])}`:this.droid?`<h3>Android</h3>${ap}${pw}`:`${pw?'<h3>เครื่องนี้</h3>'+pw:''}<h3>Android</h3>${ap}<h3>iPhone</h3>${st(['เปิดหน้านี้ด้วย Safari','กดปุ่มแชร์','เลือก "เพิ่มไปยังหน้าจอโฮม"'])}`)+'<p class="note">แอพเก็บข้อมูลแยกจากเบราว์เซอร์ เข้าสู่ระบบด้วยชื่อกับรหัสเดิมเพื่อเล่นต่อ</p>')},
+  async inst(){const e=this.ev;if(!e)return;this.ev=null;e.prompt();const r=await e.userChoice;if(r&&r.outcome=='accepted')closeSheet();else this.sheet()},
+  start(){$('#inst').hidden=this.on||!!window.claude;if(this.apk){if(!navigator.share)navigator.share=d=>{BualfApp.share([d.text,d.url].filter(Boolean).join(' '));return Promise.resolve()}}else if('serviceWorker'in navigator&&/^https|localhost/.test(location.origin)&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();APP.ev=e;if(CITY.sheet=='app'&&!$('#sheet').hidden)APP.sheet()});addEventListener('appinstalled',()=>$('#inst').hidden=true);
+on('#inst',()=>APP.sheet());$('#sheet').addEventListener('click',e=>{if(e.target.closest('[data-inst]'))APP.inst()});
+// hardware back button; false lets the shell close the game
+window.appBack=()=>{const vis=e=>e&&e.offsetParent!==null&&!e.disabled;if(!$('#help').hidden){$('#help').hidden=true;return true}if(!$('#sheet').hidden){closeSheet();return true}if(G.state=='play'||G.state=='intro'){if(vis($('#pz'))||paused){pause(!paused);return true}}const s=$('#app').dataset.s;if(s=='title'||s=='hub')return false;const b=['#nBack','#plNo','#pnX','#trX','#viB','#rOut','#reB','#teB','#endL','.quit','[data-go=hub]'].flatMap(q=>$$(q)).find(vis);if(b){b.click();return true}if(s=='login'){after();return true}return false};
