@@ -10,6 +10,7 @@ import { WK } from '../src/shared/body';
 import { angTo } from '../src/shared/const';
 import { encodeMove, PF } from '../src/shared/net';
 import { PROFS } from '../src/shared/recipes';
+import { def } from '../src/shared/items';
 import { corpseOps } from '../src/shared/state';
 import { ZS } from '../src/shared/zombies';
 import type { Bot } from './bots';
@@ -84,4 +85,16 @@ test('เสื้อคลุม: เดินผ่านกลางฝูง
     let x = x0; run(g, 13 / v, () => { x += v * .05; heal(p); b.send(encodeMove(x, z0, 1.57, fl)); if (p.s.hp < 100) p.kills++; }); return b.msgs.filter(m => m.k === 'fx' && m.t === 'hurt').length + p.kills;
   };
   const bare = cross(0, 1.3, PF.sneak), sneak = cross(100, 1.3, PF.sneak), slow = cross(100, 2, 0); console.log(`# โดนตี: ไม่ทา ${bare} · ย่องทาแล้ว ${sneak} · เดินทาแล้ว ${slow}`); assert.ok(bare > 0, 'ไม่ทาต้องโดน'); assert.equal(sneak, 0, 'ย่องผ่านได้ไม่โดน'); assert.ok(slow <= bare, 'เดินปกติเสี่ยงบ้าง');
+});
+
+test('กล้องมองกลางคืน: สวมให้เอง ไฟฉายดับ ใช้ถ่านราวหนึ่งคืน หมดแล้วปิดเอง ชาร์จแล้วใช้ต่อได้', () => {
+  const { g, p, b } = yard(); g.s.hour = 42.5; b.cmd({ k: 'gear', o: 'nv', on: true }); run(g, .1); assert.ok(told(b).some(m => m.includes('ไม่มีกล้องมองกลางคืน'))); assert.equal(gears(b, 'nv').at(-1)?.on, false);
+  kit(g, p, ['nvg', 1], ['flashlight', 1], ['battery', 4]); const it = p.inv[0]; p.eq.main = p.inv[1].u; b.cmd({ k: 'light' }); run(g, .1); assert.equal(p.light, true); b.cmd({ k: 'gear', o: 'nv', on: true }); run(g, .2); assert.equal(gears(b, 'nv').at(-1)?.on, true); assert.equal(p.eq.head, it.u, 'สวมให้เอง'); assert.equal(p.light, false, 'ไฟฉายดับ ซอมบี้จึงไม่เห็นแสง'); assert.deepEqual(gears(b, 'nvs').at(-1)?.l, [p.id]);
+  const h0 = g.hour; let h1 = 0; run(g, 1100, () => { g.s.rain = 0; heal(p); if (g.zeds.list.length) for (const z of [...g.zeds.list]) g.zeds.drop(z); if (!h1 && !(it.c! > 0)) h1 = g.hour; if (b.msgs.length > 2000) b.msgs = b.msgs.filter(m => m.k === 'msg' || m.k === 'gear'); }); assert.ok(h1 - h0 > 10 && h1 - h0 < 13.5, `อยู่ได้ ${(h1 - h0).toFixed(1)} ชม.`); assert.equal(gears(b, 'nv').at(-1)?.on, false); assert.ok(told(b).some(m => m.includes('ใกล้หมด')) && told(b).some(m => m.includes('หมดแล้ว'))); assert.ok(p.inv.includes(it), 'หมดถ่านแล้วกล้องยังอยู่');
+  b.cmd({ k: 'gear', o: 'nv', on: true }); run(g, .1); assert.equal(gears(b, 'nv').at(-1)?.on, false, 'ไม่มีถ่านเปิดไม่ได้'); b.cmd({ k: 'use', u: p.inv.find(i => def(i.t).id === 'battery')!.u }); run(g, 3); assert.ok(it.c! > 20, `ใส่ถ่านแล้วเหลือ ${it.c}`); b.cmd({ k: 'gear', o: 'nv', on: true }); run(g, .1); assert.equal(gears(b, 'nv').at(-1)?.on, true);
+  b.cmd({ k: 'eq', s: 'head', u: 0 }); run(g, .7); assert.equal(gears(b, 'nv').at(-1)?.on, false, 'ถอดแล้วปิด');
+});
+
+test('กล้องมองกลางคืน: ล้ม ตาย หรือหลุดจากเกมแล้วปิด ของไม่หาย', () => {
+  const { g, p, b } = yard(); kit(g, p, ['nvg', 1]); const u = p.inv[0].u, on = (): void => { b.cmd({ k: 'gear', o: 'nv', on: true }); run(g, .1); assert.equal(gears(b, 'nv').at(-1)?.on, true); }; on(); g.gear!.drop(p, 'down'); run(g, .1); assert.equal(gears(b, 'nv').at(-1)?.on, false); on(); g.gear!.drop(p, 'hurt'); run(g, .1); assert.equal(gears(b, 'nv').at(-1)?.on, true, 'โดนตีไม่ปิด'); g.gear!.drop(p, 'gone'); run(g, .1); assert.deepEqual(gears(b, 'nvs').at(-1)?.l, []); assert.ok(p.inv.some(i => i.u === u));
 });

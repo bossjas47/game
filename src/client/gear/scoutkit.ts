@@ -9,10 +9,11 @@ import type { KitPart, Spy } from './kit';
 export class ScoutKit implements KitPart {
   /** กำลังส่องกล้อง */ look = false; /** จุดที่มองเทียบกับตัว */ lx = 0; lz = 0; /** ทิศที่มอง */ la = 0; /** ตามองอยู่ที่อื่น: ซอมบี้ใกล้ตัวกี่ตัว */ near = 0; /** เลื่อนจุดที่มองด้วยเมาส์ (ทิศในโลก 0–1) */ px = 0; pz = 0; /** กล้องส่องซูมออกกี่เท่า จอตั้งกว้างกว่า */ wide = 1.5;
   /** กลิ่นบนเสื้อคลุมที่ใส่อยู่ (%) 0 = ไม่มี และซอมบี้ยังแยกไม่ออกอยู่ไหม */ smell = 0; masked = false; /** ใครมีเลือดซอมบี้ทาอยู่ */ stains = new Set<number>();
+  /** เปิดกล้องมองกลางคืนอยู่ และใครเปิดอยู่บ้าง */ nv = false; nvs = new Set<number>();
   private v = 0; private t = 0; private moved = false; private readonly eye: Spy = { x: 0, z: 0, a: 0, half: 1, near: 3.6, far: 50 }; private readonly spot = { x: 0, z: 0, wide: 1.5, up: 0 };
   constructor(private s: Sim) {}
-  msg(m: S2C): void { if (m.k !== 'gear') return; if (m.o === 'look') this.look = !!m.on; else if (m.o === 'near') this.near = m.n ?? 0; else if (m.o === 'smell') { this.smell = m.n ?? 0; this.masked = !!m.on; } else if (m.o === 'stain') this.stains = new Set(m.l); }
-  clear(): void { this.look = this.masked = false; this.near = this.v = this.px = this.pz = this.smell = 0; this.stains.clear(); }
+  msg(m: S2C): void { if (m.k !== 'gear') return; if (m.o === 'look') this.look = !!m.on; else if (m.o === 'near') this.near = m.n ?? 0; else if (m.o === 'smell') { this.smell = m.n ?? 0; this.masked = !!m.on; } else if (m.o === 'stain') this.stains = new Set(m.l); else if (m.o === 'nv') this.nv = !!m.on; else if (m.o === 'nvs') this.nvs = new Set(m.l); }
+  clear(): void { this.look = this.masked = this.nv = false; this.near = this.v = this.px = this.pz = this.smell = 0; this.stains.clear(); this.nvs.clear(); }
   /** ตาไม่ได้อยู่กับตัว */
   get away(): boolean { return this.look; }
   /** เริ่มหรือเลิกส่องกล้อง */
@@ -20,6 +21,8 @@ export class ScoutKit implements KitPart {
     const s = this.s; if (on === this.look) return; this.look = on; this.near = this.v = this.px = this.pz = 0; if (!on) { s.cmd({ k: 'gear', o: 'look', on: false }); return; }
     s.job = null; s.fl &= ~(PF.run | PF.aim); this.la = s.a; this.lx = Math.sin(s.a) * LOOK.FIRST; this.lz = Math.cos(s.a) * LOOK.FIRST; this.hold(); this.t = s.now + .2; s.cmd({ k: 'gear', o: 'look', on: true, x: +(s.x + this.lx).toFixed(1), z: +(s.z + this.lz).toFixed(1) });
   }
+  /** กดเปิดปิดกล้องมองกลางคืน เห็นผลทันที เซิร์ฟเวอร์แก้ให้ถ้าทำไม่ได้ */
+  dark(on: boolean): void { this.nv = on; this.s.cmd({ k: 'gear', o: 'nv', on }); }
   /** จุดที่มองไม่ไกลเกินกำลังกล้อง และไม่หลุดขอบแผนที่ */
   private hold(): void { const s = this.s, d = Math.hypot(this.lx, this.lz), k = d > LOOK.R ? LOOK.R / d : 1; this.lx = clamp(this.lx * k, 2 - s.x, MAP - 2 - s.x); this.lz = clamp(this.lz * k, 2 - s.z, MAP - 2 - s.z); }
   /** หลุดเพราะตัวเราทำอย่างอื่น */

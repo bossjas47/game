@@ -44,6 +44,7 @@ export function playerLook(prof: number, c: Custom, wear: { head?: string; body?
   if (wear.body === 'lifevest') { d.gear = d.gear.filter(g => g !== 'reflect' && g !== 'sash'); d.gear.push('vest'); pal[6] = 0xe8641e; if (!d.top) { d.top = 'tee'; pal[1] = 0x24201e; } }
   if (wear.body === 'jacket') { d.top = 'shirtL'; pal[1] = 0x3f5f8f; pat[1] = 0; }
   if (wear.body === 'raincoat') { d.top = 'shirtL'; pal[1] = 0xe0b92e; pat[1] = 0; d.gear = d.gear.filter(g => g === 'reflect'); }
+  if (wear.head === 'nvg') d.hat = '';
   if (wear.body === 'zcloak') { d.top = 'shirtL'; pal[1] = 0x5a5a48; pat[1] = 0; d.gear = []; }
   if (wear.bag === 'schoolbag') { d.bag = 'bagS'; pal[7] = 0x33507a; } else if (wear.bag === 'hikingbag' || wear.bag === 'armypack') { d.bag = 'bagL'; pal[7] = wear.bag === 'armypack' ? 0x5c6440 : 0x4a5a34; } else if (wear.bag === 'yam' || wear.bag === 'plasticbag') { d.bag = 'yam'; pal[7] = 0xb0563a; }
   if (d.bag && !d.top) { d.top = 'tee'; pal[1] = 0x24201e; } // สายสะพายปั้นตามผิวเสื้อ

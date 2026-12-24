@@ -14,13 +14,17 @@ export class Post {
     this.fin = M({ t: { value: this.rt.texture }, b: { value: this.b1.texture }, time: { value: 0 }, expo: { value: 1 }, hurt: { value: 0 }, panic: { value: 0 }, sick: { value: 0 }, dead: { value: 0 }, asp: { value: w / h }, tint: { value: new THREE.Vector3(1, 1, 1) }, bl: { value: 1 }, bri: { value: 1 } }, `varying vec2 u; uniform sampler2D t,b; uniform float time,expo,hurt,panic,sick,dead,asp,bl,bri; uniform vec3 tint;
       vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+      uniform float nv; vec3 tube(float l){ l*=12.; return mix(vec3(.1,1.,.28),vec3(.82,1.,.86),smoothstep(1.3,5.,l))*l; }
       void main(){ vec2 p=u; if(sick>.01){ p+=vec2(sin(u.y*9.+time*1.7),cos(u.x*8.+time*1.3))*.0045*sick; }
         vec3 c=texture2D(t,p).rgb; c+=texture2D(b,p).rgb*.55*bl; c*=expo*tint*bri;
+        if(nv>.004) c=mix(c,tube(dot(c,vec3(.34,.5,.16))),nv);
         c=aces(c*.92); vec2 q=(u-.5)*vec2(min(asp,1.6)/1.6*1.1,1.05); float r=dot(q,q);
         float g=dot(c,vec3(.3,.59,.11)); c=mix(vec3(g),c,1.08-.55*panic*.5-dead*.85);
         c*=1.-smoothstep(.12,.62,r)*(.42+.5*panic);
         c=mix(c,vec3(g*.9,.03,.02),hurt*smoothstep(.05,.42,r)*.85); c=mix(c,c*vec3(.92,1.03,.8),sick*.5);
+        if(nv>.004){ c+=(h(floor(u*vec2(asp,1.)*300.)+fract(time*11.))-.5)*.05*nv; c*=(1.-nv*.9*smoothstep(.16,.46,r))*(1.-nv*.07*step(.5,fract(u.y*170.))); }
         c=pow(c,vec3(1./2.2)); c+=(h(u*vec2(917.,653.)+fract(time)*7.)-.5)*(.022+.03*panic); gl_FragColor=vec4(c,1.); }`);
+    this.fin.uniforms.nv = { value: 0 }; // กล้องมองกลางคืน 0–1
     this.q.frustumCulled = false; this.sc.add(this.q);
   }
   setSize(w: number, h: number): void { this.rt.setSize(w, h); this.b1.setSize(w >> 2, h >> 2); this.b2.setSize(w >> 2, h >> 2); this.bright.uniforms.px.value.set(1 / w, 1 / h); this.fin.uniforms.asp.value = w / h; }

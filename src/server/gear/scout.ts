@@ -4,7 +4,7 @@ import { ACT } from '../../shared/const';
 import { VEHS } from '../../shared/defs';
 import { depthAt } from '../../shared/flood';
 import { ACT3 } from '../../shared/gear/acts';
-import { LOOK, SMELL, cloakOf } from '../../shared/gear/scout';
+import { LOOK, NIGHT, SMELL, cloakOf } from '../../shared/gear/scout';
 import { count } from '../../shared/inv';
 import { def, type Item } from '../../shared/items';
 import { PF, VF, type C2S } from '../../shared/net';
@@ -23,7 +23,7 @@ interface Smell { loud: number; n: number; on: boolean; sick: number }
 
 export class Scout implements Part {
   /** คนที่กำลังส่องกล้อง: จุดที่มองเทียบกับตัว */ private looks = new Map<number, { dx: number; dz: number }>(); /** ตามองอยู่ที่อื่น: ซอมบี้ใกล้ตัวกี่ตัวที่บอกไปล่าสุด */ private near = new Map<number, number>(); private t = 0; private tick = 0;
-  /** คนที่ใส่เสื้อคลุมที่ยังมีกลิ่น */ private smell = new Map<number, Smell>(); /** เตือนเรื่องทาเลือดทั้งที่มีแผลเปิดไปแล้วถึงเวลา */ private dare = new Map<number, number>(); /** ลูกเต๋าของเสื้อคลุม บททดสอบเปลี่ยนได้ */ dice: () => number = Math.random;
+  /** คนที่ใส่เสื้อคลุมที่ยังมีกลิ่น */ private smell = new Map<number, Smell>(); /** เตือนเรื่องทาเลือดทั้งที่มีแผลเปิดไปแล้วถึงเวลา */ private dare = new Map<number, number>(); /** คนที่เปิดกล้องมองกลางคืนอยู่ */ private eyes = new Set<number>(); /** ลูกเต๋าของเสื้อคลุม บททดสอบเปลี่ยนได้ */ dice: () => number = Math.random;
   constructor(private g: Game, d?: Record<string, never>) { void d; }
   save(): unknown { return undefined; }
 
@@ -69,19 +69,36 @@ export class Scout implements Part {
   }
   fight(p: Pl): boolean { this.stir(p); return false; }
 
+  // ───────── กล้องมองกลางคืน ─────────
+  /** เปิดหรือปิด ยังไม่ได้สวมก็สวมให้เลย ไฟฉายดับเองเพราะไฟจ้าเกินไปสำหรับกล้อง */
+  private night(p: Pl, on: boolean): void {
+    const g = this.g; if (on && !this.eyes.has(p.id)) {
+      const all = p.inv.filter(i => def(i.t).nv), it = all.find(i => i.u === p.eq.head) ?? all.sort((a, b) => (b.c ?? 0) - (a.c ?? 0))[0], no = !it ? 'ไม่มีกล้องมองกลางคืน' : !((it.c ?? 0) > 0) ? 'ถ่านกล้องหมดแล้ว ใส่ถ่านไฟฉายเพื่อชาร์จ' : p.sleep ? 'ตื่นก่อนถึงจะเปิดกล้องได้' : ''; if (!it || no) { g.tell(p, no, 'warn'); this.dark(p, false); return; }
+      if (p.eq.head !== it.u) { p.eq.head = it.u; p.dInv = p.dPub = true; } if (p.light) { p.light = false; p.meKey = ''; } this.eyes.add(p.id); g.fx('nvon', p.x, p.z, { p: p.id, r: 10 }); this.dark(p, true);
+    } else if (!on) this.shut(p);
+  }
+  private shut(p: Pl): void { if (!this.eyes.delete(p.id)) return; this.g.fx('nvoff', p.x, p.z, { p: p.id, r: 10 }); this.dark(p, false); }
+  /** บอกเจ้าตัวว่ากล้องเปิดอยู่ไหม และบอกทุกคนว่าใครเปิดอยู่ */
+  private dark(p: Pl, on: boolean): void { this.g.to(p, { k: 'gear', o: 'nv', on }); this.g.all({ k: 'gear', o: 'nvs', l: [...this.eyes] }); }
+  private burn(p: Pl, sec: number): void {
+    const g = this.g, it = p.inv.find(i => i.u === p.eq.head && def(i.t).nv); if (!it || p.sleep) { this.shut(p); return; } const was = it.c ?? 0, c = it.c = Math.max(0, was - NIGHT.USE * sec * g.rate); if (Math.ceil(c) !== Math.ceil(was)) p.dInv = true; if (was > NIGHT.LOW && c <= NIGHT.LOW) g.tell(p, 'ถ่านกล้องมองกลางคืนใกล้หมด', 'warn');
+    if (!c) { g.tell(p, 'ถ่านกล้องหมดแล้ว ใส่ถ่านไฟฉายเพื่อชาร์จ', 'warn'); this.shut(p); }
+  }
+
   // ───────── จุดต่อ ─────────
-  hello(p: Pl): void { this.drop(p, 'gone'); if (this.smell.size) this.stains(p); }
-  drop(p: Pl, why: Why): void { if (why === 'hurt') this.stir(p); if (why === 'die' || why === 'gone') { if (this.smell.delete(p.id)) this.stains(); this.dare.delete(p.id); } this.near.delete(p.id); if (this.looks.delete(p.id)) this.g.to(p, { k: 'gear', o: 'look', on: false }); }
+  hello(p: Pl): void { this.drop(p, 'gone'); if (this.smell.size) this.stains(p); if (this.eyes.size) this.g.to(p, { k: 'gear', o: 'nvs', l: [...this.eyes] }); }
+  drop(p: Pl, why: Why): void { if (why === 'hurt') this.stir(p); if (why === 'die' || why === 'gone') { if (this.smell.delete(p.id)) this.stains(); this.dare.delete(p.id); } if (why === 'down' || why === 'die' || why === 'gone') this.shut(p); this.near.delete(p.id); if (this.looks.delete(p.id)) this.g.to(p, { k: 'gear', o: 'look', on: false }); }
   hear(p: Pl, m: C2S): boolean {
     if (m.k !== 'gear') return false;
-    if (m.o === 'look') { this.gaze(p, m.on, m.x, m.z); return true; } return false;
+    if (m.o === 'look') { this.gaze(p, m.on, m.x, m.z); return true; }
+    if (m.o === 'nv') { this.night(p, m.on === true); return true; } return false;
   }
   bar(p: Pl, m: C2S): boolean { if (this.looks.has(p.id) && !QUIET.has(m.k)) this.drop(p, ''); return false; }
   still(p: Pl, x: number, z: number, a: number): boolean { void x; void z; if (!this.looks.has(p.id)) return false; p.a = a; return true; }
   act(p: Pl): number { return this.looks.has(p.id) ? ACT3.look : 0; }
   /** ส่งสิ่งมีชีวิตรอบจุดกึ่งกลางระหว่างตัวกับที่มอง จึงเห็นทั้งฝูงข้างหน้าและตัวที่เดินเข้ามาข้างหลัง */
   eye(p: Pl): [number, number] | undefined { const q = this.looks.get(p.id); return q && [p.x + q.dx / 2, p.z + q.dz / 2]; }
-  step(p: Pl): void { if (p.run && p.spd > 2.6) this.stir(p); if ((this.tick + p.id) % 10 === 0) this.wear(p, .5); }
+  step(p: Pl): void { if (p.run && p.spd > 2.6) this.stir(p); if ((this.tick + p.id) % 10 === 0) { this.wear(p, .5); if (this.eyes.has(p.id)) this.burn(p, .5); } }
   update(dt: number): void {
     this.tick++;
     if ((this.t -= dt) > 0) return; this.t = .5; const g = this.g;
