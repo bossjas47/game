@@ -1,6 +1,6 @@
 /** เสื้อชูชีพ เต็นท์พกพา และกีตาร์: กติกาที่เซิร์ฟเวอร์กับหน้าจอใช้ร่วมกัน */
 import { OBJS, OT } from '../defs';
-import { def, type Item } from '../items';
+import { T, def, type Item } from '../items';
 import type { Eq } from '../net';
 import { idx, inMap, type Obj, type World } from '../world';
 import { mkOp } from './op';
@@ -20,6 +20,11 @@ export const afloat = (inv: readonly Item[], eq: Eq): boolean => eq.body > 0 && 
 export const PTENT = OT('ptent');
 /** เต็นท์หลังที่จุดนี้อยู่ข้างใน */
 export function tentAt(w: World, x: number, z: number): Obj | undefined { const X = Math.floor(x), Z = Math.floor(z); if (inMap(X, Z)) for (const id of w.at[idx(X, Z)] ?? []) { const o = w.objs.get(id); if (o?.t === PTENT) return o; } return undefined; }
+
+// ───────── กีตาร์ ─────────
+export const GUITAR = T('guitar');
+/** n จำนวนเพลง · hear ได้ยินไกลกี่เมตร calm ใจสงบในระยะกี่เมตร noise ซอมบี้ได้ยินไกลกี่เมตร · pa ความกลัวที่ลดเพิ่มต่อวินาที rest ความล้าที่หายต่อชั่วโมงเกม ไม่เกิน cap · fire และ sit คูณเมื่ออยู่ข้างกองไฟและเมื่อนั่ง รวมกันไม่เกิน top · lead เริ่มเพลงหลังกดกี่มิลลิวินาที ให้ทุกเครื่องได้รับทัน */
+export const SONG = { n: 4, hear: 22, calm: 7, noise: 9, pa: 4, rest: 6, cap: 70, fire: 2, sit: 2, top: 3, lead: 250 } as const;
 
 export const CAMP_OPS: OpsPart = {
   obj: (_s, _me, o, _st, r) => { if (OBJS[o.t].id !== 'ptent') return false; r.push(mkOp('sleep', 'นอนในเต็นท์'), mkOp('tentup', o.v === 1 ? 'เก็บเต็นท์' : 'รื้อเต็นท์', 2.5)); return true; },

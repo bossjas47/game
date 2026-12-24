@@ -5,8 +5,11 @@ import { Sim } from '../src/client/world';
 import { Game } from '../src/server/game';
 import type { Conn, Pl } from '../src/server/types';
 import { FL, MAP, SPEED } from '../src/shared/const';
+import { OT } from '../src/shared/defs';
 import { ACT3 } from '../src/shared/gear/acts';
-import { PTENT, SWIM, deep, tentAt } from '../src/shared/gear/camp';
+import { AIR_N, Fingers, score } from '../src/client/gear/campsong';
+import { STRINGS, stringOf } from '../src/client/gear/campsnd';
+import { PTENT, SONG, SWIM, deep, tentAt } from '../src/shared/gear/camp';
 import { T } from '../src/shared/items';
 import { decodeSnap, encodeMove, type S2C } from '../src/shared/net';
 import { SIG } from '../src/shared/sig';
@@ -112,6 +115,47 @@ test('เต็นท์: ซอมบี้ที่มาถึงทุบเ
 test('เต็นท์: เซฟหรือหลุดจากเกมตอนหลับ กลับมายืนข้างเต็นท์ ไม่ค้างข้างใน', () => {
   const { g, p, b, x, z } = field(); pitch(g, b, x, z); op(b, tents(g)[0], 'sleep'); secs(g, .3); assert.ok(p.sleep && tentAt(g.w, p.x, p.z)); const g2 = new Game('BASE', 77, g.save()), q = [...g2.pls.values()][0]; assert.ok(!q.sleep); assert.ok(!tentAt(g2.w, q.x, q.z), 'เปิดเซฟแล้วอยู่นอกเต็นท์'); assert.ok(Math.hypot(q.x - x - .5, q.z - z - .5) < .6);
   g.disconnect(p.conn!); assert.ok(!p.sleep); assert.ok(!tentAt(g.w, p.x, p.z)); assert.ok(!g.gear!.roof(p)); assert.equal(tents(g).length, 1);
+});
+// ───────── กีตาร์ ─────────
+type Strum = { p: number; n?: number; t?: number; a?: number; on: boolean };
+const strums = (b: Bot): Strum[] => b.msgs.flatMap(m => (m.k === 'gear' && m.o === 'strum' ? [m as unknown as Strum] : []));
+const tune = (b: Bot, n: number): void => b.cmd({ k: 'gear', o: 'strum', n, on: true });
+const guitar = (g: Game, p: Pl): void => { kit(g, p, ['guitar', 1], ['machete', 1]); p.eq.main = p.inv[0].u; heal(p); };
+/** ลานโล่ง กลางวัน ไม่มีซอมบี้ คนเล่นหนึ่ง คนฟังหนึ่ง */
+function stage(hour = 34): { g: Game; p: Pl; b: Bot; q: Pl; c: Bot; x: number; z: number } { const { g, p, b } = solo(), [x, z] = open(g, p, 7); g.s.hour = hour; g.s.rain = 0; const { p: q, b: c } = join(g, 'คนฟัง'); for (const k of [p, q]) { k.prot = g.time + 1e9; heal(k); } guitar(g, p); q.inv = []; q.x = x + 3; q.z = z + .5; secs(g, .3); return { g, p, b, q, c, x, z }; }
+/** ความกลัวที่ลดลงใน s วินาที เริ่มจาก 90 */
+const calmed = (g: Game, q: Pl, s = 3): number => { q.s.pa = 90; secs(g, s); return 90 - q.s.pa; };
+
+test('กีตาร์: คนฟังหายกลัวเร็วขึ้น ข้างกองไฟและตอนนั่งยิ่งเร็ว อยู่ไกลไม่ได้ผล', () => {
+  const { g, p, b, q, c, x, z } = stage(), none = calmed(g, q); tune(b, 0); secs(g, .2); assert.equal(g.gear!.act(p), ACT3.strum); const near = calmed(g, q); c.cmd({ k: 'emote', n: 34, h: 1 }); const sit = calmed(g, q); const f = g.addObj(OT('campfire'), x, z + 1, 0); g.setOs(f.id, { fire: 6 }); const both = calmed(g, q); c.cmd({ k: 'emote', n: 0 }); const fire = calmed(g, q); q.x = x + 9.5; const far = calmed(g, q);
+  console.log(`# ความกลัวที่ลดใน 3 วิ: ไม่มีเพลง ${none.toFixed(0)} ยืนฟัง ${near.toFixed(0)} นั่งฟัง ${sit.toFixed(0)} ข้างกองไฟ ${fire.toFixed(0)} นั่งข้างกองไฟ ${both.toFixed(0)} ไกล 9.5 ม. ${far.toFixed(0)}`);
+  assert.ok(near > none * 1.4, 'ฟังแล้วเร็วขึ้นชัดเจน'); assert.ok(sit > near + 8 && fire > near + 8); assert.ok(both > sit + 6 && both < none + 3 * SONG.pa * SONG.top + 4, 'รวมกันแล้วไม่แรงเกิน'); assert.ok(far <= none + 1); assert.ok(told(c).filter(t => t.includes('ใจสงบ')).length === 1, 'บอกครั้งเดียว ไม่รบกวน');
+  g.setOs(f.id, { fire: 0 }); q.x = x + 3; assert.ok(Math.abs(calmed(g, q) - near) < 4, 'ไฟดับแล้วไม่คูณ');
+});
+test('กีตาร์: หายล้าทีละนิดแต่ไม่แทนการนอน และซอมบี้แถวนั้นได้ยิน', () => {
+  const { g, p, b, q } = stage(); q.s.re = p.s.re = 50; tune(b, 1); const h0 = g.hour; secs(g, 60); const h = g.hour - h0; assert.ok(q.s.re > 50 && q.s.re < 50 + SONG.rest * SONG.top * h, `ล้าน้อยลง ${q.s.re.toFixed(2)}`); q.s.re = 90; secs(g, 10); assert.ok(q.s.re < 90, 'เกินเพดานแล้วไม่เพิ่มให้');
+  const z = g.zeds.add(0 as never, p.x + 7, p.z, { st: ZT.idle }), y = g.zeds.add(0 as never, p.x + 16, p.z, { st: ZT.idle }); z.a = y.a = Math.PI / 2; z.mem = y.mem = 0; secs(g, 2.6, true); assert.ok(z.mem > 0, 'เจ็ดเมตรได้ยิน'); assert.ok(!(y.mem > 0) || y.tgt, 'สิบหกเมตรไม่ได้ยินเสียงกีตาร์');
+});
+test('กีตาร์: เดิน โดนตี ชักมีด ใช้ของ หรือหลุดจากเกมแล้วหยุด ไม่ได้ถือก็เล่นไม่ได้', () => {
+  const { g, p, b, c } = stage(), on = (): boolean => g.gear!.act(p) === ACT3.strum, again = (): void => { heal(p); p.cool = 0; p.eq.main = p.inv[0].u; tune(b, 2); secs(g, .2); assert.ok(on(), 'เล่นอยู่'); };
+  again(); for (let i = 0; i < 12; i++) { b.send(encodeMove(p.x + .1, p.z, 0, 0)); g.tick(); } assert.ok(!on(), 'เดินแล้วหยุด'); assert.equal(strums(c).at(-1)!.on, false, 'เพื่อนรู้ว่าหยุดแล้ว'); again(); p.prot = 0; g.hurt(p, 5, 'zed', 'ทดสอบ', p.x + 1, p.z); p.prot = g.time + 1e9; assert.ok(!on(), 'โดนตีแล้วหยุด'); again(); b.cmd({ k: 'shove', a: 0 }); secs(g, .2); assert.ok(!on(), 'ผลักแล้วหยุด');
+  again(); b.cmd({ k: 'eq', s: 'main', u: p.inv[1].u }); secs(g, .1); assert.ok(!on(), 'ชักมีดแล้วหยุด'); b.msgs.length = 0; tune(b, 0); secs(g, .1); assert.ok(!on()); assert.ok(told(b).some(t => t.includes('ถือกีตาร์'))); assert.equal(strums(b).at(-1)!.on, false); again(); b.cmd({ k: 'gear', o: 'strum', on: false }); secs(g, .1); assert.ok(!on(), 'กดหยุด'); again(); b.cmd({ k: 'drop', u: p.inv[0].u }); secs(g, .1); assert.ok(!on(), 'ทิ้งกีตาร์แล้วหยุด'); assert.equal([...g.items.values()].filter(i => i.t === T('guitar')).length, 1);
+  guitar(g, p); again(); tune(b, 99); tune(b, -1); b.cmd({ k: 'gear', o: 'strum', on: true }); secs(g, .1); assert.ok(on(), 'เลขเพลงแปลก ๆ ไม่มีผล'); g.disconnect(p.conn!); secs(g, .1); assert.ok(!on()); assert.equal(strums(c).at(-1)!.on, false);
+});
+test('กีตาร์สองตัว: เข้าเพลงและจังหวะเดียวกัน เปลี่ยนเพลงเปลี่ยนด้วยกัน คนแรกเลิกคนที่สองรับทำนองต่อ คนที่เพิ่งเข้าเมืองได้ยินด้วย', () => {
+  const { g, p, b, q, c, x } = stage(); guitar(g, q); tune(b, 1); secs(g, 5); tune(c, 3); secs(g, .2); const A = strums(c).filter(s => s.p === p.id).at(-1)!, B = strums(c).filter(s => s.p === q.id).at(-1)!; assert.ok(A.on && B.on); assert.equal(B.n, 1, 'คนที่สองเข้าเพลงที่เล่นอยู่'); assert.equal(B.t, A.t, 'จังหวะเดียวกัน'); assert.deepEqual([A.a, B.a], [0, 1]);
+  c.msgs.length = 0; tune(c, 2); secs(g, .1); const C = strums(c); assert.equal(C.length, 2); assert.ok(C.every(s => s.n === 2 && s.t === C[0].t)); const { b: d } = join(g, 'มาทีหลัง'); assert.equal(strums(d).filter(s => s.on && s.t === C[0].t).length, 2, 'คนเข้าใหม่ได้ยินทั้งสองตัว'); c.msgs.length = 0; b.cmd({ k: 'gear', o: 'strum', on: false }); secs(g, .1); const D = strums(c).at(-1)!; assert.deepEqual([D.p, D.on, D.a, D.t], [q.id, true, 0, C[0].t], 'เล่นต่อไม่ขาดตอน');
+  c.cmd({ k: 'gear', o: 'strum', on: false }); tune(b, 0); secs(g, .1); q.x = x + 26; tune(c, 3); secs(g, .1); assert.equal(strums(c).at(-1)!.n, 3, 'ไกลเกินได้ยินก็เล่นเพลงของตัวเอง');
+});
+test('กีตาร์: ทุกเครื่องได้ยินโน้ตเดียวกันพร้อมกัน เข้ามากลางเพลงก็ตรงจังหวะ และหยุดแล้วเงียบ', () => {
+  const g = new Game('SONG', 77), A = phone(g, 'คนเล่น', .03), B = phone(g, 'คนฟัง', .14), { x, z } = A.p; for (const k of [A, B]) { k.p.prot = g.time + 1e9; k.p.inv = []; heal(k.p); } guitar(g, A.p); put(g, B.p, x + 2, z); for (let i = 0; i < 20; i++) { calmly(g); A.step(); B.step(); }
+  A.s.kit.camp.play(2); assert.equal(A.s.kit.act(), ACT3.strum, 'นั่งเล่นทันทีบนจอตัวเอง'); for (let i = 0; i < 12; i++) { calmly(g); A.step(); B.step(); } const a = A.s.kit.camp.songs.get(A.p.id)!, h = B.s.kit.camp.songs.get(A.p.id)!; assert.ok(a && h); assert.deepEqual(a, h); assert.equal(B.s.kit.act(), 0, 'คนฟังไม่ได้เล่น');
+  const run = (from: number, to: number, dt: () => number): string[] => { const F = new Fingers(), out: string[] = []; for (let t = from; t < to; t += dt()) F.step(new Map([[1, a]]), a.t + t * 1000, (_id, q, w) => out.push(`${(t + w).toFixed(2)} ${q.k}${q.lead ? 'ท' : ''}`)); return out; }, one = run(-.25, 30, () => .016), two = run(9.5, 30, () => .02 + Math.random() * .03), all = new Set(one); assert.ok(one.length > 80); assert.ok(two.filter(k => all.has(k)).length > two.length * .9, 'เครื่องที่เฟรมกระตุกตั้งโน้ตเวลาเดียวกัน');
+  assert.equal(new Set(one).size, one.length, 'ไม่มีโน้ตซ้ำ'); A.step(1, 0); assert.equal(A.s.kit.act(), 0, 'ขยับจอยแล้วลุกทันที'); for (let i = 0; i < 12; i++) { calmly(g); A.step(1, 0); B.step(); } assert.equal(B.s.kit.camp.songs.size, 0); assert.equal(A.s.kit.camp.songs.size, 0);
+});
+test('เพลงกีตาร์: สี่เพลงครบทุกห้อง โน้ตอยู่ในช่วงที่สายเล่นได้ เล่นคลอแล้วไม่กัดกัน', () => {
+  assert.equal(AIR_N.length, SONG.n); for (let n = 0; n < SONG.n; n++) for (const part of [0, 1, 2]) { const { len, notes } = score(n, part); assert.ok(len > 18 && len < 40 && notes.length > 10); for (const q of notes) { assert.ok(q.at >= 0 && q.at < len + .1 && q.v > 0 && q.v < 1.3); const [s, r] = stringOf(q.k); assert.ok(+s[2] < STRINGS.length && r > .72 && r < 1.4, `เสียง ${q.k}`); } }
+  for (let n = 0; n < SONG.n; n++) { const L = score(n, 0).notes, O = [...L.filter(q => !q.lead), ...score(n, 1).notes]; for (const a of L) if (a.lead) for (const b of O) if (Math.abs(a.at - b.at) < .05) { const d = ((a.k - b.k) % 12 + 12) % 12; assert.ok(d !== 1 && d !== 11, `เพลง ${n} วิที่ ${a.at.toFixed(1)}`); } }
 });
 test('เซฟเก่าที่ไม่มีข้อมูลไอเทมใช้งาน: เปิดได้ เซฟซ้ำแล้วเหมือนเดิม', () => {
   const { g, p } = field(['guitar', 1], ['lifevest', 1]); p.eq.body = p.inv[2].u; const d = JSON.parse(g.save()); delete d.gear; const g2 = new Game('BASE', 77, JSON.stringify(d)), q = [...g2.pls.values()][0]; assert.equal(q.inv.length, 3); assert.equal(q.eq.body, p.eq.body); const g3 = new Game('BASE', 77, g2.save()), r = [...g3.pls.values()][0]; assert.deepEqual(r.inv.map(i => [i.u, i.t, i.n]), q.inv.map(i => [i.u, i.t, i.n]));
