@@ -533,6 +533,15 @@ input[type=range]{width:min(320px,100%);height:34px;accent-color:#48b56e;touch-a
 
 
 /* ==== gear:hunt — หน้าไม้ ถังดับเพลิง ลายแทง ==== */
+.dmap{position:absolute;inset:0;z-index:30;display:grid;place-items:center;pointer-events:auto;text-shadow:none;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.dmap>i{position:absolute;inset:0;background:rgba(8,11,8,.6)}.dmap section{position:relative;display:grid;justify-items:center;gap:6px;max-height:100%;animation:dmap .24s cubic-bezier(.2,.9,.3,1.1)}@keyframes dmap{from{transform:translateY(26px) scaleY(.72);opacity:0}}
+.dmap canvas{display:block;width:min(94vw,54vh,460px);aspect-ratio:1;filter:drop-shadow(0 7px 16px rgba(0,0,0,.55))}
+.dmap article{width:min(88vw,430px);padding:12px 16px 14px;border-radius:5px;background:linear-gradient(115deg,#f0e3be,#e0cb97);color:#33220f;font-size:15.5px;line-height:1.5;box-shadow:0 5px 16px rgba(0,0,0,.45)}
+.dmap h3{font:700 20px/1.3 Petch,Plex,sans-serif;margin:0;color:#8a2116}.dmap b{display:block;font-weight:600;font-size:14px;color:#6b4c26;margin-bottom:5px}.dmap p{margin:0 0 3px;text-wrap:pretty}.dmap .need{margin-top:6px;padding:5px 10px;border-radius:5px;background:rgba(168,38,27,.14);color:#7d1a10;font-weight:600;font-size:14px}
+.dmap article>div{display:flex;gap:8px;margin-top:11px}.dmap button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;padding:4px 10px;border-radius:9px;background:rgba(70,44,16,.13);box-shadow:inset 0 0 0 1.5px rgba(70,44,16,.5);color:#33220f;font-weight:600;font-size:15px;touch-action:none}.dmap .pri{background:var(--sign);box-shadow:none;color:#fff}.dmap button.hit{filter:brightness(.88)}
+@media (min-aspect-ratio:1/1){.dmap section{grid-template-columns:auto minmax(220px,300px);align-items:center;gap:14px}.dmap canvas{width:min(92vh,50vw,560px)}.dmap article{width:auto}}
+.mk .dgm{transform:translate(-50%,-50%);padding:2px 8px 2px 6px;border-radius:5px;background:#ecdcb1;color:#8a2116;text-shadow:none;font-weight:600;box-shadow:0 0 0 1.5px #8a2116;z-index:1}
+.ping.way.dig i{background:#ecdcb1;color:#8a2116;box-shadow:0 0 0 2px #8a2116}
 
 
 /* ==== จบ gear:hunt ==== */
