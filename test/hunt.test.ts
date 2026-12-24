@@ -6,13 +6,14 @@ import { Game } from '../src/server/game';
 import type { Pl, Zed } from '../src/server/types';
 import { ACT, E, FL, MAP, angTo } from '../src/shared/const';
 import { OT } from '../src/shared/defs';
-import { BOLT } from '../src/shared/gear/hunt';
+import { ACT3 } from '../src/shared/gear/acts';
+import { BOLT, SPRAY } from '../src/shared/gear/hunt';
 import { count } from '../src/shared/inv';
 import { T, def, type Item } from '../src/shared/items';
 import type { S2C } from '../src/shared/net';
 import { PERKS } from '../src/shared/perks';
 import { edgeKey, idx } from '../src/shared/world';
-import { ZT } from '../src/shared/zombies';
+import { ZS, ZT } from '../src/shared/zombies';
 import type { Bot } from './bots';
 import { heal, join, kit, open, secs, solo } from './kit';
 
@@ -80,4 +81,37 @@ test('หน้าไม้: เก็บใส่ตู้ หยิบกล�
   b.cmd({ k: 'grab', u: d.u } as never); secs(g, .2); const h = p.inv.find(i => i.t === XB)!; h.c = 0; p.eq.main = h.u; p.cool = 0; b.cmd({ k: 'reload' }); secs(g, .5); b.cmd({ k: 'drop', u: h.u, n: 1 } as never); secs(g, 2.5); assert.equal(count(p.inv, 'bolt'), 4); assert.equal([...g.items.values()].find(i => i.t === XB)!.c, 0);
   // เล่นต่อจากเซฟ ลูกบนพื้นกับลูกบนหน้าไม้ยังอยู่
   g.dropItem(g.item('bolt', 3), p.x, p.z); const n = lying(g), G2 = new Game('BASE', 1, g.save()); assert.equal([...G2.items.values()].reduce((a, i) => a + (i.t === BT ? i.n : 0), 0), n); assert.ok(def(XB).gun!.bow);
+});
+
+const EX = T('exting');
+/** ถือถังดับเพลิงที่มีผงเหลือ c */
+function tank(g: Game, p: Pl, c = 100): Item { kit(g, p, ['exting', 1]); const i = p.inv[0]; i.c = c; p.eq.main = i.u; p.cool = 0; return i; }
+/** กดพ่นค้าง s วินาทีแบบที่เครื่องผู้เล่นส่งมา */
+function hose(g: Game, b: Bot, s: number, a = 0): void { for (let t = 0; t < s; t += SPRAY.t) { b.cmd({ k: 'atk', a }); secs(g, SPRAY.t, true); } }
+
+test('ถังดับเพลิง: ดับไฟได้ในไม่กี่จังหวะ พ่นจนหมดถังราวเก้าวินาที หมดแล้วพ่นไม่ได้แต่ยังทุบได้', () => {
+  reseed(2); const { g, p, b } = yard(9), it = tank(g, p); g.fire(p.x, p.z + 3, 2.4, 60); g.fire(p.x, p.z - 3, 2.4, 60); hose(g, b, .3); assert.equal(it.c, 100 - SPRAY.c); assert.equal(g.fires.size, 2, 'ดับง่ายเกินไป'); assert.equal(g.gear!.act(p), ACT3.spray); hose(g, b, 1.9); assert.equal(g.fires.size, 1); assert.ok([...g.fires.values()][0].z < p.z, 'ไฟข้างหลังต้องยังอยู่'); assert.ok(fxs(b, 'fizz').length === 1 && b.seen.has('fire-')); secs(g, 1, true); assert.equal(g.gear!.act(p), 0, 'เลิกพ่นแล้วท่าต้องจบ');
+  hose(g, b, 2.4, Math.PI); assert.equal(g.fires.size, 0); assert.ok(said(b, 'ดับไฟได้แล้ว')); let n = 0; it.c = 100; while (it.c! > 0 && n < 99) { hose(g, b, .3); n++; } console.log(`# พ่นเต็มถังได้ ${n} จังหวะ ${(n * SPRAY.t).toFixed(1)} วินาที`); assert.equal(n, 25); assert.ok(said(b, 'หมดแล้ว'));
+  g.fire(p.x, p.z + 3, 2.4, 60); const q = zed(g, p, 0, 1); b.msgs.length = 0; secs(g, .5, true); b.cmd({ k: 'atk', a: 0 }); assert.equal(p.anim, ACT.swing2); assert.equal(g.gear!.act(p), 0); secs(g, 1.2, true); assert.equal(g.fires.size, 1, 'ถังเปล่าดับไฟไม่ได้'); assert.ok(q.hp < 62 && q.hp > 20, `ทุบแล้วเหลือ ${q.hp}`); assert.ok(p.inv.includes(it) && it.c === 0, 'ถังเปล่าต้องไม่หายและไม่ติดลบ');
+});
+
+test('ถังดับเพลิง: ส่งคำสั่งรัว ๆ ก็พ่นไม่เร็วขึ้น และพ่นในรถ บนหอคอย ตอนล้มไม่ได้', () => {
+  const { g, p, b } = yard(6), it = tank(g, p); p.up = 5; b.cmd({ k: 'atk', a: 0 }); assert.equal(it.c, 100); p.up = 0; p.cool = 0; p.down = 9; b.cmd({ k: 'atk', a: 0 }); assert.equal(it.c, 100); p.down = 0; const v = [...g.vehs.values()][0]; p.veh = v.id; p.seat = 1; v.seats[1] = p.id; b.cmd({ k: 'atk', a: 0 }); assert.equal(it.c, 100); p.seat = 0; p.cool = 0; b.cmd({ k: 'atk', a: 0 }); assert.equal(it.c, 100); p.veh = 0; v.seats[1] = 0; b.cmd({ k: 'atk', a: NaN }); assert.equal(it.c, 100 - SPRAY.c);
+  it.c = 100; for (let i = 0; i < 60; i++) { for (let k = 0; k < 3; k++) b.cmd({ k: 'atk', a: 0 }); secs(g, .05); } const used = 100 - it.c; assert.ok(used > 12 && used <= Math.ceil(3 / (SPRAY.t * .8)) * SPRAY.c, `สามวินาทีใช้ไป ${used}`);
+});
+
+test('ถังดับเพลิง: ซอมบี้ปล่อยเพื่อนที่จับอยู่ ผงะถอย มองไม่เห็นราวสามวินาที แล้วกลับมาเห็นใหม่ ไม่เจ็บเลย', () => {
+  reseed(6); const { g, p, b, x, z } = yard(12), o = join(g, 'เพื่อน', 1), q = o.p; g.combat.dice = () => 1; tank(g, p); heal(q); q.prot = 0; q.x = p.x; q.z = p.z + 3.5; const s = zed(g, p, .5, 3.6, { sp: 1, cd: 0 }), far = zed(g, p, 0, 7, { sp: 1 }), side = zed(g, p, 3.5, 0, { sp: 1 }); g.combat.seize(s, q); assert.equal(g.combat.holds.size, 1); hose(g, b, .3); assert.equal(g.combat.holds.size, 0, 'เพื่อนต้องหลุด'); assert.ok(said(o.b, 'ช่วยดึงออกมาได้แล้ว')); assert.equal(s.hp, 62); assert.ok(g.gear!.hide(q, s) && !g.gear!.hide(q, far) && !g.gear!.hide(q, side), 'โดนเฉพาะตัวที่อยู่ในกรวย');
+  // ยืนติดกับเพื่อนที่เพิ่งหลุดก็ไม่กัดจนกว่าจะหายพร่า
+  g.zeds.list.length = 0; g.zeds.by.clear(); const u = zed(g, p, 0, 2, { sp: 1.2, cd: 0, tgt: p.id, mem: 9 }); p.prot = 0; q.x = x + 40; hose(g, b, .3); const h = p.s.hp; let t = 0; assert.equal(u.st, ZT.stagger); while (t < 12 && p.s.hp >= h) { secs(g, .1, true); t += .1; } console.log(`# โดนผงแล้วกลับมากัดได้หลัง ${t.toFixed(1)} วินาที`); assert.ok(t > 2.6 && t < 9, `กลับมากัดหลัง ${t.toFixed(1)}`);
+});
+
+test('ถังดับเพลิง: คนที่โดนจับพ่นใส่หน้ามันเองก็หลุด กำแพงกับประตูปิดกันผงได้ และผีไม่สะเทือน', () => {
+  reseed(12); const { g, p, b, x, z } = yard(12), it = tank(g, p); p.prot = 0; const s = zed(g, p, 0, .6, { sp: 1 }); g.combat.seize(s, p); secs(g, .3, true); b.cmd({ k: 'atk', a: 2 }); assert.equal(g.combat.holds.size, 0); assert.equal(it.c, 100 - SPRAY.c); p.prot = 1e9; secs(g, 1, true); g.zeds.list.length = 0; g.zeds.by.clear();
+  const wall = (k: number, st = 0): void => { for (let i = -5; i <= 5; i++) g.w.setEdge(edgeKey(x + i, z + 2, false), k, st); }; const run = (): { fire: number; hid: boolean } => { g.fires.clear(); g.fire(p.x, p.z + 3, 1.2, 60); g.zeds.list.length = 0; g.zeds.by.clear(); const q = zed(g, p, 0, 2.6); it.c = 100; p.x = x + .5; p.z = z + .5; hose(g, b, 1.4); return { fire: g.fires.size, hid: g.gear!.hide(p, q) }; }; wall(E.wall); assert.deepEqual(run(), { fire: 1, hid: false }); wall(E.door); assert.deepEqual(run(), { fire: 1, hid: false }); wall(E.lowfence); assert.deepEqual(run(), { fire: 0, hid: true }); wall(0); assert.deepEqual(run(), { fire: 0, hid: true });
+  const ghost = g.zeds.add(ZS.krasue, p.x, p.z + 2, { st: ZT.idle }); it.c = 100; hose(g, b, .3); assert.equal(g.gear!.hide(p, ghost), false);
+});
+
+test('ถังดับเพลิง: กองไฟกับคบดับเมื่อพ่นใส่ตรง ๆ ไฟบนตัวซอมบี้ดับ หลุดเกมกลางคันแล้วผงที่ใช้ไปไม่กลับมา', () => {
+  const { g, p, b, x, z } = yard(6), it = tank(g, p), o = g.addObj(OT('campfire'), x, z + 2, 0, 0); g.setOs(o.id, { fire: 5 }); hose(g, b, .3, Math.PI / 2); assert.ok((g.s.os.get(o.id)!.fire ?? 0) > 0, 'พ่นไปทางอื่นต้องไม่ดับ'); hose(g, b, .3); assert.equal(g.s.os.get(o.id)?.fire ?? 0, 0); const q = zed(g, p, 0, 1.5, { fire: 5 }); hose(g, b, .3); assert.ok(!q.fire); const c = it.c!; const h = new Game('BASE', 1, g.save()), r = [...h.pls.values()][0]; assert.equal(r.inv.find(i => i.t === EX)!.c, c);
 });
