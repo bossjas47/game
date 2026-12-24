@@ -23,6 +23,11 @@ const LOCKS = new Set<number>([E.door, E.pdoor, E.gate, E.shutter]);
 export const canSnip = (k: number, s: number): boolean => k === E.mesh || (LOCKS.has(k) && !!(s & ES.locked) && !(s & (ES.open | ES.broken)) && !planksOf(s) && !isSteel(k, s));
 /** สถานะของช่องที่ตัดหรือระเบิดไว้ (ชนิด E.opening) ใช้เลือกภาพที่วาด: ตาข่ายขาดมีแผ่นห้อย หรือกำแพงแหว่งมีเศษปูน */
 export const CUT = ES.open | ES.broken, BLOWN = ES.broken;
+
+// ───────── แท่งระเบิด (ของในเกม หาได้อย่างเดียว) ─────────
+/** รัศมีที่คนยังเจ็บ (เมตร) เวลาชนวนตอนขว้างและตอนวาง (วินาที) */
+export const BLAST_R = 5, FUSE = 4, FUSE_LAID = 5;
+
 export const BLAST_OPS: OpsPart = {
   edge(s, me, e, k, t, r) {
     if (!canSnip(k, t)) return; const i = e >> 1, cage = k === E.mesh && !!(s.w.bld[i] || s.w.bld[e & 1 ? i - 1 : i - MAP]), sec = (k !== E.mesh ? 3 : cage ? 5 : 3.5) / (1 + levelOf(me.xp.build) * .09) / mul(me, 'hands', 1.5);
