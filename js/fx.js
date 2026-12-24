@@ -23,8 +23,8 @@ this.q=1;if(this.pools){this.q=GFX.q;this.pools(GFX.q)}
   lotus(x,r=1.4){for(let j=0;j<2;j++)for(let i=0;i<9;i++){const a=i/9*TAU+j*.35,L=r*(j?.75:1.1);const m=new THREE.Mesh(Fx.pg||(Fx.pg=flat(new THREE.ConeGeometry(.24,1,4).translate(0,.5,0))),new THREE.MeshBasicMaterial({color:lin(j?'#ffd06a':'#ff4a2a'),transparent:true}));m.position.set(x,.02,0);m.rotation.set(0,-a,0);m.rotation.set(0,-a,-(j?.45:1.0),'YXZ');m.scale.set(.05,.05,.05);this.s.add(m);this.petals.push({m,t:-j*.03,L})}}
   update(dt){this.run(this.spark,dt);this.run(this.fire,dt);this.run(this.puff,dt);this.run(this.rock,dt);
     for(const q of this.rings)if(q.t<q.d){q.t+=dt;const u=clamp(q.t/q.d);q.m.scale.setScalar(q.r*(.2+.8*ez.o(u)));q.m.material.opacity=(1-u)*q.o;q.m.visible=u<1}
-    for(const q of this.cracks)if(q.t<q.d){q.t+=dt;const u=clamp(q.t/q.d),k=q.r*1.6*ez.o(clamp(u*7));q.m.scale.set(k,1,k);q.m.material.opacity=1-u*u;q.m.visible=u<1}
-    for(const q of this.glows)if(q.t<q.d){q.t+=dt;const u=clamp(q.t/q.d);q.m.scale.setScalar(q.s*(.7+.5*u));q.m.material.opacity=(1-u)*q.o;q.m.visible=u<1}
+    for(const q of this.cracks)if(q.t<q.d){q.t+=dt;const u=clamp(q.t/q.d),k=q.r*1.6*ez.o(clamp(u*7));q.m.scale.set(k,1,k);q.m.material.opacity=(1-u*u)*(G.soft?.5:1);q.m.visible=u<1}
+    for(const q of this.glows)if(q.t<q.d){q.t+=dt;const u=clamp(q.t/q.d);q.m.scale.setScalar(q.s*(.7+.5*u));q.m.material.opacity=(1-u)*q.o*(G.soft?.6:1);q.m.visible=u<1}
     for(const q of this.stars)if(q.t<q.d){q.t+=dt;const u=clamp(q.t/q.d);q.m.scale.setScalar(q.s*(.55+.6*ez.o(u))*(1-u*u*.7));q.m.material.opacity=1-u*u;q.m.visible=u<1}
     this.petals=this.petals.filter(p=>{p.t+=dt;const u=clamp(p.t/.62),k=ez.o(clamp(u*2.4))*(1-inv(u,.6,1));p.m.scale.set(k*p.L*1.1+.01,k*p.L+.01,(k*p.L+.01)*.5);p.m.material.opacity=1-inv(u,.55,1);if(u>=1){this.s.remove(p.m);p.m.material.dispose();return false}return true});
     this.light.intensity*=Math.exp(-dt*11)}

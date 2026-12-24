@@ -70,7 +70,7 @@ class Fighter{
     if(t>=M.dur){if(this.y>0){this.go('jump');this.t=.1}else this.go('idle')}}
   // returns true when the hit connected in any way
   strike(o,h){if(o.inv>0||o.dead||o.st=='down'||o.st=='up'||o.st=='ko'||o.hp<=0)return false;const dir=h.dir||(h.lk||h.b>1?Math.sign(o.x-this.x)||this.face:this.face);
-    const hx=h.pj?o.x-dir*.25:lerp(this.x,o.x,.78),hy=o.y+1.15*o.rig.sc+R(-.12,.12);if(!h.echo)this.con=1;const U=this.mn=='ult'&&h.unb;
+    const hx=h.pj?o.x-dir*.25:lerp(this.x,o.x,.78),hy=o.y+1.15*o.rig.sc+R(-.12,.12);if(!h.echo)this.con=1;const U=(this.mn=='ult'||this.mn=='duo')&&h.unb;
     if(o.st=='atk'&&o.mn=='ct'&&!h.unb){const c=o.M.ct.ctr;if(o.t>=c[0]&&o.t<=c[1]){if(h.pj&&Math.abs(this.x-o.x)>3.4){fx.ring(o.x,1.1,.2,1.8,o.i.c2,.35);SND.p('ctr');o.pw=Math.min(100,o.pw+10);G.reflect(o,h.pj);return true}G.counter(o,this);return true}}
     const blk=o.blocking||o.st=='block';
     if(blk&&!h.brk){o.go('block');o.bs=h.p>1.2?.34:.2;o.vx=dir*(1.8+h.p*1.6);const c=Math.round(h.dmg*this.K*(U?.22:.08));o.dmg(c,1);o.pw=Math.min(100,o.pw+h.dmg*.05);this.pw=Math.min(100,this.pw+h.dmg*.035);fx.star(hx,hy,.8,'#bcd6ff');fx.sparks(hx,hy,8,'#ffffff','#9ec2ff',6,dir);SND.p('clang');G.stop(.05+h.p*.015);G.shake(.05+h.p*.05);return true}

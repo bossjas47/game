@@ -67,4 +67,4 @@ const MV2={
   M.sp=SPP(m,{wb:1.4});M.ult=ULTP(m);M.P=PP(m,{ax:.28,ay:-.08,wa:1.9,bx:.28,by:-.12,wb:1.3,hy:.74,ln:-.08,tw:.8,fax:-.38,fbx:.3},{hy:.93,ln:-.06,ax:.05,ay:-.44,wa:-1.1,bx:-.05,by:-.42,wb:-1.9,fax:-.14,fbx:.16});return M}
 };
 const SPM={lian:B=>SPP(o=>mk(B,o),{wa:1.6}),heng:B=>SPP(o=>mk(B,o),{wa:2.6})};
-const movesOf=(id,B)=>FO[id]?FO[id].moves(B):MV2[id]?MV2[id](B):Object.assign(mvs(B,id),{sp:SPM[id](B)});
+let movesOf=(id,B)=>FO[id]?FO[id].moves(B):MV2[id]?MV2[id](B):Object.assign(mvs(B,id),{sp:SPM[id](B)});

@@ -1,5 +1,5 @@
 // Where the buttons sit, how big they are, and how the phone shakes. Portrait and landscape are kept apart.
-const CTK=['joy','a','h','s1','s2','s3','ct','sp','u'],CTN={joy:'คันโยก',a:'โจมตี',h:'ท่าหนัก',s1:'สกิล 1',s2:'สกิล 2',s3:'สกิล 3',ct:'สวนกลับ',sp:'สกิลพิเศษ',u:'อวตาร'};
+const CTK=['joy','a','h','s1','s2','s3','ct','sp','u','du'],CTN={du:'ท่าคู่',joy:'คันโยก',a:'โจมตี',h:'ท่าหนัก',s1:'สกิล 1',s2:'สกิล 2',s3:'สกิล 3',ct:'สวนกลับ',sp:'สกิลพิเศษ',u:'อวตาร'};
 const CTL={on:0,sel:'a',
   get c(){const c=cfg.ct||(cfg.ct={});c.p=c.p||{};c.l=c.l||{};c.o=c.o??1;return c},el:k=>k=='joy'?$('#stick'):$(`[data-b=${k}]`),side(){return this.c[port?'p':'l']},
   apply(){const L=this.side(),o=this.c.o;for(const k of CTK){const e=this.el(k),q=L[k];e.style.translate=q&&(q[0]||q[1])?`${q[0]*W}px ${q[1]*H}px`:'';e.style.scale=q&&q[2]!=1?q[2]:'';e.style.filter=o<1?`opacity(${o})`:''}},
