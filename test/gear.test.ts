@@ -44,7 +44,7 @@ function sane(g: Game, at: string): void {
 const WORDS = [...new Set(readdirSync('src/server/gear').flatMap(f => [...readFileSync('src/server/gear/' + f, 'utf8').matchAll(/case '([a-z0-9]+)'|m\.o === '([a-z0-9]+)'/g)].map(q => q[1] ?? q[2])))];
 
 /** คำสั่งที่ต้องอ้างถึงของในเป้: ของอะไร */
-const HINT: Record<string, string[]> = { wput: ['bicycle', 'pushcart'] };
+const HINT: Record<string, string[]> = { wput: ['bicycle', 'pushcart'], aset: ['alarmclk'], look: ['binocs'] };
 
 function riot(seed: number, sec: number, crowd: number): void {
   reseed(seed); const g = new Game('RIOT', 77), bots: { b: Bot; p: Pl; c: Conn; /** ยืนนิ่งรองานเสร็จถึงตอนไหน */ rest?: number }[] = [], enter = (name: string, prof: number, tok?: string): { b: Bot; p: Pl; c: Conn } => { let b: Bot; const c: Conn = { send: d => b.recv(d), close: () => { /* จำลอง */ } }; b = new Bot(name, prof, d => g.message(c, d)); g.connect(c); b.join({ opts: { diff: 1, infect: true, dayMin: 30, loot: 1, refill: 0 }, ...(tok ? { token: tok } : {}) }); return { b, p: [...g.pls.values()].find(q => q.name === name)!, c }; };
