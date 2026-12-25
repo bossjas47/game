@@ -35,4 +35,4 @@ class SpiritZ{constructor(scene,id,pl){this.id=id;this.g=new THREE.Group();scene
 }
 // built only when first needed, so a match does not start with every giant already in memory
 const Z2={lian:1,heng:1,erlang:1,houyi:1,change:1,baishe:1,niumo:1,zhong:1};
-const LazySpirit=function(scene,id,pl){const h={s:null,g:new THREE.Group(),update(dt,x,z,f,k,atk,c){if(k<=.01){if(this.s)this.s.update(dt,x,z,f,0,0,c);return}if(!this.s)this.s=Z2[id]?new SpiritZ(scene,id,pl):new SpiritX(scene,id);this.s.update(dt,x,z,f,k,atk,c)},kill(){if(this.s){scene.remove(this.s.g);this.s.g.traverse(o=>{if(o.geometry&&o.geometry.dispose)o.geometry.dispose()})}this.s=null}};return h};
+const LazySpirit=function(scene,id,pl){if(typeof UX!=='undefined'&&UX.D[id])return UX.px(id);const h={s:null,g:new THREE.Group(),update(dt,x,z,f,k,atk,c){if(k<=.01){if(this.s)this.s.update(dt,x,z,f,0,0,c);return}if(!this.s)this.s=Z2[id]?new SpiritZ(scene,id,pl):new SpiritX(scene,id);this.s.update(dt,x,z,f,k,atk,c)},kill(){if(this.s){scene.remove(this.s.g);this.s.g.traverse(o=>{if(o.geometry&&o.geometry.dispose)o.geometry.dispose()})}this.s=null}};return h};
