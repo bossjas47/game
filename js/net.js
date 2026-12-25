@@ -1,5 +1,5 @@
 // Online rooms of two or four. The host runs the fight; guests send inputs and draw what the host reports.
-const NET={on:0,host:0,guest:0,ch:null,st:null,peer:null,code:'',me:{n:'',c:'lian',s:0},P:[],si:0,tm:0,cs:new Map(),map:0,rtt:0,seq:0,ev:[],bs:0,btn:[],sn:0,vote:new Set(),pre:'bualf10-',
+const NET={on:0,host:0,guest:0,ch:null,st:null,peer:null,code:'',me:{n:'',c:'lian',s:0},P:[],si:0,tm:0,cs:new Map(),map:0,rtt:0,seq:0,ev:[],bs:0,btn:[],sn:0,vote:new Set(),pre:'bualf11-',
   get you(){return this.tm||this.tn?null:this.P[1-this.si]||null},get max(){return this.tm?4:this.tn?8:2},
   ok(){return !!window.RTCPeerConnection&&!!window.Peer&&!window.claude},
   opts(){return window.PEER_OPTS||{debug:0}},
@@ -29,7 +29,7 @@ const NET={on:0,host:0,guest:0,ch:null,st:null,peer:null,code:'',me:{n:'',c:'lia
     case'pk':case'rcp':RANK.net(d);break;case'co':CO.msg(d);break;case'em':EM.net(d,q);break;
     case'p':this.to(q,{k:'q',t:d.t});break;case'q':{const r=performance.now()-d.t;q.rtt=lerp(q.rtt||r,r,.3);this.rtt=Math.max(...[...this.cs.values()].map(q=>q.rtt));break}}},
   gctl(d){if(this.wt&&LIVE.msg(d))return;switch(d.k){
-    case'lob':this.on=1;this.tm=d.tm?1:0;this.co=d.co?1:0;this.tn=d.tn?1:0;this.br=Array.isArray(d.br)?1:0;if(this.br){BR.b=clamp(d.br[0]|0,0,2);BR.t=clamp(d.br[1]|0,0,4)}this.rl=d.rl?1:0;if(d.co&&!CO.on){CO.cp=d.cp?1:0;CO.ht=clamp(d.ht|0,0,10)}this.P=(Array.isArray(d.P)?d.P:[]).slice(0,this.max).map(p=>p?this.man(p):null);while(this.P.length<this.max)this.P.push(null);this.si=clamp(d.me|0,0,this.max-1);Object.assign(this.me,{c:this.P[this.si].c,s:this.P[this.si].s});this.P[this.si]=this.me;this.hs=d.h|0;this.map=MAPS[d.m]?d.m:0;this.jcb=null;if(QM.on){this.beat();QM.found();break}if(G.state=='title'){lobby('room');netPreview()}this.beat();break;
+    case'lob':this.on=1;this.tm=d.tm?1:0;this.co=d.co?1:0;this.tn=d.tn?1:0;this.br=Array.isArray(d.br)?1:0;if(this.br){BR.b=clamp(d.br[0]|0,0,2);BR.t=clamp(d.br[1]|0,0,4)}this.rl=d.rl?1:0;if(d.co&&!CO.on){CO.cp=clamp(d.cp|0,0,2);CO.ht=clamp(d.ht|0,0,10)}this.P=(Array.isArray(d.P)?d.P:[]).slice(0,this.max).map(p=>p?this.man(p):null);while(this.P.length<this.max)this.P.push(null);this.si=clamp(d.me|0,0,this.max-1);Object.assign(this.me,{c:this.P[this.si].c,s:this.P[this.si].s});this.P[this.si]=this.me;this.hs=d.h|0;this.map=MAPS[d.m]?d.m:0;this.jcb=null;if(QM.on){this.beat();QM.found();break}if(G.state=='title'){lobby('room');netPreview()}this.beat();break;
     case'full':if(this.jcb){const f=this.jcb;this.close();f();break}const wc=this.code;this.close();if(d.s)setTimeout(()=>LIVE.offer(wc,d.w),60);this.err(d.w?'ห้องนี้กำลังสู้อยู่ รอจบยกแล้วเข้าใหม่':'ห้องนี้เต็มแล้ว');break;
     case'start':this.begin(d);break;
     case'v':if(G.state=='result')$('#endS').textContent=`กดแก้มือแล้ว ${d.a} จาก ${d.b} คน`;break;
