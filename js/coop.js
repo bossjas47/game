@@ -1,6 +1,10 @@
 // The road west for two. The host runs every fight; each player keeps their own blessings, story progress and rewards.
 const CO={on:0,host:0,r:null,gn:0,cp:0,ht:0,mr:'',or:'',dr:0,solo:0,U:{},
-  open(){if(!NET.ok()||navigator.onLine===false){toast('ตอนนี้ออนไลน์ไม่ได้');return}closeSheet();G.over=null;NET.me.n=NET.clean(ACC.name||cfg.nick||'')=='ผู้เล่น'?'ผู้เล่น'+(10+Math.floor(R(90))):NET.clean(ACC.name||cfg.nick);NET.me.c=PRO.has(cfg.me)?cfg.me:'lian';NET.me.s=PRO.idx(NET.me.c);this.cp=wcp;this.ht=WE().ht||0;NET.map=0;NET.create(0,{co:1})},
+  // two ways in: open a room, or type the number a friend already has
+  ask(msg=''){if(!NET.ok()||navigator.onLine===false){toast('ตอนนี้ออนไลน์ไม่ได้');return}sheet('co2','ไปกัน 2 คน',`<div class="jn"><div><label for="coN">เลขห้องของเพื่อน</label><input id="coN" inputmode="numeric" maxlength="5" autocomplete="off" enterkeyhint="go" placeholder="12345"></div><button class="cta gold" data-co="join">เข้าห้อง</button></div><p class="note" id="coM" role="status"></p><div class="or"><span>หรือ</span></div><button class="cta" data-co="new">เปิดห้องใหม่</button><p class="note">เปิดห้องแล้วจะได้เลข 5 หลัก ส่งให้เพื่อนมาใส่ตรงนี้ เปิดห้องแค่คนเดียวพอ</p>`);$('#coM').textContent=msg;const i=$('#coN');i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Enter')this.enter()});codeIn(i)},
+  who(){NET.me.n=NET.clean(ACC.name||cfg.nick||'')=='ผู้เล่น'?'ผู้เล่น'+(10+Math.floor(R(90))):NET.clean(ACC.name||cfg.nick);NET.me.c=PRO.has(cfg.me)?cfg.me:'lian';NET.me.s=PRO.idx(NET.me.c);$('#nick').value=cfg.nick||''},
+  enter(){const c=$('#coN').value;if(c.length!=5){$('#coM').textContent='เลขห้องมี 5 หลัก';$('#coN').focus();return}closeSheet();G.over=null;this.who();this.want=1;SND.p('ok');NET.join(c)},
+  open(){if(!NET.ok()||navigator.onLine===false){toast('ตอนนี้ออนไลน์ไม่ได้');return}closeSheet();G.over=null;this.who();this.want=1;this.cp=wcp;this.ht=WE().ht||0;NET.map=0;NET.create(0,{co:1})},
   // lobby controls, only the host can change them
   ui(){const e=$('#coB'),w=WE();e.hidden=!NET.co;if(!NET.co)return;const h=NET.host;e.innerHTML=`<div class="tb cp"><button data-cc="0" aria-pressed="${!this.cp}" ${h?'':'disabled'}>ภาค 1</button><button data-cc="1" aria-pressed="${!!this.cp}" ${h&&w.win?'':'disabled'}>ภาค 2</button></div>${h&&w.mx||this.ht?`<div class="ht"><button data-cc="-" ${h&&this.ht>0?'':'disabled'}>−</button><div><b>ภัยระดับ ${this.ht}</b><span>ทั้งสองคนได้ทองเพิ่มตามระดับ</span></div><button data-cc="+" ${h&&this.ht<w.mx?'':'disabled'}>+</button></div>`:''}<p class="note">ศัตรูอึดขึ้นตามจำนวนคน พรแยกกันคนละชุด เพื่อนล้มให้ไปยืนข้างๆ 2 วิเพื่อปลุก</p>`},
   set(v){if(!NET.host)return;if(v=='+')this.ht=Math.min(WE().mx,this.ht+1);else if(v=='-')this.ht=Math.max(0,this.ht-1);else this.cp=+v;SND.p('ui');NET.lob();this.ui()},
@@ -36,4 +40,8 @@ const CO={on:0,host:0,r:null,gn:0,cp:0,ht:0,mr:'',or:'',dr:0,solo:0,U:{},
   quit(){this.end();if(NET.on)NET.leave();G.mi=0;WG.close();westHome()},
   end(){this.on=0;this.host=0;this.mr=this.or='';this.dr=0;this.bot=null;this.U={};G.mi=0}
 };
-$('#app').addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(b&&!b.disabled)CO.set(b.dataset.cc)});
+$('#app').addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(b&&!b.disabled)CO.set(b.dataset.cc);const q=e.target.closest('[data-co]');if(q)q.dataset.co=='join'?CO.enter():(SND.p('ok'),CO.open())});
+// a room number may arrive in Thai digits or inside a pasted invitation
+const codeNum=t=>{t=String(t).replace(/[๐-๙]/g,d=>d.charCodeAt(0)-3664);return(/(?:^|\D)(\d{5})(?!\d)/.exec(t)||[])[1]||t.replace(/\D/g,'').slice(0,5)};
+function codeIn(i){i.addEventListener('input',()=>{const v=codeNum(i.value);if(v!==i.value)i.value=v});i.addEventListener('paste',e=>{const t=e.clipboardData&&e.clipboardData.getData('text');if(t){e.preventDefault();i.value=codeNum(t)}})}
+codeIn($('#room'));
