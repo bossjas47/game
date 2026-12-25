@@ -31,24 +31,29 @@ const TOON={on:1,sm:1};
  float m=max(L.r,max(L.g,L.b)),q=clamp(m/top,0.,1.15);vec3 hue=mix(vec3(1.),L/max(m,.001),.30);float lit=smoothstep(.60,.72,q);float pk=max(D.r,max(D.g,D.b));vec3 rich=D*mix(vec3(1.),D/pk,.55);
  vec3 base=mix(rich*(q*.80+.14),D*min(q,1.04),lit)*hue*min(top,1.)*1.03;
  vec3 H=normalize(K+V);float s=dot(N,H);
-#ifdef USE_COLOR
+#if defined(USE_COLOR)&&!defined(SCN)
  if(vGl>.6&&vGl<1.4){float w=.030*sin(vOp.x*95.+vOp.y*60.)+.022*sin(vOp.z*120.-vOp.y*45.);float b=smoothstep(0.,.012,s+w-.895);base+=b*(.3+.7*lit)*(D*.95+vec3(.055,.05,.075))*hue;b=smoothstep(0.,.012,s+w-.962);base+=b*lit*(D*.7+.10);}
  else if(vGl>1.4&&vGl<2.4){float r=N.y*.75+N.x*.35;base*=mix(.50,1.,smoothstep(-.42,-.38,r));base=mix(base,base*1.5+vec3(.13,.11,.05),smoothstep(.70,.72,s)*.75);base=mix(base,vec3(1.,.97,.86)*min(top,1.),smoothstep(.93,.94,s)*.9);base*=1.-.35*smoothstep(.02,.0,abs(r-.08)-.045);}
  else if(vGl<.6)base+=smoothstep(.90,.91,s)*lit*(D*.32+.012)*hue;
  else base=base*1.15+(1.-lit)*vec3(.035,.004,.0)*(1.-face)*step(.1,D.r);
 #endif
+ 
+#ifndef SCN
  float fr=1.-max(0.,dot(N,V));float rm=smoothstep(.62,.67,fr)*smoothstep(.05,.2,N.y*.5+abs(N.x)*.55)*(1.-face*.6);base+=rm*(D*.55+.04)*.5*hue*min(top,1.);
+#endif
  outgoingLight=base+totalEmissiveRadiance;}
  gl_FragColor=vec4(outgoingLight,diffuseColor.a);`);
  };
  TOON.tm={value:0};
  // gold and steel by colour, skin by the list of skin tones
  const KD={},hs={};TOON.kind=function(c){if(typeof c!='string')return 0;let k=KD[c];if(k!==undefined)return k;if(typeof SKIN_TONES!='undefined'&&SKIN_TONES.has(c))return KD[c]=3;new THREE.Color(c).getHSL(hs);return KD[c]=(hs.h>.095&&hs.h<.16&&hs.s>.55&&hs.l>.38&&hs.l<.80)?2:0};
- const L=THREE.MeshToonMaterial;class Toon extends L{constructor(p={}){const q={...p};delete q.flatShading;delete q.shininess;delete q.specular;super(q);this.gradientMap=TOON.g;this.onBeforeCompile=TOON.patch}customProgramCacheKey(){return'toon8'}}
+ THREE.ShaderChunk.gradientmap_pars_fragment='vec3 getGradientIrradiance(vec3 normal,vec3 lightDirection){float d=dot(normal,lightDirection);return vec3(.16*step(.0,d)+.64*smoothstep(.105,.135,d)+.20*smoothstep(.235,.265,d));}';
+ {let q=THREE.ShaderChunk.shadowmap_pars_fragment;const a=q.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'),b=q.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )',a);if(a>0&&b>a)THREE.ShaderChunk.shadowmap_pars_fragment=q.slice(0,a)+'#if defined( SHADOWMAP_TYPE_PCF )\nvec2 ts=vec2(1.0)/shadowMapSize;shadow=(texture2DCompare(shadowMap,shadowCoord.xy+ts*vec2(-.9,-.35),shadowCoord.z)+texture2DCompare(shadowMap,shadowCoord.xy+ts*vec2(.35,-.9),shadowCoord.z)+texture2DCompare(shadowMap,shadowCoord.xy+ts*vec2(.9,.35),shadowCoord.z)+texture2DCompare(shadowMap,shadowCoord.xy+ts*vec2(-.35,.9),shadowCoord.z))*.25;\n'+q.slice(b);else console.warn('shadow chunk')}
+ const L=THREE.MeshToonMaterial;class Toon extends L{constructor(p={}){const q={...p};delete q.flatShading;delete q.shininess;delete q.specular;super(q);this.onBeforeCompile=TOON.patch}customProgramCacheKey(){return'toon9'}}
  THREE.MeshLambertMaterial=Toon;THREE.MeshPhongMaterial=Toon;
  // the ink line: the same shape a little larger, seen from inside
  TOON.ink=new THREE.ShaderMaterial({side:THREE.BackSide,fog:true,transparent:false,uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{w:{value:.0026},c:{value:new THREE.Color(.012,.004,.014)},o:{value:1},uSw:{value:Z3},uTm:{value:0}}]),
-  vertexShader:'attribute vec3 hn;attribute float gl;uniform float w;uniform vec3 uSw;uniform float uTm;\n#include <common>\n#include <fog_pars_vertex>\nvoid main(){vec3 transformed=position;\n'+TOON.sway+'vec4 mvPosition=modelViewMatrix*vec4(transformed,1.);vec3 n=normalMatrix*hn;float l=length(n);if(l>0.)n/=l;float d=clamp(-mvPosition.z,1.2,26.)*clamp(2.4/projectionMatrix[1][1],.35,1.25);mvPosition.xyz+=n*w*d;gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+  vertexShader:'attribute vec3 hn;attribute float gl;uniform float w;uniform vec3 uSw;uniform float uTm;\n#include <common>\n#include <fog_pars_vertex>\nvoid main(){vec3 transformed=position;\n'+TOON.sway+'\n#ifdef USE_INSTANCING\nvec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(transformed,1.);vec3 n=normalMatrix*(mat3(instanceMatrix)*hn);\n#else\nvec4 mvPosition=modelViewMatrix*vec4(transformed,1.);vec3 n=normalMatrix*hn;\n#endif\nfloat l=length(n);if(l>0.)n/=l;float d=clamp(-mvPosition.z,1.2,26.)*clamp(2.4/projectionMatrix[1][1],.35,1.25);mvPosition.xyz+=n*w*d;gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
   fragmentShader:'uniform vec3 c;uniform float o;\n#include <common>\n#include <fog_pars_fragment>\nvoid main(){if(o<.02)discard;gl_FragColor=vec4(c,o);\n#include <fog_fragment>\n}'});
  TOON.inkT=TOON.ink.clone();TOON.inkT.transparent=true;TOON.inkT.depthWrite=false;
  // anything built by hand from the same shapes gets its line too
@@ -59,7 +64,10 @@ const TOON={on:1,sm:1};
  const pre=function(r,s,c,g,m){const M=this.parent.material,o=M.isMeshBasicMaterial||M.blending==THREE.AdditiveBlending?0:M.transparent?(M.opacity<.85?0:M.opacity):1;if(m.uniforms.o.value!==o){m.uniforms.o.value=o;m.uniformsNeedUpdate=true}};
  TOON.line=function(m){if(!TOON.on||TOON.no||!m.geometry.attributes.hn)return m;const M=m.material;if(!M||M.isMeshBasicMaterial||M.depthWrite===false)return m;if(m.userData.lk||m.isInstancedMesh)return m;let I=M.transparent?TOON.inkT:TOON.ink;if(M.defines&&M.defines.HEAD!==undefined){I=M.userData.ik;if(!I||!I.isMaterial){I=M.userData.ik=TOON.ink.clone();I.defines={HEAD:''};if(!(M.userData.sw&&M.userData.sw.value.isVector3))M.userData.sw={value:new THREE.Vector3()};I.uniforms.uSw=M.userData.sw;I.uniforms.uTm=TOON.tm}}const q=new Me(m.geometry,I);q.userData.ng=1;q.userData.ink=1;q.castShadow=q.receiveShadow=false;q.onBeforeRender=pre;q.frustumCulled=m.frustumCulled;q.raycast=()=>{};q.visible=!(typeof GFX!='undefined'&&(GFX.lo|0)>2);m.add(q);m.userData.lk=q;return m};
  // weak phones keep the line on the fighters and drop it from the scenery
+ TOON.scn=function(g){const M=MAT.scn||(MAT.scn=(()=>{const m=MAT.body.clone();m.defines={...m.defines,SCN:''};return m})());g.traverse(o=>{if(o.isMesh&&o.material===MAT.body)o.material=M})};
  TOON.far=function(){try{if(!map||!map.g)return;const v=GFX.q>0&&!((GFX.lo|0)>1);map.g.traverse(o=>{if(o.userData.ink)o.visible=v});const w=!((GFX.lo|0)>2);for(const f of G.f||[])f.rig.root.traverse(o=>{if(o.userData.ink)o.visible=w})}catch(e){}};
+ // the same line round a whole row of copies
+ TOON.lineI=function(m){if(!TOON.on||!m.geometry.attributes.hn||m.userData.lk)return m;const q=new THREE.InstancedMesh(m.geometry,TOON.ink,m.count);q.instanceMatrix=m.instanceMatrix;q.userData.ng=1;q.userData.ink=1;q.frustumCulled=false;q.castShadow=q.receiveShadow=false;q.raycast=()=>{};m.add(q);m.userData.lk=q;return m};
  // one normal per place, so the line never tears at a hard edge
  TOON.hull=function(p,n){const N=p.length/3,H=new Map(),o=new Float32Array(N*3),id=new Int32Array(N);let k=0;for(let i=0;i<N;i++){const s=Math.round(p[i*3]*2e3)*73856093^Math.round(p[i*3+1]*2e3)*19349663^Math.round(p[i*3+2]*2e3)*83492791;let j=H.get(s);if(j===undefined){j=k++;H.set(s,j)}id[i]=j}
   const a=new Float32Array(k*3);for(let i=0;i<N;i++){const j=id[i]*3;a[j]+=n[i*3];a[j+1]+=n[i*3+1];a[j+2]+=n[i*3+2]}for(let i=0;i<N;i++){const j=id[i]*3,l=Math.hypot(a[j],a[j+1],a[j+2])||1;o[i*3]=a[j]/l;o[i*3+1]=a[j+1]/l;o[i*3+2]=a[j+2]/l}return o};

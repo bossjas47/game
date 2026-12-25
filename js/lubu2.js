@@ -1,6 +1,6 @@
 // Lu Bu at work: nine skills for the man, nine others for the god he becomes, and the moment between the two.
 for(const k of['sl','sd','ln','pl','bl','wv','tn'])GX['l_'+k]={n:GX[k].n,mk:()=>lbB(GX[k].mk)};
-const LMT=new THREE.MeshLambertMaterial({vertexColors:true,emissive:lin('#4a0410')}),LC1='#ff1418',LC2='#ffc060',LPAL=Object.assign(['#c80a1c','#ff2a34','#ff9a4a'].map(lin),{h:['#ff2038','#ffb06a']});
+const LMT=new THREE.MeshLambertMaterial({vertexColors:true,emissive:lin('#200206')}),LC1='#ff1418',LC2='#ffc060',LPAL=Object.assign(['#c80a1c','#ff2a34','#ff9a4a'].map(lin),{h:['#ff2038','#ffb06a']});
 const lG_=(()=>{const C={};return(k,f)=>C[k]||(C[k]=f())})();
 // ---- the war seal: eight blades around a thorned flower, the same sign his banners carry
 const lSeal=(()=>{let t;return()=>{if(t)return t;const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.translate(256,256);x.strokeStyle=x.fillStyle='#fff';x.lineJoin='miter';const ci=(r,w)=>{x.lineWidth=w;x.beginPath();x.arc(0,0,r,0,TAU);x.stroke()},P=(L,f=1)=>{x.beginPath();L.forEach((p,i)=>x[i?'lineTo':'moveTo'](p[0],p[1]));x.closePath();f?x.fill():x.stroke()};const g=x.createRadialGradient(0,0,20,0,0,250);g.addColorStop(0,'rgba(255,255,255,.34)');g.addColorStop(.8,'rgba(255,255,255,.07)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.arc(0,0,250,0,TAU);x.fill();x.fillStyle='#fff';ci(196,7);ci(182,2.5);ci(104,4);
@@ -183,3 +183,18 @@ const LZI=['<path d="M3 13c5-8 14-10 20-7l6 5-7 1 2 3-5-1M3 19c5 7 13 9 19 7l5-5
 const LZSP='<path d="M16 3 26 8v8c0 7-5 11-10 13C11 27 6 23 6 16V8zM16 9l5 3-5 4-5-4zM11 18l5 4 5-4"/>';
 SKINS.lubu=[sk('ต้นตำรับ',null,'#f0141a','#ffc060'),sk('เกราะพายุคราม',{r:'#1a6ae0',g:'#dfeaf6'},'#3a9aff','#dff0ff'),sk('เกราะป่าดำ',{r:'#1a8a4a',g:'#ffe07a'},'#3ae07a','#f0ffb0'),sk('เกราะเงินจันทร์',{r:'#7a4ae0',g:'#e6e0ff',k:'#1c1830'},'#a87aff','#f0e6ff'),sk('เกราะทองคำ',{r:'#d8860a',g:'#fff0b0',k:'#2a1a08'},'#ffb81e','#fff6c0'),RANKSK.win,RANKSK.city,RANKSK.time,RANKSK.story,RANKSK.s1,RANKSK.s2,RANKSK.s3,RANKSK.week,RANKSK.combo];
 ORDER.push('lubu');for(const c of INFO.lubu.win)INFO[c].lose.push('lubu');for(const c of INFO.lubu.lose)INFO[c].win.push('lubu');
+// The god of war does not walk: he hangs above the ground and slides through the air. Only the drawing floats, the fight still counts from the ground.
+LB.hover=function(f,T,s,rt,rate,dt){const w=Math.sin(rt*2.1+f.side),v=f.vx*f.face,mv=clamp(Math.abs(f.vx)/2.6);let h=.0;
+  if(s=='idle'||s=='walk'){const fwd=v>0?mv:0,bk=v<0?mv:0;f.hf=lerp(f.hf||0,fwd,1-Math.exp(-dt*9));f.hb=lerp(f.hb||0,bk,1-Math.exp(-dt*9));const a=f.hf,b=f.hb;h=.30+.055*w;
+    if(G.over!=f){T.hy=.93+.012*w;T.hx=0;
+      // hanging: one leg long, one knee drawn up. Forward: laid out behind him. Back: legs swing ahead
+      T.fax=.10-.62*a+.30*b;T.fay=.05+.02*w+.16*a+.10*b;T.faz=.11;T.fbx=-.14-.56*a+.36*b;T.fby=.21-.02*w+.17*a-.02*b;T.fbz=-.10;
+      T.ln=.05+.50*a-.20*b+.02*w;T.hd=(T.hd||0)-.26*a+.10*b;T.ax+=-.05*a;T.ay+=.02*w;T.by+=.03*Math.sin(rt*2.1+1)}
+    rate=9}
+  else if(s=='block'){h=.24;T.fax=.12;T.fay=.12;T.fbx=-.16;T.fby=.20;rate=Math.min(rate,24)}
+  else if(s=='dash'){h=.26;T.ln=f.dd==f.face?.78:-.30;const k=f.dd==f.face?1:-1;T.fax=-.62*k;T.fay=.30;T.fbx=-.74*k;T.fby=.40;T.hy=.86;rate=20}
+  else if(s=='jump')h=.14;else if(s=='atk')h=f.mn=='win'?.26:.15;else if(s=='hurt')h=.12;
+  f.fh=dt>0?lerp(f.fh||0,h,1-Math.exp(-dt*(h<(f.fh||0)&&/down|ko|air|up/.test(s)?16:7))):f.fh||0;
+  // heat pours off his feet, and the ground feels it
+  if(dt>0&&G.hs<=0&&f.fh>.1&&f.y<.6&&f.rig.root.visible&&!MV.on){const q=GFX.q+1-(GFX.lo|0)*.5;if(R()<dt*(9+mv*26)*q*.6)fx.flame(f.x-f.face*(.16+.42*(f.hf||0)),f.y+f.fh+.10,(f.z||0)+R(-.12,.12),1,.17+.08*mv,{c:LPAL,vx:-f.vx*.45,vy:-.7,d:.8});f.hvT=(f.hvT||0)-dt*(1+mv*1.4);if(f.hvT<=0&&f.y<.1){f.hvT=.95;fx.ring(f.x-f.face*.25*mv,.05,f.z||0,1.05+.5*mv,'#ff3a3a',.55,true,.55)}}
+  return rate};

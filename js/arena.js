@@ -1,15 +1,17 @@
 // The world in the drawn style: printed skies, ink peaks, swept roofs, and one great beast or landmark for the places that need one.
 const fireGeo=()=>{const P=[[0,-.02],[.34,.02],[.5,.2],[.44,.42],[.27,.66],[.12,.86],[0,1]].map(p=>new THREE.Vector2(p[0]+.001,p[1])),g=new THREE.LatheGeometry(P,9),a=g.attributes.position;for(let i=0;i<a.count;i++){const y=a.getY(i);a.setX(i,a.getX(i)*(.75+.25*Math.cos(y*5))+.16*Math.sin(y*4.2)*y);a.setZ(i,a.getZ(i)*.55)}return g};
-skyDome=function(cols,stars){const C=i=>new THREE.Color(cols[i]);const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{a:{value:C(0)},b:{value:C(1)},c:{value:C(2)},d:{value:C(3)},sd:{value:cols[1].charCodeAt(2)%7}},vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  // flat bands of colour; each melts into the next through printed dots
-  fragmentShader:`varying vec3 p;uniform vec3 a,b,c,d;uniform float sd;
+// the sky is drawn once into a picture; every frame after that only looks it up
+const SKYV='varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',SKYB={q:null};
+skyDome=function(cols,stars){const C=i=>new THREE.Color(cols[i]);const W=Math.min(2048,re.capabilities.maxTextureSize),rt=new THREE.WebGLRenderTarget(W,W>>1,{depthBuffer:false,generateMipmaps:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});rt.texture.wrapS=THREE.MirroredRepeatWrapping;
+ const bk=()=>{const mt=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{a:{value:C(0)},b:{value:C(1)},c:{value:C(2)},d:{value:C(3)},sd:{value:cols[1].charCodeAt(2)%7}},vertexShader:'varying vec2 uv_;void main(){uv_=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`varying vec2 uv_;uniform vec3 a,b,c,d;uniform float sd;
 float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5);}float vn(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y);}
 float fb(vec2 q){return vn(q)*.55+vn(q*2.1+7.)*.3+vn(q*4.3+3.)*.15;}
 vec3 g(float y){vec3 q=mix(d,c,smoothstep(-.02,.1,y));q=mix(q,b,smoothstep(.08,.3,y));return mix(q,a,smoothstep(.28,.75,y));}
-void main(){vec3 n=normalize(p);vec2 u=vec2(atan(n.x,-n.z),n.y);float y=n.y+(fb(u*vec2(2.2,5.)+sd)-.5)*.055;const float N=17.;float l=clamp(y+.03,0.,1.)*N,i=floor(l),f=l-i;
+void main(){vec2 u=vec2((uv_.x-.5)*3.0,uv_.y*1.0-.12);vec3 n=vec3(0.,u.y,0.);float y=n.y+(fb(u*vec2(2.2,5.)+sd)-.5)*.055;const float N=17.;float l=clamp(y+.03,0.,1.)*N,i=floor(l),f=l-i;
  vec2 e=mat2(.866,-.5,.5,.866)*u*92.;float r=length(fract(e)-.5);float k=smoothstep(.0,.05,(f-.42)/.58*.74-r);vec3 q=mix(g((i+.5)/N-.03),g((i+1.5)/N-.03),k);
- float cl=fb(vec2(u.x*2.6+sd*3.,u.y*13.))-abs(y-.17)*1.15;float w=max(fwidth(cl),.002);float A=smoothstep(.50,.50+w,cl),B=smoothstep(.565,.565+w,cl);vec3 hi=mix(q,g(.02),.45);q=mix(q,hi,A*.55);q=mix(q,mix(q,g(.0),.5),B*.5);gl_FragColor=vec4(q,1.);}`,extensions:{derivatives:true}});
- const g=new THREE.Group(),s=new THREE.Mesh(new THREE.IcosahedronGeometry(140,3),m);s.renderOrder=-10;g.add(s);
+ float cl=fb(vec2(u.x*2.6+sd*3.,u.y*13.))-abs(y-.17)*1.15;float w=max(fwidth(cl),.002);float A=smoothstep(.50,.50+w,cl),B=smoothstep(.565,.565+w,cl);vec3 hi=mix(q,g(.02),.45);q=mix(q,hi,A*.55);q=mix(q,mix(q,g(.0),.5),B*.5);gl_FragColor=vec4(q,1.);}`,extensions:{derivatives:true}});const q=SKYB.q||(SKYB.q={s:new THREE.Scene(),m:new THREE.Mesh(new THREE.PlaneGeometry(2,2)),c:new THREE.OrthographicCamera(-1,1,1,-1,0,1)});q.m.frustumCulled=false;q.s.add(q.m);q.m.material=mt;const o=re.getRenderTarget(),au=re.shadowMap.autoUpdate;re.shadowMap.autoUpdate=false;re.setRenderTarget(rt);re.render(q.s,q.c);re.setRenderTarget(o);re.shadowMap.autoUpdate=au;mt.dispose()};bk();
+ const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{t:{value:rt.texture}},vertexShader:SKYV,fragmentShader:'varying vec3 p;uniform sampler2D t;void main(){vec3 n=normalize(p);gl_FragColor=texture2D(t,vec2(atan(n.x,-n.z)/3.0+.5,clamp(n.y+.12,.002,.998)));}'});
+ const g=new THREE.Group(),s=new THREE.Mesh(new THREE.IcosahedronGeometry(140,3),m);s.renderOrder=20;s.userData.rt=rt;s.userData.bk=bk;g.add(s);
  if(stars){const G=[[],[]];for(let i=0;i<200;i++){const a=PI+sr()*PI,h=.12+sr()*.8;G[i%7?0:1].push(Math.cos(a)*130*Math.cos(h),Math.sin(h)*130,Math.sin(a)*130*Math.cos(h))}G.forEach((p,i)=>{const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.add(new THREE.Points(q,new THREE.PointsMaterial({color:0xffffff,size:i?3.2:1.6,sizeAttenuation:false,transparent:true,opacity:i?.95:.7,fog:false})))})}return g};
 // a swept roof: four curved faces, corners that fly up
 const RG_={};
@@ -61,3 +63,4 @@ const lionGB=(b,x,y,z,s,f,c1,c2)=>{const P=(X,Y,Z)=>[x+X*s*f,y+Y*s,z+Z*s],I=(r,c
  add('volcano',g=>{const d=BEAST.dragon([[-20,20,-48],[-11,25,-50],[-1,21,-52],[4,12,-52],[13,8,-52],[22,12,-54],[30,20,-58]],1.5,'#5a1410','#ffb04a','#ff5a1a');em(d,'#4a1004');g.add(d);return t=>{d.position.y=Math.sin(t*.6)*.9}});
  add('dawn',g=>{const p=BEAST.phoenix(['#c46a9a','#ffb0a0','#fff0c8']);em(p,'#5a3040');p.scale.setScalar(2);g.add(p);return t=>{const a=t*.12;p.position.set(Math.sin(a)*26,20+Math.sin(t*.6)*1.4,-60);p.rotation.set(0,Math.cos(a)>0?0:PI,.1);p.userData.W.forEach((w,i)=>w.rotation.x=(i?-1:1)*(.2+.4*Math.sin(t*2)))}});
  },0)}
+addEventListener('load',()=>re.domElement.addEventListener('webglcontextrestored',()=>setTimeout(()=>{const f=g=>g.traverse(o=>o.userData.bk&&o.userData.bk());map&&f(map.g);for(const k in MV.mc)f(MV.mc[k].g);re.shadowMap.needsUpdate=true},50)));

@@ -2,7 +2,7 @@
 const BAR=1.6,MVL=28*BAR;
 const STUB=(x,y=0)=>({x,y,z:0,hp:9,max:9,inv:9,st:'idle',mn:'',m:null,M:{},id:'x',spT:0,slT:0,combo:0,t:0,buf:[],face:-1,dead:0,uid:-1,rig:{sc:1},i:{c1:'#fff',c2:'#fff'},hurt:()=>false,go(){},air:false});
 const MV={on:0,mc:{},sl:0,t:0,sh_:-1,A:{},
-  free(m){m.g.traverse(o=>{o.geometry&&o.geometry.dispose()})},
+  free(m){m.g.traverse(o=>{o.geometry&&o.geometry.dispose();if(o.userData.rt){o.userData.rt.dispose();o.material.dispose()}})},
   start(){if(this.on||RM||G.state!='title')return;this.on=1;this.t=0;this.lt=-1;this.i=-1;this.vi=0;this.A={};this.mc={[map.i]:map};G.f.forEach(f=>f.kill());G.f=[];G.tw=G.tm=null;G.lock=false;SND.hush=1;$('#app').classList.add('mv');this.q=[[0,7],[0,5],[0,9],[0,8],[0,4],[1,'erlang'],[1,'niumo'],[1,'houyi'],[1,'change'],[1,'zhong'],[1,'baishe'],[1,'bajie'],[1,'aobing'],[1,'tang'],[1,'wujing']];if(APP.on)SND.init();SND.want='x';SND.music('mv');this.tick(.001)},
   stop(){if(!this.on)return;this.on=0;SND.hush=0;if(SND.ctx){SND.want='x';SND.music('menu')}this.sl=0;for(const k in this.A)this.A[k].kill();this.A={};G.f=[];G.cine=null;G.pj=[];G.pv=[];G.lock=true;G.ts=1;G.hs=0;if(this.mir){sc.remove(this.mir);this.mir=null}for(const k in this.mc)if(this.mc[k]!==map)this.free(this.mc[k]);this.mc={};dimK=0;$('#app').classList.remove('mv');$('#mvt').className='';$('#mvs').textContent='';cam.clearViewOffset();size()},
   sound(){if(!this.on)return;const h=!SND.ctx;SND.init();if(h||!SND.cur||SND.cur.k!='mv'){SND.want='x';SND.music('mv')}$('#mvh').hidden=true},

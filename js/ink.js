@@ -14,7 +14,22 @@ const FXI={
  burst(i){const n=11+i%3*2,P=[],U=[],R_=[];for(let j=0;j<n*2;j++)R_.push(j%2?.24+.13*Math.sin(j*7.3+i):.42+.58*Math.pow(Math.abs(Math.sin(j*4.1+i*2.7)),1.6));for(let j=0;j<n*2;j++){const J=j=>(j+(j%2?0:.34*Math.sin(j*5.7+i)))/n/2*TAU,a=J(j),b=J((j+1)%(n*2))+(j+1==n*2?TAU:0),r=R_[j],s=R_[(j+1)%(n*2)];P.push(0,0,0,Math.cos(a)*r,Math.sin(a)*r,0,Math.cos(b)*s,Math.sin(b)*s,0);U.push(0,0,1,0,1,0)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));
   const m=this.mat('float r=u.x;float a=smoothstep(0.,.25,o);q=vec4(r<.50?vec3(1.):r<.62?mix(c,vec3(1.),.5):r<.90?c:c*.10,a);',{dt:false});return this.sync(new THREE.Mesh(g,m))},
  // lines that rush out from a heavy hit
- rays(){const m=this.mat(`vec2 p=u*2.-1.;float r=length(p),a=atan(p.y,p.x);float N=64.;float id=floor((a/6.2832+.5)*N),f=fract((a/6.2832+.5)*N)-.5;float h=hh(vec2(id,sd)),l=hh(vec2(id,sd+3.));float r0=mix(.28,.80,k)*(.55+.45*l),r1=min(1.,r0+.14+.50*h*(1.-k*.5));float w=.24*smoothstep(r0,mix(r0,r1,.35),r)*(1.-smoothstep(mix(r0,r1,.35),r1,r));float A=step(abs(f),w)*step(.45,h);q=vec4(h>.76?vec3(1.):c,A*smoothstep(0.,.2,o));`,{dt:false});return this.sync(new THREE.Mesh(this.quad,m))},
+ // what flies off a heavy blow, and it tells whose blow it was
+ EL:{lian:1,heng:7,tang:3,bajie:5,wujing:4,aobing:2,erlang:6,houyi:1,change:3,baishe:4,niumo:5,zhong:4,lubu:8,hua:3,mengy:4,dc:3},
+ rays(){const m=this.mat(`vec2 p=u*2.-1.;float r=length(p),a=atan(p.y,p.x);float A=0.;vec3 z=c;vec3 wh=vec3(1.),ink=c*.10;
+  float N=e<.5?64.:e<1.5?20.:e<2.5?22.:e<3.5?14.:e<4.5?26.:e<5.5?18.:e<6.5?13.:e<7.5?20.:18.;
+  if(e>6.5)a+=(e>7.5?-.55:1.15)*r*(.6+k);
+  float q0=(a/6.2832+.5)*N,id=mod(floor(q0),N),f=fract(q0)-.5,h=hh(vec2(id,sd)),l=hh(vec2(id,sd+3.));
+  float r0=mix(.24,.80,k)*(.55+.45*l),r1=min(1.,r0+.16+.48*h*(1.-k*.5)),v=clamp((r-r0)/max(r1-r0,.01),0.,1.),in_=step(r0,r)*step(r,r1);
+  if(e<.5){float w=.24*smoothstep(0.,.35,v)*(1.-smoothstep(.35,1.,v));A=step(abs(f),w)*step(.45,h);z=h>.76?wh:c;}
+  else if(e<1.5){f+=.22*sin(v*7.+h*9.-t*14.)*v;float w=.46*pow(1.-v,.75)*smoothstep(0.,.16,v),d=abs(f)/max(w,.001);A=in_*step(d,1.)*step(.2,h);z=d<.34*(1.-v)?wh:d<.62?mix(c,vec3(1.,.86,.35),.62):d<.86?c:ink;}
+  else if(e<2.5){float w=.44*(1.-v)*step(.0,v),d=abs(f-.10*(l-.5))/max(w,.001);A=in_*step(d,1.)*step(.25,h);z=d>.84?ink:f>.02?mix(c,wh,.75):c;}
+  else if(e<3.5){float w=.40*pow(sin(3.1416*clamp(v*.92+.04,0.,1.)),.7),d=abs(f)/max(w,.001);A=in_*step(d,1.)*step(.12,h);z=d>.86?ink:d<.12?mix(c,wh,.2):v<.45?mix(c,wh,.80):mix(c,wh,.35);}
+  else if(e<4.5){float w=.30*pow(1.-v,1.6)+.10,d=abs(f+.10*sin(v*5.+h*6.))/w;float dr=length(vec2(f*6.2832*r/N,r-r1-.05*h))/.030;A=max(in_*step(d,1.)*step(nn(vec2(id*3.1,r*22.)),.80),step(dr,1.))*step(.2,h);z=d>.80&&dr>1.?ink:h>.7?mix(c,wh,.7):c;}
+  else if(e<5.5){float w=.40*(1.-.35*v),d=max(abs(f)/w,abs(v-.45)/.45);A=in_*step(d+.18*nn(vec2(id*5.,r*14.+f*6.)),1.)*step(.3,h);z=d>.74?ink:f+.3*(v-.5)>0.?mix(c,wh,.5):c*.75;}
+  else if(e<6.5){float zz=abs(fract(v*3.2+h)-.5)*2.-.5;f-=zz*.55*(1.-.3*v);float w=.21*(1.-v*.8),d=abs(f)/w;A=in_*step(d,1.)*step(.15,h);z=d<.45?wh:d<.8?c:ink;}
+  else{float w=.34*pow(sin(3.1416*pow(v,.6)),1.1),d=abs(f)/max(w,.001);A=in_*step(d,1.)*step(.18,h);z=d>.82?ink:d<.36?mix(c,wh,.88):c;}
+  q=vec4(z,A*smoothstep(0.,.2,o));`,{dt:false});m.fragmentShader=m.fragmentShader.replace('uniform vec3 c;','uniform vec3 c;uniform float e;');m.uniforms.e={value:0};return this.sync(new THREE.Mesh(this.quad,m))},
  // light as printed: flat discs, then dots
  disc:(()=>{let t;return()=>{if(t)return t;const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');for(const[r,a]of[[.62,.10],[.46,.16],[.30,.30],[.16,.75]]){x.fillStyle=`rgba(255,255,255,${a})`;x.beginPath();x.arc(128,128,r*128,0,7);x.fill()}x.fillStyle='rgba(255,255,255,.30)';for(let i=-14;i<=14;i++)for(let j=-14;j<=14;j++){const X=(i+(j&1)*.5)*10,Y=j*8.7,r=Math.hypot(X,Y)/128;if(r<.62||r>.99)continue;x.beginPath();x.arc(128+X,128+Y,4.4*(1-(r-.62)/.37)+.3,0,7);x.fill()}return t=new THREE.CanvasTexture(c)}})(),
  // a blade's path: white edge, flat colour, streaks that tear at the tail
