@@ -1,5 +1,5 @@
 // Online rooms of two or four. The host runs the fight; guests send inputs and draw what the host reports.
-const NET={on:0,host:0,guest:0,ch:null,st:null,peer:null,code:'',me:{n:'',c:'lian',s:0},P:[],si:0,tm:0,cs:new Map(),map:0,rtt:0,seq:0,ev:[],bs:0,btn:[],sn:0,vote:new Set(),pre:'bualf12-',
+const NET={on:0,host:0,guest:0,ch:null,st:null,peer:null,code:'',me:{n:'',c:'lian',s:0},P:[],si:0,tm:0,cs:new Map(),map:0,rtt:0,seq:0,ev:[],bs:0,btn:[],sn:0,vote:new Set(),pre:'bualf13-',
   get you(){return this.tm||this.tn?null:this.P[1-this.si]||null},get max(){return this.tm?4:this.tn?8:2},
   ok(){return !!window.RTCPeerConnection&&!!window.Peer&&!window.claude},
   opts(){return window.PEER_OPTS||{debug:0}},
