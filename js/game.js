@@ -97,8 +97,8 @@ function input(){let x=(K.d||K.ArrowRight?1:0)-(K.a||K.ArrowLeft?1:0),up=K.w||K.
 const flick=d=>{if(TN.spec||CTR.demo)return;const n=performance.now();if(lastTap.d==d&&n-lastTap.t<290){if(NET.guest)NET.press(d>0?'dr':'dl');else G.dash(G.me,d);lastTap.t=0}else lastTap={d,t:n}};
 const act=b=>{if(G.state=='play'&&!G.lock&&!paused&&!TN.spec&&!CTR.demo){if(G.tut&&!TUT.ok(b))return;if(NET.guest)NET.press(b);else if(NET.host)setTimeout(()=>G.state=='play'&&G.me.press(b),Math.min(55,NET.rtt/2));else G.me.press(b)}};
 const KM={j:'a',k:'h',u:'s1',i:'s2',o:'s3',l:'ct',p:'u',n:'sp',m:'du'},CM={KeyM:'m',KeyJ:'j',KeyK:'k',KeyU:'u',KeyI:'i',KeyO:'o',KeyL:'l',KeyP:'p',KeyN:'n',KeyA:'a',KeyD:'d',KeyW:'w',KeyS:'s'};
-addEventListener('keydown',e=>{const k=CM[e.code]||e.key;if(e.repeat)return;SND.init();if(G.state!='title'&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(k))e.preventDefault();K[k]=1;if(KM[k]){act(KM[k]);tapFx(KM[k])}if(G.state=='play'){if(k=='a'||k=='ArrowLeft')flick(-1);if(k=='d'||k=='ArrowRight')flick(1);if(k=='Escape')pause(!paused)}});
-addEventListener('keyup',e=>{K[CM[e.code]||e.key]=0});addEventListener('blur',()=>{for(const k in K)K[k]=0});
+addEventListener('keydown',e=>{const k=CM[e.code]||e.key;if(e.repeat)return;SND.init();if(window.L2on&&/play|intro/.test(G.state)&&L2.key(e,1)){e.preventDefault();return}if(G.state!='title'&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(k))e.preventDefault();K[k]=1;if(KM[k]){act(KM[k]);tapFx(KM[k])}if(G.state=='play'){if(k=='a'||k=='ArrowLeft')flick(-1);if(k=='d'||k=='ArrowRight')flick(1);if(k=='Escape')pause(!paused)}});
+addEventListener('keyup',e=>{if(window.L2on)L2.key(e,0);K[CM[e.code]||e.key]=0});addEventListener('blur',()=>{if(window.L2on)L2.clear();for(const k in K)K[k]=0});
 const tapFx=b=>{const e=$(`[data-b=${b}]`);if(e){e.classList.add('dn');setTimeout(()=>e.classList.remove('dn'),110)}};
 const loc=(dx,dy)=>rot?[dy,-dx]:[dx,dy];
 {const z=$('#joy'),s=$('#stick'),n=$('#nub');let id=null,ox,oy,was=0;

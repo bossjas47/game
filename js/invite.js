@@ -1,0 +1,23 @@
+// Bring a friend: a personal link. When the friend has won enough, both sides are paid once. The friend signs a small note on the public relays; the inviter collects from there.
+const IVN=8,IVM=10,IVR=[5000,20,20];
+const iinv=(location.hash.match(/^#i([2-9A-Z]{8})$/)||[])[1];if(iinv)try{localStorage.setItem('bua_iv',iinv);history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+const IV_=window.IV_={
+ get d(){return PRO.d.iv||(PRO.d.iv={s:[],n:[]})},tag:c=>'bualf-iv1-'+c,
+ // one phone cannot invite itself
+ own(c){try{for(const k of Object.keys(localStorage))if(k.startsWith('bualf_p')){const u=JSON.parse(localStorage[k]).uid;if(u&&this.code(u)==c)return 1}}catch(e){}return c==FR.code()},
+ code(uid){const A='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';let v=BigInt('0x'+uid.slice(0,10)),s='';for(let i=0;i<8;i++){s=A[Number(v&31n)]+s;v>>=5n}return s},
+ take(){let c;try{c=localStorage.getItem('bua_iv')}catch(e){}if(!c)return;const done=()=>{try{localStorage.removeItem('bua_iv')}catch(e){}};if(PRO.d.ivb){done();return}if(!/^[2-9A-Z]{8}$/.test(c)||this.own(c)){done();return}
+  if(HUBX.pts()>2||PRO.d.city){done();toast('ลิงก์ชวนเพื่อนใช้ได้กับคนที่เพิ่งเริ่มเล่น');return}PRO.d.ivb={c,v:0,s:0,p:0};PRO.save();done();setTimeout(()=>toast(`เพื่อนชวนคุณมา ชนะครบ ${IVN} ครั้ง ได้ของทั้งคู่`),900)},
+ hit(k,n){const b=PRO.d&&PRO.d.ivb;if(!b||b.p||!/^(win|west|floor|br)$/.test(k)||CUT.on||MV.on||G.train||G.tut||TN.spec||window.L2on)return;b.v=Math.min(IVN,b.v+n);PRO.later();if(b.v>=IVN){b.p=1;PRO.save();setTimeout(()=>{QU.pay(...IVR);toast(`ครบ ${IVN} ครั้งแล้ว ได้ทอง ${nf(IVR[0])} หยก ${IVR[1]} ไหม ${IVR[2]} เพื่อนที่ชวนก็ได้ด้วย`)},2200);this.tell()}},
+ // friend's side: leave the note, again later if no relay answered
+ async tell(){const b=PRO.d.ivb;if(!b||!b.p||b.s||this.bz||!WO.ok())return;this.bz=1;try{const e=await WO.put(this.tag(b.c),{n:NET.clean(ACC.name||cfg.nick||'')||'นักสู้',f:FR.code()},120);if(await WO.send(e)){b.s=1;PRO.save()}}catch(e){}this.bz=0},
+ // inviter's side
+ async look(f){const d=this.d;if(!WO.ok()||this.lk||d.s.length>=IVM||!f&&Date.now()-(this.at||0)<600000)return;this.lk=1;this.at=Date.now();let L=null;try{L=await WO.pull(this.tag(FR.code()),60)}catch(e){}this.lk=0;this.off=!L;if(!L)return;const me=(await RANK.key()).pub,N=[];for(const q of L.sort((a,b)=>a.at-b.at)){if(d.s.length>=IVM)break;const id=q.id.slice(0,16);if(q.id==me||d.s.includes(id))continue;d.s.push(id);d.n.push(NET.clean(q.c.n)||'นักสู้');N.push(d.n[d.n.length-1])}
+  if(N.length){const k=N.length;PRO.d.gold+=IVR[0]*k;PRO.d.jade+=IVR[1]*k;PRO.d.silk=(PRO.d.silk||0)+IVR[2]*k;PRO.save();SND.p('coin');SND.p('lv');toast(`${N.join(' ')} เล่นครบแล้ว ได้ทอง ${nf(IVR[0]*k)} หยก ${IVR[1]*k} ไหม ${IVR[2]*k}`);if($('#app').dataset.s=='hub')hub()}if(CITY.sheet=='iv')this.open(1)},
+ url(){return HOST+'#i'+FR.code()},
+ share(){const t=`มาเล่นบัวเพลิงล้างฟ้าด้วยกัน เข้าลิงก์นี้แล้วชนะครบ ${IVN} ครั้ง ได้ของทั้งคู่`,u=this.url(),cp=()=>navigator.clipboard.writeText(t+' '+u).then(()=>toast('คัดลอกแล้ว ส่งให้เพื่อนได้เลย')).catch(()=>toast(u));if(navigator.share)navigator.share({title:document.title,text:t,url:u}).catch(x=>{if(x.name!='AbortError')cp()});else cp()},
+ open(r){const d=this.d,b=PRO.d.ivb,n=d.s.length;sheet('iv','ชวนเพื่อน',`<p>ส่งลิงก์ของคุณให้เพื่อนที่ยังไม่เคยเล่น พอเพื่อนชนะครบ ${IVN} ครั้ง โหมดไหนก็ได้ ทั้งคู่ได้</p><div class="ivr"><b class="gd">${nf(IVR[0])}</b><b>หยก ${IVR[1]}</b><b>ไหม ${IVR[2]}</b></div>${ACC.cur?`<button class="cta gold" data-iv="go">ส่งลิงก์ชวน</button>`:`<p class="note">ล็อกอินก่อน รางวัลจะได้ไม่หาย</p><button class="cta" data-iv="log">เข้าสู่ระบบ</button>`}<h3>เพื่อนที่เล่นครบแล้ว ${n} จาก ${IVM}</h3>${n?`<ul class="ql">${d.n.map(x=>`<li class="cl"><div><b>${x}</b></div><span>ได้ของแล้ว</span></li>`).join('')}</ul>`:`<p class="note">${this.off?'ต่อเซิร์ฟเวอร์ไม่ได้ เดี๋ยวลองใหม่ให้เอง':'ยังไม่มี รางวัลจะเข้าเองเมื่อเปิดเกม'}</p>`}${b?`<h3>คุณมาจากคำชวนของเพื่อน</h3><ul class="ql"><li class="${b.p?'cl':''}"><div><b>ชนะครบ ${IVN} ครั้ง</b><i class="pb"><u style="transform:scaleX(${b.v/IVN})"></u></i></div><span>${b.p?'ได้ของแล้ว':`${b.v}/${IVN}`}</span></li></ul>`:''}`);if(!r)this.look(1)}
+};
+{const q=QU.hit;QU.hit=function(k,n=1){IV_.hit(k,n);return q.call(this,k,n)};
+ const h=hub;hub=function(){h();IV_.take();IV_.tell();if(ACC.cur&&HUBX.pts()>0)IV_.look();const e=$('#hIv'),b=PRO.d.ivb,n=IV_.d.s.length;if(e)e.textContent=b&&!b.p?`ชนะอีก ${IVN-b.v} ครั้ง ได้ของทั้งคู่`:n?`มาแล้ว ${n} จาก ${IVM} คน`:'ได้ของทั้งคู่'}}
+$('#sheet').addEventListener('click',e=>{const b=e.target.closest('[data-iv]');if(!b)return;if(b.dataset.iv=='go'){SND.p('ok');IV_.share()}else{SND.p('ui');closeSheet();logScr(()=>{hub();IV_.open()})}});

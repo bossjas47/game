@@ -13,7 +13,8 @@ const AUTO={L:0,W:[],bad:0,good:0,up:{},hold:0,
     this.bad=Math.max(0,this.bad-1);
     // plenty of room for a long while, and between fights only: try the next step up. A step that failed twice is left alone
     if(L&&m<(L>2?35:18.2)&&w<(L>2?38:21)){if(++this.good>16&&G.state!='play'&&(this.up[L-1]||0)<2){this.good=0;this.set(L-1)}}else this.good=0},
-  start(){GFX.lo=0;if(this.on&&cfg.al)this.set(cfg.al)}
+  // the first resize needs every script in place, so a saved level waits for the page
+  start(){GFX.lo=0;const l=cfg.al;if(this.on&&l)addEventListener('load',()=>{if(!this.L)this.set(l)},{once:true})}
 };
 {const a=GFX.apply,r=GFX.render,s=GFX.sheet,g=GFX.set;
  GFX.apply=function(q,f){a.call(this,q,f);if(AUTO.L){AUTO.pr();KL.castShadow=q>0&&AUTO.L<3}};
