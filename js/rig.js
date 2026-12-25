@@ -119,7 +119,7 @@ class Rig{
     else{D.weapon&&this.w.add(D.weapon().mesh(this.mat));this.tip=D.tip||1;if(D.weapon2){this.w2=new THREE.Group();this.w2.add(D.weapon2().mesh(this.mat));this.piv.add(this.w2)}}
     if(skin&&skin.deco)DECO[skin.deco](this);
     this.len=1;this.thick=1;this.face=1;this.flash=0;this.wheels=0;
-    this.rc=D.ropes||[];this.ropes=this.rc.map(r=>r[5]=='P'?new Plume(scene,r[0],r[1],r[2],r[3],r[4],this.pm||(this.pm=new THREE.MeshLambertMaterial({}))):new Rope(scene,r[0],r[1],r[2],r[3],r[4],r[5]));SKM=null;
+    this.rc=D.ropes||[];this.ropes=this.rc.map(r=>r[5]=='P'||r[5]=='T'?new(r[5]=='T'?GTail:Plume)(scene,r[0],r[1],r[2],r[3],r[4],this.pm||(this.pm=new THREE.MeshLambertMaterial({}))):new Rope(scene,r[0],r[1],r[2],r[3],r[4],r[5]));SKM=null;
     this.tipW=new V3();this.midW=new V3();this.headW=new V3();this.chestW=new V3()}
   bone(m,a,b,hint){const y=_a.subVectors(a,b).normalize(),z=_b.crossVectors(hint,y);if(z.lengthSq()<1e-6)z.set(0,0,1);z.normalize();const x=_c.crossVectors(y,z);_m.makeBasis(x,y,z);m.quaternion.setFromRotationMatrix(_m);m.position.copy(a)}
   ik(S,T,l1,l2,pole,E){const d=_d.subVectors(T,S);let L=d.length();const mx=(l1+l2)*.999;if(L>mx){d.multiplyScalar(mx/L);T.copy(S).add(d);L=mx}L=Math.max(L,.05);d.normalize();const a=(l1*l1-l2*l2+L*L)/(2*L),h=Math.sqrt(Math.max(0,l1*l1-a*a));const p=_e.copy(pole).addScaledVector(d,-pole.dot(d)).normalize();E.copy(S).addScaledVector(d,a).addScaledVector(p,h)}
