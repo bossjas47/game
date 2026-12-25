@@ -43,8 +43,9 @@ function godHead(){const g=new GB(),l=new GB(),sk=GSK_,hr=['#d5101e','#180810',-
   l.add(oct(.034),'#ff1e2a',[.055,.262,0],[0,0,-.3],[.6,1.4,1],0);for(const s of[-1,1])l.add(oct(.018),'#ff1e2a',[.03,.25,s*.065],[0,0,-.3],[.6,1.3,1],0);
   return{g,l}}
 // a point on the bare torso: angle from the front, height below the neck
-const torso=(a,y,k=1)=>{const r=(y>-.26?lerp(.13,.172,(y+.26)/.24):lerp(.112,.128,(y+.42)/.16))*k;return[Math.cos(a)*r*.84,y,Math.sin(a)*r*1.17]};
-const mark=(g,L,w,c)=>{for(let i=0;i<L.length-1;i++){const q=i/(L.length-1);tube(g,torso(L[i][0],L[i][1],.985),torso(L[i+1][0],L[i+1][1],.985),w*(1-q*.75),w*(1-(q+1/(L.length-1))*.8)+.001,c,5)}};
+const torso=(()=>{let T;const NA=64,NY=30,Y0=-.45,DY=.5/NY;const mk=()=>{T=new Float32Array(NA*NY);const p=PCS.get('torM').p;for(let i=0;i<p.length;i+=3){const y=(p[i+1]-Y0)/DY|0,a=((Math.atan2(p[i+2]*1.02,p[i]*1.06)/TAU+1)%1*NA)|0;if(y<0||y>=NY)continue;const r=Math.hypot(p[i]*1.06,p[i+2]*1.02),k=y*NA+a;if(r>T[k])T[k]=r}for(let n=0;n<3;n++)for(let k=0;k<T.length;k++)if(!T[k]){const y=k/NA|0,a=k%NA;T[k]=Math.max(T[y*NA+(a+1)%NA],T[y*NA+(a+NA-1)%NA],y?T[k-NA]:0,y<NY-1?T[k+NA]:0)}};
+ return(a,y,k=1)=>{if(!T)mk();const q=((a/TAU+2)%1)*NA,i=q|0,f=q-i,h=clamp((y-Y0)/DY,0,NY-1)|0,r=Math.min(.175,lerp(T[h*NA+i%NA],T[h*NA+(i+1)%NA],f)+.002)*k;return[Math.cos(a)*r,y,Math.sin(a)*r]}})();
+const mark=(g,L,w,c)=>{g.plain(()=>{for(let i=0;i<L.length-1;i++){const q=i/(L.length-1);tube(g,torso(L[i][0],L[i][1],.985),torso(L[i+1][0],L[i+1][1],.985),w*(1-q*.75),w*(1-(q+1/(L.length-1))*.8)+.001,c,5)}})};
 function godParts(){const P={},H=godHead(),L={head:H.l};P.head=H.g;let g,l;const sk=GSK_,s2=['#e09a78',GSK_,-.4,-.05],au=GGD;
   g=P.chest=new GB();l=L.chest=new GB();
   g.add(cyl(.172,.13,.24,11),s2,[0,-.14,0],[0,.2,0],[.84,1,1.17],.02);g.add(cyl(.128,.112,.17,11),s2,[0,-.335,0],[0,.2,0],[.84,1,1.13],.02);g.add(cyl(.05,.065,.12,7),sk,[0,.03,0],[0,0,0],1,.02);

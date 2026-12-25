@@ -6,7 +6,7 @@ const yPut=(g,q,p=[0,0,0],r=[0,0,0],s=1)=>{const m=new THREE.Matrix4().compose(n
 const ruyi=(c=['#e09a18','#ffdc58'],li='#a8600c',bk=0)=>{const q=new GB(),C=[c[0],c[1],-.34,.42];for(const[x,y,r]of[[0,.12,.34],[-.36,-.04,.25],[.36,-.04,.25],[-.62,-.12,.13],[.62,-.12,.13],[0,-.14,.22]])q.add(ico(r,r<.2?0:1),C,[x,y,0],[0,0,x*2],[1,1,.42],.02);
  for(const[x,y,r,d]of[[0,.12,.21,1],[-.36,-.03,.15,-1],[.36,-.03,.15,1]])for(const z of bk?[-1,1]:[1]){let P=null;for(let i=0;i<=7;i++){const u=i/7,a=d*(u*TAU*1.15+PI*.5),R_=r*(1-u*.78),n=[x+Math.cos(a)*R_,y+Math.sin(a)*R_,z*(.105+.05*u+(r>.2?.03:0))];if(P)tube(q,P,n,.032*(1-u*.4),.032*(1-u*.5),li,3);P=n}}return q};
 // a curl inked on the torso: centre angle, height, size, turns, direction
-const yMark=(g,L,w,c)=>{const q=([a,y])=>torso(a,y,(y<-.03&&y>-.165?1.075:1.03));for(let i=0;i<L.length-1;i++){const v=i/(L.length-1);tube(g,q(L[i]),q(L[i+1]),w*(1-v*.7),w*(1-(v+1/(L.length-1))*.72)+.001,c,5)}};
+const yMark=(g,L,w,c)=>{g.plain(()=>{const q=([a,y])=>torso(a,y,(y<-.03&&y>-.165?1.075:1.03));for(let i=0;i<L.length-1;i++){const v=i/(L.length-1);tube(g,q(L[i]),q(L[i+1]),w*(1-v*.7),w*(1-(v+1/(L.length-1))*.72)+.001,c,5)}})};
 const yCurl=(g,a,y,r,n,d,w,c,st=0)=>{const L=[];for(let i=0;i<=11;i++){const u=i/11,t=st+d*u*n*TAU,R_=r*(1-u*.82);L.push([a+Math.cos(t)*R_*6.4,y+Math.sin(t)*R_])}yMark(g,L,w,c)};
 function sageHead(){const g=new GB(),l=new GB(),sk=YSK,h1=['#8e4a08','#f0a81c',-.2,.14],h2=['#c4760c','#ffcb30',.06,.4];
   g.add(ico(.155,1),sk,[.012,-.005,0],[0,.3,0],[1,1.1,.96],.02);g.add(cone(.108,.16,5),sk,[.045,-.135,0],[PI,.6,0],[1,1,.95],.02);

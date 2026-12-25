@@ -5,20 +5,24 @@ const R=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const lin=h=>new THREE.Color(h).convertSRGBToLinear();
 let SKM=null;const lc=h=>lin(SKM?SKM(h):h);
 let _s=7;const sr=()=>{_s=(_s*16807)%2147483647;return _s/2147483647};
+const gr0=c=>Array.isArray(c)?c[0]:c;
 class GB{
-  constructor(){this.p=[];this.c=[]}
+  constructor(){this.p=[];this.c=[];this.q=[];this.g_=[];this.sm=TOON.sm}
   add(g,col,pos=[0,0,0],rot=[0,0,0],scl=[1,1,1],jit=.07){
     if(typeof scl=='number')scl=[scl,scl,scl];
-    g=g.index?g.toNonIndexed():g.clone();
+    g=g.index?g.toNonIndexed():g.clone();if(this.sm)jit=0;else jit*=.5;const kk=TOON.mp?1+(sr()-.5)*.12:1;
     g.applyMatrix4(new THREE.Matrix4().compose(new V3(...pos),new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)),new V3(...scl)));
-    const a=g.attributes.position,flip=scl[0]*scl[1]*scl[2]<0,gr=Array.isArray(col),c1=lc(gr?col[0]:col),c2=gr?lc(col[1]):null;
-    for(let i=0;i<a.count;i+=3){const k=1+(sr()-.5)*2*jit;for(const o of flip?[0,2,1]:[0,1,2]){const y=a.getY(i+o);this.p.push(a.getX(i+o),y,a.getZ(i+o));
+    const gk=TOON.mp?0:TOON.kind(gr0(col));const nn=g.attributes.normal,a=g.attributes.position,flip=scl[0]*scl[1]*scl[2]<0,gr=Array.isArray(col),c1=lc(gr?col[0]:col),c2=gr?lc(col[1]):null;
+    for(let i=0;i<a.count;i+=3){const k=jit?1+(sr()-.5)*2*jit:kk;for(const o of flip?[0,2,1]:[0,1,2]){const y=a.getY(i+o);this.p.push(a.getX(i+o),y,a.getZ(i+o));this.q.push(nn.getX(i+o),nn.getY(i+o),nn.getZ(i+o));this.g_.push(gk);
       const t=gr?clamp((y-col[2])/(col[3]-col[2])):0,q=gr?c1.clone().lerp(c2,t):c1;this.c.push(q.r*k,q.g*k,q.b*k)}}
     return this}
-  geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.computeVertexNormals();return g}
-  mesh(mat,sh=true){const m=new THREE.Mesh(this.geo(),mat||MAT.body);m.castShadow=sh;m.receiveShadow=true;return m}
+  geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));if(this.sm&&this.q.length==this.p.length)g.setAttribute('normal',new THREE.Float32BufferAttribute(this.q,3));else g.computeVertexNormals();const hn=TOON.hull(g.attributes.position.array,g.attributes.normal.array);if(this.pl)for(const[a,b]of this.pl)hn.fill(0,a,b);g.setAttribute('hn',new THREE.BufferAttribute(hn,3));if(this.g_.length*3==this.p.length&&!TOON.mp)g.setAttribute('gl',new THREE.BufferAttribute(new Uint8Array(this.g_),1));return g}
+  // things painted on the skin: no ink line of their own
+  plain(f){const a=this.p.length;f();(this.pl=this.pl||[]).push([a,this.p.length])}
+  mesh(mat,sh=true){const m=new THREE.Mesh(this.geo(),mat||MAT.body);m.castShadow=sh;m.receiveShadow=true;return this.nl?m:TOON.line(m)}
 }
-const box=(x,y,z)=>new THREE.BoxGeometry(x,y,z),cyl=(a,b,h,n=6,o=false)=>new THREE.CylinderGeometry(a,b,h,n,1,o),cone=(r,h,n=5)=>new THREE.ConeGeometry(r,h,n),ico=(r,d=0)=>new THREE.IcosahedronGeometry(r,d),oct=r=>new THREE.OctahedronGeometry(r),tor=(r,t,a=4,b=10,arc=TAU)=>new THREE.TorusGeometry(r,t,a,b,arc);
+const box=(x,y,z)=>new THREE.BoxGeometry(x,y,z),cyl=(a,b,h,n=6,o=false)=>new THREE.CylinderGeometry(a,b,h,TOON.sm&&n>4?Math.max(Math.max(a,b)>.12?26:12,n):n,1,o),cone=(r,h,n=5)=>new THREE.ConeGeometry(r,h,TOON.sm?Math.max(8,n):n),
+ ico=(r,d=0)=>{const g=new THREE.IcosahedronGeometry(r,TOON.mp?(r<.12?1:2):TOON.sm?(r<.05?1:3):d);if(TOON.sm){const p=g.attributes.position.array,n=g.attributes.normal.array;for(let i=0;i<p.length;i++)n[i]=p[i]/r}return g},oct=r=>new THREE.OctahedronGeometry(r),tor=(r,t,a=4,b=10,arc=TAU)=>new THREE.TorusGeometry(r,t,TOON.sm?Math.max(6,a):a,TOON.sm?Math.max(Math.round(26*arc/TAU)+2,b):b,arc);
 const MAT={body:new THREE.MeshLambertMaterial({vertexColors:true}),glow:new THREE.MeshBasicMaterial({vertexColors:true}),cloth:null};
 MAT.rope=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,shininess:0});
 // spike from base point b to tip t
@@ -88,7 +92,7 @@ class Rope{
     const g=this.g=new THREE.BufferGeometry(),pos=new Float32Array(n*k*3),col=new Float32Array(n*k*3),ix=[];const a=lc(c1),b=lc(c2);
     for(let i=0;i<n;i++)for(let j=0;j<k;j++){const q=a.clone().lerp(b,round?(i%2?.5:0)+(i>n-3?.5:0):(i%3==1?.6:i/n*.7)),o=(i*k+j)*3;col[o]=q.r;col[o+1]=q.g;col[o+2]=q.b}
     for(let i=0;i<n-1;i++)for(let j=0;j<(round?k:1);j++){const a=i*k+j,b=i*k+(j+1)%k,c=a+k,d=b+k;ix.push(a,c,b,b,c,d)}
-    g.setAttribute('position',new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setIndex(ix);this.m=new THREE.Mesh(g,MAT.rope);this.m.frustumCulled=false;this.m.castShadow=true;scene.add(this.m);this.init=false}
+    g.setAttribute('position',new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));this.nr=new Float32Array(n*k*3);g.setAttribute('normal',new THREE.BufferAttribute(this.nr,3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setIndex(ix);this.m=new THREE.Mesh(g,MAT.rope);this.m.frustumCulled=false;this.m.castShadow=true;scene.add(this.m);this.init=false}
   step(dt,anchor,dir,wind,side,floor=0.02){const P=this.pt;if(!this.init||P[0].p.distanceTo(anchor)>1.6){P.forEach((q,i)=>{q.p.copy(anchor).addScaledVector(dir,i*this.seg);q.o.copy(q.p)});this.init=true}
     dt=Math.min(dt,.033);const t=performance.now()*.001;
     for(let i=1;i<this.n;i++){const q=P[i],vx=(q.p.x-q.o.x)*.93,vy=(q.p.y-q.o.y)*.93,vz=(q.p.z-q.o.z)*.9;q.o.copy(q.p);const u=i/this.n,f=Math.sin(t*5.5-i*.75+this.seg*40)*2.6*u;q.p.x+=vx+(wind.x+dir.x*(this.round?7:3)*(1-u))*dt*dt*1.0;q.p.y+=vy+((this.round?-1+9*u*Math.sin(u*2.4):-4.5)+wind.y+f*1.5+dir.y*4*(1-u))*dt*dt;q.p.z+=vz+(wind.z+f)*dt*dt}
@@ -97,7 +101,7 @@ class Rope{
     for(let i=0;i<this.n;i++){T.subVectors(P[Math.min(i+1,this.n-1)].p,P[Math.max(0,i-1)].p).normalize();const u=i/(this.n-1);
       if(this.round){S.crossVectors(T,side).normalize();U.crossVectors(S,T);const r=this.w*(1-.35*u)*(i==this.n-1?.15:1);for(let j=0;j<this.k;j++){const a=j/this.k*TAU,o=(i*this.k+j)*3,c=Math.cos(a)*r,s=Math.sin(a)*r,p=P[i].p;A[o]=p.x+S.x*c+U.x*s;A[o+1]=p.y+S.y*c+U.y*s;A[o+2]=p.z+S.z*c+U.z*s}}
       else{S.set(0,1,0).addScaledVector(side,.9*Math.sin(i*.8+t*3));S.crossVectors(T,S).cross(T).normalize();const r=this.w*(.55+.45*Math.sin(u*2.6+.3))*(i==this.n-1?.5:1),p=P[i].p,o=i*6;A[o]=p.x+S.x*r;A[o+1]=p.y+S.y*r;A[o+2]=p.z+S.z*r;A[o+3]=p.x-S.x*r;A[o+4]=p.y-S.y*r;A[o+5]=p.z-S.z*r}}
-    this.g.attributes.position.needsUpdate=true}
+    const M=this.nr,K=this.k;for(let i=0;i<this.n;i++){const p=P[i].p;if(this.round){for(let j=0;j<K;j++){const o=(i*K+j)*3,x=A[o]-p.x,y=A[o+1]-p.y,z=A[o+2]-p.z,l=Math.hypot(x,y,z)||1;M[o]=x/l;M[o+1]=y/l;M[o+2]=z/l}}else{T.subVectors(P[Math.min(i+1,this.n-1)].p,P[Math.max(0,i-1)].p);const o=i*6;S.set(A[o]-A[o+3],A[o+1]-A[o+4],A[o+2]-A[o+5]);U.crossVectors(T,S).normalize();if(U.z<0)U.negate();for(const q of[o,o+3]){M[q]=U.x;M[q+1]=U.y;M[q+2]=U.z}}}this.g.attributes.normal.needsUpdate=true;this.g.attributes.position.needsUpdate=true}
   kill(){this.m.parent&&this.m.parent.remove(this.m);this.g.dispose()}
 }
 // ---------- pose = flat numbers so that any two can be blended
@@ -124,12 +128,12 @@ class Rig{
   bone(m,a,b,hint){const y=_a.subVectors(a,b).normalize(),z=_b.crossVectors(hint,y);if(z.lengthSq()<1e-6)z.set(0,0,1);z.normalize();const x=_c.crossVectors(y,z);_m.makeBasis(x,y,z);m.quaternion.setFromRotationMatrix(_m);m.position.copy(a)}
   ik(S,T,l1,l2,pole,E){const d=_d.subVectors(T,S);let L=d.length();const mx=(l1+l2)*.999;if(L>mx){d.multiplyScalar(mx/L);T.copy(S).add(d);L=mx}L=Math.max(L,.05);d.normalize();const a=(l1*l1-l2*l2+L*L)/(2*L),h=Math.sqrt(Math.max(0,l1*l1-a*a));const p=_e.copy(pole).addScaledVector(d,-pole.dot(d)).normalize();E.copy(S).addScaledVector(d,a).addScaledVector(p,h)}
   apply(p,x,y,face,dt,o={}){
-    const n=this.n;this.root.position.set(x,y,o.z||0);this.root.scale.set(face*this.sc,this.sc,this.sc);this.face=face;this.piv.position.set(p.hx,p.hy+.06,0);this.piv.rotation.set(0,p.sp,p.fl,'ZYX');
+    const n=this.n;this.root.position.set(x,y,o.z||0);this.root.scale.set(face*this.sc,this.sc,this.sc);this.face=face;this.piv.position.set(p.hx,p.hy+.06,0);const wt=G.state=='title'&&!this.lt_&&!MV.on&&!HV.on&&!CUT.on&&!SKL.on&&!UNL.on?-.52:0;this.ht=lerp(this.ht||0,wt,1-Math.exp(-(dt||0)*8));this.piv.rotation.set(0,p.sp+(wt||Math.abs(this.ht)>.02?this.ht:0),p.fl,'ZYX');
     // everything below is relative to the hips
     const H=_h.set(0,0,0),cl=Math.cos(p.ln),sl=Math.sin(p.ln);const C=_ch.set(sl*.46,cl*.46,0);
     _qy.setFromAxisAngle(YA,-p.tw);_qz.setFromAxisAngle(ZA,-p.ln);n.chest.position.copy(C);n.chest.quaternion.copy(_qz).multiply(_qy);
     n.hips.quaternion.setFromAxisAngle(ZA,-p.ln*.35).multiply(_q2.setFromAxisAngle(YA,-p.tw*.55));n.hips.position.set(0,.02,0);
-    n.head.position.set(C.x+sl*.17+.015,C.y+cl*.17+.05,0);n.head.quaternion.setFromAxisAngle(ZA,-p.ln*.45-p.hd).multiply(_q2.setFromAxisAngle(YA,-p.tw*.42));
+    n.head.position.set(C.x+sl*.17+.015,C.y+cl*.17+.05,0);n.head.quaternion.setFromAxisAngle(ZA,-p.ln*.45-p.hd).multiply(_q2.setFromAxisAngle(YA,-p.tw*.42-.36));
     const sA=_sa.set(0,-.05,.2).applyQuaternion(n.chest.quaternion).add(C),sB=_sb.set(0,-.05,-.2).applyQuaternion(n.chest.quaternion).add(C);
     const dir=_dir.set(Math.cos(p.wa)*Math.cos(p.wy),Math.sin(p.wa),Math.cos(p.wa)*Math.sin(p.wy));
     const hA=_ha.set(C.x+p.ax,C.y+p.ay,p.az);this.ik(sA,hA,ARM[0],ARM[1]+.02,_p1.set(-.5,-1,.35),_ea);
@@ -145,9 +149,11 @@ class Rig{
     this.bone(n.thA,jA,_ka,XA);this.bone(n.shA,_ka,fA,XA);this.bone(n.thB,jB,_kb,XA);this.bone(n.shB,_kb,fB,XA);
     for(const[f,k,m,fy,z]of[[fA,_ka,n.ftA,p.fay,.45],[fB,_kb,n.ftB,p.fby,.05]]){m.position.copy(f);const up=clamp(fy*2.2+(o.air?.7:0));_v.subVectors(k,f);const a=Math.atan2(_v.x,_v.y);m.rotation.set(0,-z,-a*up-(up*.35))}
     if(this.wh){const s=this.wheels;this.wh.forEach((m,i)=>{m.visible=s>.03;m.position.copy(i?fB:fA);m.position.y-=.04;m.scale.setScalar(.2+s*.8);m.rotation.z-=dt*18});this.ring.position.copy(C).add(_v.set(-.17,-.12,-.02));this.ring.rotation.set(0,PI/2-.55,performance.now()*.0004,'YXZ')}
-    if(this.flash>0){this.flash-=dt;this.mat.emissive.setRGB(1,1,1).multiplyScalar(clamp(this.flash*6,0,.5))}else this.mat.emissive.copy(this.em||BLK);
+    if(this.flash>0){this.flash-=dt;this.mat.emissive.setRGB(1,1,1).multiplyScalar(clamp(this.flash*6,0,.26))}else this.mat.emissive.copy(this.em||BLK);
     this.root.updateMatrixWorld(true);
     this.tipW.set(this.tip,0,0).applyMatrix4(this.w.matrixWorld);this.midW.set(this.tip*(this.mk||.68),0,0).applyMatrix4(this.w.matrixWorld);this.headW.set(0,0,0).applyMatrix4(n.head.matrixWorld);this.chestW.set(0,-.2,0).applyMatrix4(n.chest.matrixWorld);
+    // hair lags behind the head and swings past it when the head stops
+    {const U=this.mat.userData.sw;if(U&&dt>0){const h=this.hS||(this.hS={p:this.headW.clone(),o:new V3(),v:new V3()}),d=Math.min(dt,.04);TOON.tm.value=performance.now()*.001;_v.subVectors(this.headW,h.p);h.p.copy(this.headW);if(_v.lengthSq()>1)_v.set(0,0,0);_v.multiplyScalar(-.055/d).clampLength(0,.30);_v.x+=(o.wx||0)*.012-face*.012;h.v.addScaledVector(_v2.subVectors(_v,h.o),d*150).multiplyScalar(Math.exp(-d*9));h.o.addScaledVector(h.v,d).clampLength(0,.34);_q2.setFromRotationMatrix(_m.extractRotation(n.head.matrixWorld));U.value.copy(h.o).applyQuaternion(_q2.invert())}}
     // cloth
     const wd=this.wind||(this.wind=new V3());wd.set(-face*2.2+(o.wx||0),.9,.2);_side.set(0,0,1);
     const A=(m,x,y,z)=>new V3(x,y,z).applyMatrix4(m.matrixWorld);_dirw.set(-face*.9,.1,.15).normalize();
@@ -155,7 +161,7 @@ class Rig{
   }
   show(v){this.root.visible=v;this.ropes.forEach(r=>r.m.visible=v)}
   reset(){this.ropes.forEach(r=>r.init=false)}
-  kill(){this.scene.remove(this.root);this.ropes.forEach(r=>r.kill())}
+  kill(){this.scene.remove(this.root);this.root.traverse(o=>{if(o.geometry&&o.isMesh&&!o.userData.ink)o.geometry.dispose()});if(this.mat){const i=this.mat.userData.ik;i&&i.dispose&&i.dispose();this.mat.dispose()}this.ropes.forEach(r=>r.kill())}
 }
 const [_a,_b,_c,_d,_e,_h,_ch,_sa,_sb,_dir,_ha,_hb,_ea,_eb,_p1,_v,_v2,_ja,_jb,_fa,_fb,_ka,_kb,_side,_dirw]=Array.from({length:25},()=>new V3()),_m=new THREE.Matrix4(),_qy=new THREE.Quaternion(),_qz=new THREE.Quaternion(),_q2=new THREE.Quaternion(),XA=new V3(1,0,0),YA=new V3(0,1,0),ZA=new V3(0,0,1),BLK=new THREE.Color(0,0,0);
 

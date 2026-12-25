@@ -4,7 +4,7 @@ const AUTO={L:0,W:[],bad:0,good:0,up:{},hold:0,
   N:['เต็ม','ลดนิดหน่อย','ประหยัด','ประหยัดสุด'],
   get on(){return cfg.au!==0},
   // the level: 1 fewer pixels and sparks, 2 no glow pass and shadows every third frame, 3 no shadows, a steady 30
-  set(L,why){L=clamp(L,0,3);if(L==this.L)return;const o=this.L;this.L=L;cfg.al=L;save();GFX.lo=L;this.pr();KL.castShadow=GFX.q>0&&L<3;if(re.shadowMap)re.shadowMap.needsUpdate=true;this.hold=2.5;this.W=[];if(L>o&&why&&!this.told){this.told=1;toast('เครื่องเริ่มหน่วง ลดเอฟเฟกต์ให้แล้ว ปรับเองได้ที่ปุ่มตั้งค่า')}},
+  set(L,why){L=clamp(L,0,3);if(L==this.L)return;const o=this.L;this.L=L;cfg.al=L;save();GFX.lo=L;this.pr();TOON.far();KL.castShadow=GFX.q>0&&L<3;if(re.shadowMap)re.shadowMap.needsUpdate=true;this.hold=2.5;this.W=[];if(L>o&&why&&!this.told){this.told=1;toast('เครื่องเริ่มหน่วง ลดเอฟเฟกต์ให้แล้ว ปรับเองได้ที่ปุ่มตั้งค่า')}},
   pr(){const d=devicePixelRatio||1,b=[Math.min(d,1)*.85,Math.min(d,1.75),Math.min(d,2.25)][GFX.q];const v=b*[1,.82,.68,.55][this.L];if(Math.abs(v-pr)>.01&&!REP.on){pr=Math.max(.42,v);size()}},
   lim(){return cfg.fps==30||this.L>2?41:22.5},
   tick(raw){if(!this.on||raw>.25||document.hidden||REP.on||CUT.on||paused){this.W=[];return}if(this.hold>0){this.hold-=raw;return}const W=this.W;W.push(raw*1000);if(W.length<75)return;const s=W.slice().sort((a,b)=>a-b),m=s[37],w=s[64];this.W=[];const L=this.L,lim=this.lim();
@@ -17,7 +17,7 @@ const AUTO={L:0,W:[],bad:0,good:0,up:{},hold:0,
   start(){GFX.lo=0;const l=cfg.al;if(this.on&&l)addEventListener('load',()=>{if(!this.L)this.set(l)},{once:true})}
 };
 {const a=GFX.apply,r=GFX.render,s=GFX.sheet,g=GFX.set;
- GFX.apply=function(q,f){a.call(this,q,f);if(AUTO.L){AUTO.pr();KL.castShadow=q>0&&AUTO.L<3}};
+ GFX.apply=function(q,f){a.call(this,q,f);TOON.far();if(AUTO.L){AUTO.pr();KL.castShadow=q>0&&AUTO.L<3}};
  let n=0;GFX.render=function(S,c,k){const L=this.lo|0;if(L>1&&L<3&&KL.castShadow){re.shadowMap.autoUpdate=false;if(++n%3==0)re.shadowMap.needsUpdate=true}else re.shadowMap.autoUpdate=true;if(L>1){re.render(S,c);return}r.call(this,S,c,k)};
  GFX.set=function(k,v){if(k=='a'){cfg.au=v;if(!v)AUTO.set(0);AUTO.up={};save();this.sheet();return}if(k=='q'){AUTO.up={};AUTO.set(0);AUTO.told=0}g.call(this,k,v)};
  GFX.sheet=function(){s.call(this);const h=$$('#sheet h3')[1];if(!h)return;h.insertAdjacentHTML('beforebegin',`<h3>ปรับเองเมื่อเครื่องหน่วง</h3><div class="tb"><button data-gx="a,0" aria-pressed="${!AUTO.on}">ปิด</button><button data-gx="a,1" aria-pressed="${AUTO.on}">เปิด</button></div><p class="note">${AUTO.on?`ตอนนี้: ${AUTO.N[AUTO.L]}${AUTO.L?' เกมลดภาพให้เพราะเครื่องไม่ทัน พอลื่นแล้วจะคืนให้เอง':' เครื่องไหว ใช้ภาพเต็มตามที่ตั้ง'}`:'ปิดอยู่ ถ้าร่างมังกรหรืออันติทำให้กระตุก ลองเปิด'}</p>`)};

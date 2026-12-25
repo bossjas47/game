@@ -1,7 +1,7 @@
 // Chinese low-poly buildings, troops and the island they stand on.
 const RC=['#c8342c','#c8342c','#c8342c','#2f6a9a','#2f6a9a','#2f6a9a','#1f8a6a','#1f8a6a','#e0a020','#e0a020'];
 const tier=l=>l>=9?3:l>=7?2:l>=4?1:0,rcol=l=>RC[clamp(l,1,10)-1];
-function hroof(g,w,d,y,h,c,trim='#e8b84a',x=0,z=0){const W=w/1.414,k=d/w;g.add(new THREE.CylinderGeometry(W*.42,W*1.08,h*.7,4,1).rotateY(PI/4),c,[x,y+h*.35,z],[0,0,0],[1,1,k],.05);g.add(box(w*1.12,.05,d*1.12),trim,[x,y+.01,z],[0,0,0],1,0);g.add(box(w*.62,h*.16,.1),trim,[x,y+h*.74,z]);
+function hroof(g,w,d,y,h,c,trim='#e8b84a',x=0,z=0){const W=w/1.414,k=d/w;g.add(swRoof0(W*.42,W*1.08,h*.7).rotateY(PI/4),c,[x,y+h*.35,z],[0,0,0],[1,1,k],.05);g.add(box(w*1.12,.05,d*1.12),trim,[x,y+.01,z],[0,0,0],1,0);g.add(box(w*.62,h*.16,.1),trim,[x,y+h*.74,z]);
   for(const s of[-1,1]){spike(g,[x+s*w*.3,y+h*.74,z],[x+s*w*.4,y+h*1.05,z],.06,trim);for(const q of[-1,1])spike(g,[x+s*w*.5,y+.03,z+q*d*.5],[x+s*w*.66,y+h*.34,z+q*d*.66],.07,trim)}}
 const lamp=(g,x,y,z,s=.1)=>{g.add(ico(s),'#ff5a2a',[x,y,z],[0,0,0],[1,.85,1],0);g.add(cyl(s*.4,s*.4,s*2.1,5),'#ffd45a',[x,y,z],[0,0,0],1,0)};
 const flagP=(g,x,z,h,c)=>{g.add(cyl(.025,.03,h,5),'#5a3420',[x,h/2,z]);g.add(box(.34,.42,.02),c,[x+.19,h-.24,z],[0,0,0],1,.05);spike(g,[x,h,z],[x,h+.14,z],.035,'#ffd45a')};

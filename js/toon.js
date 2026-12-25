@@ -1,0 +1,66 @@
+// The drawn look: flat steps of light instead of smooth shading, and an ink line round every shape.
+const TOON={on:1,sm:1};
+{const px=(...a)=>{const t=new THREE.DataTexture(new Uint8Array(a),a.length,1,THREE.LuminanceFormat);t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t};
+ // dark half, a narrow middle step, full light
+ TOON.g=px(0,0,0,0,0,0,0,0,40,205,255,255,255,255,255,255);
+ TOON.tx=new THREE.DataTexture(new Uint8Array(4),1,1,THREE.RGBAFormat);TOON.tx.needsUpdate=true;
+ // the paint. gl per corner says what a surface is: 0 cloth, 1 hair, 2 gold and steel, 3 skin
+ const Z3=new THREE.Vector3();
+ TOON.sway='#ifdef HEAD\n{vec3 hq=transformed-vec3(-.02,.04,0.);float hl=length(hq);float hw=(abs(gl-1.)<.3)?smoothstep(.115,.36,hl):0.;hw*=hw;transformed+=(uSw+vec3(.012*sin(uTm*2.3+position.y*17.),0.,.016*sin(uTm*1.9+position.y*13.+position.x*9.)))*hw;}\n#endif\n';
+ TOON.patch=function(s){const U=this.userData;if(this.defines&&this.defines.HEAD!==undefined){s.uniforms.uSw=U.sw||(U.sw={value:new THREE.Vector3()});s.uniforms.uTm=TOON.tm}
+   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float gl;varying float vGl;varying vec3 vOp;\n#ifdef HEAD\nuniform vec3 uSw;uniform float uTm;\n#endif').replace('#include <begin_vertex>','#include <begin_vertex>\nvGl=gl;vOp=position;\n'+TOON.sway);
+   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vGl;varying vec3 vOp;').replace('#include <map_fragment>','#ifdef USE_MAP\n vec4 dcl=texture2D(map,vUv);dcl.rgb=dcl.rgb*dcl.rgb*(dcl.rgb*.3+.7);\n#endif')
+   .replace('#include <color_fragment>','#ifdef USE_COLOR\n diffuseColor.rgb*=vColor;\n#endif\n#ifdef HEAD\n if(abs(vGl-1.)<.3){float hl=length(vOp-vec3(-.02,.04,0.));diffuseColor.rgb*=mix(.62,1.12,smoothstep(.10,.30,hl));}\n#endif\n#ifdef USE_MAP\n diffuseColor.rgb=mix(diffuseColor.rgb,dcl.rgb,dcl.a);\n#endif')
+   // shadows end in a line, not a blur
+   .replace('#include <lights_fragment_begin>',THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= all\( bvec2\( directLight\.visible, receiveShadow \) \) \? (getShadow\([^;]*\)) : 1\.0;/g,'directLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? smoothstep(.35,.6,$1) : 1.0;'))
+   .replace('#include <output_fragment>','').replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`{
+ vec3 D=max(diffuseColor.rgb,vec3(.0015)),V=normalize(vViewPosition),N=normal,L=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)/D;float face=0.;
+#if NUM_DIR_LIGHTS>0
+ vec3 K=directionalLights[0].direction,Kc=directionalLights[0].color,amb=irradiance*RECIPROCAL_PI,sky=ambientLightColor;
+#if NUM_HEMI_LIGHTS>0
+ sky+=hemisphereLights[0].skyColor*.9;
+#endif
+#ifdef USE_MAP
+ if(vUv.x+vUv.y>.002){face=1.;L=amb+Kc*(.40+.60*smoothstep(-.02,.02,dot(N,K)+.24));}
+#endif
+ float top=max(max(sky.r+Kc.r,sky.g+Kc.g),max(sky.b+Kc.b,.2));
+#else
+ vec3 K=vec3(0.,1.,0.);float top=1.;
+#endif
+ // full light shows the colour as it was picked; shade goes deeper and richer, never grey
+ float m=max(L.r,max(L.g,L.b)),q=clamp(m/top,0.,1.15);vec3 hue=mix(vec3(1.),L/max(m,.001),.30);float lit=smoothstep(.60,.72,q);float pk=max(D.r,max(D.g,D.b));vec3 rich=D*mix(vec3(1.),D/pk,.55);
+ vec3 base=mix(rich*(q*.80+.14),D*min(q,1.04),lit)*hue*min(top,1.)*1.03;
+ vec3 H=normalize(K+V);float s=dot(N,H);
+#ifdef USE_COLOR
+ if(vGl>.6&&vGl<1.4){float w=.030*sin(vOp.x*95.+vOp.y*60.)+.022*sin(vOp.z*120.-vOp.y*45.);float b=smoothstep(0.,.012,s+w-.895);base+=b*(.3+.7*lit)*(D*.95+vec3(.055,.05,.075))*hue;b=smoothstep(0.,.012,s+w-.962);base+=b*lit*(D*.7+.10);}
+ else if(vGl>1.4&&vGl<2.4){float r=N.y*.75+N.x*.35;base*=mix(.50,1.,smoothstep(-.42,-.38,r));base=mix(base,base*1.5+vec3(.13,.11,.05),smoothstep(.70,.72,s)*.75);base=mix(base,vec3(1.,.97,.86)*min(top,1.),smoothstep(.93,.94,s)*.9);base*=1.-.35*smoothstep(.02,.0,abs(r-.08)-.045);}
+ else if(vGl<.6)base+=smoothstep(.90,.91,s)*lit*(D*.32+.012)*hue;
+ else base=base*1.15+(1.-lit)*vec3(.035,.004,.0)*(1.-face)*step(.1,D.r);
+#endif
+ float fr=1.-max(0.,dot(N,V));float rm=smoothstep(.62,.67,fr)*smoothstep(.05,.2,N.y*.5+abs(N.x)*.55)*(1.-face*.6);base+=rm*(D*.55+.04)*.5*hue*min(top,1.);
+ outgoingLight=base+totalEmissiveRadiance;}
+ gl_FragColor=vec4(outgoingLight,diffuseColor.a);`);
+ };
+ TOON.tm={value:0};
+ // gold and steel by colour, skin by the list of skin tones
+ const KD={},hs={};TOON.kind=function(c){if(typeof c!='string')return 0;let k=KD[c];if(k!==undefined)return k;if(typeof SKIN_TONES!='undefined'&&SKIN_TONES.has(c))return KD[c]=3;new THREE.Color(c).getHSL(hs);return KD[c]=(hs.h>.095&&hs.h<.16&&hs.s>.55&&hs.l>.38&&hs.l<.80)?2:0};
+ const L=THREE.MeshToonMaterial;class Toon extends L{constructor(p={}){const q={...p};delete q.flatShading;delete q.shininess;delete q.specular;super(q);this.gradientMap=TOON.g;this.onBeforeCompile=TOON.patch}customProgramCacheKey(){return'toon8'}}
+ THREE.MeshLambertMaterial=Toon;THREE.MeshPhongMaterial=Toon;
+ // the ink line: the same shape a little larger, seen from inside
+ TOON.ink=new THREE.ShaderMaterial({side:THREE.BackSide,fog:true,transparent:false,uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{w:{value:.0026},c:{value:new THREE.Color(.012,.004,.014)},o:{value:1},uSw:{value:Z3},uTm:{value:0}}]),
+  vertexShader:'attribute vec3 hn;attribute float gl;uniform float w;uniform vec3 uSw;uniform float uTm;\n#include <common>\n#include <fog_pars_vertex>\nvoid main(){vec3 transformed=position;\n'+TOON.sway+'vec4 mvPosition=modelViewMatrix*vec4(transformed,1.);vec3 n=normalMatrix*hn;float l=length(n);if(l>0.)n/=l;float d=clamp(-mvPosition.z,1.2,26.)*clamp(2.4/projectionMatrix[1][1],.35,1.25);mvPosition.xyz+=n*w*d;gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+  fragmentShader:'uniform vec3 c;uniform float o;\n#include <common>\n#include <fog_pars_fragment>\nvoid main(){if(o<.02)discard;gl_FragColor=vec4(c,o);\n#include <fog_fragment>\n}'});
+ TOON.inkT=TOON.ink.clone();TOON.inkT.transparent=true;TOON.inkT.depthWrite=false;
+ // anything built by hand from the same shapes gets its line too
+ const Me=THREE.Mesh;class Mesh extends Me{constructor(g,m){super(g,m);if(g&&g.attributes&&g.attributes.hn&&m&&m.isMeshToonMaterial)TOON.line(this)}
+  copy(o,r){super.copy(o,false);if(o.userData.lk)this.userData={...o.userData,lk:this.children.find(c=>c.userData.ink)};if(r!==false)for(const c of o.children)if(!c.userData.ink)this.add(c.clone());return this}}
+ THREE.Mesh=Mesh;
+ const am=THREE.BufferGeometry.prototype.applyMatrix4;THREE.BufferGeometry.prototype.applyMatrix4=function(m){am.call(this,m);const h=this.attributes.hn;if(h){const n=new THREE.Matrix3().getNormalMatrix(m);h.applyNormalMatrix(n);h.needsUpdate=true}return this};
+ const pre=function(r,s,c,g,m){const M=this.parent.material,o=M.isMeshBasicMaterial||M.blending==THREE.AdditiveBlending?0:M.transparent?(M.opacity<.85?0:M.opacity):1;if(m.uniforms.o.value!==o){m.uniforms.o.value=o;m.uniformsNeedUpdate=true}};
+ TOON.line=function(m){if(!TOON.on||TOON.no||!m.geometry.attributes.hn)return m;const M=m.material;if(!M||M.isMeshBasicMaterial||M.depthWrite===false)return m;if(m.userData.lk||m.isInstancedMesh)return m;let I=M.transparent?TOON.inkT:TOON.ink;if(M.defines&&M.defines.HEAD!==undefined){I=M.userData.ik;if(!I||!I.isMaterial){I=M.userData.ik=TOON.ink.clone();I.defines={HEAD:''};if(!(M.userData.sw&&M.userData.sw.value.isVector3))M.userData.sw={value:new THREE.Vector3()};I.uniforms.uSw=M.userData.sw;I.uniforms.uTm=TOON.tm}}const q=new Me(m.geometry,I);q.userData.ng=1;q.userData.ink=1;q.castShadow=q.receiveShadow=false;q.onBeforeRender=pre;q.frustumCulled=m.frustumCulled;q.raycast=()=>{};q.visible=!(typeof GFX!='undefined'&&(GFX.lo|0)>2);m.add(q);m.userData.lk=q;return m};
+ // weak phones keep the line on the fighters and drop it from the scenery
+ TOON.far=function(){try{if(!map||!map.g)return;const v=GFX.q>0&&!((GFX.lo|0)>1);map.g.traverse(o=>{if(o.userData.ink)o.visible=v});const w=!((GFX.lo|0)>2);for(const f of G.f||[])f.rig.root.traverse(o=>{if(o.userData.ink)o.visible=w})}catch(e){}};
+ // one normal per place, so the line never tears at a hard edge
+ TOON.hull=function(p,n){const N=p.length/3,H=new Map(),o=new Float32Array(N*3),id=new Int32Array(N);let k=0;for(let i=0;i<N;i++){const s=Math.round(p[i*3]*2e3)*73856093^Math.round(p[i*3+1]*2e3)*19349663^Math.round(p[i*3+2]*2e3)*83492791;let j=H.get(s);if(j===undefined){j=k++;H.set(s,j)}id[i]=j}
+  const a=new Float32Array(k*3);for(let i=0;i<N;i++){const j=id[i]*3;a[j]+=n[i*3];a[j+1]+=n[i*3+1];a[j+2]+=n[i*3+2]}for(let i=0;i<N;i++){const j=id[i]*3,l=Math.hypot(a[j],a[j+1],a[j+2])||1;o[i*3]=a[j]/l;o[i*3+1]=a[j+1]/l;o[i*3+2]=a[j+2]/l}return o};
+}
