@@ -12,6 +12,7 @@ const TRD={
  baishe:['l1 l2 hv', 'l1 l2 hv s2', 'l1 l2 s1 hv s3', 'l1 l2 l3 s1 hv s2 s3', 'l1 s1 s2 hv l1 l2 l3 l4 s3'],
  niumo:['l1 l2 hv', 'l1 l2 l3 s1', 'l1 l2 l3 s1 s3', 'l1 l2 l3 s1 s3 s2', 'l1 l2 l3 s1 s3 s2 l1 l2'],
  zhong:['l1 l2 hv', 'l1 l2 l3 s1', 'l1 l2 l3 s2 s3', 'l1 l2 l3 l4 s2 s1 s3', 'l1 hv l1 l2 hv s2 s1 s3'],
+ lubu:['l1 l2 hv', 'l1 l2 l3 s2', 'l1 l2 hv s1 s3', 'l1 l2 l3 s1 s2 s3', 'l1 hv l1 l2 s1 hv s2 s3'],
  hua:['l1 l2 hv', 'l1 l2 hv s1', 'l1 l2 hv s2 s3', 'l1 hv s2 s3 s1 l1 l2', 'l1 hv s1 l1 l2 hv s2 s3']};
 const TRB={l1:'a',l2:'a',l3:'a',l4:'a',hv:'h',s1:'s1',s2:'s2',s3:'s3'},TRL=['พื้นฐาน','ต่อสกิล','สองสกิล','ครบสามสกิล','ยอดฝีมือ'];
 const CTR={on:0,c:'lian',i:0,p:0,demo:0,w:0,

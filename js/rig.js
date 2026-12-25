@@ -113,11 +113,11 @@ class Rig{
   constructor(scene,id,skin){this.id=id;this.scene=scene;const BD=skin&&skin.body&&window.BODY_&&BODY_[skin.body],D=BD?{...defOf(id),...BD}:defOf(id),li=id=='lian';this.D=D;SKM=skin&&skin.map?skinMap(skin.map):null;this.base=D.base;this.sc=D.sc||1;this.cur={...this.base};this.root=new THREE.Group();this.piv=new THREE.Group();this.root.add(this.piv);scene.add(this.root);
     this.mat=MAT.body.clone();this.n={};const p=this.gp=D.parts(id);for(const k in p){const m=p[k].mesh(this.mat);this.n[k]=m;this.piv.add(m)}
     this.n.head.scale.setScalar(D.hs||1.24);this.w=new THREE.Group();this.piv.add(this.w);
-    if(BD)BD.build(this);
+    if(D.build)D.build(this);
     else if(li){this.w.add(spearGB().mesh(this.mat));this.tip=1.36;this.wh=[0,1].map(()=>{const m=wheel().mesh(MAT.glow,false);m.visible=false;this.piv.add(m);return m});const rg=new GB();rg.add(tor(.36,.022,5,18,TAU*.88),'#ffcf4a',[0,0,0],[0,0,.5],1,.12);this.ring=rg.mesh(this.mat);this.piv.add(this.ring)}
     else if(id=='heng'){this.mid=staffMid().mesh(this.mat);this.e1=staffEnd().mesh(this.mat);this.e2=staffEnd().mesh(this.mat);this.w.add(this.mid,this.e1,this.e2);this.tip=.98}
     else{D.weapon&&this.w.add(D.weapon().mesh(this.mat));this.tip=D.tip||1;if(D.weapon2){this.w2=new THREE.Group();this.w2.add(D.weapon2().mesh(this.mat));this.piv.add(this.w2)}}
-    if(skin&&skin.deco)DECO[skin.deco](this);
+    if(skin&&skin.deco){const o=this.orb;DECO[skin.deco](this);const d=this.orb;if(o&&d!==o)this.orb=(q,dt)=>{o(q,dt);d(q,dt)}}
     this.len=1;this.thick=1;this.face=1;this.flash=0;this.wheels=0;
     this.rc=D.ropes||[];this.ropes=this.rc.map(r=>r[5]=='P'||r[5]=='T'?new(r[5]=='T'?GTail:Plume)(scene,r[0],r[1],r[2],r[3],r[4],this.pm||(this.pm=new THREE.MeshLambertMaterial({}))):new Rope(scene,r[0],r[1],r[2],r[3],r[4],r[5]));SKM=null;
     this.tipW=new V3();this.midW=new V3();this.headW=new V3();this.chestW=new V3()}
