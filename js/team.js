@@ -1,9 +1,9 @@
 // Two against two: everyone is on the field at once. Same Fighter and G as duels.
 class TeamFight{
-  constructor(P,o={}){this.P=P;this.net=!!o.net;if(!o.net){G.mi=0;G.names=null}G.f&&G.f.forEach(f=>f.kill());G.pj=[];G.pv=[];G.tw=null;G.tm=this;G.train=false;G.solo=false;if(!o.net)setMap(cfg.map);
+  constructor(P,o={}){if(o.raid)return;this.P=P;this.net=!!o.net;if(!o.net){G.mi=0;G.names=null}G.f&&G.f.forEach(f=>f.kill());G.pj=[];G.pv=[];G.tw=null;G.tm=this;G.train=false;G.solo=false;if(!o.net)setMap(cfg.map);
     G.f=P.map((p,i)=>{const S=SKINS[p.c][p.s||0],f=new Fighter(p.c,i%2?1:-1,S,{hp:1.2,alt:P.slice(0,i).some(q=>q.c==p.c&&(q.s||0)==(p.s||0))});f.nm=p.n||INFO[p.c].s||INFO[p.c].n;f.z=i<2?0:-.6;f.bot=p.b?this.mk(f):null;return f});if(!NET.on)MA.wear(G.f[G.mi],MA.eq(G.f[G.mi].id));this.aim();
     G.rule=RULE[G.nr]?G.nr:'';G.nr='';if(G.rule){G.f.forEach(WRL.wear);WRL.tell()}$('#ping').hidden=!o.net;$('#dum').hidden=true;$('#ehp').innerHTML='';$('#wv').textContent='';G.koW=G.over=null;G.round=1;G.best=0;G.bot=null;ui('fight');SND.music(MAPS[map.i].music);SND.duck(1);
-    $('#tags').innerHTML=G.f.map((f,i)=>`<div class="${f.team==G.me.team?'al':'en'}${i==G.mi?' me':''}"><b>${i==G.mi?'คุณ':f.nm}</b><i><u></u></i></div>`).join('');this.tg=[...$('#tags').children];this.round(1)}
+    $('#tags').innerHTML=G.f.map((f,i)=>`<div class="${f.team==G.me.team?'al':'en'}${i==G.mi?' me':''}"><b>${i==G.mi&&!TN.spec?'คุณ':f.nm}</b><i><u></u></i></div>`).join('');this.tg=[...$('#tags').children];this.round(1)}
   mk(f){const b=new Bot(f,cfg.lv);f.lvd=LV[cfg.lv].d*.92;return b}
   toBot(i){const f=G.f[i];if(f&&!f.bot){f.bot=this.mk(f);f.nm='บอท '+f.i.n;G.names[i]=f.nm;const e=this.tg[i];if(e)e.firstChild.textContent=f.nm}}
   round(first){WRL.reset();G.pj=[];G.f.forEach((f,i)=>{const pw=first?0:f.pw;f.reset();f.pw=pw;f.dead=0;f.tk=0;f.x=f.side*(i<2?1.9:3.5)});G.time=90;G.fin=0;G.cine=null;G.lock=true;G.over=null;G.ts=1;G.hs=0;G.state='intro';G.it=0;G.first=false;G.introL=first?1.1:.1;if(first)SND.voice(G.f[0].i.v+'intro','A');this.aim();hud(1);$$('.cb').forEach(e=>e.classList.remove('on'))}

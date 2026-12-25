@@ -20,5 +20,5 @@ PRO.rdy=1;
 // time in the game and wins, counted per Thai day
 const PLAY={a:0,day(){const d=DAYH(now()),p=PRO.d;if(!p.day||p.day.d!=d)p.day={d,s:0,w:0};return p.day},
   tick(r){if(document.hidden)return;this.a+=r;if(this.a>5){const d=this.day();d.s+=this.a;PRO.d.sec+=this.a;this.a=0;PRO.later()}},
-  duel(me){const d=this.day();if(me){d.w++;PRO.d.wins++;PRO.d.gold+=250;PRO.save()}if(!me&&!WORLD.url)RANK.lost();if(NET.you&&NET.you.u&&NET.mid)WORLD.call('win',{mid:NET.mid,opp:NET.you.u,won:me?1:0})}
+  duel(me){const d=this.day();if(me){d.w++;PRO.d.wins++;PRO.d.gold+=G.gg=d.w<=30?600:100;PRO.save()}else{d.lo=(d.lo||0)+1;PRO.d.gold+=G.gg=d.lo<=15?150:20;PRO.save()}if(!me&&!WORLD.url)RANK.lost();if(NET.you&&NET.you.u&&NET.mid)WORLD.call('win',{mid:NET.mid,opp:NET.you.u,won:me?1:0})}
 };

@@ -70,7 +70,7 @@ const godMoves=(B,lo)=>{const m=o=>mk(B,o),P=PS_(B),M={};const n=(M_,L)=>({...M_
 const GFT=10,GFC=20;
 const GOD={k:0,pal:Object.assign(['#ff2a10','#ff5a14','#ffb52a'].map(lin),{h:['#ff2a10','#ffb52a']}),en:'SUPREME GOD OF FLAME',th:'เทพสูงสุดแห่งเปลวเพลิง',
  init(f){if(f.god==2){YG.init(f);return}f.K*=.955;f.i={...f.i,v:'g_',ult:'เทพอัคคีจุติ',sp:'ดวงไฟคุ้มกาย',t:this.th,pal:this.pal,c1:'#ff3412',c2:'#ffc04a'};f.trail.kill();const T=f.trail=new Trail(sc,'#ff2a14','#ffb52a'),n=T.n,uv=new Float32Array(n*4);for(let i=0;i<n;i++){uv[i*4]=uv[i*4+2]=i/(n-1);uv[i*4+3]=1}T.g.setAttribute('uv',new THREE.BufferAttribute(uv,2));T.m.material=flM('float l=cf*mix(1.,2.86,u.y);b=(.3+.95*(1.-u.y))*(1.-u.x*.7)*min(1.,l*1.3)*1.18;',{col:1,sc:[1.4,.7],sp:[-1.1,.25],am:.85});T.m.renderOrder=4;this.warm()},
- warm(){if(this.wm)return;this.wm=1;this.pre(k=>!k.startsWith('y_'));this.build();try{re.compile(sc,cam)}catch(e){}},
+ warm(){if(this.wm)return;this.wm=1;this.pre(k=>!/^[yr]/.test(k));this.build();try{re.compile(sc,cam)}catch(e){}},
  pre(ok){for(const k in GX)if(ok(k)&&!GXP[k]){const e=GX[k].mk();sc.add(e.o);e.o.visible=false;GXP[k]=[e]}},
  get cine(){const c=G.cine;return c&&!c.du&&c.f.god?c:null},
  // ---- ten seconds of godhood; runs only where the fight is decided
