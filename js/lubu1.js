@@ -69,7 +69,7 @@ const lbBlade=(g,l,x0,d=1,s=1)=>{const X=v=>x0+d*v*s,Y=v=>v*s;
 const lbHalb=(k,two)=>{const g=new GB(),l=new GB(),a=two?-.66:-.98,b=.72,s=k?1.16:1.05;g.add(cyl(.024,.024,b-a,7),['#4a0a14','#7a1220',-.02,.02],[(a+b)/2,0,0],[0,0,PI/2],1,.06);for(let i=0;i<8;i++)g.add(tor(.026,.0055,4,7),'#2a060c',[a+.12+i*(b-a-.2)/7,0,0],[0,PI/2,.5],1,0);for(const x of[-.2,.24])g.add(cyl(.035,.035,.055,7),LGD,[x,0,0],[0,0,PI/2],1,.1);lbBlade(g,l,b+.04,1,s);if(two)lbBlade(g,l,a-.04,-1,s*.92);else{thorn(g,[a,0,0],[a-.26,0,0],.05);for(const q of[-1,1])thorn(g,[a,0,0],[a-.05,q*.13,0],.03)}return{g,l}};
 // fire that clings to a mesh of the rig
 const lbF=(r,g,m,to,o=3)=>{const q=new THREE.Mesh(g,m);q.userData.ng=1;q.frustumCulled=false;q.renderOrder=o;(to||r.piv).add(q);return q};
-function lbBuild(r,k){const p=r.gp._l;r.gl=MAT.glow.clone();for(const q in p){const m=p[q].mesh(r.gl,false);m.receiveShadow=false;r.n[q].add(m)}
+function lbBuild(r,k){const p=r.gp._l,s_=SKM;SKM=null;LXS=r.lsk=LXi(r.skin);r.gl=MAT.glow.clone();for(const q in p){const m=p[q].mesh(r.gl,false);m.receiveShadow=false;r.n[q].add(m)}
   const W=(two)=>{const S=lbHalb(k,two),q=new THREE.Group();q.add(S.g.mesh(r.mat));const m=S.l.mesh(r.gl,false);m.receiveShadow=false;q.add(m);return q};r.w.add(W(1));r.w2=new THREE.Group();r.piv.add(r.w2);r.w2.add(W(0));r.tip=k?1.86:1.76;r.mk=.72;
   lbB(()=>{const T='float x=1.-u.x;float q=1.-abs(u.y*2.-1.);b=(q*1.3-.12)*smoothstep(.0,.25,u.x)*(1.-x*.85)*k;',B=(to,x,L_)=>[0,1].map(i=>{const g=gq(L_,.52);g.rotateX(i*PI/2);const q=lbF(r,g,flM(T,{sc:[1.5,.9],sp:[-1.4,0],am:1.25}),to);q.position.x=x;return q});r.gB=[...B(r.w,.92,1.05),...B(r.w2,.92,1.05)];
     // ribbons of blood light around the body
@@ -77,16 +77,16 @@ function lbBuild(r,k){const p=r.gp._l;r.gl=MAT.glow.clone();for(const q in p){co
 });
   if(k){const h=r.gH=new THREE.Group();r.piv.add(h);const R0=new GB(),q=.42;R0.add(tor(q,.026,5,30),['#ff9a2a','#fff0b0',-.4,.4],[0,0,0],[PI/2,0,0],1,.12);R0.add(tor(q-.05,.009,4,30),'#ffe6a0',[0,.012,0],[PI/2,0,0],1,0);for(let i=0;i<18;i++){const a=i/18*TAU,c=Math.cos(a),s=Math.sin(a),L_=i%3==0?.17:.09;spike(R0,[c*q,0,s*q],[Math.cos(a+.16)*(q+L_),i%3==0?.07:.02,Math.sin(a+.16)*(q+L_)],.036,['#ff5a24','#fff0b0',-.05,.09],4,.5)}// the tall flame at the front
     spike(R0,[q,0,0],[q+.04,.36,0],.06,['#ffa62a','#fff6d0',0,.34],4,.6);for(const s of[-1,1]){spike(R0,[q,0,s*.03],[q+.02,.2,s*.12],.04,'#ffd470',4,.6);spike(R0,[q-.02,0,s*.1],[q+.0,.12,s*.21],.03,'#ffb23a',4,.6)}spike(R0,[q,0,0],[q+.02,-.14,0],.04,'#ffd470',4,.6);const m=R0.mesh(r.gl,false);m.userData.ng=1;h.add(m);r.dg=new LDrag(30);r.dg.g.userData.ng=1;sc.add(r.dg.g)}
-  r.wh=null;r.ak=0;r.lk=k;r.orb=(q,dt)=>lbPose(q,dt)}
+  r.wh=null;r.ak=0;r.lk=k;SKM=s_;LXS=0;r.orb=(q,dt)=>lbPose(q,dt)}
 function lbPose(r,dt){const t=GT.value,hp=r.n.head.position,k=r.lk,aw=r.ak=lerp(r.ak,r.aw||0,1-Math.exp(-dt*7));if(CITY.on)GT.value+=dt*.6;
   const c=1+.1*Math.sin(t*4)+.25*aw;r.gl.color.setRGB(c,c,c);r.gB.forEach(q=>{q.material.uniforms.k.value=(k?1.02:.72)+.35*aw;q.scale.set(1+.2*aw,(k?1.35:1)+.6*aw,(k?1.35:1)+.6*aw)});
   for(const q of r.gS){const[y,a,b,i]=q.userData.r;q.visible=!(GFX.q==0&&i);q.rotation.set(a+.08*Math.sin(t+i),0,b+.06*Math.cos(t*1.2+i));q.position.y=-r.piv.position.y+y+(k?.15:0);q.material.uniforms.g.value=t*(i%2?-1:1)*(.5+.12*i)%1+1;q.material.uniforms.k.value=(k?.7:.6)+.4*aw}
-  const pm=r.ropes&&r.ropes[0]&&r.ropes[0].m.material;if(pm&&pm.emissive)pm.emissive.setRGB(k?.13:.05,.0,k?.012:.006);
-  if(!k){r.em=r.gE||(r.gE=new THREE.Color(.03,.004,.008));return}
-  r.em=r.gE||(r.gE=new THREE.Color(.05,.002,.008));r.gH.position.set(hp.x-.06,hp.y+.4+.018*Math.sin(t*2.2),hp.z);r.gH.rotation.set(.34,.0,-.2+.04*Math.sin(t*1.4),'XYZ');r.gH.scale.setScalar(1+.03*Math.sin(t*5));}
+  const pm=r.ropes&&r.ropes[0]&&r.ropes[0].m.material;if(pm&&pm.emissive)LXc(pm.emissive.setRGB(k?.13:.05,.0,k?.012:.006),r.lsk|0);
+  if(!k){r.em=r.gE||(r.gE=LXc(new THREE.Color(.03,.004,.008),r.lsk|0));return}
+  r.em=r.gE||(r.gE=LXc(new THREE.Color(.05,.002,.008),r.lsk|0));r.gH.position.set(hp.x-.06,hp.y+.4+.018*Math.sin(t*2.2),hp.z);r.gH.rotation.set(.34,.0,-.2+.04*Math.sin(t*1.4),'XYZ');r.gH.scale.setScalar(1+.03*Math.sin(t*5));}
 // ---------- the red dragon: a long jagged skull, jaws apart, a mane of blades
 class LDrag extends GDrag{
-  constructor(n=22){const sk_=SKM;SKM=null;super(n);if(!LDrag.Lh){const g=new GB(),l=new GB(),J=new GB(),c=['#6a0612','#f0182a',-.2,.2],d=['#3c0410','#b00c1c',-.2,.15];
+  constructor(n=22){const sk_=SKM,x_=LXS;SKM=null;LXS=0;super(n);LXS=x_;if(!LDrag.Lh){const g=new GB(),l=new GB(),J=new GB(),c=['#6a0612','#f0182a',-.2,.2],d=['#3c0410','#b00c1c',-.2,.15];
       g.add(ico(.24,1),c,[-.02,.02,0],[0,0,0],[1.2,.82,.82],.14);g.add(box(.5,.12,.24),c,[.36,.05,0],[0,0,-.12],1,.12);g.add(box(.3,.1,.17),['#a00c1a','#ff3a34',-.1,.15],[.6,.035,0],[0,0,-.2],1,.1);spike(g,[.66,.05,0],[.8,.16,0],.06,['#d8121f','#ff8a5a',.05,.16],4,.7);
       for(const s of[-1,1]){spike(g,[.62,.06,s*.07],[.74,.15,s*.09],.03,'#ff5a4a',4);for(let i=0;i<6;i++)spike(g,[.2+i*.1,-.01-.02*i*.5,s*(.115-.006*i)],[.24+i*.1,-.13-.02*(i%2)-.01*i,s*(.105-.006*i)],.022,'#fff0dc',4);spike(g,[.72,.0,s*.06],[.78,-.14,s*.055],.024,'#fff0dc',4);
         // brow, horns, cheek blades
@@ -98,6 +98,7 @@ class LDrag extends GDrag{
     this.h.geometry=LDrag.Lh[0];this.l.geometry=LDrag.Lh[1];this.b.geometry=LDrag.Lb;this.h.material=this.b.material=LDrag.Lm;this.j=new THREE.Mesh(LDrag.Lh[2],LDrag.Lm);this.j.position.set(.0,-.1,0);this.j.frustumCulled=false;this.h.add(this.j);this.ink();this.jaw(.25);SKM=sk_}
   jaw(u){this.j.rotation.z=-.12-u*.75}
 }
+for(const k of['Lh','Lb','Lm']){const C={};Object.defineProperty(LDrag,k,{get:()=>C[LXS|0],set:v=>{C[LXS|0]=v}})}
 // ---------- registry
 const LBP=(n,seg,w,a,b,...r)=>[n,seg,w,a,b,...r];
 Object.assign(FO,{lubu2:{base:null,parts:()=>lbParts(1),build:r=>lbBuild(r,1),hs:1.24,sc:1.13,v:'lb_',hp:1000,

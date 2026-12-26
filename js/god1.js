@@ -1,5 +1,5 @@
 // The supreme skin of Lian: burning-cloth shaders, the body, the spear and every effect that belongs to it.
-const GT={value:0},GRAW=h=>{const c=new THREE.Color(h);return new V3(c.r,c.g,c.b)};
+const GT={value:0},GRAW=h=>{const c=new THREE.Color(LXS?LXF(h):h);return new V3(c.r,c.g,c.b)};
 // one small tiling noise picture feeds every flame
 const GNZ=(()=>{const N=128,d=new Uint8Array(N*N*4),f=new Float32Array(N*N);let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;let A=1,T=0;for(const q of[4,8,16,32]){const g=Array.from({length:q*q},r);for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=x/N*q,v=y/N*q,i=u|0,j=v|0,a=sm(u-i),b=sm(v-j),G_=(m,n)=>g[(n%q)*q+m%q];f[y*N+x]+=A*lerp(lerp(G_(i,j),G_(i+1,j),a),lerp(G_(i,j+1),G_(i+1,j+1),a),b)}T+=A;A*=.55}
  let lo=9,hi=-9;for(const v of f){lo=Math.min(lo,v);hi=Math.max(hi,v)}for(let i=0;i<N*N;i++){const v=(f[i]-lo)/(hi-lo)*255;d[i*4]=d[i*4+1]=d[i*4+2]=v;d[i*4+3]=255}const t=new THREE.DataTexture(d,N,N,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=t.minFilter=THREE.LinearFilter;t.needsUpdate=true;return t})();

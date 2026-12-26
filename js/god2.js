@@ -1,7 +1,7 @@
 // The supreme skin at work: its own effects, moves, ultimate form and the burning arena.
 const GX={},GXP={};
 const gm=(g,m,o=4)=>{const q=new THREE.Mesh(g,m);q.frustumCulled=false;q.renderOrder=o;q.userData.ng=1;return q},gK=(m,v)=>{m.material.uniforms.k.value=v},gG=(m,v)=>{m.material.uniforms.g.value=v},gp_=(...L)=>{const g=new THREE.Group();g.add(...L);return g};
-G.gfx=function(k,x,y,f,s,d,r,z){const K=GX[k];if(!K)return;const L=GXP[k]||(GXP[k]=[]);let e=L.find(e=>!e.p);if(!e){if(L.length<(K.n||6)){e=K.mk();sc.add(e.o);L.push(e)}else e=L.reduce((a,b)=>a.p.t>b.p.t?a:b)}e.p={x,y:y||0,f:f<0?-1:1,s:s||1,d:d||.5,r:r||0,z:z||0,t:0};e.o.visible=true;if(e.go)e.go(e.p);e.up(e.p,0,0)};
+G.gfx=function(k,x,y,f,s,d,r,z){if(k[0]=='l'&&k[1]=='_')k=LXK(k);const K=GX[k];if(!K)return;const L=GXP[k]||(GXP[k]=[]);let e=L.find(e=>!e.p);if(!e){if(L.length<(K.n||6)){e=K.mk();sc.add(e.o);L.push(e)}else e=L.reduce((a,b)=>a.p.t>b.p.t?a:b)}e.p={x,y:y||0,f:f<0?-1:1,s:s||1,d:d||.5,r:r||0,z:z||0,t:0};e.o.visible=true;if(e.go)e.go(e.p);e.up(e.p,0,0)};
 const gfxStep=dt=>{for(const k in GXP)for(const e of GXP[k]){const p=e.p;if(!p)continue;p.t+=dt;const u=p.t/p.d;if(u>=1){e.p=null;e.o.visible=false}else e.up(p,u,dt)}},gfxClear=()=>{for(const k in GXP)for(const e of GXP[k]){e.p=null;e.o.visible=false}};
 // ---- sickles of fire
 const mkSl=(a0,a1)=>()=>{const g=arcG(a0,a1,.42,1),A=gm(g,flM(S_.slash,{sc:[1.6,.7],sp:[1.2,-.4],am:.8})),B=gm(g,flM(S_.slash,{p:'deep',sc:[1.2,.6],sp:[.8,-.3],am:1.05,op:.85}),3);B.scale.set(1.12,1.12,1);B.position.z=-.04;const o=gp_(B,A);return{o,up(p,u){o.position.set(p.x,p.y,.1);o.rotation.set(p.z,0,p.r*p.f,'XZY');o.scale.set(p.s*p.f,p.s,p.s);const g=.15+u*1.75;gG(A,g);gG(B,g*.94);const k=1.12-u*u*.75;gK(A,k);gK(B,k*1.05)}}};
