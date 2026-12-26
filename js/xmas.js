@@ -1,6 +1,6 @@
 // Lian's winter outfit: red coat with fur, a wreath with stars over the head, a candy-cane spear with a blade of ice.
-Object.assign(GPL,{snow:['#4a86c8','#8fd0f4','#c4eaff','#eefaff','#ffffff']});
-const XMK={'#1d0b14':'#9a0c1a','#d5101e':'#ff3236'},XMR='#d8162a',XMD='#8a0a1a',XMW='#fbfdff',XMG='#ffc53a',XMN='#1f7a3a',XMP='#4a0f1a',XMI='#9fe2ff';
+Object.assign(GPL,{snow:['#4a86c8','#8fd0f4','#c4eaff','#eefaff','#ffffff'],snowd:['#16386a','#3f86c8','#7cc4ee','#c4eaff','#ffffff']});
+const XMK={'#1d0b14':'#16131d','#d5101e':'#2b2736'},XMR='#d8162a',XMD='#8a0a1a',XMW='#fbfdff',XMG='#ffc53a',XMN='#1f7a3a',XMP='#4a0f1a',XMI='#9fe2ff';
 const xmFur=(g,L,r=.036)=>L.forEach((p,i)=>g.add(ico(r*(1+.22*((i*7)%3-1)),1),[XMW,'#d6e6f4',p[1]+r,p[1]-r],p,[i,i*2,0],1,.05)),
  xmFurR=(g,y,rx,rz,n,r)=>xmFur(g,Array.from({length:n},(_,i)=>{const a=i/n*TAU;return[Math.cos(a)*rx,y,Math.sin(a)*rz]}),r),
  // two leaves and three berries; d points away from the body
@@ -11,10 +11,12 @@ const xmFur=(g,L,r=.036)=>L.forEach((p,i)=>g.add(ico(r*(1+.22*((i*7)%3-1)),1),[X
  xmBell=(g,p,s=1)=>{g.add(cone(.034*s,.058*s,8),['#e08a14','#fff0a0',p[1]-.03*s,p[1]+.03*s],p,[0,0,0],1,.03);g.add(tor(.032*s,.0075*s,4,10),XMG,[p[0],p[1]-.027*s,p[2]],[PI/2,0,0],1,0);g.add(ico(.0125*s),'#7a4208',[p[0],p[1]-.038*s,p[2]],[0,0,0],1,0);g.add(tor(.010*s,.004*s,4,6),XMG,[p[0],p[1]+.034*s,p[2]],[0,0,0],1,0)},
  xmBow=(g,p,s=1,c=XMR)=>{for(const z of[-1,1]){g.add(cone(.052*s,.105*s,4),[c,'#ff6a6a',p[1]-.05*s,p[1]+.05*s],[p[0],p[1]+.018*s,p[2]+z*.060*s],[-z*(PI/2+.25),0,0],[.55,1,1],.05);spike(g,p,[p[0]+.006,p[1]-.135*s,p[2]+z*.062*s],.030*s,[XMD,c,p[1]-.13*s,p[1]],4,.4)}g.add(ico(.026*s),XMG,p,[0,0,0],[.9,1,1],.03)};
 function xmHead(){const g=new GB(),l=new GB(),k=SKM;
- face(g,{skin:'#fbc09a',s:1.18,es:'h_god',iris:'#ff2a34',brow:'#8a0c18',br:'fierce',ang:13,op:.88,mouth:'smirk',ink:'#3a0510',ns:'#c98a72'});SKM=h=>XMK[h]||(k?k(h):h);g.pc('h_god',{},[-.012,-.008,0],1.18);SKM=k;
+ face(g,{skin:'#fbc09a',s:1.18,es:'h_xmas',iris:'#9a1e26',brow:'#17131d',br:'calm',ang:3,op:.90,mouth:'smirk',ink:'#3a0510',ns:'#c98a72'});SKM=h=>XMK[h]||(k?k(h):h);const n0=g.p.length;g.pc('h_god',{},[-.012,-.008,0],1.18);SKM=k;
+ // black hair that ends in snow
+ for(let i=n0;i<g.p.length;i+=3){const x=g.p[i],y=g.p[i+1],z=g.p[i+2],t=sm(clamp((-.17-y)/.20))+sm(clamp((Math.hypot(x*.9,y-.03,z)-.315)/.10))*(y>-.1?1:.6),q=Math.min(1,t);for(let j=0;j<3;j++)g.c[i+j]=lerp(g.c[i+j],[.90,.94,1][j],q)}
  // the high tail starts here: red that turns to snow at the tips
- for(const s of[[-.03,.18,.05,-.17,.47,.12,.075],[-.03,.18,-.05,-.17,.47,-.12,.075],[-.05,.20,0,-.24,.56,.02,.092],[-.08,.17,.05,-.38,.44,.10,.085],[-.08,.17,-.05,-.38,.44,-.10,.085],[.00,.20,.02,-.06,.44,.05,.060],[-.10,.15,0,-.44,.33,0,.080]])spike(g,s.slice(0,3),s.slice(3,6),s[6],['#d8162a','#ffe9ea',.40,.60],4);
- for(const s of[-1,1]){spike(g,[.03,.05,s*.150],[-.05,-.25,s*.215],.036,['#fff2f4','#e01c30',-.24,-.02],4,.6);
+ for(const s of[[-.03,.18,.05,-.17,.47,.12,.075],[-.03,.18,-.05,-.17,.47,-.12,.075],[-.05,.20,0,-.24,.56,.02,.092],[-.08,.17,.05,-.38,.44,.10,.085],[-.08,.17,-.05,-.38,.44,-.10,.085],[.00,.20,.02,-.06,.44,.05,.060],[-.10,.15,0,-.44,.33,0,.080]])spike(g,s.slice(0,3),s.slice(3,6),s[6],['#17131f','#ffffff',.43,.60],4);
+ for(const s of[-1,1]){spike(g,[.03,.05,s*.150],[-.05,-.25,s*.215],.036,['#ffffff','#17131f',-.24,-.10],4,.6);
   // antlers of ice growing back from the temples
   for(const[a,b,r]of[[[.045,.035,s*.168],[-.16,.155,s*.290],.036],[[-.030,.075,s*.205],[-.085,.225,s*.285],.024],[[-.075,.100,s*.232],[-.215,.110,s*.345],.022],[[.055,.010,s*.170],[-.09,.020,s*.270],.026]])spike(l,a,b,r,['#5ec4f8','#ffffff',.0,.20],4,.62);
   tube(g,[-.01,-.10,s*.168],[-.01,-.15,s*.170],.005,.005,XMG,4);g.add(oct(.020),XMG,[-.01,-.160,s*.170],[0,0,0],[1,1.3,1],0);spike(g,[-.01,-.17,s*.170],[-.02,-.29,s*.174],.021,XMR,5)}
@@ -58,7 +60,7 @@ function xmSpear(){const g=new GB(),l=new GB(),X=(x,r,h,c)=>g.add(cyl(r,r,h,7),c
  spike(g,[.97,0,0],[1.50,0,0],.066,['#ffb42a','#fff6c4',-.05,.05],4,.62);
  spike(l,[.96,0,0],[1.78,0,0],.128,['#58bdf6','#f4fdff',-.10,.11],4,.24);for(const s of[-1,1]){spike(l,[1.04,s*.05,0],[1.36,s*.235,0],.062,['#8adcff','#ffffff',-.2,.2],4,.32);spike(l,[1.02,s*.05,0],[.88,s*.225,0],.044,['#6acbfa','#ffffff',-.2,.2],4,.4);spike(l,[1.20,s*.04,0],[1.55,s*.120,0],.040,'#e8faff',4,.4)}return{g,l}}
 BODY_.xmas={parts:()=>xmParts(),hs:1.24,
- ropes:[[9,.125,.165,'#d8162a','#ffc4c8','P','head',-.13,.27,0,'back'],[8,.105,.085,'#b01020','#ff9aa2','P','head',-.11,.24,.05,'low'],[14,.115,.095,'#e0203a','#ff5a3a',0,'chest',-.13,-.02,-.12,'back'],[12,.115,.080,'#b8101f','#e8203a',0,'chest',-.13,-.06,-.04,'back'],[9,.105,.065,'#2f9a4a','#7ad06a',0,'hips',-.02,.04,.17,'low'],[8,.105,.060,'#e0203a','#ff8a3a',0,'hips',-.08,.04,-.14,'low']],
+ ropes:[[9,.125,.165,'#15121c','#ffffff','P','head',-.13,.27,0,'back'],[8,.105,.085,'#15121c','#ffffff','P','head',-.11,.24,.05,'low'],[14,.115,.095,'#e0203a','#ff5a3a',0,'chest',-.13,-.02,-.12,'back'],[12,.115,.080,'#b8101f','#e8203a',0,'chest',-.13,-.06,-.04,'back'],[9,.105,.065,'#2f9a4a','#7ad06a',0,'hips',-.02,.04,.17,'low'],[8,.105,.060,'#e0203a','#ff8a3a',0,'hips',-.08,.04,-.14,'low']],
  base:pose({hy:.82,ln:.05,hd:-.04,tw:.92,ax:-.2,ay:-.3,az:.3,wa:2.05,wy:.12,bx:.06,by:-.44,bz:-.26,fax:-.42,faz:.17,fbx:.38,fbz:-.12,g:0}),
  build(r){const p=r.gp._l;for(const k in p){const m=p[k].mesh(MAT.glow,false);m.receiveShadow=false;r.n[k].add(m)}const S=xmSpear();r.w.add(S.g.mesh(r.mat));r.w.add(S.l.mesh(MAT.glow,false));r.tip=1.66;r.mk=.8;
   const F=(g,m,to)=>{const q=new THREE.Mesh(g,m);q.userData.ng=1;q.frustumCulled=false;q.renderOrder=3;(to||r.piv).add(q);return q};
@@ -69,5 +71,5 @@ BODY_.xmas={parts:()=>xmParts(),hs:1.24,
   // two bands of wind with snow in them
   r.xS=[[.74,.105,.40,.26,.2],[.90,.085,.12,-.22,-.2]].map(([a,H_,y,x,z],i)=>{const q=F(new THREE.CylinderGeometry(a,a*(i?1.12:.9),H_,34,1,true),flM(S_.streak,{sc:[3,.6],sp:[-.6,0],am:.8,p:'snow'}));q.userData={ng:1,i,x,z,y};return q});
   const K=new GB();for(let i=0;i<9;i++){const a=i*2.4,q=.52+.09*(i%4),y=-.55+.19*i;xmFlake(K,[Math.cos(a)*q,y,Math.sin(a)*q],[Math.cos(a),0,Math.sin(a)],.040+.012*(i%3),'#f4fcff')}r.xK=F(K.geo(),MAT.glow);
-  r.wh=[0,1].map(()=>{const m=wheel().mesh(MAT.glow,false);m.visible=false;r.piv.add(m);return m});r.ring=new THREE.Group();r.orb=q=>{if(CITY.on)GT.value+=.01;const t=performance.now()*.001,p=q.n.head.position,lo=GFX.q==0;q.xH.position.set(p.x-.17,p.y+.47+.015*Math.sin(t*2),p.z);q.xH.rotation.set(0,.80,0);q.xH.rotateX(-.40);q.xH.rotateZ(.22*Math.sin(t*.8));
+  const SK=new GB();xmFlake(SK,[0,0,0],[0,0,1],.40,'#eefaff');SK.add(tor(.30,.022,4,14),XMG,[0,0,0],[0,0,0],1,0);r.wh=[0,1].map(()=>{const m=SK.mesh(MAT.glow,false);m.visible=false;r.piv.add(m);return m});r.ring=new THREE.Group();r.orb=q=>{if(!q.xt&&q.ropes){q.xt=1;for(const R_ of q.ropes)if(R_.m&&R_.m.isInstancedMesh){const n=R_.n-1,a=lin('#15121c'),b=lin('#ffffff');for(let i=0;i<n;i++)R_.m.setColorAt(i,a.clone().lerp(b,sm(clamp((i/(n-1)-.45)/.45))));R_.m.instanceColor.needsUpdate=true}}if(CITY.on)GT.value+=.01;const t=performance.now()*.001,p=q.n.head.position,lo=GFX.q==0;q.xH.position.set(p.x-.17,p.y+.47+.015*Math.sin(t*2),p.z);q.xH.rotation.set(0,.80,0);q.xH.rotateX(-.40);q.xH.rotateZ(.22*Math.sin(t*.8));
    for(const s of q.xS){const u=s.userData;s.visible=!lo;if(lo)continue;s.rotation.set(u.x+.08*Math.sin(t+u.i),0,u.z+.06*Math.cos(t*1.2+u.i));s.position.y=u.y-q.piv.position.y+.05;s.material.uniforms.g.value=t*(u.i?-.45:.38)%1+1;s.material.uniforms.k.value=.66}q.xK.rotation.y=t*.7;q.xK.position.y=.10*Math.sin(t*1.3)}}};
