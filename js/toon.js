@@ -72,3 +72,36 @@ const TOON={on:1,sm:1};
  TOON.hull=function(p,n){const N=p.length/3,H=new Map(),o=new Float32Array(N*3),id=new Int32Array(N);let k=0;for(let i=0;i<N;i++){const s=Math.round(p[i*3]*2e3)*73856093^Math.round(p[i*3+1]*2e3)*19349663^Math.round(p[i*3+2]*2e3)*83492791;let j=H.get(s);if(j===undefined){j=k++;H.set(s,j)}id[i]=j}
   const a=new Float32Array(k*3);for(let i=0;i<N;i++){const j=id[i]*3;a[j]+=n[i*3];a[j+1]+=n[i*3+1];a[j+2]+=n[i*3+2]}for(let i=0;i<N;i++){const j=id[i]*3,l=Math.hypot(a[j],a[j+1],a[j+2])||1;o[i*3]=a[j]/l;o[i*3+1]=a[j+1]/l;o[i*3+2]=a[j+2]/l}return o};
 }
+// The other look: solid facets, warm light from below and two fires behind, no ink. It is the default; settings can bring the drawn look back.
+{let a=1;try{const c=JSON.parse(localStorage.bualf||'{}');if(c.art===0)a=0}catch(e){}TOON.lp=a;
+ if(a){TOON.sm=0;TOON.on=0;
+  THREE.ShaderChunk.gradientmap_pars_fragment='vec3 getGradientIrradiance(vec3 normal,vec3 lightDirection){return vec3(smoothstep(-.36,.92,dot(normal,lightDirection)));}';
+  const P0=TOON.patch,LP=`
+ float m=max(L.r,max(L.g,L.b)),q=clamp(m/top,0.,1.15);vec3 hue=mix(vec3(1.),L/max(m,.001),.34);float pk=max(D.r,max(D.g,D.b));vec3 rich=D*mix(vec3(1.),D/pk,.50);
+ vec3 on=cross(dFdx(vOp),dFdy(vOp));on/=max(length(on),1e-9);float fv=1.+.055*sin(dot(on,vec3(9.3,14.1,7.7)));vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
+ float lt=smoothstep(.20,.98,q);
+#ifdef SCN
+ vec3 base=mix(rich*vec3(.40,.28,.33),D*vec3(1.08,1.02,.96),lt)*hue*min(top,1.)*fv;
+#else
+ vec3 base=mix(rich*vec3(.30,.17,.20),D*vec3(1.26,1.14,1.0),lt*lt*(.4+.6*lt)+.10*lt)*mix(vec3(1.),hue,.7)*min(top,1.)*fv;
+#endif
+ base+=D*vec3(.95,.46,.22)*max(0.,.12-dot(N,up)*.7)*.30;
+#ifndef SCN
+ vec3 r1=(viewMatrix*vec4(-.84,.30,-.46,0.)).xyz,r2=(viewMatrix*vec4(.80,.42,-.50,0.)).xyz;vec3 rc=vec3(1.35,.70,.27);
+#if NUM_DIR_LIGHTS>1
+ rc=mix(rc,directionalLights[1].color*.8,.42);
+#endif
+ float fr=pow(1.-max(dot(N,V),0.),2.);float rm=smoothstep(.10,.80,dot(N,r1))+smoothstep(.10,.80,dot(N,r2));base+=(D*.75+.07)*rc*rm*(.34+1.0*fr)*(1.-face*.5);
+#if defined(USE_COLOR)
+ vec3 H=normalize(K+V);if(vGl>1.4&&vGl<2.4){float s=max(dot(N,H),0.);base+=vec3(1.,.86,.52)*(pow(s,14.)*.55)*min(top,1.);}
+#endif
+#endif
+#ifdef USE_MAP
+ base=mix(base,dcl.rgb*min(top,1.)*1.12,dcl.a*.92);
+#endif
+ outgoingLight=base+totalEmissiveRadiance;}`;
+  TOON.patch=function(s){P0.call(this,s);s.fragmentShader=s.fragmentShader.replace(/ \/\/ full light shows[\s\S]*?outgoingLight=base\+totalEmissiveRadiance;\}/,()=>LP);if(s.extensions)s.extensions.derivatives=true};
+  const T0=THREE.MeshLambertMaterial;class Facet extends T0{constructor(p={}){super(p);this.flatShading=true;this.onBeforeCompile=TOON.patch}customProgramCacheKey(){return'lp1'}}THREE.MeshLambertMaterial=THREE.MeshPhongMaterial=Facet;
+  // light that is still a solid thing
+  TOON.gem=function(s){s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGp;').replace('#include <project_vertex>','#include <project_vertex>\nvGp=mvPosition.xyz;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGp;').replace('#include <color_fragment>','#include <color_fragment>\n{vec3 n=cross(dFdx(vGp),dFdy(vGp));n/=max(length(n),1e-9);float f=dot(n,normalize(vec3(.35,.75,.55)));diffuseColor.rgb*=.80+.34*smoothstep(-.6,1.,f);}')}}
+ document.write('<script src="js/'+(a?'mdl_lp':'mdl')+'.js'+((document.currentScript.src.match(/\?v=\d+$/)||[''])[0])+'"><\/script>')}

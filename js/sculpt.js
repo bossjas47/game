@@ -7,7 +7,7 @@ const PCS={};
 const CREASE={'#f3c6a4':'#cf8f70','#dc9a68':'#b06a40','#f6d2b4':'#d39b7c','#c98f66':'#9a5f3c','#8a5a4a':'#5e362c','#efa9a0':'#c47a74','#7fa3b8':'#52788f','#b8584a':'#853428','#f2e4e0':'#c9a8a8','#e8c9a6':'#c0926c'};for(const k in CREASE)SKIN_TONES.add(CREASE[k]);
 const crease=s=>CREASE[s]||(()=>{const c=new THREE.Color(s).multiplyScalar(.72);const h='#'+c.getHexString();SKIN_TONES.add(h);return h})();
 // put a piece into a builder: slots give the colours, side<0 turns it for the other arm
-GB.prototype.pc=function(k,m={},pos,scl,rot){const P=PCS.get(k),n=P.n,M=new THREE.Matrix4(),s=scl===undefined?[1,1,1]:typeof scl=='number'?[scl,scl,scl]:scl;M.compose(new V3(...(pos||[0,0,0])),new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot||[0,0,0]))),new V3(...s));const NM=new THREE.Matrix3().getNormalMatrix(M),a=new V3(),flip=s[0]*s[1]*s[2]<0,o=this.p.length/3,C=P.pal.map(c=>{const h=c[0]=='#'?c:c=='crease'?crease(m.skin):m[c]||m.a||m.top||'#ff00ff';return c=='crease'?lin(h):lc(h)});
+GB.prototype.pc=function(k,m={},pos,scl,rot){const P=PCS.get(k),n=P.n,M=new THREE.Matrix4(),s=scl===undefined?[1,1,1]:typeof scl=='number'?[scl,scl,scl]:scl;if(TOON.lp&&k=='hand'){const z=1.42;pos=[(pos?pos[0]:0),(pos?pos[1]:0)+.285*(z-1)*.72,(pos?pos[2]:0)];for(let i=0;i<3;i++)s[i]*=z}M.compose(new V3(...(pos||[0,0,0])),new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot||[0,0,0]))),new V3(...s));const NM=new THREE.Matrix3().getNormalMatrix(M),a=new V3(),flip=s[0]*s[1]*s[2]<0,o=this.p.length/3,C=P.pal.map(c=>{const h=c[0]=='#'?c:c=='crease'?crease(m.skin):m[c]||m.a||m.top||'#ff00ff';return c=='crease'?lin(h):lc(h)});
  if(!this.uv){this.uv=[];for(let i=0;i<o*2;i++)this.uv.push(0)}while(this.uv.length<o*2)this.uv.push(0);if(!this.ix){this.ix=[];for(let i=0;i<o;i++)this.ix.push(i)}else for(let i=this.xn;i<o;i++)this.ix.push(i);
  for(let i=0;i<n;i++){a.fromArray(P.p,i*3).applyMatrix4(M);this.p.push(a.x,a.y,a.z);a.fromArray(P.q,i*3).applyMatrix3(NM).normalize();this.q.push(a.x,a.y,a.z);const c=C[P.ci[i]];this.c.push(c.r,c.g,c.b);if(P.u)this.uv.push(P.u[i*2],P.u[i*2+1]);else this.uv.push(0,0)}
  {const hr=k[0]=='h'&&k[1]=='_',G=P.pal.map(c=>c=='skin'||c=='crease'?3:hr?(c[0]=='#'?(TOON.kind(c)||1):1):TOON.kind(c[0]=='#'?c:m[c]||m.a||m.top));for(let i=0;i<n;i++)this.g_.push(G[P.ci[i]])}
@@ -61,7 +61,7 @@ const DRAW={
 };
 // the plain old description of a face becomes a drawn one
 face=function(g,o){const fem=o.fem??((o.w||1)<.96),c=new THREE.Color(o.iris),d=c.clone().multiplyScalar(.52),l=c.clone().lerp(new THREE.Color('#ffffff'),.12);const S=o.s||1.18;g.pc(fem?'headF':'headM',{skin:o.skin},[S>1.05?-.012:0,S>1.05?-.008:0,0],[S,S*(o.long||1),S*(o.w&&!fem?o.w:1)]);if(o.ears)g.pc('earP',{skin:o.skin},[0,0,0],S);
- g.fc={iris:'#'+l.getHexString(),iris2:'#'+d.getHexString(),brow:o.brow,lash:o.lash,br:o.br||((o.bs??.3)<0?'worry':(o.bs??.3)<.2?(fem?'soft':'calm'):(o.bs??.3)>.38?'thick':'fierce'),ang:o.ang??(o.sl??.3)*32,op:o.op??(fem?1.02:.86)*Math.min(1.1,o.eh||1),sz:o.sz||(fem?1.28:1.2),fem:fem?1:0,mouth:o.nomouth?'none':o.mouth||(fem?'lips':'flat'),lip:o.lip,mark:o.mark,mk:o.mk,white:o.ew&&o.ew!='#fffaf2'&&o.ew!='#fff8e8'?o.ew:undefined,slit:o.slit?1:0,blush:o.blush||(fem?'#ff7a7a':undefined),ns:o.ns,look:o.look,mc:o.mc,ink:o.ink}};
+ g.fc={iris:'#'+l.getHexString(),iris2:'#'+d.getHexString(),brow:o.brow,lash:o.lash,br:o.br||((o.bs??.3)<0?'worry':(o.bs??.3)<.2?(fem?'soft':'calm'):(o.bs??.3)>.38?'thick':'fierce'),ang:o.ang??(o.sl??.3)*32,op:o.op??(fem?1.02:.86)*Math.min(1.1,o.eh||1),sz:o.sz||(fem?1.28:1.2),fem:fem?1:0,es:o.es,mouth:o.nomouth?'none':o.mouth||(fem?'lips':'flat'),lip:o.lip,mark:o.mark,mk:o.mk,white:o.ew&&o.ew!='#fffaf2'&&o.ew!='#fff8e8'?o.ew:undefined,slit:o.slit?1:0,blush:o.blush||(fem?'#ff7a7a':undefined),ns:o.ns,look:o.look,skn:o.skin,mc:o.mc,ink:o.ink}};
 // ---------- bodies
 hum=function(o){const P={},f=o.fat||1,sk=o.skin,fem=o.fem??f<.95,K=o.build||(f>=1.35?'H':fem?'F':'M'),cr={skin:sk},ss=(g,k,m,p,s,r)=>g.pc(k,m,p,s,r),bare=o.sleeve==sk,tr=o.trim||(o.belt==o.top?o.top2:o.belt);
  const S=K=='B'?[1.0,1,1.0]:K=='H'?[1,1,1]:[Math.sqrt(f),1,Math.sqrt(f)];let g=P.chest=new GB();
@@ -78,3 +78,77 @@ hum=function(o){const P={},f=o.fat||1,sk=o.skin,fem=o.fem??f<.95,K=o.build||(f>=
  P.uaA=ua(1);P.uaB=ua(-1);P.faA=fa(1);P.faB=fa(-1);const lw=o.lw||1,lS=[lw,1,lw],th=()=>new GB().pc('th',{pant:o.pant},undefined,lS);P.thA=th();P.thB=th();
  const sh=()=>{const g=new GB();if(o.flame)g.pc('shfl',{pant:o.pant,flame:o.flame},undefined,lS);else g.pc('sh',{pant:o.pant},undefined,lS);if(o.lwrap){g.pc('lwrap',{shin:o.lwrap},undefined,lS);g.pc('band',{a:o.band||tr},undefined,lS)}else g.pc('boot',{shin:o.shin,trim:o.shin2||tr},undefined,lS);if(o.greave)g.pc('greave',o.greave,undefined,lS);if(o.knee)g.pc('knee',{a:o.knee},undefined,lS);return g};P.shA=sh();P.shB=sh();
  const ft=()=>{const g=new GB();g.pc('foot',{foot:o.foot,toe:o.toe||tr},undefined,[1.05,1,1.0*Math.sqrt(lw)]);if(o.wing)g.pc('wing',o.wing);return g};P.ftA=ft();P.ftB=ft();return P};
+// ---------- faces for the faceted look: a carved eye that burns, a brow like a blade, nothing else fussy
+if(TOON.lp){const sc=(P,a,b)=>P.map(q=>[q[0]*a,q[1]*b]);
+ FACE.eye0=function(s,o){const x=this.x,fem=o.fem,w=.0275,h=(fem?.0262:.0190)*Math.min(1.12,Math.max(.86,o.op??.95)),ink=o.ink||'#1a0810';x.save();x.translate(s*(o.cx||.0480),-.0150+(o.ey||0));x.scale(s,1);x.rotate((fem?Math.min(9,o.ang??6):Math.max(7,o.ang??12)*.9)*PI/180);const z=(o.sz||1.2)*1.0;x.scale(z,z);
+  const E=fem?[[-1.0,-.30],[-.74,.62],[.06,1.06],[.86,.82],[1.10,.22],[.78,-.66],[.08,-1.0],[-.66,-.82]]:[[-1.08,-.22],[-.10,.50],[1.0,.98],[1.16,.20],[.80,-.70],[.14,-1.0],[-.62,-.80]];
+  const C=new THREE.Color(o.iris),H={};C.getHSL(H);const hx=c=>'#'+c.getHexString(),mk=(l,sa)=>hx(new THREE.Color().setHSL(H.h,Math.min(1,H.s*sa),l));
+  // the hollow round the eye
+  if(fem)this.fill(sc([[-1.10,-.36],[-.80,.70],[.08,1.16],[.96,.92],[1.20,.24],[.84,-.72],[.08,-1.08],[-.72,-.90]],w,h),hx(new THREE.Color(ink).lerp(new THREE.Color('#c87a70'),.62)));else this.fill(sc(E,w*1.20,h*1.24),hx(new THREE.Color(o.brow||ink).lerp(new THREE.Color('#5a1210'),.35)));
+  x.save();this.path(sc(E,w,h));x.clip();
+  if(fem){this.fill(sc([[-2,-2],[2,-2],[2,2],[-2,2]],w,h),o.white||'#fff6f0');const g=x.createLinearGradient(0,h,0,-h);g.addColorStop(0,mk(.16,1));g.addColorStop(.45,mk(Math.max(.34,H.l*.85),1.15));g.addColorStop(1,mk(.78,1.2));const I=[[-.58,.0],[-.40,.70],[.10,1.05],[.60,.70],[.78,.0],[.56,-.72],[.10,-1.02],[-.38,-.72]];this.fill(sc(I,w,h*1.02),g);this.fill(sc([[-.14,.0],[.10,.46],[.34,.0],[.10,-.40]],w,h),mk(.10,1));this.fill(sc([[-.40*s-.0,.36],[-.16*s,.80],[.16*s,.52],[-.10*s,.20]].map(q=>[q[0]+.10,q[1]]),w,h),'#ffffff');this.fill(sc([[.30,-.42],[.44,-.24],[.56,-.44],[.42,-.62]],w,h),'#ffffff',1,.85)}
+  else{const warm=H.h<.17||H.h>.93,g=x.createRadialGradient(w*.18,-h*.12,0,w*.12,-h*.05,w*1.12);g.addColorStop(0,warm?'#fffbd2':mk(.96,1));g.addColorStop(.34,warm?new THREE.Color('#ffe35a').lerp(C,.18).getStyle():mk(.80,1.2));g.addColorStop(.74,mk(Math.max(.52,H.l),1.4));g.addColorStop(1,mk(.34,1.3));x.fillStyle=g;x.fillRect(-w*1.4,-h*1.4,w*2.8,h*2.8)}
+  x.restore();
+  // the lid is one hard wedge
+  if(fem){this.fill(sc([[-1.26,-.10],[-.84,.78],[.02,1.34],[.98,1.20],[1.86,1.52],[1.36,.70],[1.14,.18],[.86,.70],[.06,.90],[-.70,.48]],w,h),o.lash||ink)}
+  x.restore();
+  // brow
+  x.save();x.translate(s*(o.cx||.0480),-.0150+(o.ey||0));x.scale(s,1);x.scale(z,z);const b=o.brow||'#241a18';if(fem)this.fill([[-w*.72,h*1.78],[-w*.1,h*2.22],[w*1.02,h*2.06],[w*.1,h*1.94]],b);else{const k=o.br=='worry'?-.3:o.br=='calm'?.55:1,t=o.br=='thick'?1.35:1;this.fill([[-w*1.42,h*(.10+.5*(1-k))],[-w*1.20,h*(.95*t+.3*(1-k))],[w*.55,h*(1.55+.75*k*t)],[w*1.55,h*(1.20+1.05*k)],[w*1.18,h*(.70+.85*k)],[-w*.05,h*(.60+.35*k)]],b)}x.restore()};
+
+ // everybody has eyes of their own, with a pupil. Lian keeps the ones that burn. Units: x from the nose (-1) to the temple (1), y up
+ const A_=[[-1.05,-.20],[-.45,.52],[.25,.86],[.92,.66],[1.12,.12],[.72,-.52],[.05,-.74],[-.62,-.60]];
+ const EY={
+  // monkey: wide open, a great gold ring
+  h_heng:{E:[[-1.02,-.30],[-.80,.52],[-.10,.98],[.70,.92],[1.10,.34],[.86,-.50],[.20,-.96],[-.62,-.88]],h:.0262,a:8,sc:'#fff3d8',i:[.60,.86],p:'round',ps:.40,rg:1,b:[[-1.35,.55],[-.95,1.15],[.20,1.95],[1.05,1.70],[1.62,2.25],[1.28,1.10],[.10,1.20]]},
+  h_sage:{E:[[-1.05,-.24],[-.70,.50],[.0,.94],[.85,1.02],[1.24,.60],[.86,-.40],[.20,-.90],[-.62,-.80]],h:.0250,a:12,sc:'#2a1206',i:[.60,.88],p:'cross',ps:.46,rg:1,b:[[-1.35,.50],[-.9,1.10],[.3,2.0],[1.2,1.85],[1.85,2.6],[1.35,1.15],[.1,1.18]]},
+  // monk: half shut, level, kind
+  h_tang:{E:[[-1.05,.04],[-.50,.38],[.30,.46],[1.05,.16],[.70,-.38],[.05,-.56],[-.60,-.42]],h:.0215,a:0,sc:'#fbf4ea',i:[.44,.66],p:'round',ps:.52,lid:.5,b:[[-.95,1.42],[-.20,1.78],[.75,1.70],[1.25,1.30],[.60,1.40],[-.20,1.46]],bl:1},
+  // pig: small, round, sly
+  h_bajie:{E:[[-.72,-.10],[-.52,.56],[.05,.84],[.62,.58],[.84,-.02],[.56,-.62],[.02,-.82],[-.50,-.62]],h:.0232,a:4,cx:.050,sc:'#fff4ee',i:[.52,.70],p:'round',ps:.62,lid:.7,b:[[-1.15,.95],[-.85,1.75],[.25,2.05],[1.15,1.50],[.85,1.05],[-.05,1.32]]},
+  // river ogre: white, staring, a pinprick
+  h_wujing:{E:[[-1.0,-.42],[-.86,.40],[-.20,.84],[.66,1.02],[1.10,.60],[1.0,-.30],[.40,-.92],[-.50,-.98]],h:.0258,a:8,sc:'#fffbe8',i:[.34,.42],p:'round',ps:.46,rim:'#7a1410',b:[[-1.55,.12],[-1.35,1.05],[.10,1.62],[1.30,2.35],[1.62,1.90],[1.10,1.12],[-.10,.92]]},
+  // sea prince: long, cold, split by a slit
+  h_aobing:{E:[[-1.16,-.24],[-.40,.40],[.45,.80],[1.40,.84],[1.05,.10],[.55,-.48],[-.20,-.62],[-.80,-.50]],h:.0222,a:9,sc:'#eef8ff',i:[.46,.80],p:'slit',ps:.8,b:[[-1.05,.95],[-.30,1.35],[1.50,2.10],[.80,1.45],[-.20,1.05]],bl:1},
+  // heaven's judge: level, hard, a ring in the iris
+  h_erlang:{E:[[-1.10,-.08],[-.55,.46],[.35,.62],[1.20,.44],[.98,-.06],[.55,-.52],[-.15,-.62],[-.75,-.44]],h:.0212,a:7,sc:'#f6f8ff',i:[.44,.72],p:'ring',ps:.44,b:[[-1.35,.62],[-1.05,1.12],[1.45,1.95],[1.75,1.75],[1.05,1.12],[-.10,.86]]},
+  // archer: a hawk's corner
+  h_houyi:{E:[[-1.22,-.42],[-.30,.46],[.50,.74],[1.05,.46],[.96,-.10],[.45,-.56],[-.30,-.66]],h:.0220,a:13,sc:'#fff2dc',i:[.42,.66],p:'round',ps:.34,rg:1,cn:1,b:[[-1.35,.25],[-.95,.95],[.60,1.70],[1.40,1.55],[.80,1.05],[-.20,.86]]},
+  // bull: ember white, a bar across
+  h_niumo:{E:[[-1.0,-.30],[-.62,.42],[.10,.74],[.92,.70],[1.14,.20],[.76,-.58],[.05,-.82],[-.68,-.70]],h:.0232,a:11,sc:'#ffd9a8',i:[.60,.74],p:'bar',ps:.60,rim:'#5a0c0a',lid:.35,b:[[-1.45,.05],[-1.20,1.0],[.20,1.55],[1.35,1.75],[1.10,1.05],[-.10,.90]]},
+  // ghost catcher: bulging, red at the rim
+  h_zhong:{E:[[-1.0,-.12],[-.76,.62],[-.05,1.02],[.72,.82],[1.06,.10],[.74,-.70],[.0,-1.04],[-.76,-.76]],h:.0268,a:6,sc:'#fffdf2',i:[.36,.46],p:'round',ps:.60,rim:'#c02a1a',b:[[-1.55,.42],[-1.30,1.55],[-.10,1.95],[1.20,2.65],[1.65,2.45],[1.05,1.40],[-.05,1.12]]},
+  // war god: night where the white should be
+  h_lubu:{E:[[-1.20,-.34],[-.35,.30],[.60,.66],[1.44,.96],[1.12,.16],[.62,-.44],[-.10,-.62],[-.80,-.54]],h:.0218,a:13,sc:'#1e060c',i:[.44,.76],p:'dia',ps:.62,hot:1,b:[[-1.48,.06],[-1.15,.80],[.50,1.40],[1.85,2.20],[1.25,1.10],[-.10,.72]]},
+  // ---- the women
+  h_change:{f:1,E:[[-1.0,-.12],[-.70,.66],[.04,1.0],[.80,.72],[1.08,.02],[.70,-.70],[.02,-.96],[-.64,-.74]],h:.0262,a:0,i:[.66,.96],p:'round',ps:.40,hl:'moon'},
+  h_baishe:{f:1,E:[[-1.20,-.38],[-.60,.46],[.20,.84],[1.02,.90],[1.42,.92],[1.02,.02],[.42,-.66],[-.40,-.76]],h:.0232,a:9,i:[.54,.92],p:'slit',ps:.86,hl:'dot'},
+  h_hua:{f:1,E:[[-.98,-.24],[-.82,.62],[-.10,1.10],[.68,.96],[1.04,.24],[.82,-.66],[.10,-1.08],[-.68,-.88]],h:.0282,a:4,i:[.72,1.0],p:'round',ps:.44,hl:'star'},
+  h_mengy:{f:1,E:[[-1.10,.0],[-.50,.38],[.30,.56],[1.14,.52],[.96,-.08],[.44,-.66],[-.30,-.74]],h:.0240,a:7,i:[.52,.82],p:'round',ps:.42,lid:.6,hl:'dot'},
+  h_dc:{f:1,E:[[-1.04,-.10],[-.62,.58],[.10,.90],[.90,.84],[1.26,.50],[.84,-.50],[.10,-.90],[-.62,-.76]],h:.0256,a:6,i:[.62,.94],p:'round',ps:.40,hl:'moon'},
+  h_meng:{E:[[-1.0,.02],[-.35,.26],[.45,.20],[1.05,-.16],[.45,-.40],[-.40,-.36]],h:.0200,a:-3,sc:'#f4ecd8',i:[.36,.60],p:'round',ps:.5,b:[[-.95,1.15],[-.1,1.55],[1.0,1.15],[.2,1.18]],bl:1}};
+ // soldiers and lesser demons draw from these
+ const FO_=[{E:A_,h:.0215,a:10,i:[.44,.68],p:'round',ps:.46},{E:EY.h_houyi.E,h:.0215,a:12,i:[.40,.62],p:'slit',ps:.7},{E:EY.h_wujing.E,h:.0240,a:9,i:[.32,.42],p:'round',ps:.5},{E:EY.h_tang.E,h:.0225,a:5,i:[.42,.62],p:'ring',ps:.46,lid:.4},{E:EY.h_lubu.E,h:.0215,a:12,i:[.42,.70],p:'bar',ps:.6}],BD=[[-1.35,.20],[-1.10,.95],[.45,1.50],[1.45,1.72],[1.05,1.08],[-.10,.84]];
+ FACE.eye=function(s,o){if(o.es=='h_lian'||o.es=='h_god')return this.eye0(s,o);let S=EY[o.es];if(!S){const c=(o.iris||'')+(o.brow||'');let n=0;for(let i=0;i<c.length;i++)n=(n*31+c.charCodeAt(i))>>>0;S=o.fem?EY.h_dc:FO_[n%FO_.length]}
+  const x=this.x,fem=S.f,w=.0282,h=S.h,ink=o.ink||'#1a0810',z=(o.sz||1.2),cx=S.cx||o.cx||.0480,C=new THREE.Color(o.iris),H={};C.getHSL(H);const mk=(l,q=1)=>'#'+new THREE.Color().setHSL(H.h,Math.min(1,H.s*q),l).getHexString(),P=(L,a=w,b=h)=>L.map(q=>[q[0]*a,q[1]*b]);
+  x.save();x.translate(s*cx,-.0150+(o.ey||0));x.scale(s,1);x.rotate(S.a*PI/180);x.scale(z,z);
+  this.fill(P(S.E,w*1.13,h*1.18),S.rim||(fem?'#a85a58':ink),1,fem?.75:1);
+  x.save();this.path(P(S.E));x.clip();this.fill(P([[-2,-2],[2,-2],[2,2],[-2,2]]),fem?'#fff8f4':o.white||S.sc||'#fdf6ee');
+  // the lid's shade on the white
+  this.fill(P([[-1.6,.34],[1.6,.50],[1.6,2],[-1.6,2]]),S.hot?'#000000':'#6a3a58',1,.26);
+  const ix=.12+(o.look||0)*4,iy=S.lid?-.06:.0,rx=S.i[0],ry=S.i[1],pg=(kx,ky,n=8)=>Array.from({length:n},(_,i)=>{const a=(i+.5)/n*TAU;return[ix+Math.cos(a)*rx*kx*1.06,iy+Math.sin(a)*ry*ky*1.06]});
+  const L=Math.max(.36,Math.min(.62,H.l)),g=x.createLinearGradient(0,h*(iy+ry),0,h*(iy-ry));g.addColorStop(0,S.hot?mk(.46,1.4):mk(L*.42));g.addColorStop(.5,mk(S.hot?.58:L,1.25));g.addColorStop(1,mk(Math.min(.86,L+.28),1.3));
+  this.fill(P(pg(1.12,1.10)),S.hot?mk(.30,1.4):ink);this.fill(P(pg(1,1)),g);if(S.rg)this.line(P([...pg(.74,.74),pg(.74,.74)[0]]),.0016,mk(Math.min(.92,L+.34),1.3),1,.9);
+  const k=S.ps,pu=S.p=='slit'?[[ix,iy+ry*.98],[ix+rx*.24,iy],[ix,iy-ry*.98],[ix-rx*.24,iy]]:S.p=='bar'?[[ix-rx*.82,iy+ry*.10],[ix-rx*.5,iy+ry*.30],[ix+rx*.5,iy+ry*.30],[ix+rx*.82,iy+ry*.10],[ix+rx*.5,iy-ry*.20],[ix-rx*.5,iy-ry*.20]]:S.p=='dia'?[[ix,iy+ry*.80],[ix+rx*.44,iy],[ix,iy-ry*.80],[ix-rx*.44,iy]]:pg(k,k,S.p=='ring'?6:8);
+  this.fill(P(pu),'#0c0408');if(S.p=='ring')this.fill(P(pg(k*.42,k*.42,6)),mk(.80,1.2));if(S.p=='cross'){for(const[a,b]of[[.16,.92],[.92,.16]])this.fill(P([[ix-rx*a,iy-ry*b],[ix+rx*a,iy-ry*b],[ix+rx*a,iy+ry*b],[ix-rx*a,iy+ry*b]]),'#0c0408')}
+  // the light always comes from the same side
+  const q=-s;if(S.hl=='star')for(const[a,b,r]of[[.34*q,.44,.30],[-.30*q,-.40,.16]])this.fill(P([[ix+a,iy+b+r],[ix+a+r*.28,iy+b+r*.28],[ix+a+r,iy+b],[ix+a+r*.28,iy+b-r*.28],[ix+a,iy+b-r],[ix+a-r*.28,iy+b-r*.28],[ix+a-r,iy+b],[ix+a-r*.28,iy+b+r*.28]]),'#ffffff');
+  else if(S.hl=='moon'){this.fill(P([[ix+.40*q,iy+.72],[ix+.58*q,iy+.30],[ix+.36*q,iy-.02],[ix+.40*q,iy+.32],[ix+.20*q,iy+.58]]),'#ffffff');this.fill(P([[ix-.34*q,iy-.34],[ix-.22*q,iy-.46],[ix-.34*q,iy-.60],[ix-.46*q,iy-.46]]),'#ffffff',1,.9)}
+  else{const r=Math.min(.24,rx*.42);this.fill(P([[ix+rx*.42*q-r,iy+ry*.38],[ix+rx*.42*q,iy+ry*.38+r*1.15],[ix+rx*.42*q+r,iy+ry*.38],[ix+rx*.42*q,iy+ry*.38-r*1.15]]),'#ffffff');if(fem)this.fill(P([[ix-rx*.4*q-.09,iy-ry*.42],[ix-rx*.4*q,iy-ry*.30],[ix-rx*.4*q+.09,iy-ry*.42],[ix-rx*.4*q,iy-ry*.56]]),'#ffffff',1,.85)}
+  if(S.lid){const y=1.05-S.lid;this.fill(P([[-1.8,y-.16],[1.8,y+.02],[1.8,2],[-1.8,2]]),new THREE.Color(o.skn||'#d8a088').multiplyScalar(.80).getStyle());this.fill(P([[-1.8,y-.30],[1.8,y-.12],[1.8,y+.04],[-1.8,y-.14]]),ink)}
+  x.restore();
+  // upper lid, cut in one piece from the shape itself
+  const n=S.E.length,ti=S.E.reduce((m,q,i)=>q[0]>S.E[m][0]?i:m,0),up=S.E.slice(0,ti+1),tk=fem?.34:.24,out=up.map((q,i)=>[q[0]*1.10+(i==up.length-1?.16:0),q[1]+tk*(i==0?.35:1)+(i==up.length-1?(fem?.44:.12):0)]);this.fill(P([...up.map(q=>[q[0]*1.0,q[1]-.02]),...out.reverse()]),fem?o.lash||ink:ink);
+  if(fem)this.fill(P([[.96,.30],[1.62,.62],[1.10,.52]]),o.lash||ink);if(S.cn)this.fill(P([[.86,-.18],[1.75,.02],[1.0,.24]]),ink,1,.85);
+  x.restore();
+  x.save();x.translate(s*cx,-.0150+(o.ey||0));x.scale(s,1);x.scale(z,z);x.rotate(S.a*.75*PI/180);const b=o.brow||'#241a18';if(fem)this.fill(P([[-.80,1.42],[-.10,1.80],[1.05,1.70],[.10,1.58]],w,.0262),b);else this.fill(P(S.b||BD,w,Math.max(.0215,h*.92)),b);x.restore()};
+ const d0=FACE.draw;FACE.draw=function(o){const B=this.BR,q={};for(const k in B){q[k]=B[k];B[k]=[[0,.2],[0,.2],[0,.2]]}try{d0.call(this,{...o,nonose:1})}finally{Object.assign(B,q)}}}

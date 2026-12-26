@@ -1,5 +1,5 @@
 // The twelve in their new shapes. Only the looks change here: moves, numbers and weapons stay where they were.
-{const HD=(p,f,own)=>()=>{const g=new GB();if(own){g.pc(p,{skin:f.skin});face(f.dum=new GB(),f);g.fc={...f.dum.fc,mouth:'none',nonose:1};delete f.dum}else{face(g,{...f,s:1});g.pc(p,{})}return g};
+{const HD=(p,f,own)=>()=>{const g=new GB();if(own){g.pc(p,{skin:f.skin});face(f.dum=new GB(),{...f,es:p});g.fc={...f.dum.fc,mouth:'none',nonose:1};delete f.dum}else{face(g,{...f,s:1,es:p});g.pc(p,{})}return g};
  const C=(id,h,b)=>{CH[id].parts=()=>({head:h(),...hum(b)})};
  const RED='#e0202c',GO='#f0b02c',WH='#f3ece6';
  C('lian',HD('h_lian',{skin:'#f3c6a4',iris:'#e8402a',brow:'#20121e',br:'fierce',ang:13,op:.86,mouth:'smirk',mark:'lian',look:.0012}),{skin:'#f3c6a4',aw:1.02,sleeve:'#f3c6a4',pant:'#2a2036',flame:RED,belt:'#c41c2a',belt2:'#8c0f20',top:'#3a2a48',top2:RED,wear:[['vest',{}],['scarf',{a:RED,b:'#b81626'}]],buckle:['lotus',{a:GO,gem:'#ff4a3a'}],skirts:[['tails',{a:RED,b:GO,c:'#3a2a48'}],['tailb',{a:'#c41c2a',b:'#8c0f20'}]],

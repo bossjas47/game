@@ -25,7 +25,7 @@ class GB{
 }
 const box=(x,y,z)=>new THREE.BoxGeometry(x,y,z),cyl=(a,b,h,n=6,o=false)=>new THREE.CylinderGeometry(a,b,h,TOON.sm&&n>4?Math.max(Math.max(a,b)>.12?26:12,n):n,1,o),cone=(r,h,n=5)=>new THREE.ConeGeometry(r,h,TOON.sm?Math.max(8,n):n),
  ico=(r,d=0)=>{const g=new THREE.IcosahedronGeometry(r,TOON.mp?(r<.12?1:2):TOON.sm?(r<.05?1:3):d);if(TOON.sm){const p=g.attributes.position.array,n=g.attributes.normal.array;for(let i=0;i<p.length;i++)n[i]=p[i]/r}return g},oct=r=>new THREE.OctahedronGeometry(r),tor=(r,t,a=4,b=10,arc=TAU)=>new THREE.TorusGeometry(r,t,TOON.sm?Math.max(6,a):a,TOON.sm?Math.max(Math.round(26*arc/TAU)+2,b):b,arc);
-const MAT={body:new THREE.MeshLambertMaterial({vertexColors:true}),glow:new THREE.MeshBasicMaterial({vertexColors:true}),cloth:null};
+const MAT={body:new THREE.MeshLambertMaterial({vertexColors:true}),glow:new THREE.MeshBasicMaterial({vertexColors:true}),cloth:null};if(TOON.lp)MAT.glow.onBeforeCompile=TOON.gem;
 MAT.rope=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,shininess:0});
 // spike from base point b to tip t
 function spike(gb,b,t,r,col,n=4,flat=1){const B=new V3(...b),T=new V3(...t),d=T.clone().sub(B),L=d.length();const q=new THREE.Quaternion().setFromUnitVectors(new V3(0,1,0),d.normalize()),e=new THREE.Euler().setFromQuaternion(q),m=B.add(T).multiplyScalar(.5);gb.add(cone(r,L,n),col,[m.x,m.y,m.z],[e.x,e.y,e.z],[1,1,flat])}
@@ -118,7 +118,7 @@ const SH=pose({hy:.8,ln:.2,tw:.85,hd:-.08,ax:-.2,ay:-.2,az:.25,bx:.34,by:-.14,bz
 class Rig{
   constructor(scene,id,skin){const lx_=LXS;LXS=0;this.skin=skin||null;this.id=id;this.scene=scene;const BD=skin&&skin.body&&window.BODY_&&BODY_[skin.body],D=BD?{...defOf(id),...BD}:defOf(id),li=id=='lian';this.D=D;SKM=skin&&skin.map?skinMap(skin.map):null;this.base=D.base;this.sc=D.sc||1;this.cur={...this.base};this.root=new THREE.Group();this.piv=new THREE.Group();this.root.add(this.piv);scene.add(this.root);
     this.mat=MAT.body.clone();this.n={};const p=this.gp=D.parts(id);for(const k in p){const m=p[k].mesh(this.mat);this.n[k]=m;this.piv.add(m)}
-    this.n.head.scale.setScalar(D.hs||1.24);this.w=new THREE.Group();this.piv.add(this.w);
+    this.n.head.scale.setScalar((D.hs||1.24)*(TOON.lp?/^rb/.test(id)?1.12:1.46:1));this.lq=TOON.lp?.72:1;if(TOON.lp){const n=this.n,f=D.boss?1:1;for(const k of['thA','thB','shA','shB'])if(n[k])n[k].scale.set(1.26,.75,1.26);for(const k of['faA','faB'])if(n[k])n[k].scale.set(1.12,1,1.12);for(const k of['uaA','uaB'])if(n[k])n[k].scale.set(1.06,1,1.06);for(const k of['ftA','ftB'])if(n[k])n[k].scale.set(1.34,1.2,1.42)}this.w=new THREE.Group();this.piv.add(this.w);
     if(D.build)D.build(this);
     else if(li){this.w.add(spearGB().mesh(this.mat));this.tip=1.36;this.wh=[0,1].map(()=>{const m=wheel().mesh(MAT.glow,false);m.visible=false;this.piv.add(m);return m});const rg=new GB();rg.add(tor(.36,.022,5,18,TAU*.88),'#ffcf4a',[0,0,0],[0,0,.5],1,.12);this.ring=rg.mesh(this.mat);this.piv.add(this.ring)}
     else if(id=='heng'){this.mid=staffMid().mesh(this.mat);this.e1=staffEnd().mesh(this.mat);this.e2=staffEnd().mesh(this.mat);this.w.add(this.mid,this.e1,this.e2);this.tip=.98}
@@ -130,12 +130,12 @@ class Rig{
   bone(m,a,b,hint){const y=_a.subVectors(a,b).normalize(),z=_b.crossVectors(hint,y);if(z.lengthSq()<1e-6)z.set(0,0,1);z.normalize();const x=_c.crossVectors(y,z);_m.makeBasis(x,y,z);m.quaternion.setFromRotationMatrix(_m);m.position.copy(a)}
   ik(S,T,l1,l2,pole,E){const d=_d.subVectors(T,S);let L=d.length();const mx=(l1+l2)*.999;if(L>mx){d.multiplyScalar(mx/L);T.copy(S).add(d);L=mx}L=Math.max(L,.05);d.normalize();const a=(l1*l1-l2*l2+L*L)/(2*L),h=Math.sqrt(Math.max(0,l1*l1-a*a));const p=_e.copy(pole).addScaledVector(d,-pole.dot(d)).normalize();E.copy(S).addScaledVector(d,a).addScaledVector(p,h)}
   apply(p,x,y,face,dt,o={}){
-    const n=this.n;this.root.position.set(x,y,o.z||0);this.root.scale.set(face*this.sc,this.sc,this.sc);this.face=face;this.piv.position.set(p.hx,p.hy+.06,0);const wt=G.state=='title'&&!this.lt_&&!MV.on&&!HV.on&&!CUT.on&&!SKL.on&&!UNL.on?-.52:0;this.ht=lerp(this.ht||0,wt,1-Math.exp(-(dt||0)*8));this.piv.rotation.set(0,p.sp+(wt||Math.abs(this.ht)>.02?this.ht:0),p.fl,'ZYX');
+    const n=this.n;this.root.position.set(x,y,o.z||0);this.root.scale.set(face*this.sc,this.sc,this.sc);this.face=face;const lq=this.lq||1,py=p.hy*lq+.06;this.piv.position.set(p.hx,py,0);const wt=G.state=='title'&&!this.lt_&&!MV.on&&!HV.on&&!CUT.on&&!SKL.on&&!UNL.on?-.52:0;this.ht=lerp(this.ht||0,wt,1-Math.exp(-(dt||0)*8));this.piv.rotation.set(0,p.sp+(wt||Math.abs(this.ht)>.02?this.ht:0),p.fl,'ZYX');
     // everything below is relative to the hips
     const H=_h.set(0,0,0),cl=Math.cos(p.ln),sl=Math.sin(p.ln);const C=_ch.set(sl*.46,cl*.46,0);
     _qy.setFromAxisAngle(YA,-p.tw);_qz.setFromAxisAngle(ZA,-p.ln);n.chest.position.copy(C);n.chest.quaternion.copy(_qz).multiply(_qy);
     n.hips.quaternion.setFromAxisAngle(ZA,-p.ln*.35).multiply(_q2.setFromAxisAngle(YA,-p.tw*.55));n.hips.position.set(0,.02,0);
-    n.head.position.set(C.x+sl*.17+.015,C.y+cl*.17+.05,0);n.head.quaternion.setFromAxisAngle(ZA,-p.ln*.45-p.hd).multiply(_q2.setFromAxisAngle(YA,-p.tw*.42-.36));
+    n.head.position.set(C.x+sl*.17+.015,C.y+cl*(lq<1?.235:.17)+.05,0);n.head.quaternion.setFromAxisAngle(ZA,-p.ln*.45-p.hd).multiply(_q2.setFromAxisAngle(YA,-p.tw*.42-.36));
     const sA=_sa.set(0,-.05,.2).applyQuaternion(n.chest.quaternion).add(C),sB=_sb.set(0,-.05,-.2).applyQuaternion(n.chest.quaternion).add(C);
     const dir=_dir.set(Math.cos(p.wa)*Math.cos(p.wy),Math.sin(p.wa),Math.cos(p.wa)*Math.sin(p.wy));
     const hA=_ha.set(C.x+p.ax,C.y+p.ay,p.az);this.ik(sA,hA,ARM[0],ARM[1]+.02,_p1.set(-.5,-1,.35),_ea);
@@ -145,9 +145,9 @@ class Rig{
     this.w.position.copy(hA);_m.makeBasis(dir,_v.crossVectors(ZA,dir).normalize(),_v2.crossVectors(dir,_v));this.w.quaternion.setFromRotationMatrix(_m);
     if(this.mid){const L=this.len*(1+p.wl),T=this.thick;this.mid.scale.set(L,T,T);const off=this.off||0;this.mid.position.x=off;this.e1.position.x=.75*L+off;this.e1.scale.set(T,T,T);this.e2.position.x=-.75*L+off;this.e2.scale.set(-T,T,T);this.tip=.75*L+.22*T+off}
     if(this.w2){this.w2.position.copy(hB);const wb=p.wb;_dir.set(Math.cos(wb),Math.sin(wb),0);_m.makeBasis(_dir,_v.crossVectors(ZA,_dir).normalize(),_v2.crossVectors(_dir,_v));this.w2.quaternion.setFromRotationMatrix(_m)}
-    const hh=p.hy+.06;const jA=_ja.set(0,-.03,.09).applyQuaternion(n.hips.quaternion),jB=_jb.set(0,-.03,-.09).applyQuaternion(n.hips.quaternion);
-    const fA=_fa.set(p.fax-p.hx,p.fay+.07-hh,p.faz),fB=_fb.set(p.fbx-p.hx,p.fby+.07-hh,p.fbz);
-    this.ik(jA,fA,LEG[0],LEG[1],_p1.set(1,.1,.35),_ka);this.ik(jB,fB,LEG[0],LEG[1],_p1.set(1,.1,-.15),_kb);
+    const hh=py;const jA=_ja.set(0,-.03,.09).applyQuaternion(n.hips.quaternion),jB=_jb.set(0,-.03,-.09).applyQuaternion(n.hips.quaternion);
+    const fA=_fa.set((p.fax-p.hx)*(lq<1?.88:1),p.fay+.07-hh,p.faz),fB=_fb.set((p.fbx-p.hx)*(lq<1?.88:1),p.fby+.07-hh,p.fbz);
+    this.ik(jA,fA,LEG[0]*lq,LEG[1]*lq,_p1.set(1,.1,.35),_ka);this.ik(jB,fB,LEG[0]*lq,LEG[1]*lq,_p1.set(1,.1,-.15),_kb);
     this.bone(n.thA,jA,_ka,XA);this.bone(n.shA,_ka,fA,XA);this.bone(n.thB,jB,_kb,XA);this.bone(n.shB,_kb,fB,XA);
     for(const[f,k,m,fy,z]of[[fA,_ka,n.ftA,p.fay,.45],[fB,_kb,n.ftB,p.fby,.05]]){m.position.copy(f);const up=clamp(fy*2.2+(o.air?.7:0));_v.subVectors(k,f);const a=Math.atan2(_v.x,_v.y);m.rotation.set(0,-z,-a*up-(up*.35))}
     if(this.wh){const s=this.wheels;this.wh.forEach((m,i)=>{m.visible=s>.03;m.position.copy(i?fB:fA);m.position.y-=.04;m.scale.setScalar(.2+s*.8);m.rotation.z-=dt*18});this.ring.position.copy(C).add(_v.set(-.17,-.12,-.02));this.ring.rotation.set(0,PI/2-.55,performance.now()*.0004,'YXZ')}
