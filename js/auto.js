@@ -55,6 +55,6 @@ if(LEAN){
 if(TOON.lp){const D=Fighter.prototype.draw,V=SND.voice;
  Fighter.prototype.draw=function(dt,rt){const r=this.rig;if(r){const s=this.st,o=this.o,M=this.m,now=performance.now();let e='n';
    if(CUT.on)e=this.talk?'t':0;else if(s=='hurt'||s=='air'||s=='down'||s=='ko'||this.dead||this.hp<=0)e='h';else if(G.cine&&G.cine.f===this)e=G.cine.t>.35?'a':'n';else if(s=='atk'&&M)e=/^(l1|l2|ct|cs)$/.test(this.mn)?(this.tkT||0)>now?'a':'n':this.t<M.dur*.8?'a':'n';else if((G.state=='result'||G.fin)&&(G.over===this||G.koW===this))e='w';else if((this.tkT||0)>now)e='t';
-   r.ex=e||'n';let z=0;if(o&&G.state=='play'&&s!='down'&&s!='ko'){const dx=Math.max(.7,Math.abs(o.x-this.x));z=clamp(Math.atan2(o.y+(o.rig?o.rig.sc:1)*1.5-this.y-1.5*r.sc,dx)*.55,-.32,.42)}r.lkz=lerp(r.lkz||0,z,1-Math.exp(-(dt||0)*7))}
+   r.ex=typeof CHF!='undefined'&&CHF.fz>2.9&&this.id!='chef'?'h':e||'n';let z=0;if(o&&G.state=='play'&&s!='down'&&s!='ko'){const dx=Math.max(.7,Math.abs(o.x-this.x));z=clamp(Math.atan2(o.y+(o.rig?o.rig.sc:1)*1.5-this.y-1.5*r.sc,dx)*.55,-.32,.42)}r.lkz=lerp(r.lkz||0,z,1-Math.exp(-(dt||0)*7))}
   D.call(this,dt,rt)};
  SND.voice=function(k,ch){const d=V.apply(this,arguments);if(d&&G.f&&typeof k=='string'&&k[0]!='n')for(const f of G.f)if(f&&f.i&&f.i.v&&k.startsWith(f.i.v)&&(ch===undefined||ch===f.id||/^[AB]$/.test(ch)||G.f.length<3)){f.tkT=performance.now()+d*1000;break}return d}}
