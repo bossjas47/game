@@ -83,7 +83,7 @@ function lbPose(r,dt){const t=GT.value,hp=r.n.head.position,k=r.lk,aw=r.ak=lerp(
   for(const q of r.gS){const[y,a,b,i]=q.userData.r;q.visible=!(GFX.q==0&&i);q.rotation.set(a+.08*Math.sin(t+i),0,b+.06*Math.cos(t*1.2+i));q.position.y=-r.piv.position.y+y+(k?.15:0);q.material.uniforms.g.value=t*(i%2?-1:1)*(.5+.12*i)%1+1;q.material.uniforms.k.value=(k?.7:.6)+.4*aw}
   const pm=r.ropes&&r.ropes[0]&&r.ropes[0].m.material;if(pm&&pm.emissive)LXc(pm.emissive.setRGB(k?.13:.05,.0,k?.012:.006),r.lsk|0);
   if(!k){r.em=r.gE||(r.gE=LXc(new THREE.Color(.03,.004,.008),r.lsk|0));return}
-  r.em=r.gE||(r.gE=LXc(new THREE.Color(.05,.002,.008),r.lsk|0));r.gH.position.set(hp.x-.06,hp.y+.4+.018*Math.sin(t*2.2),hp.z);r.gH.rotation.set(.34,.0,-.2+.04*Math.sin(t*1.4),'XYZ');r.gH.scale.setScalar(1+.03*Math.sin(t*5));}
+  r.em=r.gE||(r.gE=LXc(new THREE.Color(.05,.002,.008),r.lsk|0));r.gH.position.set(hp.x-.06,hp.y+(TOON.lp?.49:.4)+.018*Math.sin(t*2.2),hp.z);r.gH.rotation.set(.34,.0,-.2+.04*Math.sin(t*1.4),'XYZ');r.gH.scale.setScalar(1+.03*Math.sin(t*5));}
 // ---------- the red dragon: a long jagged skull, jaws apart, a mane of blades
 class LDrag extends GDrag{
   constructor(n=22){const sk_=SKM,x_=LXS;SKM=null;LXS=0;super(n);LXS=x_;if(!LDrag.Lh){const g=new GB(),l=new GB(),J=new GB(),c=['#6a0612','#f0182a',-.2,.2],d=['#3c0410','#b00c1c',-.2,.15];
@@ -103,7 +103,7 @@ for(const k of['Lh','Lb','Lm']){const C={};Object.defineProperty(LDrag,k,{get:()
 const LBP=(n,seg,w,a,b,...r)=>[n,seg,w,a,b,...r];
 Object.assign(FO,{lubu2:{base:null,parts:()=>lbParts(1),build:r=>lbBuild(r,1),hs:1.24,sc:1.13,v:'lb_',hp:1000,
  ropes:[[13,.15,.2,'#2a0a14','#ff1c2c','P','head',-.12,.3,0,'back'],[12,.145,.165,'#5a0814','#ff3a34','P','head',-.12,.26,.08,'back'],[11,.14,.14,'#2a0a14','#e8121f','P','head',-.12,.22,-.07,'low'],[16,.125,.14,'#e0101e','#ff3a34',0,'chest',-.12,.0,.16,'back'],[15,.125,.12,'#b00c1a','#ff2a2c',0,'chest',-.12,-.04,-.14,'back'],[13,.12,.12,'#d00f1e','#ff4a3a',0,'hips',-.1,.03,.16,'low'],[13,.12,.11,'#a00c18','#ff2a2c',0,'hips',-.1,.03,-.12,'back']]}});
-CH.lubu={pm:1,base:BS({hy:.79,ln:.1,hd:-.02,tw:.72,ax:-.02,ay:-.35,az:.32,wa:-.5,wy:.16,bx:.34,by:-.3,bz:-.18,wb:-.32,fax:-.44,faz:.2,fbx:.42,fbz:-.14,g:0}),parts:()=>lbParts(0),build:r=>lbBuild(r,0),hs:1.24,sc:1.03,hp:1000,v:'lb_',tip:1.76,ult:{n:6,iv:.24,dmg:40},
+CH.lubu={pm:1,la:.90,base:BS({hy:.79,ln:.1,hd:-.02,tw:.72,ax:-.02,ay:-.35,az:.32,wa:-.5,wy:.16,bx:.34,by:-.3,bz:-.18,wb:-.32,fax:-.44,faz:.2,fbx:.42,fbz:-.14,g:0}),parts:()=>lbParts(0),build:r=>lbBuild(r,0),hs:1.24,sc:1.03,hp:1000,v:'lb_',tip:1.76,ult:{n:6,iv:.24,dmg:40},
  ropes:[[11,.125,.165,'#1d0c14','#d8101e','P','head',-.17,.3,0,'back'],[10,.12,.135,'#3a0a14','#ff2430','P','head',-.17,.27,.07,'back'],[9,.115,.115,'#1d0c14','#b80e1a','P','head',-.16,.24,-.06,'low'],[13,.115,.1,'#d00f1e','#ff2a2c',0,'chest',-.13,.0,.12,'back'],[11,.11,.085,'#a00c18','#e0141f',0,'chest',-.13,-.03,-.1,'low'],[12,.115,.115,'#c00e1c','#ff2a2c',0,'hips',-.12,.03,.14,'back'],[10,.11,.1,'#8a0a16','#d8121f',0,'hips',-.12,.03,-.1,'low']]};
 FO.lubu2.base=pose({...CH.lubu.base,hy:1.16,ln:.03,hd:-.08,ax:-.05,ay:-.2,az:.36,wa:-.34,wy:.2,bx:.36,by:-.22,bz:-.22,wb:-.3,fax:-.26,fbx:.16,fay:.44,fby:.24,faz:.1,fbz:-.06});
 POB.lubu='#5a0a16';

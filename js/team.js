@@ -19,7 +19,7 @@ class TeamFight{
     this.aim();const me=G.me,inp=f=>G.lock||f.dead?Z:f.bot?this.think(f,dt):f===me?paused&&this.net?Z:G.auto?G.auto.think(dt):input():NET.remote(G.f.indexOf(f));
     if(G.cine){const f=G.cine.f;f.update(dt,Z);for(const e of G.f)if(e!==f&&e.team!==f.team&&(G.cine&&G.cine.t>1.15||e.air)){const i=inp(e);e.buf=[];e.update(dt,{x:e.free&&i.x*(e.o.x-e.x)<0?i.x:0,up:0})}if(G.cine)G.ultStep(dt)}
     else for(const f of G.f){f.update(dt,inp(f));if(!f.hurt()&&f.st!='down')f.tk=0;if(G.cine)break}
-    const L=G.f.filter(f=>!f.dead&&f.st!='down');for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j],al=a.team==b.team,m=al?.5:.74,d=b.x-a.x,ad=Math.abs(d);if(ad<m&&Math.abs(a.y-b.y)<1.25){const s=(d>=0?1:-1)*(m-ad)*(al?.06:.5);a.x=clamp(a.x-s,-BIN,BIN);b.x=clamp(b.x+s,-BIN,BIN)}}}
+    const L=G.f.filter(f=>!f.dead&&f.st!='down');for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j],al=a.team==b.team,m=al?.5:GAP(a,b),d=b.x-a.x,ad=Math.abs(d);if(ad<m&&Math.abs(a.y-b.y)<1.25){const s=(d>=0?1:-1)*(m-ad)*(al?.06:.5);a.x=clamp(a.x-s,-BIN,BIN);b.x=clamp(b.x+s,-BIN,BIN)}}}
   ko(w,l){if(l.dead)return;l.dead=1;l.hp=0;SND.voice(l.i.v+'ko',l.id);G.koW=w;w.o=l;if(this.live(l.team).length){G.slow(.35,.6);G.stop(.14);G.flash('#ffffff',.3);SND.p('gong');G.say(l.nm+' ล้ม!','ctr '+(l.side<0?'r':'l'),1100);w.pw=Math.min(100,w.pw+20);const p=this.live(l.team)[0];p.pw=Math.min(100,p.pw+25);return}
     if(G.fin)return;G.fin=1;G.slow(.22,1.5);G.stop(.22);G.flash('#ffffff',.5);SND.p('gong');G.say('K.O.','ko',1700);setTimeout(()=>SND.voice('n_ko'),700);G.lock=true;this.win(w.team);G.after=2.8}
   win(t){this.wt=t;G.f.forEach(f=>{if(f.team==t)f.wins++})}
