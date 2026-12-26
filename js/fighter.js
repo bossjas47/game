@@ -48,7 +48,7 @@ class Fighter{
     this.jh=inp&&inp.up;
     // gravity
     const div=this.st=='atk'&&this.m&&this.m.dive&&this.t<this.m.dive+.13;if((this.y>0||this.vy>0)&&!div){this.vy-=(this.st=='air'?19+Math.min(9,o.combo*.55):22)*dt;this.y+=this.vy*dt;if(this.y<0){this.y=0;if(this.st=='air')this.landHurt();else this.vy=0}}
-    this.x+=this.vx*dt;const lim=BIN;if(Math.abs(this.x)>lim){this.x=Math.sign(this.x)*lim;if(this.hurt()&&Math.abs(this.vx)>4.2){this.vx*=-.45;G.shake(.22);fx.smoke(this.x,1+this.y,8,.5);fx.ring(this.x,1+this.y,0,1.6,'#ffffff',.3);SND.p('hvy')}else this.vx=0}
+    this.x+=this.vx*dt;const lim=BIN;if(Math.abs(this.x)>lim){this.x=Math.sign(this.x)*lim;if(this.hurt()&&Math.abs(this.vx)>2.4)BRK.wall(this);if(BRK.c){}else if(this.hurt()&&Math.abs(this.vx)>4.2){this.vx*=-.45;G.shake(.22);fx.smoke(this.x,1+this.y,8,.5);fx.ring(this.x,1+this.y,0,1.6,'#ffffff',.3);SND.p('hvy')}else this.vx=0}
   }
   landHurt(){this.y=0;if(this.bn){this.bn=0;this.vy=6.4;this.vx*=.7;G.shake(.3);fx.smoke(this.x,.1,10,.55);fx.debris(this.x,.1,8,map.fog[0]);fx.ring(this.x,.06,0,2.2,this.o.i.c2,.35,true);SND.p('hvy');return}this.vy=0;this.go('down');fx.smoke(this.x,.08,6,.4);SND.p('land');G.shake(.08);if(this.hp<=0)this.dead=1}
   // running effects: burn, slow, storms, delayed echo hits

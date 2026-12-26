@@ -172,6 +172,7 @@ const cp=new V3(0,2,9),cl=new V3(0,1.3,0),_t1=new V3(),_t2=new V3();let snT=0,la
 function camera(dt){if(!G.f||!G.f[1]&&!G.tw&&!CUT.on&&!MV.on)return;if(REP.on){REP.cam(dt);return}if(CUT.on){CUT.cam(dt);return}if(MV.on){MV.cam(dt);return}const st=G.state,[a,b]=G.tw?G.tw.cam():G.tm?G.tm.cam():G.f,mx=(a.x+b.x)/2,sep=Math.abs(a.x-b.x),my=Math.max(a.y,b.y),tf=Math.tan(cam.fov*PI/360);let k=5.5;
   const need=Math.max(G.tm&&st!='title'?G.tm.gz||(port?4.6:7.6):port?3.9:5.4,sep+(port?1.7:2.9),my>1?my*(port?1.4:3)+2:0),dist=Math.max(need/2/(tf*cam.aspect),port?5.5:5.6);
   _t1.set(mx*.92,1.5+my*.4+dist*.045,dist);_t2.set(mx,1.12+my*.5+(G.tm&&G.tm.raid?.95:0),0);
+  if(st=='play'&&map&&map.bk&&!(G.tm&&G.tm.raid)){const q=Math.abs(a.x)>Math.abs(b.x)?a.x:b.x,u=clamp((Math.abs(q)-5.6)/1.8)*(sep<5.4?1:.5)*Math.sign(q);_t1.x+=u*1.0;_t2.x+=u*1.0;_t1.z+=Math.abs(u)*.5}
   if(st=='title'){const s=$('#app').dataset.s,q=rt*.12;if(s=='title'){_t1.set(Math.sin(q)*1.4,1.5,port?6.6:5.4);_t2.set(port?0:-1.0*0,port?1.35:1.25,0)}else{const gz=G.solo&&G.f[0].god?1.3:1;_t1.set(Math.sin(q)*.8,1.45,(G.solo?(port?6.2:4.3):port?7.2:5.2)*gz);_t2.set(0,G.solo?(gz>1?(port?1.1:1.28):1.05):1.2,0)}k=2.5}
   else if(st=='intro'&&G.first&&G.it<G.introL){const w=G.it<1.25?a:b,u=(G.it%1.25)/1.25;_t1.set(w.x+w.face*(1.5-u*.3),1.35,2.5-u*.2);_t2.set(w.x+w.face*.1,1.28,0);k=G.it<.05||Math.abs(G.it-1.25)<.05?99:6}
   else if(st=='result'){const w=G.over||G.f[0];_t1.set(w.x+(port?w.face*1.2:-.7)+Math.sin(rt*.3)*.4,1.2,port?4.6:3.5);_t2.set(w.x-(port?0:.8),port?.85:1.1,0);k=2.5}
