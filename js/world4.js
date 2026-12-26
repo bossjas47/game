@@ -65,7 +65,7 @@ const GUI={L:null,at:0,
  claim(i){const w=this.w,q=GTI[i];if(this.sum()<q[0]||w.p<15||w.c>>i&1)return;w.c|=1<<i;PRO.d.gold+=q[1];PRO.d.silk=(PRO.d.silk||0)+q[2];PRO.save();SND.p('coin');toast(`หีบกิลด์ ได้ ${nf(q[1])} ทอง ไหมสวรรค์ ${q[2]}`);this.draw()},
  kick(i,b){const m=this.L[i],g=this.g;if(!m||!g.f)return;if(!b.dataset.y){b.dataset.y=1;b.textContent='แน่นะ';return}g.x=[...(g.x||[]),m.id].slice(-40);PRO.save();this.L.splice(i,1);this.post(1);this.draw()},
  set(){const g=this.g;sheet('gu','กิลด์ '+g.n.replace(/[<>&]/g,''),`${g.f?`<label for="guG">ข้อความถึงสมาชิก</label><input id="guG" maxlength="60" autocomplete="off"><div class="go"><button class="cta" data-wo="gsv">บันทึก</button></div>`:''}<button class="cta alt" data-wo="gx">${g.f?'ออกและปล่อยกิลด์ให้เพื่อนเล่นต่อ':'ออกจากกิลด์'}</button>`);const i=$('#guG');if(i){i.value=g.m||'';i.addEventListener('keydown',e=>e.stopPropagation())}},
- share(){const g=this.g,url=HOST+'#g'+g.c,t=`มาเข้ากิลด์ ${g.n} ในบัวเพลิงล้างฟ้า รหัส ${g.c}`,cp=()=>navigator.clipboard.writeText(t+' '+url).then(()=>toast('คัดลอกแล้ว ส่งให้เพื่อนได้เลย')).catch(()=>toast(url));if(navigator.share)navigator.share({title:document.title,text:t,url}).catch(x=>{if(x.name!='AbortError')cp()});else cp()}
+ share(){const g=this.g,url=HOST+'#g'+g.c,t=`มาเข้ากิลด์ ${g.n} ในLOTUS HAVOC รหัส ${g.c}`,cp=()=>navigator.clipboard.writeText(t+' '+url).then(()=>toast('คัดลอกแล้ว ส่งให้เพื่อนได้เลย')).catch(()=>toast(url));if(navigator.share)navigator.share({title:document.title,text:t,url}).catch(x=>{if(x.name!='AbortError')cp()});else cp()}
 };
 {const q=QU.hit;QU.hit=function(k,n=1){GUI.hit(k,n);return q.call(this,k,n)}}
 // ---------- the boss of the day: everyone's damage goes into one pot

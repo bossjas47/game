@@ -14,7 +14,7 @@ const PRZ={gold:100000,n:10,Q:[],
 {const o=PRO.own;PRO.own=function(c,i){return SKG(c,i)?false:o.call(this,c,i)};
  const s=NET.sk;NET.sk=function(i,c){i=s.call(this,i,c);return SKG(this.pick(c),i)?0:i};
  const h=heroScr;heroScr=function(c=cfg.me,i){if(i!=null&&SKG(c,i))i=0;h(c,i)};
- const u=hub;hub=function(){PRZ.fix();u()};
+ const u=hub;hub=function(){PRZ.fix();u();const d=PRO.d;if(!d.nmE){d.nmE=1;PRO.later();if(d.wins>2)setTimeout(()=>toast('บัวเพลิงล้างฟ้า เปลี่ยนชื่อเป็น LOTUS HAVOC แล้ว ข้อมูลเดิมอยู่ครบ'),1200)}};
  // ten free spins can be used in one go
  const c=GC.cost,p=GC.play;GC.cost=function(n){const d=this.d;return!this.tab&&n>1&&d.f>=n?{t:`หมุนฟรี เหลือ ${d.f}`,ok:1,fr:n}:c.call(this,n)};
  GC.play=function(n){const q=this.st=='idle'&&this.cost(n);p.call(this,n);if(q&&q.fr>1){this.d.f-=q.fr-1;PRO.save()}}}
