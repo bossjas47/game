@@ -30,7 +30,7 @@ const WARM={on:0,seen:new WeakSet(),J:[],
  step(){const t=performance.now();while(this.J.length&&performance.now()-t<22){const j=this.J.shift();try{j()}catch(e){}this.n++}this.bar(this.n/(this.n+this.J.length))},
  tick(raw,go){if(!this.on){if(!this.need()){go(raw);return}this.begin()}
   if(G.state!='intro'||CUT.on||REP.on||CITY.on){this.end(1);go(raw);return}
-  this.step();this.t+=Math.min(raw,.1);const done=!this.J.length&&this.t>(this.net?.3:.52);
+  this.step();this.t+=Math.min(raw,.1);const done=!this.J.length&&this.t>Math.max(this.net?.3:.52,typeof DU=='undefined'?0:DU.vt||0);
   // online the clock belongs to everybody and keeps running; alone it waits until the stage is set
   if(this.net||done){go(raw)}if(done)this.end()}
 };

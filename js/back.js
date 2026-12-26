@@ -10,7 +10,7 @@ const BK={from:null,armed:0,
  const a=window.appBack;window.appBack=()=>{const s=$('#app').dataset.s;if(s=='hero'&&$('#sheet').hidden&&$('#help').hidden&&BK.home())return true;
   if(s=='gc'&&$('#sheet').hidden){if(LG.on){if(LG.st=='show'){LG.open();return true}if(LG.st=='idle'){LG.go('x');return true}return true}if(GC.st!='idle'&&GC.st!='show')return true}
   // each page already knows its own way out, so press that
-  if($('#sheet').hidden&&$('#help').hidden&&G.state=='title'&&!CTL.on&&!CTR.on&&!REP.on&&s!='cut'){const v=$$('#app button').filter(q=>q.id!='bk'&&q.offsetParent&&!q.disabled),q=v.find(q=>q.getAttribute('aria-label')=='กลับ')||v.filter(q=>q.textContent.trim()=='กลับ').pop();if(q){q.click();return true}}
+  if($('#sheet').hidden&&$('#help').hidden&&G.state=='title'&&!CTL.on&&!CTR.on&&!REP.on&&s!='cut'){const v=$$('#app button').filter(q=>q.id!='bk'&&!q.disabled&&!q.hidden&&(q.offsetParent||q.classList.contains('dupb')&&q.parentElement&&q.parentElement.offsetParent)),q=v.find(q=>q.getAttribute('aria-label')=='กลับ')||v.filter(q=>q.textContent.trim()=='กลับ').pop();if(q){q.click();return true}}
   return a()};
  $('#hero').addEventListener('click',e=>{const q=e.target.closest('[data-go=hub]');if(q&&BK.home()){e.stopImmediatePropagation();SND.p('ui')}},true);
  let at=location.href;addEventListener('pointerdown',()=>{at=location.href;BK.arm()},{passive:true,capture:true});
