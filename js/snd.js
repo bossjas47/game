@@ -8,7 +8,7 @@ const SND={on:true,ctx:null,buf:{},vm:null,
   // speech is kept at 24 kHz: half the memory, and nobody can hear the difference in a shout
   jpO:['voice4','voice5','voice7','voice8','voice9','voice10','voice11','voice12','voice13','voice14'],dec(b,v){let c=this.ctx;if(v)try{c=this.oc||(this.oc=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,24000))}catch(e){}return new Promise((y,n)=>c.decodeAudioData(b,y,n))},
   // speech stays packed: every frame of these files stands alone (56 kbit, 24 kHz: 168 bytes, 24 ms), so a line is cut out and unpacked only when it is spoken
-  load(k){const p=this.pre&&this.pre[k];if(p)delete this.pre[k];return(p?Promise.resolve(p):fetch(this.files[k]).then(r=>r.arrayBuffer())).then(b=>/^voice/.test(k)?b:this.dec(b)).then(b=>{this.buf[k]=b;if(this.want==k)this.music(k,1)}).catch(()=>{})},
+  load(k){if(this.buf[k]){if(this.want==k)this.music(k,1);return Promise.resolve()}const p=this.pre&&this.pre[k];if(p)delete this.pre[k];return(p?Promise.resolve(p):fetch(this.files[k]).then(r=>r.arrayBuffer())).then(b=>/^voice/.test(k)?b:this.dec(b)).then(b=>{this.buf[k]=b;if(this.want==k)this.music(k,1)}).catch(()=>{})},
   cc:new Map(),
   clip(e){const id=e[2]+e[0],M=this.cc;let c=M.get(id);if(c){M.delete(id);M.set(id,c);return c}const f=Math.max(0,Math.floor(e[0]/.024)-2),g=Math.ceil((e[0]+e[1]+.14)/.024)+1;c={o:e[0]-f*.024+.03};c.p=this.dec(this.buf[e[2]].slice(f*168,g*168),1).then(b=>{c.b=b;return c}).catch(()=>{M.delete(id);return c});M.set(id,c);if(M.size>110)M.delete(M.keys().next().value);return c},
   // unpack the lines a fight or a scene is about to need

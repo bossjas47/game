@@ -170,6 +170,7 @@ if(TOON.lp){const sc=(P,a,b)=>P.map(q=>[q[0]*a,q[1]*b]);
 // ---------- faces that move: the other moods are drawn one at a time in the quiet moments, then only swapped
 FACE.lean=matchMedia('(pointer:coarse)').matches;
 const MOOD={q:[],on:0,
-  next(){const j=MOOD.q.shift();if(!j){MOOD.on=0;return}if(!j.r.dead_){const t=FACE.tex({...j.r.fcx,ex:j.k});try{re.initTexture(t)}catch(e){}j.r.md[j.k]=t}setTimeout(MOOD.next,40)},
+  one(j){const i=MOOD.q.indexOf(j);if(i<0)return;MOOD.q.splice(i,1);if(!j.r.dead_){const t=FACE.tex({...j.r.fcx,ex:j.k});try{re.initTexture(t)}catch(e){}j.r.md[j.k]=t}},
+  next(){const j=MOOD.q[0];if(!j){MOOD.on=0;return}MOOD.one(j);setTimeout(MOOD.next,40)},
   init(r,fc){r.fcx=fc;r.md={n:r.mat.map};r.bl=1+Math.random()*3;for(const k of['b','a','h','t','w'])this.q.push({r,k});if(!this.on){this.on=1;setTimeout(MOOD.next,120)}},
   tick(r,dt){if(!r.md)return;let k=r.ex||'n';if(k=='t'&&(performance.now()/115|0)%3==0)k='n';if(k=='n'||k=='t'){r.bl-=dt||0;if(r.bl<0){k='b';if(r.bl<-.13)r.bl=Math.random()<.2?.14:1.8+Math.random()*3}}const t=r.md[k]||r.md.n;if(r.mat.map!==t)r.mat.map=t}};

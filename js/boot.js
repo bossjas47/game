@@ -11,9 +11,12 @@ var DOOR={KB:{menu:216,mv:535,voice:281,voice2:565,voice3:841,voice6:2177,battle
   const sk=new Promise(y=>{setTimeout(()=>{if(!this.done){$('#ldS').hidden=false}},7000);$('#ldS').addEventListener('click',()=>y(1))});
   const one=k=>fetch(SND.files[k]).then(async r=>{const n=this.KB[k];let c=0;if(!r.body||!r.body.getReader){SND.pre[k]=await r.arrayBuffer();got+=n;show();return}const R_=r.body.getReader(),P=[];let l=0;for(;;){const{done,value}=await R_.read();if(done)break;P.push(value);l+=value.length;const d=Math.min(n-c,value.length/1024);c+=d;got+=d;show()}got+=n-c;const o=new Uint8Array(l);let i=0;for(const p of P){o.set(p,i);i+=p.length}SND.pre[k]=o.buffer;show()}).catch(()=>{got+=this.KB[k];show()});
   const all=(async()=>{const q=L.slice();await Promise.all([0,1,2].map(async()=>{while(q.length)await one(q.shift())}))})();await Promise.race([all,sk]);$('#ldS').hidden=true;
+  // music and speech are unpacked here too: doing it at the first tap would fight the game for the processor
   // one unseen picture of the fight, so the first real one does not stutter
-  const st=(v,t)=>{LOADBAR.set(v,LANG.t?LANG.t(t):t,'');MV.p=.75+(v-.85)*1.5;return new Promise(r=>setTimeout(r,30))};await st(.88,'กำลังเตรียมสนามประลอง');
-  try{const F=G.f||[],rt=new THREE.WebGLRenderTarget(64,64);F.forEach(f=>f.rig.show(true));re.compile(sc,cam);await st(.94,'กำลังลับอาวุธ');const o=re.getRenderTarget();re.setRenderTarget(rt);re.render(sc,cam);re.setRenderTarget(o);rt.dispose();if(MV.on)F.forEach(f=>f.rig.show(false))}catch(x){}
+  const st=(v,t)=>{LOADBAR.set(v,LANG.t?LANG.t(t):t,'');MV.p=.75+(v-.85)*1.5;return new Promise(r=>setTimeout(r,30))};await st(.86,'กำลังเตรียมสนามประลอง');
+  try{const oc=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(2,1,44100),D=['mv','menu'].map(k=>SND.pre[k]&&new Promise(y=>{const b=SND.pre[k];oc.decodeAudioData(b,a=>{delete SND.pre[k];SND.buf[k]=a;y()},()=>{delete SND.pre[k];y()})}));await Promise.race([Promise.all(D),new Promise(y=>setTimeout(y,4000))])}catch(x){}
+  const F=G.f||[],hid=v=>{if(MV.on)F.forEach(f=>f.rig.show(v))};
+  try{hid(true);WARM.paint(WARM.fresh(sc));hid(false);await st(.89,'กำลังลับอาวุธ');await WARM.door(v=>st(.89+.1*v,'กำลังลับอาวุธ'))}catch(x){hid(false)}
   await st(1,'พร้อมแล้ว');setTimeout(()=>this.open(),260)},
  open(){if(this.done)return;this.done=1;AUTO.hold=3;AUTO.W=[];LOADBAR.set(1);MV.p=1;if(MV.on){MV.ripple(0,0,1.6);MV.hv=1}$('#ld').classList.add('bye');setTimeout(()=>{$('#ld').hidden=true;$('#app').classList.add('blm')},420)}};
 DOOR.run();
