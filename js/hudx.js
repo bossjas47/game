@@ -28,7 +28,7 @@ const HX={C:{},
  // which set a fighter wears
  of(f){return!f?'base':f.god==2?'wk':f.god?'nz':f.lb?'lb':'base'},
  col(f){const c=f&&f.sk_&&f.sk_.c1&&f.sk_!==SKINS[f.id][0]?f.sk_.c1:f&&f.i&&f.i.c1;return/^#[0-9a-f]{6}$/i.test(c||'')?c:'#e3242f'},
- lx(f,a){return f.lb&&f.lsk?LXr(f.lsk,()=>a.map(h=>LXF(h))):a},
+ lx(f,a){return f.lsk?LXr(f.lsk,()=>a.map(h=>LXF(h))):a},
  side(e,f){const n=this.of(f),k=n+(f.lsk|0)+f.id;if(e.hx===k)return;e.hx=k;const T=this.T[n],b=T.b&&this.lx(f,T.b),r=n=='base';e.dataset.th=n;e.style.setProperty('--fr',this.ring(T.p,this.lx(f,T.r),b?b[1]:e.classList.contains('r')?'#ffb03a':'#ff3a3a'));for(let i=0;i<3;i++)b?e.style.setProperty('--f'+(i+1),b[i]):e.style.removeProperty('--f'+(i+1));if(r)for(const q of['--g1','--g2','--g3'])e.style.removeProperty(q);else this.lx(f,T.r).forEach((h,i)=>e.style.setProperty('--g'+(i+1),h))},
  btns(f){const n=this.of(f),c0=this.col(f),k=[n,c0,f.lsk|0,f.form|0].join();if(this.bk===k)return;this.bk=k;const T=this.T[n],E=$('#hud'),L=a=>this.lx(f,a),r=L(T.r),kk=T.k?L(T.k):[this.mix(c0,'#ffffff',.42),c0,this.mix(c0,'#12020a',.62)],S=(v,x)=>E.style.setProperty(v,x);E.dataset.th=n;E.dataset.fm=f.form|0;
   S('--gK',this.gem(T.s,kk,r));S('--gA',this.gem(n=='base'?'big':T.s,T.a?L(T.a):['#ffffff','#ffeccb','#d8a86a'],r));S('--gH',this.gem(n=='base'?'oct':T.s,n=='lb'?L(['#6a5a78','#2e2438','#0c0812']):['#8a5a8a','#4a2450','#1c0a22'],r));S('--gC',this.gem('hex',['#8ae0ff','#1f86d8','#0c2f6a'],r));

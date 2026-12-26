@@ -114,7 +114,6 @@ if(TOON.lp){const sc=(P,a,b)=>P.map(q=>[q[0]*a,q[1]*b]);
   // heaven's judge: level, hard, a ring in the iris
   h_erlang:{E:[[-1.10,-.08],[-.55,.46],[.35,.62],[1.20,.44],[.98,-.06],[.55,-.52],[-.15,-.62],[-.75,-.44]],h:.0212,a:7,sc:'#f6f8ff',i:[.44,.72],p:'ring',ps:.44,b:[[-1.35,.62],[-1.05,1.12],[1.45,1.95],[1.75,1.75],[1.05,1.12],[-.10,.86]]},
   // archer: a hawk's corner
-  h_houyi:{E:[[-1.22,-.42],[-.30,.46],[.50,.74],[1.05,.46],[.96,-.10],[.45,-.56],[-.30,-.66]],h:.0220,a:13,sc:'#fff2dc',i:[.42,.66],p:'round',ps:.34,rg:1,cn:1,b:[[-1.35,.25],[-.95,.95],[.60,1.70],[1.40,1.55],[.80,1.05],[-.20,.86]]},
   // bull: ember white, a bar across
   h_niumo:{E:[[-1.0,-.30],[-.62,.42],[.10,.74],[.92,.70],[1.14,.20],[.76,-.58],[.05,-.82],[-.68,-.70]],h:.0232,a:11,sc:'#ffd9a8',i:[.60,.74],p:'bar',ps:.60,rim:'#5a0c0a',lid:.35,b:[[-1.45,.05],[-1.20,1.0],[.20,1.55],[1.35,1.75],[1.10,1.05],[-.10,.90]]},
   // ghost catcher: bulging, red at the rim
@@ -122,7 +121,6 @@ if(TOON.lp){const sc=(P,a,b)=>P.map(q=>[q[0]*a,q[1]*b]);
   // war god: night where the white should be
   h_lubu:{E:[[-1.20,-.34],[-.35,.30],[.60,.66],[1.44,.96],[1.12,.16],[.62,-.44],[-.10,-.62],[-.80,-.54]],h:.0218,a:13,sc:'#1e060c',i:[.44,.76],p:'dia',ps:.62,hot:1,b:[[-1.48,.06],[-1.15,.80],[.50,1.40],[1.85,2.20],[1.25,1.10],[-.10,.72]]},
   // ---- the women
-  h_change:{f:1,E:[[-1.0,-.12],[-.70,.66],[.04,1.0],[.80,.72],[1.08,.02],[.70,-.70],[.02,-.96],[-.64,-.74]],h:.0262,a:0,i:[.66,.96],p:'round',ps:.40,hl:'moon'},
   h_baishe:{f:1,E:[[-1.20,-.38],[-.60,.46],[.20,.84],[1.02,.90],[1.42,.92],[1.02,.02],[.42,-.66],[-.40,-.76]],h:.0232,a:9,i:[.54,.92],p:'slit',ps:.86,hl:'dot'},
   h_hua:{f:1,E:[[-.98,-.24],[-.82,.62],[-.10,1.10],[.68,.96],[1.04,.24],[.82,-.66],[.10,-1.08],[-.68,-.88]],h:.0282,a:4,i:[.72,1.0],p:'round',ps:.44,hl:'star'},
   h_mengy:{f:1,E:[[-1.10,.0],[-.50,.38],[.30,.56],[1.14,.52],[.96,-.08],[.44,-.66],[-.30,-.74]],h:.0240,a:7,i:[.52,.82],p:'round',ps:.42,lid:.6,hl:'dot'},
@@ -132,7 +130,7 @@ if(TOON.lp){const sc=(P,a,b)=>P.map(q=>[q[0]*a,q[1]*b]);
  const low=(E,mx)=>{const t=tipOf(E),d=E[t][1]-mx,X=E[t][0];return d>0?E.map(([x,y])=>{const u=clamp(x/X);return[x,y-d*u*u]}):E};
  for(const k in EY){const S=EY[k];S.a*=.42;S.E=low(S.E,S.f?.30:.22);if(S.b)S.b=low(S.b,1.62);S.t=tipOf(S.E)*6;S.E=curve(S.E,S.f?[S.t/6]:[0,S.t/6]);if(S.b)S.b=curve(S.b,[0,tipOf(S.b)],4)}
  // soldiers and lesser demons draw from these
- const FO_=[{E:A_,h:.0215,a:4,i:[.44,.68],p:'round',ps:.46},{E:EY.h_houyi.E,h:.0215,a:5,i:[.40,.62],p:'slit',ps:.7},{E:EY.h_wujing.E,h:.0240,a:4,i:[.32,.42],p:'round',ps:.5},{E:EY.h_tang.E,h:.0225,a:2,i:[.42,.62],p:'ring',ps:.46,lid:.4},{E:EY.h_lubu.E,h:.0215,a:5,i:[.42,.70],p:'bar',ps:.6}],BD=curve([[-1.35,.30],[-1.10,1.0],[.45,1.48],[1.45,1.48],[1.05,1.02],[-.10,.88]],[0,3],4);FO_[0].E=curve(A_,[0,4]);
+ const FO_=[{E:A_,h:.0215,a:4,i:[.44,.68],p:'round',ps:.46},{E:[[-1.22,-.42],[-.30,.46],[.50,.74],[1.05,.46],[.96,-.10],[.45,-.56],[-.30,-.66]],h:.0215,a:5,i:[.40,.62],p:'slit',ps:.7},{E:EY.h_wujing.E,h:.0240,a:4,i:[.32,.42],p:'round',ps:.5},{E:EY.h_tang.E,h:.0225,a:2,i:[.42,.62],p:'ring',ps:.46,lid:.4},{E:EY.h_lubu.E,h:.0215,a:5,i:[.42,.70],p:'bar',ps:.6}],BD=curve([[-1.35,.30],[-1.10,1.0],[.45,1.48],[1.45,1.48],[1.05,1.02],[-.10,.88]],[0,3],4);FO_[0].E=curve(A_,[0,4]);
  FACE.eye=function(s,o){if(o.es=='h_lian'||o.es=='h_god')return this.eye0(s,o);let S=EY[o.es];if(!S){const c=(o.iris||'')+(o.brow||'');let n=0;for(let i=0;i<c.length;i++)n=(n*31+c.charCodeAt(i))>>>0;S=o.fem?EY.h_dc:FO_[n%FO_.length]}
   const x=this.x,fem=S.f,w=.0282,h=S.h,ink=o.ink||'#1a0810',z=(o.sz||1.2)*.80,cx=S.cx||o.cx||.0480,C=new THREE.Color(o.iris),H={};C.getHSL(H);const mk=(l,q=1)=>'#'+new THREE.Color().setHSL(H.h,Math.min(1,H.s*q),l).getHexString(),P=(L,a=w,b=h)=>L.map(q=>[q[0]*a,q[1]*b]);
   x.save();x.translate(s*cx,-.0150+(o.ey||0));x.scale(s,1);x.rotate(S.a*PI/180);x.scale(z,z*(o.sq||1));if(!o.ne){

@@ -15,7 +15,7 @@ const FXI={
   const m=this.mat('float r=u.x;float a=smoothstep(0.,.25,o);q=vec4(r<.50?vec3(1.):r<.62?mix(c,vec3(1.),.5):r<.90?c:c*.10,a);',{dt:false});return this.sync(new THREE.Mesh(g,m))},
  // lines that rush out from a heavy hit
  // what flies off a heavy blow, and it tells whose blow it was
- EL:{lian:1,heng:7,tang:3,bajie:5,wujing:4,aobing:2,erlang:6,houyi:1,change:3,baishe:4,niumo:5,zhong:4,lubu:8,hua:3,mengy:4,dc:3},
+ EL:{lian:1,heng:7,tang:3,bajie:5,wujing:4,aobing:2,erlang:6,baishe:4,niumo:5,zhong:4,lubu:8,hua:3,mengy:4,dc:3},
  rays(){const m=this.mat(`vec2 p=u*2.-1.;float r=length(p),a=atan(p.y,p.x);float A=0.;vec3 z=c;vec3 wh=vec3(1.),ink=c*.10;
   float N=e<.5?64.:e<1.5?20.:e<2.5?22.:e<3.5?14.:e<4.5?26.:e<5.5?18.:e<6.5?13.:e<7.5?20.:e<8.5?18.:36.;
   if(e>6.5&&e<8.5)a+=(e>7.5?-.55:1.15)*r*(.6+k);

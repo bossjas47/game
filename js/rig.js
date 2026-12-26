@@ -3,7 +3,7 @@ const V3=THREE.Vector3,PI=Math.PI,TAU=PI*2;
 const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x,lerp=(a,b,t)=>a+(b-a)*t,sm=t=>{t=clamp(t);return t*t*(3-2*t)};
 const R=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 // LXS: whose colours are being used right now (see lubu5.js)
-let LXS=null,LXF=h=>h,LXK=k=>k;const LXV={};
+let LXS=null,LXF=h=>h,LXK=k=>k,XXK=k=>k;const LXV={};
 const lin=h=>new THREE.Color(LXS&&typeof h=='string'?LXF(h):h).convertSRGBToLinear();
 let SKM=null;const lc=h=>lin(SKM?SKM(h):h);
 let _s=7;const sr=()=>{_s=(_s*16807)%2147483647;return _s/2147483647};
@@ -117,7 +117,7 @@ const SL=pose({hy:.83,ln:.14,tw:.8,ax:-.16,ay:-.33,az:.24,fax:-.36,faz:.13,fbx:.
 const SH=pose({hy:.8,ln:.2,tw:.85,hd:-.08,ax:-.2,ay:-.2,az:.25,bx:.34,by:-.14,bz:.1,fax:-.38,faz:.15,fbx:.34,fbz:-.09,wa:2.55,wy:.12});
 class Rig{
   constructor(scene,id,skin){const lx_=LXS;LXS=0;this.skin=skin||null;this.id=id;this.scene=scene;const BD=skin&&skin.body&&window.BODY_&&BODY_[skin.body],D=BD?{...defOf(id),...BD}:defOf(id),li=id=='lian';this.D=D;SKM=skin&&skin.map?skinMap(skin.map):null;this.base=D.base;this.sc=D.sc||1;this.cur={...this.base};this.root=new THREE.Group();this.piv=new THREE.Group();this.root.add(this.piv);scene.add(this.root);
-    this.mat=MAT.body.clone();if(TOON.lp){this.mat.defines={...this.mat.defines,CK:''};this.mat.userData.ca=Array.from({length:12},()=>new THREE.Vector4())}this.n={};const p=this.gp=D.parts(id);for(const k in p){const m=p[k].mesh(this.mat);this.n[k]=m;this.piv.add(m)}
+    this.mat=MAT.body.clone();if(TOON.lp){this.mat.defines={...this.mat.defines,CK:''};this.mat.userData.ca=Array.from({length:12},()=>new THREE.Vector4())}this.n={};const p=this.gp=D.parts(id,skin);for(const k in p){const m=p[k].mesh(this.mat);this.n[k]=m;this.piv.add(m)}
     this.n.head.scale.setScalar((D.hs||1.24)*(TOON.lp?/^rb/.test(id)?1.02:1.17:1));this.lq=TOON.lp?.72:1;if(TOON.lp){const n=this.n,f=D.boss?1:1;for(const k of['thA','thB','shA','shB'])if(n[k])n[k].scale.set(1.26,.75,1.26);for(const k of['faA','faB'])if(n[k])n[k].scale.set(D.la||1.12,1,D.la||1.12);for(const k of['uaA','uaB'])if(n[k])n[k].scale.set(D.la||1.06,1,D.la||1.06);for(const k of['ftA','ftB'])if(n[k])n[k].scale.set(1.34,1.2,1.42)}this.w=new THREE.Group();this.piv.add(this.w);if(TOON.lp){SOLID.init(this);if(p.head.fc)MOOD.init(this,p.head.fc)}
     if(D.build)D.build(this);
     else if(li){this.w.add(spearGB().mesh(this.mat));this.tip=1.36;this.wh=[0,1].map(()=>{const m=wheel().mesh(MAT.glow,false);m.visible=false;this.piv.add(m);return m});const rg=new GB();rg.add(tor(.36,.022,5,18,TAU*.88),'#ffcf4a',[0,0,0],[0,0,.5],1,.12);this.ring=rg.mesh(this.mat);this.piv.add(this.ring)}

@@ -1,7 +1,7 @@
 // The page where a hero is looked at: a stage in their own colours, room to turn them round, and an entrance of their own.
 // How each one arrives: [kind, music of blows, where the camera starts (angle, height, distance share)]
-const HVE={lian:['drop',.0,1.0,.7],heng:['flip',.9,.7,.8],tang:['float',-.2,2.2,.75],bajie:['roll',.8,.5,.8],wujing:['rise',-.7,.4,.7],aobing:['dash',1.1,1.0,.75],erlang:['drop',-.9,.4,.75],houyi:['flip',-.8,1.2,.75],change:['float',.5,2.6,.8],baishe:['swirl',-.5,1.4,.75],niumo:['drop',.6,.3,.7],zhong:['rise',.9,.5,.7],hua:['blink',-.3,1.3,.7],lubu:['drop',.7,.4,.7]};
-const HVV={niumo:1.25,bajie:.9,tang:1.0,houyi:.95};
+const HVE={lian:['drop',.0,1.0,.7],heng:['flip',.9,.7,.8],tang:['float',-.2,2.2,.75],bajie:['roll',.8,.5,.8],wujing:['rise',-.7,.4,.7],aobing:['dash',1.1,1.0,.75],erlang:['drop',-.9,.4,.75],baishe:['swirl',-.5,1.4,.75],niumo:['drop',.6,.3,.7],zhong:['rise',.9,.5,.7],hua:['blink',-.3,1.3,.7],lubu:['drop',.7,.4,.7]};
+const HVV={niumo:1.25,bajie:.9,tang:1.0};
 const HV={on:0,t:0,k:'',key:'',yaw:0,vy:0,T:9,
  pal(f,S){if(f.lb)return GPL.blood.map(LXF);if(f.god==1)return GPL.fire;if(f.god==2)return GPL.gold;if(!S.rank&&S===SKINS[f.id][0]&&UXD[f.id])return UXD[f.id].p;const a=S.c1||f.i.c1,b=S.c2||f.i.c2;return[mxc(a,'#000000',.78),mxc(a,'#000000',.4),a,mxc(a,b,.6),mxc(b,'#ffffff',.55)]},
  // ---- the stage: a stepped disc, a ring of light standing behind it, a floor that fades out

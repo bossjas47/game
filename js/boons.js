@@ -1,5 +1,5 @@
 // Blessings for the road west. All of it hangs on f.B, so duels and the tower never see any of this.
-const BSC={fire:{n:'บัวเพลิง',c:'#ff6a2a'},bolt:{n:'เล่ยกง',c:'#8ab8ff'},moon:{n:'ฉางเอ๋อ',c:'#d8c0ff'},ape:{n:'วานรศิลา',c:'#ffc53a'},ghost:{n:'จงขุย',c:'#3fe0a0'},bull:{n:'กระทิงภูผา',c:'#ff8a5a'},snake:{n:'งูขาว',c:'#7af0c0'},duo:{n:'พรคู่',c:'#ff7ae0'}};
+const BSC={fire:{n:'บัวเพลิง',c:'#ff6a2a'},bolt:{n:'เล่ยกง',c:'#8ab8ff'},moon:{n:'จันทรา',c:'#d8c0ff'},ape:{n:'วานรศิลา',c:'#ffc53a'},ghost:{n:'จงขุย',c:'#3fe0a0'},bull:{n:'กระทิงภูผา',c:'#ff8a5a'},snake:{n:'งูขาว',c:'#7af0c0'},duo:{n:'พรคู่',c:'#ff7ae0'}};
 const pc=v=>Math.round(v*100)+'%',it=v=>Math.round(v);
 const BNS={
  f1:{s:'fire',n:'หมัดเพลิง',v:14,d:v=>`โจมตีปกติติดไฟ เผา ${it(v*2)} ต่อวินาที นาน 3 วิ`},

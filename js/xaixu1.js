@@ -105,10 +105,12 @@ function xPose(r,dt){const t=GT.value,k=r.lk,c=r.n.chest.position;if(r.tx){r.tx[
  if(!k)return;r.gH.rotation.z=t*.35;r.gH.position.set(c.x-.40,c.y+.12,0);r.gH.rotation.y=PI/2-.95;r.gH.scale.setScalar(1.06+.03*Math.sin(t*2.2)+A*.14);
  for(const q of r.gR){const[y,a,b,i]=q.userData.r;q.position.set(c.x*.5,c.y+y-.12,0);q.rotation.set(a,t*(i?-2.6:3.1),b);gK(q,.95+A*.4)}
  r.gB.forEach((m,i)=>{const a=t*1.25+i*TAU/5;m.position.set(c.x+Math.cos(a)*1.12,c.y-.05+.42*Math.sin(a*2+i*1.3),Math.sin(a)*1.02);m.rotation.set(t*1.3+i,t+i,0);m.scale.setScalar(.72+.36*((i*.618)%1))})}
+// ---------- his five coats use colour sets 5 to 8 of the same machine that paints the dragon general
+const XKi=s=>{const i=s&&SKINS.xaixu?SKINS.xaixu.indexOf(s):0;return i>0&&i<5?i+4:0};
 // ---------- registry
 {const b=o=>BS({hy:.80,ln:.12,hd:-.02,tw:.74,ax:.10,ay:-.30,az:.34,wa:.10,wy:.30,bx:.40,by:-.06,bz:-.24,wb:1.12,fax:-.42,faz:.18,fbx:.38,fbz:-.14,g:0,...o});
-CH.xaixu={pm:1,la:1.0,base:b({}),parts:()=>xParts(0),build:r=>xBuild(r,0),hs:1.16,sc:1.0,hp:1000,v:'x_',tip:.95,ult:{n:6,iv:.24,dmg:40},
+CH.xaixu={pm:1,la:1.0,base:b({}),parts:(id,s)=>LXr(XKi(s),()=>xParts(0)),build:r=>{r.lsk=XKi(r.skin);LXr(r.lsk,()=>xBuild(r,0))},hs:1.16,sc:1.0,hp:1000,v:'x_',tip:.95,ult:{n:6,iv:.24,dmg:40},
  ropes:[[11,.115,.12,XRD,'#ff4a44',0,'chest',-.13,.02,.10,'back'],[9,.11,.10,XRD2,XRD,0,'chest',-.13,-.01,-.08,'low'],[9,.105,.09,XRD2,XRD,0,'hips',-.12,.02,.13,'low'],[12,.075,.014,XND2,XND,1,'head',-.19,.07,.07,'low'],[11,.075,.014,XND,'#fff2c8',1,'head',-.19,.07,-.05,'low'],[13,.075,.013,XND2,XND,1,'head',-.17,.08,.11,'low'],[10,.075,.013,XND,'#fff2c8',1,'head',-.17,.08,-.10,'low']]};
-Object.assign(FO,{xaixu2:{base:null,parts:()=>xParts(1),build:r=>xBuild(r,1),hs:1.16,sc:1.10,v:'x_',hp:1000,
+Object.assign(FO,{xaixu2:{base:null,parts:(id,s)=>LXr(XKi(s),()=>xParts(1)),build:r=>{r.lsk=XKi(r.skin);LXr(r.lsk,()=>xBuild(r,1))},hs:1.16,sc:1.10,v:'x_',hp:1000,
  ropes:[[17,.12,.16,XRD,'#ff4a44',0,'chest',-.13,.03,.14,'back'],[16,.12,.14,XRD2,'#f0303a',0,'chest',-.13,-.01,-.12,'back'],[14,.115,.15,XBK,XRD,0,'hips',-.12,.02,.16,'low'],[14,.115,.13,XRD2,'#ff3a3a',0,'hips',-.12,.02,-.12,'back'],[19,.085,.017,XND2,XND,1,'head',-.19,.08,.08,'back'],[18,.085,.016,XND,'#fff2c8',1,'head',-.19,.08,-.06,'back'],[17,.085,.016,XND2,XND,1,'head',-.17,.09,.13,'low'],[17,.085,.015,XND,'#fff2c8',1,'head',-.17,.09,-.12,'low'],[16,.085,.015,XND2,'#fff2c8',1,'head',-.20,.08,.01,'low']]}});
 FO.xaixu2.base=pose({...CH.xaixu.base,hy:1.16,ln:.04,hd:-.06,ax:.02,ay:-.10,az:.46,wa:-.30,wy:.34,bx:.26,by:.06,bz:-.42,wb:.95,fax:-.22,fbx:.14,fay:.42,fby:.24,faz:.09,fbz:-.06});POB.xaixu='#4a0c12'}

@@ -1,7 +1,8 @@
 // xaixu at work: everything in the kitchen is a weapon. Nine skills for the first body, nine for the last one, and two shows.
-const XMT=new THREE.MeshLambertMaterial({vertexColors:true,emissive:lin('#2a1406')}),XC1='#ff2a1e',XC2='#ffd27a',XPAL=Object.assign(['#ffd27a','#ff8a2a','#ff2a1e'].map(lin),{h:['#ff5a2a','#ffe0a0']});
+const XPAL0=Object.assign(['#ffd27a','#ff8a2a','#ff2a1e'].map(lin),{h:['#ff5a2a','#ffe0a0']}),XPALC={};Object.defineProperty(window,'XPAL',{get(){const i=LXS>4?LXS:0;return i?XPALC[i]||(XPALC[i]=Object.assign(['#ffd27a','#ff8a2a','#ff2a1e'].map(lin),{h:['#ff5a2a','#ffe0a0'].map(LXF)})):XPAL0}});
+const XMT=new THREE.MeshLambertMaterial({vertexColors:true,emissive:lin('#2a1406')}),XC1='#ff2a1e',XC2='#ffd27a';
 for(const k of['sl','sd','ln','pl','bl','wv','tn']){GX['x_'+k]={n:GX[k].n,mk:()=>xN(GX[k].mk)};GX['x_c'+k]={n:GX[k].n,mk:()=>xC(GX[k].mk)}}
-const xG_=(()=>{const C={};return(k,f)=>C[k]||(C[k]=f())})(),xMsh=(k,f,m=XMT,o=1)=>gm(xG_(k,()=>f().geo()),m,o),xOut=(u,a=.72)=>1-inv(u,a,1);
+const xG_=(()=>{const C={};return(k,f)=>{if(LXS>4)k+='~'+LXS;return C[k]||(C[k]=f())}})(),xMsh=(k,f,m=XMT,o=1)=>gm(xG_(k,()=>f().geo()),m,o),xOut=(u,a=.72)=>1-inv(u,a,1);
 // ---- his seal: a swirl of noodles in a bowl's rim, four points like a compass
 const xSeal=(()=>{let t;return()=>{if(t)return t;const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.translate(256,256);x.strokeStyle=x.fillStyle='#fff';x.lineCap='round';x.lineJoin='miter';const ci=(r,w,a=1)=>{x.globalAlpha=a;x.lineWidth=w;x.beginPath();x.arc(0,0,r,0,TAU);x.stroke()};const g=x.createRadialGradient(0,0,20,0,0,250);g.addColorStop(0,'rgba(255,255,255,.34)');g.addColorStop(.8,'rgba(255,255,255,.07)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.arc(0,0,250,0,TAU);x.fill();x.fillStyle='#fff';ci(222,7);ci(178,5);
  for(let i=0;i<20;i++){x.save();x.rotate(i/20*TAU);x.globalAlpha=1;x.lineWidth=6;x.beginPath();x.moveTo(-24,-190);x.lineTo(-24,-210);x.lineTo(20,-210);x.lineTo(20,-192);x.lineTo(-8,-192);x.lineTo(-8,-200);x.stroke();x.restore()}

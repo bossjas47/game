@@ -75,7 +75,7 @@ const CH={
  wujing:{base:BS({hy:.8,ln:.14,tw:.85,ax:-.14,ay:-.36,az:.24,wa:.75,g:.46,fax:-.4,fbx:.36}),parts:bodyWujing,weapon:wSpade,tip:1.2,hp:1000,sc:1.03,ropes:[[9,.1,.08,'#4a5a3c','#2a3626',0,'chest',-.13,.0,.02,'low'],[7,.095,.05,'#c8a860','#6a5430',0,'hips',-.05,.06,.15,'down']],v:'w_',ult:{n:2,iv:.72,dmg:136}},
  aobing:{base:BS({hy:.86,ln:.1,tw:.9,ax:.1,ay:-.42,az:.28,wa:-.35,bx:-.02,by:-.3,bz:-.3,wb:2.7,fax:-.3,fbx:.34}),parts:bodyAo,weapon:()=>wIce(),weapon2:()=>wIce(),tip:.95,hp:1000,sc:.98,ropes:[[11,.09,.055,'#eaf6ff','#7cc4ee',0,'head',-.17,-.02,.04,'low'],[11,.09,.05,'#d4ecff','#5fb0e4',0,'head',-.17,-.02,-.05,'low'],[9,.1,.06,'#7cc4ee','#2f6fae',0,'hips',-.05,.06,.14,'back']],v:'a_',ult:{n:4,iv:.38,dmg:69}}
 };
-const FO={};const defOf=id=>CH[id]||FO[id];const parts=id=>defOf(id).parts(id);
+const FO={};const defOf=id=>CH[id]||FO[id];const parts=(id,sk)=>defOf(id).parts(id,sk);
 // ---------- skins: colour families are swapped, the fx colours change with them
 const sk=(n,map,c1,c2,o={})=>({n,map,c1,c2,...o});
 const RANKSK={win:sk('จักรพรรดิเพลิงสวรรค์',{r:'#d8143c',g:'#ffcf4a',b:'#3a0a1c',k:'#2a0614',w:'#ffe9c0',e:'#8a1428'},'#ff3a1a','#fff0a0',{deco:'swords',fx:'phoenix',rank:'win'}),city:sk('เจ้านครหยก',{r:'#1c9a78',g:'#ffe08a',b:'#0f5a4c',k:'#07302c',w:'#e6fff4',e:'#2fbf94'},'#2ee6a8','#fff3b0',{deco:'jade',fx:'jade',rank:'city'}),time:sk('อมตะจันทรา',{r:'#7a5ad8',g:'#dcd6ff',b:'#2a2470',k:'#14103c',w:'#f4f0ff',e:'#5a4ac0'},'#a88aff','#fff7c8',{deco:'moon',fx:'star',rank:'time'})};

@@ -4,7 +4,7 @@ chBtns();$$('[data-c] img').forEach(e=>{const c=e.closest('[data-c]').dataset.c;
 document.addEventListener('visibilitychange',()=>{if(document.hidden){PRO.save();if(SND.ctx)SND.ctx.suspend();if(G.state=='play'&&!NET.on)pause(true)}else if(SND.ctx)SND.ctx.resume()});
 LD.boot();setInterval(()=>{if(!document.hidden&&G.state!='play')GH.post()},60000);on('#cutX',()=>CUT.on&&CUT.end());$('#cut').addEventListener('click',e=>{if(!e.target.closest('button'))CUT.tap()});$('#app').classList.add('ready');$('#go').hidden=false;if(!window.NOLOOP)requestAnimationFrame(frame);
 // What has to be here before the door opens: the sounds of the first minutes and the graphics chip's homework. The flower opens with it.
-var DOOR={KB:{menu:216,mv:535,voice:281,voice2:565,voice3:841,voice6:2177,battle1:291,battle2:314},
+var DOOR={KB:{menu:216,mv:535,voice:281,voice2:565,voice3:525,voice6:2177,battle1:291,battle2:314},
  async run(){MV.p=.03;MV.start();const e=$('#ld');if(!MV.on){this.open();return}
   if(/[?&]nosplash/.test(location.search)||window.NOSPLASH){this.open();return}
   requestAnimationFrame(()=>e.classList.add('hi'));const L=Object.keys(this.KB),T=L.reduce((a,k)=>a+this.KB[k],0);let got=0;const mb=v=>(v/1024).toFixed(1),show=()=>{const u=got/T;LOADBAR.set(.4+.45*u,LANG.t?LANG.t('กำลังโหลดเสียงและเพลง'):'กำลังโหลดเสียงและเพลง',`${mb(got)} / ${mb(T)} MB`);MV.p=.05+.70*u};show();SND.pre={};

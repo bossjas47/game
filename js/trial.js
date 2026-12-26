@@ -7,8 +7,6 @@ const TRD={
  wujing:['hv l1 l2', 'l1 l2 l3 s2', 'l1 l2 hv s1 s3', 'l1 s2 s3 s1 l1 l2 hv', 'l1 l2 l3 l4 s1 s2 l1 s3 l1'],
  aobing:['l1 l2 hv', 'l1 l2 l3 s2', 'l1 l2 l3 s2 s1', 'l1 l2 l3 s1 s2 s3', 'l1 s2 l1 s3 s1 l1 l2 hv'],
  erlang:['l1 l2 hv', 'l1 l2 l3 s2', 'l1 l2 l3 s2 s1', 'l1 l2 l3 s2 s3 s1', 'l1 l2 l3 s1 hv l1 s2 s3'],
- houyi:['l1 l2 l3', 'l1 l2 l3 s3', 'l1 l2 l3 s2 s3', 'l1 hv s2 s3 s1', 'l1 l2 l3 l4 s2 s3 s1'],
- change:['l1 l2 hv', 'l1 l2 l3 s2', 'l1 l2 s1 s2 hv', 'l1 l2 l3 s1 s2 s3', 'l1 l2 l3 s1 l1 hv s2 s3'],
  baishe:['l1 l2 hv', 'l1 l2 hv s2', 'l1 l2 s1 hv s3', 'l1 l2 l3 s1 hv s2 s3', 'l1 s1 s2 hv l1 l2 l3 l4 s3'],
  niumo:['l1 l2 hv', 'l1 l2 l3 s1', 'l1 l2 l3 s1 s3', 'l1 l2 l3 s1 s3 s2', 'l1 l2 l3 s1 s3 s2 l1 l2'],
  zhong:['l1 l2 hv', 'l1 l2 l3 s1', 'l1 l2 l3 s2 s3', 'l1 l2 l3 l4 s2 s1 s3', 'l1 hv l1 l2 hv s2 s1 s3'],
