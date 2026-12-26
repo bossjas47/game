@@ -10,7 +10,7 @@ export const KINDS = [
   [/^bualf-rk1-(\d+)$/, { size: 60000, fn: "daily" }], [/^bualf-ld1-([\w-]{1,20})$/, { size: 60000, fn: "ladder" }],
   [/^bualf-wk1-(\d+)$/, { size: 400, fn: "week" }], [/^bualf-wb1-(\d+)$/, { size: 2000, fn: "boss" }], [/^bualf-gw1-(\d+)$/, { size: 2000, fn: "war" }],
   [/^bualf-c1-(\d+)(-\w{1,16})?$/, { size: 6000, fn: "chat" }], [/^bualf-g[1l]\d?(-[\w-]{1,24})?$/, { size: 6000 }], [/^bualf-gh1-\w{8}$/, { size: 9000 }],
-  [/^bualf-iv1-[\w-]{1,24}$/, { size: 1000 }], [/^lotushavoc-st1-[\w-]{1,20}$/, { size: 6000 }]
+  [/^bualf-iv1-[\w-]{1,24}$/, { size: 1000 }], [/^bualf-(mk1|ml1|rp1)$/, { size: 6000 }], [/^lotushavoc-st1-[\w-]{1,20}$/, { size: 6000 }]
 ];
 export const kindOf = d => { for (const [r, k] of KINDS) { const m = r.exec(d); if (m) return { ...k, m } } return null };
 
