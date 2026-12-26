@@ -28,7 +28,7 @@ const AUTO={L:0,W:[],bad:0,good:0,up:{},hold:0,
     else if(/immortalis|xclipse/i.test(n))L=0;else if(m=n.match(/mali-g(\d+)/i)){const v=+m[1];L=v==31?3:v==51||v==52||v==57?2:v==68||v==71||v==72||v==76||v==610||v==615?1:0}else if(/mali/i.test(n))L=3;else if(/powervr/i.test(n))L=/ge8|sgx|g6\d/i.test(n)?3:2;
     if(L<0)L=mem&&mem<=3||cpu&&cpu<=4?2:mem&&mem<=4?1:0;else if(mem&&mem<=2)L=Math.max(L,2);return L},
   // the first resize needs every script in place, so a saved level waits for the page
-  start(){GFX.lo=0;if(cfg.av!==4){cfg.av=4;cfg.al=this.on?this.guess():0;save()}re.debug.checkShaderErrors=false;setTimeout(()=>this.comp(),50);const l=cfg.al;if(this.on&&l)addEventListener('load',()=>{if(!this.L)this.set(l)},{once:true})}
+  start(){GFX.lo=0;if(cfg.av!==5){cfg.av=5;cfg.al=this.on?this.guess():0;save()}re.debug.checkShaderErrors=false;setTimeout(()=>this.comp(),50);const l=cfg.al;if(this.on&&l)addEventListener('load',()=>{if(!this.L)this.set(l)},{once:true})}
 };
 {const a=GFX.apply,r=GFX.render,s=GFX.sheet,g=GFX.set;
  GFX.apply=function(q,f){a.call(this,q,f);TOON.far();AUTO.sh();if(AUTO.L)AUTO.pr()};
