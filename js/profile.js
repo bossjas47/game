@@ -39,6 +39,6 @@ const PRO={d:null,def(){return{v:1,uid:'',key:'',ch:['lian','heng'],sk:{},use:{}
   boost(){const l=this.d.city&&this.d.city.b?Math.max(0,...this.d.city.b.filter(b=>b.t=='shrine').map(b=>b.l)):0;return{hp:1+l*.06,dmg:1+l*.05,l}}
 };
 const floorFor=c=>+Object.keys(UNLOCK_CH).find(k=>UNLOCK_CH[k]==c),floorSk=(c,i)=>+Object.keys(UNLOCK_SK).find(k=>UNLOCK_SK[k][0]==c&&UNLOCK_SK[k][1]==i);
-const foePick=()=>{const l=ORDER.filter(c=>c!=cfg.me&&(c!='hua'&&c!='lubu'||PRO.has(c)));return cfg.foe&&cfg.foe!=cfg.me&&INFO[cfg.foe]?cfg.foe:l[Math.floor(R(l.length))]};
+const foePick=()=>{const l=ORDER.filter(c=>c!=cfg.me&&(c!='xaixu'&&(c!='hua'&&c!='lubu'||PRO.has(c))));return cfg.foe&&cfg.foe!=cfg.me&&INFO[cfg.foe]?cfg.foe:l[Math.floor(R(l.length))]};
 const nf=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'K':String(Math.floor(n));
 const dur=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h} ชม. ${m} น.`:m?`${m} น. ${s%60} วิ`:`${s} วิ`};

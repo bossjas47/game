@@ -1,7 +1,7 @@
 // Against a boss nobody stops to watch: an ultimate lands at once, with its full damage and none of the show.
 const BULT={L:[],V:2.3,SKIP:[.04,.4,.5,.55,.7,.86,1,1.02,1.1,1.18,1.3,1.5,1.62,1.72,1.74,1.8],
  on(){if(MV.on||CUT.on||SKL.on||HV.on||!G.f||G.state!='play')return false;const T=G.tm,W=G.tw;return!!(T&&T.raid||W&&(W.F&&W.F.boss||G.f.some(f=>f.foe&&!f.dead&&f.boss_)))},
- go(f,du){f.pw=0;if(f===G.me){QU.hit('ult');if(du)QU.hit('duo')}const k=f.god?1.76:f.lb?1.82:1.15,c={f,t:k,n:0,qk:1};if(du)Object.assign(c,{du:du.i,live:du.live,t:0,d:du.d});else for(const T of this.SKIP)if(T<k)c['e'+T]=1;f.spx=null;this.L=this.L.filter(q=>q.f!==f);this.L.push(c);SND.p('rise');SND.voice(f.i.v+'ult',f.id);G.call(f,du?du.d.n:f.i.ult);fx.ring(f.x,.06,0,3,f.i.c1,.35,true)},
+ go(f,du){f.pw=0;if(f===G.me){QU.hit('ult');if(du)QU.hit('duo')}const k=f.god?1.76:f.lb||f.xx?1.82:1.15,c={f,t:k,n:0,qk:1};if(du)Object.assign(c,{du:du.i,live:du.live,t:0,d:du.d});else for(const T of this.SKIP)if(T<k)c['e'+T]=1;f.spx=null;this.L=this.L.filter(q=>q.f!==f);this.L.push(c);SND.p('rise');SND.voice(f.i.v+'ult',f.id);G.call(f,du?du.d.n:f.i.ult);fx.ring(f.x,.06,0,3,f.i.c1,.35,true)},
  step(dt){if(!this.L.length)return;const fl=G.flash,sl=G.slow,st=G.stop,sh=G.shake,dk=SND.duck,cn=G.cine,lk=G.lock2;G.flash=G.slow=()=>{};G.stop=t=>st.call(G,Math.min(t,.05));G.shake=v=>sh.call(G,v*.45);SND.duck=()=>{};
   try{for(const c of this.L){const f=c.f;if(!G.f.includes(f)||f.dead||f.hp<=0||G.fin){c.x=1;continue}
     f.inv=Math.max(f.inv,.12);if(c.du){this.duo(c,dt);continue}

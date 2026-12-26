@@ -37,4 +37,4 @@ class TeamFight{
 // ---------- choosing the four fighters against bots
 let slot=0;
 function t2Draw(){const v=cfg.tm;$('#t2').hidden=!v;$$('[data-tm]').forEach(e=>e.setAttribute('aria-pressed',+e.dataset.tm==(v?1:0)));if(!v){slot=0;return}const L=[cfg.me,...cfg.t2];$('#t2').innerHTML=[0,1,2,3].map(i=>`${i==2?'<span>VS</span>':''}<button data-t2="${i}" aria-pressed="${i==slot}" class="${i<2?'al':'en'}">${L[i]?`<img src="${porOf(L[i],i?SKINS[L[i]][0]:PRO.skinOf(L[i]))}" alt="">`:'<em>สุ่ม</em>'}<b>${i?L[i]?INFO[L[i]].s||INFO[L[i]].n:i==1?'เพื่อน':'ศัตรู':'คุณ'}</b></button>`).join('')}
-function t2Go(){const L=[cfg.me,...cfg.t2],u=L.filter(Boolean),F=L.map(c=>{if(c)return c;const A=ORDER.filter(x=>x!='lubu'&&!u.includes(x)),r=A[Math.floor(R(A.length))];u.push(r);return r});save();new TeamFight([0,2,1,3].map(i=>({c:F[i],s:i?0:PRO.idx(cfg.me),b:i?1:0})))}
+function t2Go(){const L=[cfg.me,...cfg.t2],u=L.filter(Boolean),F=L.map(c=>{if(c)return c;const A=ORDER.filter(x=>x!='lubu'&&x!='xaixu'&&!u.includes(x)),r=A[Math.floor(R(A.length))];u.push(r);return r});save();new TeamFight([0,2,1,3].map(i=>({c:F[i],s:i?0:PRO.idx(cfg.me),b:i?1:0})))}

@@ -17,8 +17,8 @@ const FXI={
  // what flies off a heavy blow, and it tells whose blow it was
  EL:{lian:1,heng:7,tang:3,bajie:5,wujing:4,aobing:2,erlang:6,houyi:1,change:3,baishe:4,niumo:5,zhong:4,lubu:8,hua:3,mengy:4,dc:3},
  rays(){const m=this.mat(`vec2 p=u*2.-1.;float r=length(p),a=atan(p.y,p.x);float A=0.;vec3 z=c;vec3 wh=vec3(1.),ink=c*.10;
-  float N=e<.5?64.:e<1.5?20.:e<2.5?22.:e<3.5?14.:e<4.5?26.:e<5.5?18.:e<6.5?13.:e<7.5?20.:18.;
-  if(e>6.5)a+=(e>7.5?-.55:1.15)*r*(.6+k);
+  float N=e<.5?64.:e<1.5?20.:e<2.5?22.:e<3.5?14.:e<4.5?26.:e<5.5?18.:e<6.5?13.:e<7.5?20.:e<8.5?18.:36.;
+  if(e>6.5&&e<8.5)a+=(e>7.5?-.55:1.15)*r*(.6+k);
   float q0=(a/6.2832+.5)*N,id=mod(floor(q0),N),f=fract(q0)-.5,h=hh(vec2(id,sd)),l=hh(vec2(id,sd+3.));
   float r0=mix(.24,.80,k)*(.55+.45*l),r1=min(1.,r0+.16+.48*h*(1.-k*.5)),v=clamp((r-r0)/max(r1-r0,.01),0.,1.),in_=step(r0,r)*step(r,r1);
   if(e<.5){float w=.24*smoothstep(0.,.35,v)*(1.-smoothstep(.35,1.,v));A=step(abs(f),w)*step(.45,h);z=h>.76?wh:c;}
@@ -28,6 +28,7 @@ const FXI={
   else if(e<4.5){float w=.30*pow(1.-v,1.6)+.10,d=abs(f+.10*sin(v*5.+h*6.))/w;float dr=length(vec2(f*6.2832*r/N,r-r1-.05*h))/.030;A=max(in_*step(d,1.)*step(nn(vec2(id*3.1,r*22.)),.80),step(dr,1.))*step(.2,h);z=d>.80&&dr>1.?ink:h>.7?mix(c,wh,.7):c;}
   else if(e<5.5){float w=.40*(1.-.35*v),d=max(abs(f)/w,abs(v-.45)/.45);A=in_*step(d+.18*nn(vec2(id*5.,r*14.+f*6.)),1.)*step(.3,h);z=d>.74?ink:f+.3*(v-.5)>0.?mix(c,wh,.5):c*.75;}
   else if(e<6.5){float zz=abs(fract(v*3.2+h)-.5)*2.-.5;f-=zz*.55*(1.-.3*v);float w=.21*(1.-v*.8),d=abs(f)/w;A=in_*step(d,1.)*step(.15,h);z=d<.45?wh:d<.8?c:ink;}
+  else if(e>8.5){f+=.30*sin(v*10.+h*20.-t*12.)*v;float w=.30*(1.-v*.55)*smoothstep(0.,.1,v),d=abs(f)/max(w,.001);A=in_*step(d,1.)*step(.42,h);z=d>.74?vec3(.42,.10,.02):h>.86?c:mix(vec3(1.,.62,.22),vec3(1.,.95,.76),step(f,.03));}
   else{float w=.34*pow(sin(3.1416*pow(v,.6)),1.1),d=abs(f)/max(w,.001);A=in_*step(d,1.)*step(.18,h);z=d>.82?ink:d<.36?mix(c,wh,.88):c;}
   q=vec4(z,A*smoothstep(0.,.2,o));`,{dt:false});m.fragmentShader=m.fragmentShader.replace('uniform vec3 c;','uniform vec3 c;uniform float e;');m.uniforms.e={value:0};return this.sync(new THREE.Mesh(this.quad,m))},
  // light as printed: flat discs, then dots

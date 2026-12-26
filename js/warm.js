@@ -14,7 +14,7 @@ const WARM={on:0,seen:new WeakSet(),J:[],
  park(){for(const k in GXP)for(const e of GXP[k])if(!e.p&&e.o.parent===sc)sc.remove(e.o)},
  bring(ok){for(const k in GXP)if(ok(k))for(const e of GXP[k])if(!e.o.parent)sc.add(e.o)},
  // ---- first door: the effects everybody shares, a handful at a time
- async door(st){const K=Object.keys(GX).filter(k=>!/^u_/.test(k)&&!k.includes('~')),N=8;for(let i=0;i<K.length;i+=N){const S=new Set(K.slice(i,i+N));GOD.pre(k=>S.has(k));this.bring(k=>S.has(k));for(const k of S)for(const e of GXP[k]||[])this.paint(this.fresh(e.o));this.park();await st(i/K.length)}
+ async door(st){const K=Object.keys(GX).filter(k=>!/^[ux]_/.test(k)&&!k.includes('~')),N=8;for(let i=0;i<K.length;i+=N){const S=new Set(K.slice(i,i+N));GOD.pre(k=>S.has(k));this.bring(k=>S.has(k));for(const k of S)for(const e of GXP[k]||[])this.paint(this.fresh(e.o));this.park();await st(i/K.length)}
   UXA.arena();this.paint(this.fresh(sc));await st(1)},
  // ---- the curtain before a fight
  need(){return G.state=='intro'&&!CUT.on&&!MV.on&&!REP.on&&!CITY.on&&G.f&&G.f.length&&G.f.some(f=>f.rig&&!f.rig.wm_)&&$('#app').dataset.s=='fight'},
