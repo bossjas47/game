@@ -6,7 +6,7 @@ const SAFE={get v(){return PRO.d.safe||0},all(){return PRO.d.gold+this.v},
 };
 $('#app').addEventListener('click',e=>{const b=e.target.closest('[data-sf]');if(!b||b.disabled)return;if(b.dataset.sf=='open'){SND.p('ui');SAFE.sheet()}else SAFE.move(+b.dataset.sf)});
 // ---------- the book. id: group, name, counter, three or more steps
-const st_=k=>(PRO.d.st||{})[k]||0,skN=()=>ORDER.reduce((a,c)=>a+SKINS[c].filter((_,i)=>i&&PRO.has(c)&&PRO.own(c,i)).length,0);
+const st_=k=>(PRO.d.st||{})[k]||0,skN=()=>ORDER.reduce((a,c)=>a+SKINS[c].filter((_,i)=>i&&!SKINS[c][i].shop&&PRO.has(c)&&PRO.own(c,i)).length,0);
 const ACG=['การต่อสู้','ผจญภัย','สะสม','เพื่อนและเมือง'];
 const ACS={
  win:[0,'ชนะดวล',()=>Math.max(st_('win'),PRO.d.wins||0),[10,50,200,500],'ครั้ง'],
