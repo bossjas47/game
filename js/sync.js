@@ -1,6 +1,9 @@
 // Accounts that work on any device: the save is encrypted with the password and kept on several public relays (Nostr, NIP-78).
 // Only name + password can find it or open it; the relays see scrambled bytes. Nothing here needs a server of our own.
-const SYNC={R:window.RELAYS||['wss://relay.damus.io','wss://nos.lol','wss://relay.primal.net','wss://nostr.mom','wss://offchain.pub'],ct:0,at:0,ready:0,dirty:0,
+// Our own server. It keeps everything the game writes and turns away numbers that cannot be true (see server/rules.js).
+// Empty: not opened yet, and the public relays carry the game alone.
+const HOME_URL='';
+const SYNC={H:window.HOME_TEST||HOME_URL,hd:0,R:window.RELAYS||['wss://relay.damus.io','wss://nos.lol','wss://relay.primal.net','wss://nostr.mom','wss://offchain.pub'],ct:0,at:0,ready:0,dirty:0,
   hex:b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join(''),un:h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16)),
   ok(){return!!(window.SCH&&window.WebSocket&&window.crypto&&crypto.subtle)},
   async keys(l,pw){const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(pw.normalize('NFKC')),'PBKDF2',false,['deriveBits']),b=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode('bualf-sync|'+l),iterations:400000},k,512));return{sk:this.hex(b.slice(0,32)),ek:this.hex(b.slice(32))}},
@@ -11,10 +14,18 @@ const SYNC={R:window.RELAYS||['wss://relay.damus.io','wss://nos.lol','wss://rela
   pub(k){return this.hex(SCH.getPublicKey(this.un(k.sk)))},
   async event(k,content,at,d='bualf-save'){const e={pubkey:this.pub(k),created_at:at,kind:30078,tags:[['d',d]],content},id=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([0,e.pubkey,e.created_at,e.kind,e.tags,e.content]))));e.id=this.hex(id);e.sig=this.hex(SCH.sign(id,this.un(k.sk)));return e},
   // ask every relay at once; f(send, message) returns something when that relay is finished
-  each(open,msg,ms=8000){let good=0;const all=[];return Promise.all(this.R.map(u=>new Promise(y=>{let w,dn=0;const end=v=>{if(dn)return;dn=1;clearTimeout(t);if(!v.err&&++good==3)setTimeout(()=>all.forEach(f=>f({err:'late'})),1200);try{w&&w.close()}catch(e){}y({u,...v})},t=setTimeout(()=>end({err:'time'}),ms);all.push(end);try{w=new WebSocket(u)}catch(e){end({err:'ws'});return}w.onopen=()=>w.send(JSON.stringify(open));w.onerror=()=>end({err:'net'});w.onclose=()=>end({err:'closed'});const st={};w.onmessage=m=>{let j;try{j=JSON.parse(m.data)}catch(e){return}const r=msg(j,st);if(r)end(r)}})))},
+  // With a server of our own: boards, guilds and chat are read from it alone, so nobody can slip a false record in through a public relay.
+  // Saves are kept in both places. If our server cannot be reached the public relays take over until it is back.
+  home(){return!!this.H&&Date.now()>this.hd},L(){return this.home()?[this.H]:this.R},
+  async each(open,msg,ms=8000,all){if(!this.home())return this.many(this.R,open,msg,ms);if(all||open[0]=='EVENT'&&!/"bualf-(rk|ld|wk|wb|gw)1-/.test(JSON.stringify(open[1].tags)))return this.many([this.H,...this.R],open,msg,ms);const L=await this.many([this.H],open,msg,ms);if(!/^(net|time|ws|closed)$/.test(L[0].err||''))return L;this.hd=Date.now()+60000;return this.many(this.R,open,msg,ms)},
+  many(U,open,msg,ms){let good=0;const all=[];return Promise.all(U.map(u=>new Promise(y=>{let w,dn=0;const end=v=>{if(dn)return;dn=1;clearTimeout(t);if(!v.err&&++good==3&&u!==this.H)setTimeout(()=>all.forEach(f=>f({err:'late'})),1200);try{w&&w.close()}catch(e){}y({u,...v})},t=setTimeout(()=>end({err:'time'}),ms);all.push(end);try{w=new WebSocket(u)}catch(e){end({err:'ws'});return}w.onopen=()=>w.send(JSON.stringify(open));w.onerror=()=>end({err:'net'});w.onclose=()=>end({err:'closed'});const st={};w.onmessage=m=>{let j;try{j=JSON.parse(m.data)}catch(e){return}if(j[0]=='NOW'){this.clock(+j[1]);return}const r=msg(j,st);if(r)end(r)}})))},
   // newest save, or {none:1}, or {off:1} when no relay could be reached
-  async pull(k,d='bualf-save'){const id='q'+Math.random().toString(36).slice(2,8),pk=this.pub(k);const L=await this.each(['REQ',id,{kinds:[30078],authors:[pk],'#d':[d],limit:1}],(j,s)=>{if(j[0]=='EVENT'&&j[1]==id&&j[2]&&j[2].pubkey==pk)s.e=j[2];if(j[0]=='EOSE')return{e:s.e||null};if(j[0]=='CLOSED')return s.e?{e:s.e}:{err:'refused'}});this.last=L;const up=L.filter(r=>!r.err);for(const r of up.filter(r=>r.e).sort((a,b)=>b.e.created_at-a.e.created_at)){try{const sv=await this.unseal(k,r.e.content),j=JSON.parse(sv);if(j.mv)return{mv:1,at:r.e.created_at};return{sv,at:r.e.created_at}}catch(e){}}return up.length?{none:1,n:up.length}:{off:1}},
-  async push(k,sv,at,d){const e=await this.event(k,await this.seal(k,sv),at,d),L=await this.each(['EVENT',e],j=>j[0]=='OK'&&j[1]==e.id?(j[2]?{ok:1}:{err:String(j[3])}):null);this.last=L;return L.filter(r=>r.ok).length},
+  async pull(k,d='bualf-save'){const id='q'+Math.random().toString(36).slice(2,8),pk=this.pub(k);const L=await this.each(['REQ',id,{kinds:[30078],authors:[pk],'#d':[d],limit:1}],(j,s)=>{if(j[0]=='EVENT'&&j[1]==id&&j[2]&&j[2].pubkey==pk)s.e=j[2];if(j[0]=='EOSE')return{e:s.e||null};if(j[0]=='CLOSED')return s.e?{e:s.e}:{err:'refused'}},8000,1);this.last=L;this.carry(L);const up=L.filter(r=>!r.err);for(const r of up.filter(r=>r.e).sort((a,b)=>b.e.created_at-a.e.created_at)){try{const sv=await this.unseal(k,r.e.content),j=JSON.parse(sv);if(j.mv)return{mv:1,at:r.e.created_at};return{sv,at:r.e.created_at}}catch(e){}}return up.length?{none:1,n:up.length}:{off:1}},
+  // a wrong clock on the phone would spoil every record: take the time from the server
+  clock(t){if(t>1.7e12){const d=t-Date.now();WORLD.skew=Math.abs(d)>20000?d:0}},
+  // accounts made before our server opened: their newest save moves in by itself
+  carry(L){const h=L.find(r=>r.u===this.H);if(!h||h.err)return;const b=L.filter(r=>r.e).sort((a,b)=>b.e.created_at-a.e.created_at)[0];if(b&&(!h.e||h.e.created_at<b.e.created_at))this.many([this.H],['EVENT',b.e],j=>j[0]=='OK'?{ok:1}:null,8000).catch(()=>{})},
+  async push(k,sv,at,d){const e=await this.event(k,await this.seal(k,sv),at,d),L=await this.each(['EVENT',e],j=>j[0]=='OK'&&j[1]==e.id?(j[2]?{ok:1}:{err:String(j[3])}):null,8000,1);this.last=L;return L.filter(r=>r.ok).length},
   // ---- the signed-in account
   me(){const u=ACC.cur&&ACC.d.u[ACC.cur];return u&&u.k&&this.ok()?u:null},
   mark(at){const u=this.me();if(u){u.at=at;ACC.save()}},

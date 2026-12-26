@@ -1,0 +1,6 @@
+// Weights of the twelve, set from whole matches (best of three) between bots of equal strength: 104 matches for every pair.
+// Before this pass the spread was 35 to 61 wins in a hundred; after it 48 to 54. Tables: who tends to beat whom.
+{const P={"lian":1.105,"heng":1.15,"tang":0.895,"bajie":0.862,"wujing":0.945,"aobing":0.95,"erlang":1.0,"baishe":0.97,"zhong":1.13,"niumo":0.975,"hua":0.93,"lubu":1.07},G0={lian:1,heng:1.04};for(const k in P)CH[k].pm=P[k];
+ // the two god bodies were weighed on their own and keep the strength they had
+ const I=Fighter.prototype.reset;Fighter.prototype.reset=function(){I.call(this);if(this.god&&!this.gpm&&G0[this.id]){this.gpm=1;this.K*=G0[this.id]/P[this.id]}};
+ const T={"lian":["niumo heng","lubu aobing baishe"],"heng":["erlang","hua lian aobing"],"tang":["zhong","erlang baishe wujing"],"bajie":["wujing","zhong aobing niumo"],"wujing":["baishe tang aobing","bajie"],"aobing":["bajie heng niumo","lubu wujing"],"erlang":["tang","heng hua"],"baishe":["tang lian","hua wujing"],"niumo":["lubu bajie","lian aobing"],"zhong":["bajie hua","tang"],"hua":["baishe heng lubu","zhong"],"lubu":["aobing lian tang","hua niumo"]};for(const k in T){INFO[k].win=T[k][0].split(' ');INFO[k].lose=T[k][1].split(' ')}}

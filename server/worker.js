@@ -1,160 +1,115 @@
-// World server for the game: one Durable Object holds players, cities and the daily boards.
+// LOTUS HAVOC game server. It speaks the small part of the Nostr protocol the game already uses, but only takes the game's own notes,
+// only when they are signed by the player they belong to, and only when the numbers in them are possible.
 import { DurableObject } from "cloudflare:workers";
-const DAY = 864e5, TZ = 7 * 36e5, day = t => Math.floor((t + TZ) / DAY);
-const HDR = { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-store" };
-const clamp = (v, a, b) => Math.min(b, Math.max(a, +v || 0));
-const BT = { hall: 4, gold: 3, rice: 3, jade: 3, store: 3, vault: 2, build: 2, market: 3, tea: 3, shrine: 2, barr: 3, yard: 3, forge: 3, acad: 3, lord: 3, arch: 2, can: 2, fire: 2, ice: 2, xbow: 3, thun: 2, mine: 1, wall: 1 };
-const DECO = { road: 1, cherry: 1, willow: 1, bamb: 1, flower: 1, lant: 1, flagd: 1, lion: 1, pond: 2, arcg: 2, pavil: 2, fount: 2, dragon: 2 };
-const CN = 32, MAXB = 1200, AL = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-const code = id => { let v = BigInt("0x" + id.slice(0, 10)), s = ""; for (let i = 0; i < 8; i++) { s = AL[Number(v & 31n)] + s; v >>= 5n } return s };
-const lc = n => n.toLowerCase().replace(/\s+/g, "");
-const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
-const sha = async s => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
-const CH = ["lian", "heng", "tang", "bajie", "wujing", "aobing", "erlang", "houyi", "change", "baishe", "niumo", "zhong"];
-const name = s => String(s || "").replace(/[<>&"'\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, 12) || "นักสู้";
-const hallOf = b => Math.max(1, ...b.filter(x => x.t == "hall").map(x => x.l));
-const score = b => hallOf(b) * 100 + Math.round(b.reduce((a, x) => a + (x.t == "wall" || x.t == "mine" ? x.l * .1 : DECO[x.t] ? 0 : x.l), 0));
-function cleanCity(c) {
-  if (!c || !Array.isArray(c.b)) return null;
-  const b = [];
-  for (const x of c.b.slice(0, MAXB)) {
-    const S = x && (BT[x.t] || DECO[x.t]); if (!S) continue;
-    b.push({ t: x.t, x: clamp(x.x, 0, CN - S) | 0, y: clamp(x.y, 0, CN - S) | 0, l: clamp(x.l, 0, 10) | 0 });
-  }
-  if (b.filter(x => x.t == "hall").length != 1) return null;
-  return { b, g: Math.floor(clamp(c.g, 0, 5e6)), f: Math.floor(clamp(c.f, 0, 5e6)) };
-}
-export class World extends DurableObject {
+import SCH from "./schnorr.js";
+import { check, kindOf, dayOf } from "./rules.js";
+const EN = new TextEncoder(), HEX64 = /^[0-9a-f]{64}$/;
+const hex = b => Array.from(b, x => x.toString(16).padStart(2, "0")).join(""), un = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16));
+const sha = async s => new Uint8Array(await crypto.subtle.digest("SHA-256", EN.encode(s)));
+const sec = () => Math.floor(Date.now() / 1000);
+// the free plan counts rows, so nothing is written or counted more often than it has to be
+const KEEP = 60, FULL = 4.6e9;
+
+export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.q = (s, ...a) => ctx.storage.sql.exec(s, ...a).toArray();
+    this.hit = new Map(); this.kn = new Map();
     ctx.blockConcurrencyWhile(async () => {
-      this.q(`CREATE TABLE IF NOT EXISTS p(id TEXT PRIMARY KEY,k TEXT,n TEXT,ch TEXT,s INT,hall INT DEFAULT 0,sc INT DEFAULT 0,sct INT DEFAULT 0,city TEXT,sh INT DEFAULT 0,cap TEXT,seen INT,beat INT DEFAULT 0,made INT,fl INT DEFAULT 0)`);
-      this.q(`CREATE TABLE IF NOT EXISTS d(day INT,id TEXT,w INT DEFAULT 0,s INT DEFAULT 0,PRIMARY KEY(day,id))`);
-      this.q(`CREATE TABLE IF NOT EXISTS ev(i INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT,j TEXT)`);
-      this.q(`CREATE TABLE IF NOT EXISTS rk(id TEXT,k TEXT,day INT,PRIMARY KEY(id,k))`);
-      this.q(`CREATE TABLE IF NOT EXISTS m(mid TEXT PRIMARY KEY,a TEXT,b TEXT,w INT,t INT)`);
-      this.q(`CREATE TABLE IF NOT EXISTS pr(day INT,a TEXT,b TEXT,n INT,PRIMARY KEY(day,a,b))`);
-      this.q(`CREATE TABLE IF NOT EXISTS rd(a TEXT,b TEXT,t INT)`);
-      this.q(`CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY,v TEXT)`);
-      this.q(`CREATE TABLE IF NOT EXISTS acc(l TEXT PRIMARY KEY,n TEXT,salt TEXT,h TEXT,id TEXT,sv TEXT,t INT,bad INT DEFAULT 0,badt INT DEFAULT 0)`);
-      this.q(`CREATE TABLE IF NOT EXISTS cd(c TEXT PRIMARY KEY,id TEXT)`); this.q(`CREATE INDEX IF NOT EXISTS ia ON acc(id)`);
-      this.q(`CREATE INDEX IF NOT EXISTS ip ON p(hall,seen)`); this.q(`CREATE INDEX IF NOT EXISTS ie ON ev(id)`);
-      if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(this.nextMid(Date.now()));
+      this.q("CREATE TABLE IF NOT EXISTS n(pk TEXT,d TEXT,at INT,x INT,j TEXT,PRIMARY KEY(pk,d))");
+      this.q("CREATE INDEX IF NOT EXISTS nd ON n(d)");
+      this.q("CREATE TABLE IF NOT EXISTS p(pk TEXT PRIMARY KEY,f INT,s INT,no INT DEFAULT 0)");
+      this.q("CREATE TABLE IF NOT EXISTS w(mid TEXT,w TEXT,l TEXT,day INT,PRIMARY KEY(mid,w))");
+      this.q("CREATE TABLE IF NOT EXISTS mk(pk TEXT,k TEXT,v REAL,at INT,PRIMARY KEY(pk,k))");
+      this.q("CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY,v TEXT)");
+      this.q("INSERT OR IGNORE INTO kv VALUES('born',?)", String(sec()));
+      this.born = +this.q("SELECT v FROM kv WHERE k='born'")[0].v;
+      if (!await ctx.storage.getAlarm()) await ctx.storage.setAlarm(Date.now() + 864e5);
     });
-    this.hits = new Map();
   }
-  nextMid(t) { return (day(t) + 1) * DAY - TZ + 2000 }
-  tops(d) {
-    const from = d * DAY - TZ;
-    return {
-      win: this.q(`SELECT d.id,p.n,p.ch,d.w v FROM d JOIN p ON p.id=d.id WHERE d.day=? AND d.w>0 ORDER BY d.w DESC,d.s ASC LIMIT 10`, d),
-      city: this.q(`SELECT id,n,ch,sc v FROM p WHERE seen>=? AND sc>0 ORDER BY sc DESC,sct ASC LIMIT 10`, from),
-      time: this.q(`SELECT d.id,p.n,p.ch,CAST(d.s/60 AS INT) v FROM d JOIN p ON p.id=d.id WHERE d.day=? AND d.s>=60 ORDER BY d.s DESC LIMIT 10`, d)
-    };
-  }
-  // hand out the prizes of every finished day exactly once
-  settle(now) {
-    const d = day(now), r = this.q(`SELECT v FROM kv WHERE k='done'`), last = r.length ? +r[0].v : d - 1;
-    if (last >= d - 1) { if (!r.length) this.q(`INSERT INTO kv VALUES('done',?)`, String(d - 1)); return }
-    const y = d - 1, T = this.tops(y);
-    for (const k of ["win", "city", "time"]) for (const e of T[k]) this.q(`INSERT OR IGNORE INTO rk VALUES(?,?,?)`, e.id, k, y);
-    this.q(`UPDATE kv SET v=? WHERE k='done'`, String(y));
-    this.q(`DELETE FROM d WHERE day<?`, d - 8); this.q(`DELETE FROM pr WHERE day<?`, d - 1); this.q(`DELETE FROM m WHERE t<?`, now - DAY); this.q(`DELETE FROM rd WHERE t<?`, now - DAY);
-  }
-  async alarm() { this.settle(Date.now()); await this.ctx.storage.setAlarm(this.nextMid(Date.now())) }
-  drain(id) {
-    const ev = this.q(`SELECT i,j FROM ev WHERE id=? ORDER BY i LIMIT 30`, id);
-    if (ev.length) this.q(`DELETE FROM ev WHERE id=? AND i<=?`, id, ev[ev.length - 1].i);
-    return { ev: ev.map(e => JSON.parse(e.j)), rk: this.q(`SELECT k FROM rk WHERE id=?`, id).map(e => e.k), now: Date.now() };
-  }
-  push(id, e) { this.q(`INSERT INTO ev(id,j) VALUES(?,?)`, id, JSON.stringify(e)) }
-  // names are unique here; the client sends a slow hash, never the password
-  async account(d, now) {
-    const n = name(d.n), l = lc(n), h = String(d.h || ""); if (!/^[0-9a-f]{64}$/.test(h) || l.length < 2) return { err: "bad" };
-    const a = this.q(`SELECT * FROM acc WHERE l=?`, l)[0];
-    if (d.op == "login") {
-      if (!a) return { err: "none" }; if (a.bad >= 8 && now - a.badt < 6e5) return { err: "slow" };
-      if (await sha(a.salt + h) !== a.h) { this.q(`UPDATE acc SET bad=?,badt=? WHERE l=?`, now - a.badt < 6e5 ? a.bad + 1 : 1, now, l); return { err: "pass" } }
-      this.q(`UPDATE acc SET bad=0 WHERE l=?`, l); return { ok: 1, n: a.n, sv: a.sv, now };
+  async fetch(req) {
+    if (req.headers.get("Upgrade") == "websocket") {
+      const [a, b] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(b); b.serializeAttachment({ s: {} });
+      b.send(JSON.stringify(["NOW", Date.now()]));
+      return new Response(null, { status: 101, webSocket: a });
     }
-    if (a) return { err: "taken" }; const id = String(d.uid || ""), key = String(d.key || ""), sv = String(d.sv || "");
-    if (!/^[0-9a-f]{16}$/.test(id) || !/^[0-9a-f]{32}$/.test(key) || sv.length < 2 || sv.length > 15e4) return { err: "bad" };
-    const p = this.q(`SELECT k FROM p WHERE id=?`, id)[0]; if (p && p.k !== key || this.q(`SELECT 1 FROM acc WHERE id=?`, id).length) return { err: "bad" };
-    const salt = hex(crypto.getRandomValues(new Uint8Array(16))), hh = await sha(salt + h); if (this.q(`SELECT 1 FROM acc WHERE l=?`, l).length) return { err: "taken" };
-    this.q(`INSERT INTO acc(l,n,salt,h,id,sv,t) VALUES(?,?,?,?,?,?,?)`, l, n, salt, hh, id, sv, now); if (!p) this.mk(id, key, n, now); return { ok: 1, now };
+    const c = (s, ...a) => this.q(s, ...a)[0].c, t = sec(), o = this.q("SELECT v FROM kv WHERE k='st'")[0], S = o && JSON.parse(o.v);
+    if (S && t - S.t < 300) return Response.json({ ...S, now: Date.now(), online: this.ctx.getWebSockets().length });
+    const N = { t, ok: 1, now: Date.now(), players: c("SELECT COUNT(*) c FROM p"), today: c("SELECT COUNT(*) c FROM p WHERE s>?", t - 86400), saves: c("SELECT COUNT(*) c FROM n WHERE d='bualf-save'"), notes: c("SELECT COUNT(*) c FROM n"), wins: c("SELECT COUNT(*) c FROM w"), refused: +(this.q("SELECT v FROM kv WHERE k='no'")[0] || { v: 0 }).v, online: this.ctx.getWebSockets().length, mb: +(this.ctx.storage.sql.databaseSize / 1048576).toFixed(1), born: this.born };
+    this.q("INSERT INTO kv VALUES('st',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", JSON.stringify(N)); return Response.json(N);
   }
-  mk(id, key, n, now) { this.q(`INSERT INTO p(id,k,n,ch,s,seen,made) VALUES(?,?,?,?,0,?,?)`, id, key, name(n), "lian", now, now); this.q(`INSERT OR IGNORE INTO cd VALUES(?,?)`, code(id), id) }
-  byCode(c) { const r = this.q(`SELECT id FROM cd WHERE c=?`, String(c || "").slice(0, 8))[0]; return r && r.id }
-  async api(d) {
-    const now = Date.now(); if (d.op == "reg" || d.op == "login") return this.account(d, now);
-    const id = String(d.uid || ""), key = String(d.key || "");
-    if (!/^[0-9a-f]{16}$/.test(id) || !/^[0-9a-f]{32}$/.test(key)) return { err: "id" };
-    const h = this.hits.get(id) || { t: now, n: 0 }; if (now - h.t > 6e4) { h.t = now; h.n = 0 } h.n++; this.hits.set(id, h); if (this.hits.size > 5000) this.hits.clear(); if (h.n > 90) return { err: "slow" };
-    this.settle(now);
-    let p = this.q(`SELECT * FROM p WHERE id=?`, id)[0];
-    if (p && p.k !== key) return { err: "key" };
-    if (!p) { if (d.op != "sync" && d.op != "beat") return { err: "new" }; this.mk(id, key, d.n, now); p = this.q(`SELECT * FROM p WHERE id=?`, id)[0] }
-    const D = day(now);
-    switch (d.op) {
-      case "sync": {
-        const c = cleanCity(d.city), ch = CH.includes(d.ch) ? d.ch : "lian"; let sc = p.sc, sct = p.sct, hall = p.hall, city = p.city;
-        if (c) { sc = score(c.b); hall = hallOf(c.b); if (sc != p.sc) sct = now; city = JSON.stringify(c) }
-        const sh = Math.min(now + 3 * DAY, Math.max(0, +(d.city && d.city.sh) || 0));
-        this.q(`UPDATE p SET n=?,ch=?,s=?,hall=?,sc=?,sct=?,city=?,sh=?,seen=?,fl=? WHERE id=?`, name(d.n), ch, clamp(d.s, 0, 7) | 0, hall, sc, sct, city, sh, now, clamp(d.fl, 0, 200) | 0, id);
-        return this.drain(id);
-      }
-      case "beat": {
-        const g = now - p.beat; this.q(`UPDATE p SET beat=?,seen=? WHERE id=?`, now, now, id);
-        if (g > 2e4 && g < 1.5e5) this.q(`INSERT INTO d(day,id,s) VALUES(?,?,?) ON CONFLICT(day,id) DO UPDATE SET s=s+excluded.s`, D, id, Math.round(Math.min(g, 7e4) / 1000));
-        return this.drain(id);
-      }
-      // both players must report the same result; the same pair counts five times a day
-      case "win": {
-        const mid = String(d.mid || "").slice(0, 12), opp = String(d.opp || ""); if (mid.length < 6 || opp == id || !/^[0-9a-f]{16}$/.test(opp)) return { err: "m" };
-        const w = d.won ? id : opp, m = this.q(`SELECT * FROM m WHERE mid=?`, mid)[0];
-        if (!m) { this.q(`INSERT INTO m VALUES(?,?,?,?,?)`, mid, id, opp, d.won ? 1 : 0, now); return { ok: 1, now } }
-        if (m.a == id || m.b != id || m.a != opp || m.w > 1) return { ok: 0, now };
-        const mw = m.w ? m.a : m.b; this.q(`UPDATE m SET w=2 WHERE mid=?`, mid); if (mw != w) return { ok: 0, now };
-        const [a, b] = [id, opp].sort(); this.q(`INSERT INTO pr VALUES(?,?,?,1) ON CONFLICT(day,a,b) DO UPDATE SET n=n+1`, D, a, b);
-        if (this.q(`SELECT n FROM pr WHERE day=? AND a=? AND b=?`, D, a, b)[0].n > 5) return { ok: 0, now };
-        this.q(`INSERT INTO d(day,id,w) VALUES(?,?,1) ON CONFLICT(day,id) DO UPDATE SET w=w+1`, D, w); return { ok: 1, now };
-      }
-      case "targets": {
-        const L = this.q(`SELECT id,n,ch,s,city FROM p WHERE id<>? AND city IS NOT NULL AND sh<? AND cap IS NULL AND seen<? AND seen>? AND hall BETWEEN ? AND ? AND id NOT IN(SELECT b FROM rd WHERE a=? AND t>?) ORDER BY RANDOM() LIMIT 4`, id, now, now - 18e4, now - 14 * DAY, p.hall - 2, p.hall + 2, id, now - 6 * 36e5);
-        return { now, t: L.map(e => { const c = JSON.parse(e.city); return { id: e.id, ch: e.ch, s: e.s, c: { b: c.b, n: e.n, g: Math.floor(c.g * .2), f: Math.floor(c.f * .2) } } }) };
-      }
-      case "raid": {
-        const t = this.q(`SELECT * FROM p WHERE id=?`, String(d.tid || ""))[0]; if (!t || t.id == id || t.sh > now || !t.city) return { ...this.drain(id), ok: 0 };
-        if (this.q(`SELECT 1 FROM rd WHERE a=? AND b=? AND t>?`, id, t.id, now - 6 * 36e5).length) return { ...this.drain(id), ok: 0 }; this.q(`INSERT INTO rd VALUES(?,?,?)`, id, t.id, now);
-        const c = JSON.parse(t.city), st = clamp(d.stars, 0, 3) | 0, g = Math.floor(clamp(d.g, 0, c.g * .2)), f = Math.floor(clamp(d.r, 0, c.f * .2)), cap = !!d.cap && st >= 2 && !t.cap; c.g -= g; c.f -= f;
-        this.q(`UPDATE p SET city=?,sh=?,cap=? WHERE id=?`, JSON.stringify(c), st ? now + 6 * 36e5 : t.sh, cap ? JSON.stringify({ id, at: now }) : t.cap, t.id);
-        this.push(t.id, { k: "raid", n: p.n, w: st ? 1 : 0, g, r: f, at: now }); if (cap) this.push(t.id, { k: "cap", id, n: p.n, ch: p.ch, s: p.s, at: now });
-        return { ...this.drain(id), ok: 1 };
-      }
-      case "free": {
-        if (p.cap) { const c = JSON.parse(p.cap); this.q(`UPDATE p SET cap=NULL,sh=? WHERE id=?`, now + 8 * 36e5, id); this.push(c.id, { k: "lost", id, n: p.n }) } return this.drain(id);
-      }
-      case "save": { const sv = String(d.sv || ""); if (sv.length < 2 || sv.length > 15e4) return { err: "bad" }; this.q(`UPDATE acc SET sv=?,t=? WHERE id=?`, sv, now, id); return { ok: 1, now } }
-      case "who": { const a = this.q(`SELECT id FROM acc WHERE l=?`, lc(name(d.n)))[0]; return a && a.id != id ? { code: code(a.id), now } : { err: "none" } }
-      // mailbox for friends who are away; every message is stamped with the real sender
-      case "fmsg": { const to = this.byCode(d.to), m = d.m || {}; if (!to || to == id || !["req", "ok", "del", "inv", "gift"].includes(m.k)) return { err: "to" }; const j = JSON.stringify({ k: "f", from: code(id), m }); if (j.length > 600 || this.q(`SELECT COUNT(*) c FROM ev WHERE id=?`, to)[0].c > 60) return { err: "full" }; this.q(`INSERT INTO ev(id,j) VALUES(?,?)`, to, j); return { ok: 1, now } }
-      case "fst": { const L = []; for (const c of (Array.isArray(d.c) ? d.c : []).slice(0, 60)) { const f = this.byCode(c); if (!f) continue; const e = this.q(`SELECT n,ch,s,hall,seen,fl FROM p WHERE id=?`, f)[0]; if (e) L.push({ code: c, n: e.n, ch: e.ch, s: e.s, fl: e.fl, hl: e.hall, on: now - e.seen < 9e4 ? 1 : 0 }) } return { l: L, now } }
-      case "fcity": { const f = this.byCode(d.to), e = f && this.q(`SELECT n,city FROM p WHERE id=?`, f)[0]; return e && e.city ? { c: { b: JSON.parse(e.city).b, n: e.n }, now } : { err: "none" } }
-      case "board": {
-        const T = this.tops(D), my = {}; for (const k in T) { const i = T[k].findIndex(e => e.id == id); if (i >= 0) my[k] = i + 1; T[k] = T[k].map(e => ({ n: e.n, ch: e.ch, v: e.v, me: e.id == id ? 1 : 0 })) } return { ...T, my, now };
-      }
+  async webSocketMessage(ws, m) {
+    if (typeof m != "string" || m.length > 420000) { ws.close(1009, "size"); return }
+    let j; try { j = JSON.parse(m) } catch (e) { return }
+    if (!Array.isArray(j)) return;
+    if (!this.pace(ws)) { ws.send(JSON.stringify(j[0] == "EVENT" ? ["OK", (j[1] || {}).id || "", false, "rate-limited: slow down"] : ["CLOSED", String(j[1] || ""), "rate-limited: slow down"])); return }
+    if (j[0] == "EVENT") { const e = j[1] || {}; let r; try { r = await this.put(e) } catch (x) { r = "error: " + String(x && x.message).slice(0, 80) } ws.send(JSON.stringify(["OK", String(e.id || ""), !r, r || ""])) }
+    else if (j[0] == "REQ") this.req(ws, String(j[1]).slice(0, 40), j.slice(2, 6));
+    else if (j[0] == "CLOSE") { const a = ws.deserializeAttachment() || { s: {} }; delete a.s[String(j[1]).slice(0, 40)]; ws.serializeAttachment(a) }
+  }
+  webSocketClose(ws) { try { ws.close() } catch (e) { } }
+  webSocketError() { }
+  // sixty messages a minute for each open line
+  pace(ws) { const t = Date.now(); let a = this.hit.get(ws); if (!a || t - a.t > 6e4) { if (this.hit.size > 5000) this.hit.clear(); this.hit.set(ws, a = { t, n: 0 }) } return ++a.n <= KEEP }
+  no(pk, why) { this.q("INSERT INTO kv VALUES('no','1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INT)+1"); this.q("UPDATE p SET no=no+1 WHERE pk=?", pk); return "blocked: " + why }
+  async put(e) {
+    if (e.kind !== 30078 || !HEX64.test(e.pubkey || "") || !HEX64.test(e.id || "") || !/^[0-9a-f]{128}$/.test(e.sig || "") || typeof e.content != "string" || !Number.isInteger(e.created_at) || !Array.isArray(e.tags) || e.tags.length > 6 || e.tags.some(t => !Array.isArray(t) || t.length > 3 || t.some(v => typeof v != "string" || v.length > 80))) return "invalid: form";
+    const D = e.tags.filter(t => t[0] == "d"); if (D.length != 1) return "invalid: tag";
+    const d = D[0][1], k = kindOf(d); if (!k) return "blocked: not a game note";
+    if (e.content.length > k.size) return "invalid: size";
+    const t = sec(); if (e.created_at > t + (k.save ? 86400 : 600)) return "invalid: clock"; if (!k.save && e.created_at < t - 1800) return "invalid: too old";
+    const old = this.q("SELECT at,j FROM n WHERE pk=? AND d=?", e.pubkey, d)[0];
+    if (old && old.at > e.created_at) return "duplicate: have a newer one"; if (old && JSON.parse(old.j).id == e.id) return "";
+    const id = await sha(JSON.stringify([0, e.pubkey, e.created_at, e.kind, e.tags, e.content]));
+    if (hex(id) != e.id) return "invalid: id"; let good = false; try { good = SCH.verify(un(e.sig), id, un(e.pubkey)) } catch (x) { } if (!good) return "invalid: signature";
+    const ctx = { pk: e.pubkey, now: t, at: e.created_at, born: this.born, old: null, receipts: [], marks: {} };
+    if (!k.save) {
+      let c; try { c = JSON.parse(e.content) } catch (x) { return "invalid: content" }
+      if (old) try { ctx.old = { at: old.at, c: JSON.parse(JSON.parse(old.j).content) } } catch (x) { }
+      const H = new Map(); if (Array.isArray(c.w)) for (const r of c.w.slice(0, 150)) if (Array.isArray(r)) { const day = k.fn == "daily" ? +k.m[1] : r[3] | 0; H.set(day + "|" + r[0] + "|" + r[1], await sha(["bualf-win", day, r[0], e.pubkey, r[1]].join("|"))) }
+      const why = check(k, c, ctx, {
+        seen: (mid, w) => this.q("SELECT l FROM w WHERE mid=? AND w=?", mid, w)[0] || (x => x ? { l: "" } : null)(this.q("SELECT 1 FROM w WHERE mid=?", mid)[0]),
+        verify: (day, mid, w, l, s) => { try { return SCH.verify(un(s), H.get(day + "|" + mid + "|" + l), un(l)) } catch (x) { return false } },
+        known: pk => (this.q("SELECT f FROM p WHERE pk=?", pk)[0] || { f: 0 }).f,
+        mark: n => this.q("SELECT v,at FROM mk WHERE pk=? AND k=?", e.pubkey, n)[0]
+      });
+      if (why) return this.no(e.pubkey, why);
     }
-    return { err: "op" };
+    if (!old) { if (this.q("SELECT COUNT(*) c FROM n WHERE pk=?", e.pubkey)[0].c >= 260) return "blocked: too many notes"; if (this.ctx.storage.sql.databaseSize > FULL) return "error: full" }
+    const X = e.tags.find(q => q[0] == "expiration"), x = k.save ? 0 : Math.min(+(X && X[1]) || t + 30 * 86400, t + 200 * 86400), txt = JSON.stringify({ id: e.id, pubkey: e.pubkey, created_at: e.created_at, kind: e.kind, tags: e.tags, content: e.content, sig: e.sig });
+    this.q("INSERT INTO n VALUES(?,?,?,?,?) ON CONFLICT(pk,d) DO UPDATE SET at=excluded.at,x=excluded.x,j=excluded.j", e.pubkey, d, e.created_at, x, txt);
+    if (!k.save) { const p = this.q("SELECT s FROM p WHERE pk=?", e.pubkey)[0]; if (!p || t - p.s > 3600) this.q("INSERT INTO p(pk,f,s) VALUES(?,?,?) ON CONFLICT(pk) DO UPDATE SET s=excluded.s", e.pubkey, t, t); for (const r of ctx.receipts) this.q("INSERT OR IGNORE INTO w VALUES(?,?,?,?)", ...r); for (const n in ctx.marks) { const o = this.q("SELECT v,at FROM mk WHERE pk=? AND k=?", e.pubkey, n)[0]; if (!o || o.v != ctx.marks[n] || t - o.at > 21600) this.q("INSERT INTO mk VALUES(?,?,?,?) ON CONFLICT(pk,k) DO UPDATE SET v=excluded.v,at=excluded.at", e.pubkey, n, ctx.marks[n], e.created_at) } }
+    if (!k.save) for (const w of this.ctx.getWebSockets()) { const a = w.deserializeAttachment(); if (a) for (const s in a.s) if (a.s[s].includes(d)) try { w.send(`["EVENT",${JSON.stringify(s)},${txt}]`) } catch (x) { } }
+    return "";
   }
+  req(ws, id, F) {
+    const seen = new Set(), live = []; let n = 0, bytes = 0;
+    for (const f of F) {
+      if (!f || typeof f != "object" || Array.isArray(f.kinds) && !f.kinds.includes(30078)) continue;
+      const A = (Array.isArray(f.authors) ? f.authors : []).filter(v => HEX64.test(v)).slice(0, 60), T = (Array.isArray(f["#d"]) ? f["#d"] : []).filter(v => typeof v == "string" && kindOf(v)).slice(0, 60);
+      // a save is only handed to somebody who already knows whose it is
+      if (T.some(v => kindOf(v).save) && !A.length || !T.length && !A.length) continue;
+      const w = [], v = [], lim = Math.min(500, Math.max(1, f.limit | 0 || 100)); if (T.length) { w.push(`d IN (${T.map(() => "?")})`); v.push(...T) } if (A.length) { w.push(`pk IN (${A.map(() => "?")})`); v.push(...A) } w.push("(x=0 OR x>?)"); v.push(sec());
+      for (const r of this.q(`SELECT pk,d,j FROM n WHERE ${w.join(" AND ")} ORDER BY at DESC LIMIT ${lim}`, ...v)) { const key = r.pk + r.d; if (seen.has(key)) continue; seen.add(key); if ((bytes += r.j.length) > 8e6) break; ws.send(`["EVENT",${JSON.stringify(id)},${r.j}]`); n++ }
+      if (T.length && !A.length) live.push(...T);
+    }
+    if (live.length) { const a = ws.deserializeAttachment() || { s: {} }; a.s[id] = live.slice(0, 12); const k = Object.keys(a.s); if (k.length > 4) delete a.s[k[0]]; ws.serializeAttachment(a) }
+    ws.send(JSON.stringify(["EOSE", id]));
+  }
+  // once a day: throw away what has run out
+  async alarm() { const t = sec(); this.q("DELETE FROM n WHERE x>0 AND x<?", t); this.q("DELETE FROM w WHERE day<?", dayOf(t) - 130); this.hit.clear(); await this.ctx.storage.setAlarm(Date.now() + 864e5) }
 }
+
+const page = s => `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LOTUS HAVOC</title><style>body{margin:0;background:#160a18;color:#ffeccb;font:17px/1.6 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}main{width:min(92vw,420px)}h1{margin:0;color:#ff5a3a;letter-spacing:.06em}p{margin:4px 0 18px}dl{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:0;padding:16px;background:#2b1530}dd{margin:0;font-weight:700;color:#ffd27a;font-variant-numeric:tabular-nums}</style><main><h1>LOTUS HAVOC</h1><p>เซิร์ฟเวอร์ทำงานอยู่ คัดลอกลิงก์หน้านี้ไปใช้กับเกมได้เลย</p><dl>${[["ผู้เล่นที่รู้จัก", s.players], ["เข้ามาใน 24 ชั่วโมง", s.today], ["บัญชีที่เก็บเซฟ", s.saves], ["ชัยชนะที่ยืนยันแล้ว", s.wins], ["ข้อมูลผิดปกติที่ไม่รับ", s.refused], ["ต่ออยู่ตอนนี้", s.online], ["พื้นที่ที่ใช้ (MB)", s.mb]].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl></main></html>`;
 export default {
   async fetch(req, env) {
-    if (req.method == "OPTIONS") return new Response(null, { headers: { ...HDR, "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST" } });
-    if (req.method != "POST") return new Response(JSON.stringify({ ok: 1, game: "bualf" }), { headers: HDR });
-    if (+(req.headers.get("content-length") || 0) > 2e5) return new Response("{}", { status: 413, headers: HDR });
-    let d; try { const t = await req.text(); if (t.length > 2e5) throw 0; d = JSON.parse(t) } catch (e) { return new Response("{}", { status: 400, headers: HDR }) }
-    const r = await env.WORLD.get(env.WORLD.idFromName("w1")).api(d);
-    return new Response(JSON.stringify(r), { status: r.err ? 400 : 200, headers: HDR });
+    const u = new URL(req.url), cors = { "access-control-allow-origin": "*", "cache-control": "no-store" };
+    if (req.method == "OPTIONS") return new Response(null, { headers: { ...cors, "access-control-allow-methods": "GET" } });
+    const room = env.ROOM.get(env.ROOM.idFromName("main"));
+    if (req.headers.get("Upgrade") == "websocket") return room.fetch(req);
+    if (req.method != "GET" || u.pathname != "/" && u.pathname != "/status") return new Response("not found", { status: 404, headers: cors });
+    const s = await (await room.fetch(req)).json();
+    return u.pathname == "/status" ? Response.json(s, { headers: cors }) : new Response(page(s), { headers: { ...cors, "content-type": "text/html;charset=utf-8" } });
   }
 };

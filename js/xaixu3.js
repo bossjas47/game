@@ -1,5 +1,5 @@
 // xaixu, the engine side: which body is on, the two cinematics, what the special state does, and who may play him.
-const XBK_=[.82,.87];
+const XBK_=[.75,.78];
 const XX={k:0,
  init(f){f.xx=1;f.form=0;f.i={...f.i,pal:XPAL};f.K*=XBK_[0];const a=f.rig,b=new Rig(sc,'xaixu2',f.sk_);if(a.mat.color)b.mat.color.copy(a.mat.color);b.show(false);f.rigs=[a,b];f.lsk=XKi(f.sk_);f.i.c1=XC1;f.i.c2=XC2;if(f.lsk)LXr(f.lsk,()=>{f.i.c1=LXF(XC1);f.i.c2=LXF(XC2)});
   f.trail.kill();const T=f.trail=new Trail(sc,XC1,XC2),n=T.n,uv=new Float32Array(n*4);for(let i=0;i<n;i++){uv[i*4]=uv[i*4+2]=i/(n-1);uv[i*4+3]=1}T.g.setAttribute('uv',new THREE.BufferAttribute(uv,2));T.m.material=xN(()=>flM('float l=cf*mix(1.,2.86,u.y);b=(.3+.95*(1.-u.y))*(1.-u.x*.7)*min(1.,l*1.3)*1.18;',{col:1,sc:[1.4,.7],sp:[-1.1,.25],am:.85}));T.m.renderOrder=4;this.warm()},
