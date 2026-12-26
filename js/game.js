@@ -12,7 +12,7 @@ for(const k in INFO)if(!INFO[k].pal)INFO[k].pal=pal(INFO[k].c1,INFO[k].c2);const
 const BIN=7.6,HP=1000;
 const cfg={me:'lian',map:0,lv:1,mode:'vs',foe:'',gq:1,fps:60,sf:0,tm:0,t2:['','','']};try{Object.assign(cfg,JSON.parse(localStorage.bualf||'{}'))}catch(e){}
 PRO.load();
-const save=()=>{if(cfg.me=='xaixu')cfg.xm=1;else if(window.XUP)cfg.xm=0;try{localStorage.bualf=JSON.stringify(cfg)}catch(e){}};
+const save=()=>{if(cfg.me=='xaixu')cfg.xm=1;else if(window.XUP)cfg.xm=0;if(cfg.me=='chef')cfg.cm=1;else if(window.XUP)cfg.cm=0;try{localStorage.bualf=JSON.stringify(cfg)}catch(e){}};
 
 // renderer & scene
 const cv=$('#gl'),re=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});re.outputEncoding=THREE.sRGBEncoding;re.shadowMap.enabled=true;re.shadowMap.type=THREE.PCFSoftShadowMap;

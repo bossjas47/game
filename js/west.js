@@ -41,7 +41,7 @@ const WG={
     if(i==3){F.boss=true;F.waves=[[['zhong',1.55*(1+H*.08),{b:1,lv:1+(H>6)}]]];if(WE().seen.b1&&r.rp)F.bark=['zk_intro','จงขุย','อีกแล้วเหรอ… ครั้งที่ {N}']}
     else if(i==7){F.boss=true;F.waves=[[['erlang',2.1*(1+H*.08),{b:1,lv:1+(H>3)}]]];if(r.rp)F.bark=['er_intro','เอ้อร์หลาง','เจ้าอีกแล้ว… เบื่อบ้างมั้ย']}
     else if(i==11){F.boss=true;F.waves=[[['heng',1.3*(1+H*.08),{b:1,sk:'six',lv:1+(H>2),n:'หกหู'}]],[['lian',1.3*(1+H*.08),{b:1,sk:'six',lv:1+(H>2),n:'หกหู'}]],[['*',1.55*(1+H*.08),{b:1,sk:'six',lv:2,sc:1.12,pw:60,n:'หกหู'}]]];F.wb={1:['p2','หกหู','ต่อไป… หน้าเจ้าล่ะ เหลียน'],2:['p3','หกหู','งั้นก็ตายด้วยมือตัวเองซะ!']}}
-    else if(k=='e'){const L=ORDER.filter(c=>c!=cfg.me&&!['zhong','erlang','hua','lubu','xaixu'].includes(c)),c=L[Math.floor(R(L.length))];F.waves=[[[c,1.05+i*.09+H*.1,{lv:1+(i>5||H>4),b:1}]]];F.title='ดวลเดือด'}
+    else if(k=='e'){const L=ORDER.filter(c=>c!=cfg.me&&!['zhong','erlang','hua','lubu','xaixu','chef'].includes(c)),c=L[Math.floor(R(L.length))];F.waves=[[[c,1.05+i*.09+H*.1,{lv:1+(i>5||H>4),b:1}]]];F.title='ดวลเดือด'}
     else if(k=='g')F.waves=[[rn(),rn(),rn(),rn()].map(q=>[q,.72])];
     else{const n=i<2?1:2;F.waves=[Array.from({length:i<1?2:2+(i>5&&R()<.5)},()=>[rn(),1]),Array.from({length:1+n},()=>[rn(),1])]}return F},
   floor2(F,i,H,r,k){const m=1+H*.08;
