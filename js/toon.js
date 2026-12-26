@@ -100,7 +100,49 @@ const TOON={on:1,sm:1};
  base=mix(base,dcl.rgb*min(top,1.)*1.12,dcl.a*.92);
 #endif
  outgoingLight=base+totalEmissiveRadiance;}`;
-  TOON.patch=function(s){P0.call(this,s);if(this.defines&&this.defines.CK!==undefined){const U=this.userData;if(!(U.ca&&U.ca[0]&&U.ca[0].isVector4))U.ca=Array.from({length:12},()=>new THREE.Vector4());s.uniforms.uCa={value:U.ca};s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float ck;uniform vec4 uCa[12];vec3 ckp(vec3 p,vec3 o,vec4 A,vec3 B){float r=A.w;if(r<=0.)return vec3(0.);vec3 ax=B-A.xyz;float L=max(length(ax),1e-4);ax/=L;vec3 d=p-A.xyz;float s=dot(d,ax);if(s<-r||s>L+r)return vec3(0.);vec3 dp=d-ax*clamp(s,0.,L);float f=smoothstep(-r,0.,s)*(1.-smoothstep(L,L+r,s));vec3 op=o-ax*dot(o,ax);float oo=dot(op,op),b=dot(dp,op),c=dot(dp,dp)-r*r,D=b*b-oo*c;float w=smoothstep(.12,.5,oo);vec3 R=vec3(0.);if(c<0.){float l=sqrt(dot(dp,dp));R=(l>1e-3?dp/l:o)*(r-l);}vec3 Q=vec3(0.);if(D>0.&&oo>.1){float t=(-b+sqrt(D))/oo;if(t>0.)Q=o*min(t,.30)*smoothstep(0.,.3*r*r*oo,D);}return mix(R,Q,w)*f;}').replace('#include <project_vertex>','vec4 wP=modelMatrix*vec4(transformed,1.);if(ck!=0.){vec3 o=mat3(modelMatrix)*vec3(position.x,0.,position.z);o/=max(length(o),1e-4);vec3 a=vec3(0.);float k=abs(ck);if(ck>0.){a=ckp(wP.xyz,o,uCa[0],uCa[1].xyz);wP.xyz+=a*k;a=ckp(wP.xyz,o,uCa[2],uCa[3].xyz);wP.xyz+=a*k;a=ckp(wP.xyz,o,uCa[4],uCa[5].xyz);wP.xyz+=a*k;a=ckp(wP.xyz,o,uCa[6],uCa[7].xyz);wP.xyz+=a*k;}else{a=ckp(wP.xyz,o,uCa[8],uCa[9].xyz);wP.xyz+=a*k;a=ckp(wP.xyz,o,uCa[10],uCa[11].xyz);wP.xyz+=a*k;}}\nvec4 mvPosition=viewMatrix*wP;gl_Position=projectionMatrix*mvPosition;')}s.fragmentShader=s.fragmentShader.replace(/ \/\/ full light shows[\s\S]*?outgoingLight=base\+totalEmissiveRadiance;\}/,()=>LP);if(s.extensions)s.extensions.derivatives=true};
+  // Scenery is lit once per facet, in the vertex stage: the same colours, and the screen has nothing left to work out
+  const VLV=`#include <common>
+#include <fog_pars_vertex>
+#include <lights_pars_begin>
+uniform vec3 diffuse,emissive;varying vec3 vC;
+vec3 enc(vec3 c){c=clamp(c,0.,1.);return mix(pow(c,vec3(.41666))*1.055-.055,c*12.92,vec3(lessThanEqual(c,vec3(.0031308))));}
+void main(){
+#include <begin_vertex>
+ vec3 n0=normal;
+#ifdef USE_INSTANCING
+ mat3 im=mat3(instanceMatrix);n0/=vec3(dot(im[0],im[0]),dot(im[1],im[1]),dot(im[2],im[2]));n0=im*n0;
+#endif
+ vec3 N=normalMatrix*n0;N/=max(length(N),1e-6);
+#include <project_vertex>
+#include <fog_vertex>
+#ifdef DOUBLE_SIDED
+ if(dot(N,mvPosition.xyz)>0.)N=-N;
+#endif
+ vec3 D=diffuse;
+#ifdef USE_COLOR
+ D*=color;
+#endif
+#ifdef USE_INSTANCING_COLOR
+ D*=instanceColor;
+#endif
+ D=max(D,vec3(.0015));vec3 L=ambientLightColor,sky=ambientLightColor,Kc=vec3(0.);
+#if NUM_HEMI_LIGHTS>0
+ L+=mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,.5*dot(N,hemisphereLights[0].direction)+.5);sky+=hemisphereLights[0].skyColor*.9;
+#endif
+#if NUM_DIR_LIGHTS>0
+ Kc=directionalLights[0].color;for(int i=0;i<NUM_DIR_LIGHTS;i++)L+=directionalLights[i].color*smoothstep(-.36,.92,dot(N,directionalLights[i].direction));
+#endif
+ float top=max(max(sky.r+Kc.r,sky.g+Kc.g),max(sky.b+Kc.b,.2)),m=max(L.r,max(L.g,L.b)),q=clamp(m/top,0.,1.15);vec3 hue=mix(vec3(1.),L/max(m,.001),.34);float pk=max(D.r,max(D.g,D.b));vec3 rich=D*mix(vec3(1.),D/pk,.50);
+ vec3 on=normal/max(length(normal),1e-6);float fv=1.+.055*sin(dot(on,vec3(9.3,14.1,7.7)));vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;float lt=smoothstep(.20,.98,q);
+ vec3 base=mix(rich*vec3(.40,.28,.33),D*vec3(1.08,1.02,.96),lt)*hue*min(top,1.)*fv;base+=D*vec3(.95,.46,.22)*max(0.,.12-dot(N,up)*.7)*.30;
+ vC=enc(base+emissive);}`,VLF=`uniform float opacity;varying vec3 vC;
+#include <common>
+#include <fog_pars_fragment>
+void main(){gl_FragColor=vec4(vC,opacity);
+#include <fog_fragment>
+}`;
+  const sn=TOON.scn;TOON.scn=function(g){sn.call(this,g);const v=m=>{if(m&&m.isMeshToonMaterial&&!m.map&&m!==MAT.body&&m!==MAT.rope&&!(m.defines&&(m.defines.CK!==undefined||m.defines.HEAD!==undefined||m.defines.VL!==undefined))){m.defines={...m.defines,VL:''};m.needsUpdate=true}};g.traverse(o=>{if(o.isMesh&&o.geometry.attributes.normal)Array.isArray(o.material)?o.material.forEach(v):v(o.material)})};
+  TOON.patch=function(s){if(this.defines&&this.defines.VL!==undefined&&!TOON.novl){s.vertexShader=VLV;s.fragmentShader=VLF;return}P0.call(this,s);if(this.defines&&this.defines.CK!==undefined){const U=this.userData;if(!(U.ca&&U.ca[0]&&U.ca[0].isVector4))U.ca=Array.from({length:12},()=>new THREE.Vector4());s.uniforms.uCa={value:U.ca};s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float ck;uniform vec4 uCa[12];vec3 ckp(vec3 p,vec3 o,vec4 A,vec3 B){float r=A.w;if(r<=0.)return vec3(0.);vec3 ax=B-A.xyz;float L=max(length(ax),1e-4);ax/=L;vec3 d=p-A.xyz;float s=dot(d,ax);if(s<-r||s>L+r)return vec3(0.);vec3 dp=d-ax*clamp(s,0.,L);float f=smoothstep(-r,0.,s)*(1.-smoothstep(L,L+r,s));vec3 op=o-ax*dot(o,ax);float oo=dot(op,op),b=dot(dp,op),c=dot(dp,dp)-r*r,D=b*b-oo*c;float w=smoothstep(.12,.5,oo);vec3 R=vec3(0.);if(c<0.){float l=sqrt(dot(dp,dp));R=(l>1e-3?dp/l:o)*(r-l);}vec3 Q=vec3(0.);if(D>0.&&oo>.1){float t=(-b+sqrt(D))/oo;if(t>0.)Q=o*min(t,.30)*smoothstep(0.,.3*r*r*oo,D);}return mix(R,Q,w)*f;}').replace('#include <project_vertex>','vec4 wP=modelMatrix*vec4(transformed,1.);if(ck!=0.){vec3 o=mat3(modelMatrix)*vec3(position.x,0.,position.z);o/=max(length(o),1e-4);vec3 a=vec3(0.);float k=abs(ck);if(ck>0.){a=ckp(wP.xyz,o,uCa[0],uCa[1].xyz);wP.xyz+=a*k;a=ckp(wP.xyz,o,uCa[2],uCa[3].xyz);wP.xyz+=a*k;a=ckp(wP.xyz,o,uCa[4],uCa[5].xyz);wP.xyz+=a*k;a=ckp(wP.xyz,o,uCa[6],uCa[7].xyz);wP.xyz+=a*k;}else{a=ckp(wP.xyz,o,uCa[8],uCa[9].xyz);wP.xyz+=a*k;a=ckp(wP.xyz,o,uCa[10],uCa[11].xyz);wP.xyz+=a*k;}}\nvec4 mvPosition=viewMatrix*wP;gl_Position=projectionMatrix*mvPosition;')}s.fragmentShader=s.fragmentShader.replace(/ \/\/ full light shows[\s\S]*?outgoingLight=base\+totalEmissiveRadiance;\}/,()=>LP);if(s.extensions)s.extensions.derivatives=true};
   const T0=THREE.MeshLambertMaterial;class Facet extends T0{constructor(p={}){super(p);this.flatShading=true;this.onBeforeCompile=TOON.patch}customProgramCacheKey(){return'lp1'}}THREE.MeshLambertMaterial=THREE.MeshPhongMaterial=Facet;
   // light that is still a solid thing
   TOON.gem=function(s){s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGp;').replace('#include <project_vertex>','#include <project_vertex>\nvGp=mvPosition.xyz;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGp;').replace('#include <color_fragment>','#include <color_fragment>\n{vec3 n=cross(dFdx(vGp),dFdy(vGp));n/=max(length(n),1e-9);float f=dot(n,normalize(vec3(.35,.75,.55)));diffuseColor.rgb*=.80+.34*smoothstep(-.6,1.,f);}')}}
