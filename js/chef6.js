@@ -75,7 +75,7 @@ const CGZ={X:0,BP:[-.435,-.225,0],PM:[[4.10,.44],[4.40,.68],[4.70,.94],[5.00,1.2
    at(1.76,()=>{SND.p('clang');SND.p('hvy');SND.p('land');G.shake(.35);fx.smoke(X-D*1,.08,7,.45,'#d8c8b8',2.6);fx.crack(X-D*1,1.0,CG1)});at(1.9,()=>SND.p('cer'));at(2.22,()=>SND.voice('cg_d1',f.id));at(2.62,()=>SND.p('rise'));at(2.88,()=>{SND.p('hvy');G.shake(.2);const o=c.o;if(o)c.say(o,'!!')});at(2.98,()=>SND.voice('cg_d2',f.id));
    at(3.76,()=>{SND.p('cem');G.shake(.2);if(hw)fx.sparks(hw.x+D*.3,hw.y,12,CG2,CG1,6);if(hw)G.num(f,'หม่ำ!',3,hw.x+D*.75,hw.y+.1)});at(3.86,()=>SND.p('cgg'));at(3.98,()=>{SND.p('cgg');SND.p('cgu')});
    this.PM.forEach(([T,r],i)=>at(T+.001,()=>{SND.p('cei');G.shake(.14+.06*i);fx.ring(X,.06,0,r*2.4,i%2?CG1:'#ffb45a',.35,true);if(i>1)fx.smoke(X+D*r*1.4,.08,4,.35,'#d8c8b8',2.4);if(i==2){SND.p('cek');fx.debris(X+D*.8,1.0,10,'#7a4022',7)}}));
-   at(5.35,()=>{SND.p('ceb');SND.voice('cg_d3',f.id);if(hw){G.num(f,'เอิ๊ก~',3,hw.x+D*1.1,hw.y+.15);fx.ring(hw.x+D*.55,hw.y,.3,.9,CG1,.7);for(let i=0;i<9;i++)fx.em(fx.puff,{x:hw.x+D*.35,y:hw.y-.05,z:.25,vx:D*R(.6,2),vy:R(.2,.9),dr:1.3,d:R(.6,1.1),s:R(.10,.22),c:lin(i%2?'#b8ff9a':'#e8ffd8'),al:.7})}});
+   at(5.35,()=>{SND.p('ceb');SND.voice('cg_d3',f.id);if(hw){G.num(f,'เอิ๊ก~',3,hw.x+D*1.25,hw.y-.35);fx.ring(hw.x+D*.55,hw.y,.3,.9,CG1,.7);for(let i=0;i<9;i++)fx.em(fx.puff,{x:hw.x+D*.35,y:hw.y-.05,z:.25,vx:D*R(.6,2),vy:R(.2,.9),dr:1.3,d:R(.6,1.1),s:R(.10,.22),c:lin(i%2?'#b8ff9a':'#e8ffd8'),al:.7})}});
    at(6.05,()=>{if(c.o)c.say(c.o,'...?')});at(6.70,()=>{SND.p('cep');if(c.o)c.say(c.o,'จิ้ม')});at(6.80,()=>G.shake(.25));
    this.boom(c,at);
    // the bomb leaks before it is eaten, he leaks after
@@ -103,7 +103,7 @@ const CGZ={X:0,BP:[-.435,-.225,0],PM:[[4.10,.44],[4.40,.68],[4.70,.94],[5.00,1.2
   else if(t<5.22){const u=ez.s((t-4.1)/1.12);S=[X+D*(1.1+.1*u),1.35+.55*u,(6.0+4.2*u)*w,X+D*(.6+.35*u),1.35+.80*u];k=5}
   else if(t<6.30){const u=(t-5.22)/1.08;S=[X+D*(1.5+.2*u),2.7,(9.0-.7*u)*w,X+D*.95,2.25];k=6}
   else if(t<6.95){const u=clamp((t-6.3)/.45);S=[X+D*(R_+.75),1.45,(3.6-.7*u)*w,X+D*(R_+.25),1.38];k=7}
-  else if(t<this.BT){const u=(t-6.95)/(this.BT-6.95);S=[X+D*(1.5-.5*u),1.0+.2*u,(8.8-1.6*u*u)*w,X+D*.75,2.0];k=8}
+  else if(t<this.BT){const u=(t-6.95)/(this.BT-6.95);S=[X+D*(1.5-.5*u),1.2+.2*u,(10.6-1.1*u*u)*w,X+D*.75,2.42];k=8}
   // it goes off; someone comes our way
   else if(t<8.95){const Z=this.cz();S=[X,1.9,Z,X,2.5];k=9}
   // the whole place goes with it
