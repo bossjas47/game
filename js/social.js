@@ -62,7 +62,6 @@ const GCD={H:{"453f06187065adf155be":[0,"ยินดีต้อนรับ",2
  // days without a visit are counted from the last day that has a page
  const dy=PLAY.day;PLAY.day=function(){const p=PRO.d,o=p&&p.day&&p.day.d,D=DAYH(now()),r=dy.call(this);if(o&&D>o&&D-o>=3)CB.came(D-o);return r};
  const qh=QU.hit;QU.hit=function(k,n=1){if(PRO.d)CB.hit(k,n);return qh.call(this,k,n)};
- const sd=LOB.side;LOB.side=function(){sd.call(this);if(CB.live()){const n=CB.n(),x=$('#lbO [data-lb=iv]');if(x)x.remove();$('#lbO').insertAdjacentHTML('afterbegin',`<button data-cb="o" class="${n?'dot':''}"><i>${this.ic('iv')}${n?`<u>${n}</u>`:''}</i><b>กลับมาแล้ว</b></button>`)}};
  // ---- keeping away
  const hc=NET.hctl;NET.hctl=function(d,q){if(d.k=='hi'&&q.seat<0&&SHUN_.has(SHUN_.of(d.u))){this.to(q,{k:'full',w:0,s:0});setTimeout(()=>this.drop(q),300);return}return hc.call(this,d,q)};
  const gc=NET.gctl;NET.gctl=function(d){if(d.k=='lob'&&!this.wt&&Array.isArray(d.P)){const me=d.me|0,hs=d.h|0,p=d.P[hs];if(p&&hs!=me&&SHUN_.has(SHUN_.of(p.u))){const f=this.jcb;this.send({k:'bye'});this.close();f?f():this.err('เจ้าของห้องนี้เป็นคนที่คุณบล็อกไว้');return}}return gc.call(this,d)};

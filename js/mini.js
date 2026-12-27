@@ -75,6 +75,5 @@ const MINI={on:0,L:[],g:null,T:60,geo:{},
 {const c=camera;camera=function(dt){if(MINI.on){MINI.cam(dt);MINI.tick(dt);return}c(dt)};
  // the lobby's list of modes gets both newcomers
  Object.assign(LOB.I,{mk:['M4 18h8v10H4zM14 10h8v18h-8zM24 4h5v24h-5z','M4 18l3-3h8l-3 3zM22 10l2-2v20h-2zM6 4l6 6-3 3-6-6z'],mg:['M8 9h16l5 14-5 3-4-5h-8l-4 5-5-3z','M16 9h8l5 14-5 3-4-5h-4zM9 13h2v2h2v2h-2v2H9v-2H7v-2h2z']});Object.assign(LOB.N,{mk:'ด่านผู้เล่นสร้าง',mg:'มินิเกม'});
- const m=LOB.modes;LOB.modes=function(){m.call(this);const e=$('#shB .mds'),n=Math.max(0,5-(PLAY.day().mg|0));if(e)e.insertAdjacentHTML('beforeend',`<button data-lb="mk">${this.ic('mk')}<span><b>${this.N.mk}</b><small>สร้างเอง ส่งให้เพื่อนลอง</small></span></button><button data-lb="mg">${this.ic('mg')}<span><b>${this.N.mg}</b><small>${n?`รอบละ 1 นาที ทองเต็มอีก ${n} รอบ`:'รอบละ 1 นาที'}</small></span></button>`)};
  const p=LOB.press;LOB.press=function(k){if(k=='mk'){SND.p('ui');closeSheet();MK.home(0)}else if(k=='mg'){SND.p('ui');closeSheet();MINI.home()}else p.call(this,k)};
  $('#app').addEventListener('click',e=>{const b=e.target.closest('[data-mg]');if(!b)return;SND.init();const k=b.dataset.mg;SND.p(k[0]=='p'?'ok':'ui');if(k=='x')hub();else if(k=='q'||k=='h')MINI.quit();else MINI.play(k[1])})}

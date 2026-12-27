@@ -63,7 +63,7 @@ SPS.draw=j=>PSX.draw(j);
  const g=PRZ.give;PRZ.give=function(a,n,why){if(!why)return g.call(this,a,n);const m=Math.floor(R(3)),r={g:a,n,m:this.M[m],why};MAIL.put('รางวัลอันดับ: '+why,['ยินดีด้วย ชื่อคุณติดกระดานรอบที่ผ่านมา ของรางวัลแนบมากับจดหมายนี้'],{gold:a,spin:n||0,m},0);toast('มีรางวัลอันดับในกล่องจดหมาย');SND.p('gong');return r};
  const h=hub;hub=function(){MAIL.news();h();PRO.d.nmE=1};
  // the lobby: a letter icon, the profile behind the face, friends' profiles behind theirs
- const tp=$('#lob .tpi');tp.insertAdjacentHTML('afterbegin',`<button class="ic mb_" data-lb="mb" aria-label="กล่องจดหมาย">${MAIL.env(0)}<u hidden></u></button>`);const nv=$('#lob .nv');for(const k of['quest','ach']){nv.insertAdjacentHTML('beforeend',`<button data-lb="${k}" class="po_">${LOB.ic(k)}<b>${LOB.N[k]}</b></button>`)}
+ $('#lob .mb_').innerHTML=MAIL.env(0)+'<u hidden></u>';
  const d=LOB.draw;LOB.draw=function(){d.call(this);const n=MAIL.wait(),u=$('#lob .mb_ u');u.hidden=!n;u.textContent=n>9?'9+':n;$('#lob .fr_').style.setProperty('--fr',PF.fr(PF.cur()))};
  const p=LOB.press;LOB.press=function(k){if(k=='mb'){SND.p('ui');MAIL.open()}else if(k=='acc')PF.open();else if(/^p\w{8}$/.test(k)){SND.p('ui');PF.open(k.slice(1))}else p.call(this,k)};
  const c=FR.card,q=FR.card_;FR.card=function(){const o=c.call(this);try{o.pf=PF.mine()}catch(e){}return o};FR.card_=function(v){const o=q.call(this,v),x=PF.clean(v.pf);if(x)o.pf=x;return o};

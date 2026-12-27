@@ -59,8 +59,6 @@ const SHOP={tab:0,
  const he=heroScr;heroScr=function(c,s){he(c,s);const q=SKINS[hc][hs];if(!q.shop||PRO.own(hc,hs))return;$('#hrL').innerHTML=`สกินในร้านค้า <button class="lkb" data-sh="g${q.shop}">ไปที่ร้าน</button>`;const b=$('#hrU');b.disabled=true;b.textContent='ยังไม่มีสกินนี้'};
  $('#hrU').addEventListener('click',e=>{const q=SKINS[hc]&&SKINS[hc][hs];if(q&&q.shop&&!PRO.own(hc,hs)){e.stopImmediatePropagation();e.preventDefault()}},true);
  const pk=LOB.press;LOB.press=function(k){if(k=='sh'){SND.p('ui');SHOP.open(0)}else pk.call(this,k)};
- LOB.I.sh=['M4 11h24l-2 18H6z','M16 11h12l-2 18H16zM10 11c0-10 12-10 12 0h-3c0-6-6-6-6 0z'];LOB.N.sh='ร้านค้า';
- $('#lob .tw_').insertAdjacentHTML('beforeend',`<button data-lb="sh">${LOB.ic('sh')}<b>ร้านค้า</b></button>`);
  const mk=LOB.mark;LOB.mark=function(q,k){if(k=='sh'){q.classList.toggle('dot',!PRO.d.shn);return{d:0}}return mk.call(this,q,k)};
  const h=hub;hub=function(){const d=PAY.d;if(d.n&&PAY.mon()>=d.n[1]){d.l=d.n[0];d.n=null;PRO.save()}if(PAY.open&&d.w){d.w=0;MAIL.put('ร้านเปิดแล้ว',['เติมเพชรได้แล้ว ดูเรื่องควรรู้ก่อนเติมในร้านก่อนนะ'],null,null,'shop1');PRO.save()}h()};
  $('#app').addEventListener('click',e=>{const b=e.target.closest('[data-sh]');if(!b||b.disabled)return;SND.init();const k=b.dataset.sh;SND.p(/^(ok|y|w)/.test(k)?'ok':'ui');if(k[0]=='g'){const i=k.slice(1);SHOP.open(0);SHOP.see(i)}else SHOP.do_(k)})}
