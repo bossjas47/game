@@ -66,5 +66,5 @@ const LOB={yaw:0,yv:0,
 };
 LOB.init();{const z=size;size=function(){z.apply(this,arguments);LOB.fit()}}
 {const h=hub;hub=function(){LOB.yaw=LOB.yv=0;h();LOB.draw()};const d=HM.draw;HM.draw=function(){d.call(this);LOB.draw()};const f=FR.draw;FR.draw=function(){f.apply(this,arguments);if($('#app').dataset.s=='hub')LOB.fr()};
- const c=camera;camera=function(dt){if(LOB.on()){LOB.cam(dt);return}if(LOB.c){LOB.c=0;LOB.pt=0;if(G.over===G.f?.[0]&&G.state=='title')G.over=null;cam.clearViewOffset()}c(dt)};
+ const c=camera;camera=function(dt){if(LOB.on()){if(HV.on)HV.tick(dt);LOB.cam(dt);return}if(LOB.c){LOB.c=0;LOB.pt=0;if(G.over===G.f?.[0]&&G.state=='title')G.over=null;cam.clearViewOffset()}c(dt)};
  $('#app').addEventListener('click',e=>{const b=e.target.closest('[data-lb]');if(!b||b.disabled)return;SND.init();const k=b.dataset.lb;if(/^(acc|gold|all|fe|nx|gift|soc|mn|m\d)$/.test(k))SND.p(k=='nx'?'ok':'ui');LOB.press(k)})}
