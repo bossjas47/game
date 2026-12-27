@@ -12,7 +12,7 @@ const BAN={st:'',T:14,T2:10,my:'',op:'',pk:'',
  // both struck: now the names come out, and whoever lost his hero takes another
  both(){if(this.st!='b'||!this.mk||!this.ok_)return;this.st='s';this.t0=performance.now();const c=this.b?cfg.me:NET.me.c;this.pk=c;this.nd=0;if(c==this.op){this.nd=1;this.pk=this.own()[0]||'lian'}this.ui();SND.p('gong')},
  take(c){if(this.st!='s'||!this.own().includes(c))return;this.pk=c;SND.p('ui');this.ui()},
- done(){if(this.st!='s')return;const c=this.pk;if(this.b){const f=this.f,m=cfg.me;this.end();cfg.me=c;sel();this.foe='';const A=this.L().filter(x=>x!=this.my&&x!='hua'&&x!='lubu'&&x!=c);this.foe=A[Math.floor(R(A.length))];f();this.foe='';if(c!=m){cfg.me=m;sel()}return}
+ done(){if(this.st!='s')return;const c=this.pk;if(this.b){const f=this.f,m=cfg.me;this.end();cfg.me=c;sel();this.foe='';const A=this.L().filter(x=>x!=this.my&&x!='hua'&&x!='lubu'&&x!='zhao'&&x!=c);this.foe=A[Math.floor(R(A.length))];f();this.foe='';if(c!=m){cfg.me=m;sel()}return}
   this.st='w';NET.setChar(c);this.rd=1;NET.send({k:'bk'});this.ui();this.fire()},
  fire(){if(!NET.host||!this.rd||!this.ord||this.st!='w')return;this.start()},
  // a hero that was struck off does not get in, whatever the other phone says

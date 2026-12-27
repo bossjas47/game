@@ -2,8 +2,8 @@
 // Both sides of a line run the same scene by the same clock; nothing here touches who wins.
 //   SCS.i[id] = the way in, SCS.o[id] = the way out:  {T:seconds, cam:[[t0,t1,[angle,height,distance,lookY,x?],[same at t1]]..], step(S,t,dt)}
 const SCS={i:{},o:{},
- key(f){if(f.xx)return'xaixu';if(f.lb)return'lubu';if(f.god==2)return'heng_g';if(f.god==1)return'lian_g';if(f.xw)return'heng_x';if(f.xm)return'lian_x';return f.id},
- big:k=>/_|^lubu$|^xaixu$/.test(k)};
+ key(f){if(f.xx)return'xaixu';if(f.lb)return'lubu';if(f.zy)return'zhao';if(f.god==2)return'heng_g';if(f.god==1)return'lian_g';if(f.xw)return'heng_x';if(f.xm)return'lian_x';return f.id},
+ big:k=>/_|^lubu$|^xaixu$|^zhao$/.test(k)};
 // ---------- pieces a body can be made of, or fall into
 const SHS={
  petal:()=>{const g=new THREE.BufferGeometry(),p=[0,0,0, -.5,.55,.16, 0,1.1,.0, 0,0,0, 0,1.1,0, .5,.55,.16];g.setAttribute('position',new THREE.Float32BufferAttribute(p.map((v,i)=>i%3==1?v-.5:v),3));g.computeVertexNormals();return g},
@@ -44,7 +44,7 @@ class SAct{
  set(o){this.G={...o};this.P={...o}}
  get wx(){return this.X+this.D*this.x}
  fx(k,ox,y,s,d,r,z){G.gfx(this.pf+k,this.wx+ox*this.D,y,this.D,s,d,r||0,z||0)}
- get pf(){const f=this.f;return f.lb?'l_':f.xx?'x_':f.god==2?'y_':f.god==1?'':UXD[f.id]?`u_${f.id}_`:''}
+ get pf(){const f=this.f;return f.lb||f.zy?'l_':f.xx?'x_':f.god==2?'y_':f.god==1?'':UXD[f.id]?`u_${f.id}_`:''}
  s(...a){a.forEach(k=>SND.p(k))}
  vo(k='intro'){SND.voice(this.f.i.v+k,this.out?this.f.id:'sc'+(this.f.side<0?0:1))}
  land(k=1,c){fx.crack(this.wx,1.4*k,c||this.pl[2]);fx.smoke(this.wx,.08,Math.round(7*k),.55);fx.ring(this.wx,.06,0,2.4*k,this.pl[3],.35,true);G.shake(.28*k);SND.p(k>1.2?'boom':'land');SND.p('hvy')}
@@ -66,7 +66,7 @@ class SAct{
   if(f.trail)f.trail.push(r.tipW,r.midW,dt||0,!!this.tr);if(f.rigs)for(const g of f.rigs)if(g&&g.dg&&g.dg.g)g.dg.g.visible=!!this.dg;if(f.bl){const k=1/(1+Math.max(0,this.y)*.6);f.bl.position.set(this.wx,.03,this.z);f.bl.scale.set(1.5*k,1,.8*k);f.bl.visible=this.y>-.5&&this.y<5&&Math.abs(this.z)<4}}
  end(){const r=this.f.rig;this.wear(null);this.all(true);r.ex=null;for(const g of this.pr)g.visible=false;this.pr=[];if(!this.out){r.show(true);r.ropes.forEach(q=>q.init=false);Object.assign(this.f.pose,this.P);this.f.pose.sp=this.f.pose.fl=0}}
 }
-const GPL_=f=>f.lb?GPL.blood.map(LXF):f.xx?['#2a0408','#8a1420','#ff5a1e','#ffb84a','#fff4dc']:f.god==1?GPL.fire:f.god==2?GPL.gold:f.xm?['#1a3a5a','#c81a2a','#ff4a55','#bfeaff','#ffffff']:UXD[f.id]&&(!f.sk_||f.sk_===SKINS[f.id][0])?UXD[f.id].p:(()=>{const S=f.sk_||{},a=S.c1||f.i.c1||'#c8402a',b=S.c2||f.i.c2||'#ffd27a';return[mxc(a,'#000000',.78),mxc(a,'#000000',.4),a,mxc(a,b,.6),mxc(b,'#ffffff',.55)]})();
+const GPL_=f=>f.lb?GPL.blood.map(LXF):f.zy?LXr(f.lsk,()=>GPL.blood.map(LXF)):f.xx?['#2a0408','#8a1420','#ff5a1e','#ffb84a','#fff4dc']:f.god==1?GPL.fire:f.god==2?GPL.gold:f.xm?['#1a3a5a','#c81a2a','#ff4a55','#bfeaff','#ffffff']:UXD[f.id]&&(!f.sk_||f.sk_===SKINS[f.id][0])?UXD[f.id].p:(()=>{const S=f.sk_||{},a=S.c1||f.i.c1||'#c8402a',b=S.c2||f.i.c2||'#ffd27a';return[mxc(a,'#000000',.78),mxc(a,'#000000',.4),a,mxc(a,b,.6),mxc(b,'#ffffff',.55)]})();
 // ---------- who is on, when, and what the camera sees
 const SCN={pr:{},lf:[],A:[],m:'',k:0,
  // the way in: one after the other; in a team fight each side together
