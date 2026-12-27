@@ -86,7 +86,7 @@ function lbPose(r,dt){const t=GT.value,hp=r.n.head.position,k=r.lk,aw=r.ak=lerp(
   r.em=r.gE||(r.gE=LXc(new THREE.Color(.05,.002,.008),r.lsk|0));r.gH.position.set(hp.x-.06,hp.y+(TOON.lp?.49:.4)+.018*Math.sin(t*2.2),hp.z);r.gH.rotation.set(.34,.0,-.2+.04*Math.sin(t*1.4),'XYZ');r.gH.scale.setScalar(1+.03*Math.sin(t*5));}
 // ---------- the red dragon: a long jagged skull, jaws apart, a mane of blades
 class LDrag extends GDrag{
-  constructor(n=22){const sk_=SKM,x_=LXS;SKM=null;LXS=0;super(n);LXS=x_;if(!LDrag.Lh){const g=new GB(),l=new GB(),J=new GB(),c=['#6a0612','#f0182a',-.2,.2],d=['#3c0410','#b00c1c',-.2,.15];
+  constructor(n=22){const sk_=SKM,x_=LXS;SKM=null;LXS=0;super(n);LXS=x_>=9&&x_<14?x_+5:x_;if(!LDrag.Lh){const g=new GB(),l=new GB(),J=new GB(),c=['#6a0612','#f0182a',-.2,.2],d=['#3c0410','#b00c1c',-.2,.15];
       g.add(ico(.24,1),c,[-.02,.02,0],[0,0,0],[1.2,.82,.82],.14);g.add(box(.5,.12,.24),c,[.36,.05,0],[0,0,-.12],1,.12);g.add(box(.3,.1,.17),['#a00c1a','#ff3a34',-.1,.15],[.6,.035,0],[0,0,-.2],1,.1);spike(g,[.66,.05,0],[.8,.16,0],.06,['#d8121f','#ff8a5a',.05,.16],4,.7);
       for(const s of[-1,1]){spike(g,[.62,.06,s*.07],[.74,.15,s*.09],.03,'#ff5a4a',4);for(let i=0;i<6;i++)spike(g,[.2+i*.1,-.01-.02*i*.5,s*(.115-.006*i)],[.24+i*.1,-.13-.02*(i%2)-.01*i,s*(.105-.006*i)],.022,'#fff0dc',4);spike(g,[.72,.0,s*.06],[.78,-.14,s*.055],.024,'#fff0dc',4);
         // brow, horns, cheek blades
@@ -95,7 +95,7 @@ class LDrag extends GDrag{
       for(let i=0;i<5;i++)spike(g,[.1-.09*i,.17-.012*i,0],[-.18-.14*i,.46-.02*i,0],.09,i%2?'#1a0a10':'#ffc23a',4,.45);
       J.add(box(.52,.07,.2),d,[.3,-.03,0],[0,0,.02],1,.12);spike(J,[.5,-.03,0],[.66,.02,0],.07,c,4,.7);for(const s of[-1,1]){for(let i=0;i<5;i++)spike(J,[.16+i*.09,-.0,s*(.09-.005*i)],[.19+i*.09,.1+.02*(i%2),s*(.085-.005*i)],.019,'#fff0dc',4);spike(J,[.52,.0,s*.05],[.56,.14,s*.05],.022,'#fff0dc',4);for(let i=0;i<3;i++)spike(J,[.12+i*.12,-.05,s*.08],[-.04+i*.12,-.24-.03*(i%2),s*.14],.045,d,4,.5)}l.add(ico(.1,1),'#ff7a2a',[.08,-.05,0],[0,0,0],[1.5,.5,.7],0);
       LDrag.Lh=[g.geo(),l.geo(),J.geo()];const b=new GB();b.add(ico(.2,1),c,[0,0,0],[0,0,0],[1.18,.95,.95],.18);spike(b,[.04,.14,0],[-.22,.54,0],.115,['#1a0a10','#ffc23a',.20,.5],4,.5);b.add(ico(.17),['#ffb48a','#ffe0b0',-.2,0],[0,-.055,0],[0,0,0],[1.05,.86,.80],0);for(const s of[-1,1]){spike(b,[.02,.03,s*.16],[-.26,.15,s*.38],.07,['#14080e','#6a1020',0,.2],4,.5);spike(b,[.02,-.08,s*.13],[-.18,-.2,s*.26],.045,d,4,.5)}LDrag.Lb=b.geo();LDrag.Lm=new THREE.MeshLambertMaterial({vertexColors:true,emissive:lin('#1c0206')})}
-    this.h.geometry=LDrag.Lh[0];this.l.geometry=LDrag.Lh[1];this.b.geometry=LDrag.Lb;this.h.material=this.b.material=LDrag.Lm;this.j=new THREE.Mesh(LDrag.Lh[2],LDrag.Lm);this.j.position.set(.0,-.1,0);this.j.frustumCulled=false;this.h.add(this.j);this.ink();this.jaw(.25);SKM=sk_}
+    this.h.geometry=LDrag.Lh[0];this.l.geometry=LDrag.Lh[1];this.b.geometry=LDrag.Lb;this.h.material=this.b.material=LDrag.Lm;this.j=new THREE.Mesh(LDrag.Lh[2],LDrag.Lm);this.j.position.set(.0,-.1,0);this.j.frustumCulled=false;this.h.add(this.j);this.ink();this.jaw(.25);SKM=sk_;LXS=x_}
   jaw(u){this.j.rotation.z=-.12-u*.75}
 }
 for(const k of['Lh','Lb','Lm']){const C={};Object.defineProperty(LDrag,k,{get:()=>C[LXS|0],set:v=>{C[LXS|0]=v}})}
