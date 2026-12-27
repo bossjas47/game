@@ -89,15 +89,15 @@ const XM={
  // built while the match is settling, one at a time
  warm(){clearTimeout(this.wt);if(!(G.f||[]).some(f=>f.xm))return;const L=['xmflake','xmjing','xmice','xmwave','xmsl','xmsd','xmbell','xmtree','xmcane','xmgift','xmdeer','xmgar','xmstar','xmtn','xmglass'],go=()=>{if(G.state=='title'||CUT.on)return;const k=L.find(k=>!GXP[k]);if(k)GOD.pre(q=>q==k);else if(!this.g){this.build();AUTO.comp&&AUTO.comp();return}else return;this.wt=setTimeout(go,50)};this.wt=setTimeout(go,300)}
 };
-{const F=Fighter.prototype;Object.defineProperty(F,'xm',{configurable:true,get(){const s=this.sk_;return!!(s&&s.body=='xmas')}});
+{const F=Fighter.prototype;Object.defineProperty(F,'xw',{configurable:true,get(){const s=this.sk_;return!!(s&&s.body=='xmasw')}});Object.defineProperty(F,'xm',{configurable:true,get(){const s=this.sk_;return!!(s&&(s.body=='xmas'||s.body=='xmasw'))}});
  for(const n of['ev','strike'])if(F[n]){const o=F[n];F[n]=function(...a){return this.xm?XM.run(this,o,a):o.apply(this,a)}}
  {const o=F.tick;F.tick=function(...a){return this.xm||this.burn>0&&this.o&&this.o.xm?XM.run(this,o,a):o.apply(this,a)}}
- {const o=F.draw;F.draw=function(...a){if(!this.xm)return o.apply(this,a);if(!this.xi){this.xi=1;this.i={...this.i,c1:'#9adcff',c2:'#ffffff',pal:XMF,ult:'โลกในลูกแก้วหิมะ',sp:'กระดิ่งคืนคริสต์มาส'}}return XM.run(this,o,a)}}
+ {const o=F.draw;F.draw=function(...a){if(!this.xm)return o.apply(this,a);if(!this.xi){this.xi=1;this.i={...this.i,c1:'#9adcff',c2:'#ffffff',pal:XMF,...(this.xw?{ult:XW.N[0],sp:XW.N[1]}:{ult:'โลกในลูกแก้วหิมะ',sp:'กระดิ่งคืนคริสต์มาส'})}}return XM.run(this,o,a)}}
  // a blow that lands: a crystal, and bells when it is a heavy one
  {const o=F.strike;F.strike=function(e,h){const x=e.x,y=e.y,r=o.call(this,e,h);if(r&&this.xm&&e.st!='block'&&!(e.st=='atk'&&e.mn=='ct')&&!(G.cine&&G.cine.f===this&&!G.cine.qk&&!h.end)){const p=Math.min(2.4,h.p||0),hx=lerp(this.x,x,.80),hy=y+1.1*Math.min(1.5,e.rig.sc);if(!h.echo||R()<.4)G.gfx('xmflake',hx+R(-.12,.12),hy+R(-.2,.2),this.face,.40+.26*p,.34+.06*p);for(let i=0;i<5+p*4;i++)fx.em(fx.spark,{x:hx,y:hy,z:.2,vx:R(-3.4,3.4)+this.face*1.5,vy:R(.5,5),vz:R(-1,1),g:4.5,dr:1.6,d:R(.6,1.2),s:R(.06,.14),c:XMF[i%3]});if(p>=.8)SND.p('xmj');if(p>=1.1)for(const s of[-1,1])G.gfx('xmjing',hx,hy,1,.9,.65,s*R(.5,1.1))}return r}}
  {const o=movesOf;movesOf=function(id,B,...a){const M=o(id,B,...a);return id=='lian'&&B===BODY_.xmas.base?XM.dress(M,B):M}}
  // names, words and signs of the skills wherever this outfit is the one being looked at
- const is=()=>{if(G.state!='title'&&G.me)return G.me.xm;const s=$('#app').dataset.s;if(s=='skl')return!!(SKL.sk&&SKL.sk.body=='xmas');if(s=='hero')return hc=='lian'&&hs==SKINS.lian.findIndex(q=>q.body=='xmas');return PRO.d&&PRO.skinOf('lian').body=='xmas'};
+ const is=()=>{if(G.state!='title'&&G.me)return G.me.xm&&!G.me.xw;const s=$('#app').dataset.s;if(s=='skl')return!!(SKL.sk&&SKL.sk.body=='xmas');if(s=='hero')return hc=='lian'&&hs==SKINS.lian.findIndex(q=>q.body=='xmas');return PRO.d&&PRO.skinOf('lian').body=='xmas'};
  const a=LO.all,i=LO.ic;LO.all=function(c,B,g){const L=a.call(this,c,B,g);return c=='lian'&&!g&&is()?L.map((q,j)=>({...q,n:XMS[j][0],d:XMS[j][1],i:XMI_[j],...(q.m&&q.m.e?{m:XM.one(q.m,j)}:{})})):L};LO.ic=function(c,j,g){return c=='lian'&&!g&&is()?XMI_[j]:i.call(this,c,j,g)};
  const so=SKL.open;SKL.open=function(...a){this.A=null;return so.apply(this,a)};
  // the frame round the buttons: holly green, gold and berries
