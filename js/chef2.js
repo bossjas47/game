@@ -44,7 +44,7 @@ const CHF={F:[],
   // his hat always comes back
   this.H=cfHat().mesh(MAT.body);this.H.userData.ng=1;g.add(this.H);sc.add(g)},
  tick(dt){// the fuse on his back burns brighter as time runs out
-  let z=0;for(const f of G.f||[])if(f.id=='chef'&&f.rig){const o=f.st=='atk'&&f.m===f.M.s1&&f.t<CFT;f.rig.hot=o?(f.gt=1,clamp((f.t-2.2)/(CFT-2.2))):0;if(o)z=Math.max(.01,f.t)}
+  let z=0;for(const f of G.f||[])if(f.id=='chef'&&f.rig&&!f.form){const o=f.st=='atk'&&f.m===f.M.s1&&f.t<CFT;f.rig.hot=o?(f.gt=1,clamp((f.t-2.2)/(CFT-2.2))):0;if(o)z=Math.max(.01,f.t)}
   // the buttons step aside for the show
   this.fz=z;if(this.bt&&(this.rp=(this.rp||0)+dt)>1){this.rp=0;const e=this.bt;if(!e.isConnected)this.btn(1);else e.style.zIndex=e.style.zIndex=='5'?'4':'5'}const sh=G.state=='play'&&(!!z||!!this.on&&!!G.fin||CHD.on>1)||G.state=='result'&&!!this.on;if(sh!==!!this.sh_){this.sh_=sh;$('#hud').classList.toggle('cfh',sh)}
   if(!this.on)return;const g=this.g,t=this.t+=dt*(this.t<1.6?.62:1),X=this.X;if(!g)return;if(t>3.4&&(G.train||G.tw))for(const f of G.f||[])this.clean(f.rig);if(t>(typeof RU!='undefined'&&RU.on?22:5.2)||G.state=='intro'||G.state=='title'&&!SKL.on&&t>3){this.off();return}
@@ -56,7 +56,7 @@ const CHF={F:[],
  off(){this.on=0;if(this.g)this.g.visible=false},
  clean(r){if(r&&r.c0_){r.mat.color.copy(r.c0_);r.c0_=0}},
  // the camera leans in while he laughs, then runs
- cam(dt){const f=(G.f||[]).find(f=>f.id=='chef'&&f.st=='atk'&&f.m===f.M.s1);if(!f&&!(this.on&&this.t<4&&G.state=='play')||G.state=='title'&&!SKL.on||G.cine||REP.on&&!f)return false;const p=port;let S;
+ cam(dt){const f=(G.f||[]).find(f=>f.id=='chef'&&!f.form&&f.st=='atk'&&f.m===f.M.s1);if(!f&&!(this.on&&this.t<4&&G.state=='play')||G.state=='title'&&!SKL.on||G.cine||REP.on&&!f)return false;const p=port;let S;
   if(f&&f.t<CFT){const t=f.t,F=f.face,X=f.x,w=p?1.35:1,cut=k=>{const c=this.k_!==k;this.k_=k;return c?1:1-Math.exp(-dt*7)},o=f.o&&f.o!==f?f.o:null;
    if(t<1.5){const u=t/1.5;S=[X+F*(1.5-u*.3),1.45,(3.9-u*.7)*w,X,1.35];this.q=t<.06||this.k_!==1?(this.k_=1,.5):1-Math.exp(-dt*7)}
    else if(t<3.0){const u=(t-1.5)/1.5;S=[X-F*(1.9-u*.35),1.75,(1.9-u*.25)*w,X-F*.18,1.35];this.q=cut(2)}
@@ -90,13 +90,13 @@ G.chf=function(f){CHF.see(f)};
  sel=function(){if(cfg.me!='chef')CHF.pv=cfg.me;s();$('#app').classList.toggle('c1_',cfg.me=='chef')};
  heroScr=function(c,i){he(c,i);$('#hero').classList.toggle('c1_',hc=='chef')};
  // the bomb has a button of its own, built afresh for every match: some phones would not paint the shared one a second time
- hud=function(full){H(full);const w=G.me,on=!!w&&w.id=='chef',k=on?w.uid+'/'+G.round+'/'+(G.names?1:0):0;if(CHF.hu!==k){CHF.hu=k;$('#hud').classList.toggle('chf',on);CHF.btn(on)}else if(full){$('#hud').classList.toggle('chf',on);if(on&&!(CHF.bt&&CHF.bt.isConnected))CHF.btn(1)}};
+ hud=function(full){H(full);const w=G.me,on=!!w&&w.id=='chef'&&!w.form,k=on?w.uid+'/'+G.round+'/'+(G.names?1:0):0;if(CHF.hu!==k){CHF.hu=k;$('#hud').classList.toggle('chf',on);CHF.btn(on)}else if(full){$('#hud').classList.toggle('chf',on);if(on&&!(CHF.bt&&CHF.bt.isConnected))CHF.btn(1)}};
  // a room full of people watching, a bracket that must go on, the boss page
  const br=BR.result;BR.result=function(w){const T=G.tm;br.apply(this,arguments);if(T&&T.cf&&!T.wb)setTimeout(()=>{const e=$('#evB .wt');if(e&&$('#app').dataset.s=='ev')e.innerHTML='<h2>พ่ายแพ้</h2><p>บอสพังไปพร้อมกับทุกคน ไม่มีใครเหลือรับชัย</p>'},1600)};
  // the blast itself earns nothing for the guild
  const gs=GWx.score;GWx.score=function(T,w){if(!T.cf||w)return gs.apply(this,arguments);return Math.round(5+T.wi*12+(T.wi>1&&T.cfb<1?20*(1-clamp(T.cfb)):0))};
  const le=LIVE.end;LIVE.end=function(w){const b=CHF.both();le.apply(this,arguments);if(b)setTimeout(()=>{const e=$('#evB .wt h2');if(e&&NET.wt)e.textContent='ตายคู่'},1560)};
- const lu=L2.ui;L2.ui=function(){lu.apply(this,arguments);for(const i of[0,1]){const f=G.f&&G.f[i],k=!!f&&f.id=='chef',T=$('#l2T'+i);if(!T)continue;T.classList.toggle('chf',k);if(k)T.querySelector('[data-l2b$=s1] svg').innerHTML=CFI}};
+ const lu=L2.ui;L2.ui=function(){lu.apply(this,arguments);for(const i of[0,1]){const f=G.f&&G.f[i],k=!!f&&f.id=='chef'&&!f.form,T=$('#l2T'+i);if(!T)continue;T.classList.toggle('chf',k);T.classList.toggle('chx',!!f&&f.id=='chef'&&!!f.form);if(!k&&f&&f.id=='chef')for(let q=0;q<3;q++)T.querySelector(`[data-l2b$=s${q+1}] svg`).innerHTML=CGI[q];if(k)T.querySelector('[data-l2b$=s2] svg').innerHTML=CGV;if(k)T.querySelector('[data-l2b$=s1] svg').innerHTML=CFI}};
  const hb=hub;hub=function(){hb();if(XAC.mine()&&PRO.d.tu)MAIL.put('มีคนมาสมัครงานในครัว',['ชายแก่ใส่แว่นกลมสีฟ้า สะพายลังไม้มาหนึ่งใบ บอกว่าทำอาหารเป็นอย่างเดียว','เชฟตู้มเป็นของบัญชีนี้คนเดียว มีสกิลเดียว กดแล้วระเบิดทั้งแมพ ทุกคนตายหมดรวมถึงตัวเขาเอง'],0,['ไปดูตัวละคร','cf','see'],'chef')};
  $('#app').addEventListener('click',e=>{const b=e.target.closest('[data-cf]');if(!b)return;SND.init();SND.p('ok');closeSheet();heroScr('chef')});
  const O=SKL.open;SKL.open=function(c,...a){if(c=='chef'){toast('เชฟตู้มมีท่าเดียว ไม่ต้องเลือก');return}return O.call(this,c,...a)};
