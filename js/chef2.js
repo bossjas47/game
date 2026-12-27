@@ -13,6 +13,7 @@ MV2.chef=B=>{const M=MV2.xaixu(B),m=PS_(B).m||(o=>mk(B,o)),mm=o=>mk(B,o);const l
  M.s1.e.sort((a,b)=>a[0]-b[0]);
  M.s2={...M.s1};M.s3={...M.s1};M.sp=SPP(mm);M.sp.e=[];M.ult={...ULTP(mm)};
  M.P=PP(mm,{wa:1.3,ax:.34,ay:-.02,az:.12,bx:.34,by:-.04,bz:-.12,wb:1.7,hy:.74,ln:-.05,tw:.7,fax:-.42,fbx:.32},la);M.P.air.wb=2.3;M.P.air2.wb=2.6;M.P.down.wb=.5;M.P.up.wb=-.6;return M};
+const cfHat=()=>{const h=new GB();h.add(cyl(.27,.26,.09,12),CFW,[0,0,0],[0,0,0],1,.04);h.add(cyl(.277,.272,.05,12),CFR,[0,-.03,0],[0,0,0],1,.04);for(let i=0;i<8;i++){const a=i/8*TAU;h.add(ico(.14,1),['#5a5054','#e8e0da',.02,.28],[Math.cos(a)*.17,.13,Math.sin(a)*.17],[i,i,0],[1,.85,1],.08)}h.add(ico(.21,1),'#c8bebc',[0,.17,0],[0,0,0],[1,.7,1],.08);return h};
 const CHF={F:[],
  // ---- while the fuse burns nobody else moves and the clock waits
  hold(f){this.h=f;this.gt=G.time;this.hp_=(G.f||[]).map(o=>o.hp/o.max);G.lock=true;G.pj=[];SND.duck(.3);for(const o of G.f||[])o.burn=o.psn=0},
@@ -41,11 +42,11 @@ const CHF={F:[],
   const st=new GB();for(let i=0;i<9;i++){st.add(new THREE.IcosahedronGeometry(.74+.16*Math.sin(i*2),1),i%2?['#4a1c12','#c8501e',0,6]:['#6a2a16','#ff8a3a',0,6],[.22*Math.sin(i*1.7),i*.66,.2*Math.cos(i*2.1)],[i,i*.4,0],[1.1-.05*i,.9,1.1-.05*i],.16)}for(let i=0;i<12;i++){const a=i/12*TAU;st.add(new THREE.IcosahedronGeometry(.8,1),['#3a1a14','#a8482a',-.5,1],[Math.cos(a)*2.7,.1,Math.sin(a)*1.8],[i,0,i],[1.2,.7,1.1],.16)}
   const M=()=>new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,emissive:lin('#7a2408'),fog:false});this.C=[new THREE.Mesh(cl.geo(),M()),new THREE.Mesh(st.geo(),M())];this.CG=new THREE.Group();this.CG.scale.setScalar(1.42);this.CG.position.z=-19;g.add(this.CG);this.C.forEach(m=>{m.frustumCulled=false;this.CG.add(m)});
   // his hat always comes back
-  const h=new GB();h.add(cyl(.27,.26,.09,12),CFW,[0,0,0],[0,0,0],1,.04);h.add(cyl(.277,.272,.05,12),CFR,[0,-.03,0],[0,0,0],1,.04);for(let i=0;i<8;i++){const a=i/8*TAU;h.add(ico(.14,1),['#5a5054','#e8e0da',.02,.28],[Math.cos(a)*.17,.13,Math.sin(a)*.17],[i,i,0],[1,.85,1],.08)}h.add(ico(.21,1),'#c8bebc',[0,.17,0],[0,0,0],[1,.7,1],.08);this.H=h.mesh(MAT.body);this.H.userData.ng=1;g.add(this.H);sc.add(g)},
+  this.H=cfHat().mesh(MAT.body);this.H.userData.ng=1;g.add(this.H);sc.add(g)},
  tick(dt){// the fuse on his back burns brighter as time runs out
   let z=0;for(const f of G.f||[])if(f.id=='chef'&&f.rig){const o=f.st=='atk'&&f.m===f.M.s1&&f.t<CFT;f.rig.hot=o?(f.gt=1,clamp((f.t-2.2)/(CFT-2.2))):0;if(o)z=Math.max(.01,f.t)}
   // the buttons step aside for the show
-  this.fz=z;if(this.bt&&(this.rp=(this.rp||0)+dt)>1){this.rp=0;const e=this.bt;if(!e.isConnected)this.btn(1);else e.style.zIndex=e.style.zIndex=='5'?'4':'5'}const sh=G.state=='play'&&(!!z||!!this.on&&!!G.fin)||G.state=='result'&&!!this.on;if(sh!==!!this.sh_){this.sh_=sh;$('#hud').classList.toggle('cfh',sh)}
+  this.fz=z;if(this.bt&&(this.rp=(this.rp||0)+dt)>1){this.rp=0;const e=this.bt;if(!e.isConnected)this.btn(1);else e.style.zIndex=e.style.zIndex=='5'?'4':'5'}const sh=G.state=='play'&&(!!z||!!this.on&&!!G.fin||CHD.on>1)||G.state=='result'&&!!this.on;if(sh!==!!this.sh_){this.sh_=sh;$('#hud').classList.toggle('cfh',sh)}
   if(!this.on)return;const g=this.g,t=this.t+=dt*(this.t<1.6?.62:1),X=this.X;if(!g)return;if(t>3.4&&(G.train||G.tw))for(const f of G.f||[])this.clean(f.rig);if(t>(typeof RU!='undefined'&&RU.on?22:5.2)||G.state=='intro'||G.state=='title'&&!SKL.on&&t>3){this.off();return}
   g.position.set(X,0,0);const k=ez.o(clamp(t/.42)),S=[6.2,8.2,10.4];this.B.forEach((m,i)=>{const u=clamp((t-.03*i)/(.55+.2*i));m.visible=u<1&&t>.02*i;m.scale.setScalar(Math.max(.01,S[i]*ez.o(u)));m.position.set(0,1.0,-.6*i);m.rotation.set(t*.7+i,t*.9,i);m.material.opacity=clamp((1-u)*2.2)});
   this.W.forEach((m,i)=>{const u=clamp((t-.05-.1*i)/(.8+.25*i));m.visible=u>0&&u<1;m.scale.set(1+24*ez.o(u),1+6*(1-u),1+24*ez.o(u));m.position.y=.2+i*1.5*(i==2);m.material.opacity=.9*(1-u)});

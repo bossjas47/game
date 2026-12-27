@@ -38,7 +38,7 @@ function cfBuild(r){r.gl=MAT.glow.clone();const m=r.gp._l.chest.mesh(r.gl,false)
 // ---------- registry
 CH.chef={pm:1,la:1.0,base:BS({hy:.78,ln:.24,hd:-.10,tw:.62,ax:.12,ay:-.36,az:.34,wa:-.42,wy:.26,bx:.34,by:-.26,bz:-.22,wb:.62,fax:-.40,faz:.17,fbx:.36,fbz:-.13,g:0}),parts:()=>cfParts(),build:cfBuild,hs:1.22,sc:1.02,hp:1000,v:'cf_',tip:.96,ult:{n:1,iv:.2,dmg:1},ropes:[]};
 POB.chef='#8a3a14';SKINS.chef=[sk('ต้นตำรับ',null,CF1,CF2)];SKINS.chef[0].c1=CF1;SKINS.chef[0].c2=CF2;
-INFO.chef={n:'เชฟตู้ม',s:'เชฟตู้ม',t:'ครัวนี้ไม่มีทางหนีไฟ',v:'cf_',c1:CF1,c2:CF2,pal:pal('#fff0a0','#ff6a1a'),d:'มีสกิลเดียว จุดชนวนแล้วระเบิดทั้งแมพ ทุกคนตายรวมถึงตัวเอง กันไม่ได้ หลบไม่ได้',sp:'ไม่มี',spd:'มีสกิลเดียวก็พอแล้ว',ult:'ไม่มี',win:[],lose:[],tip:'กดปุ่มระเบิด แล้วทุกอย่างจะจบลง'};
+INFO.chef={n:'เชฟตู้ม',s:'เชฟตู้ม',t:'ครัวนี้ไม่มีทางหนีไฟ',v:'cf_',c1:CF1,c2:CF2,pal:pal('#fff0a0','#ff6a1a'),d:'มีสกิลเดียว จุดชนวนแล้วระเบิดทั้งแมพ ทุกคนตายรวมถึงตัวเอง กันไม่ได้ หลบไม่ได้ ถ้าเลือดหมดก่อน จะกอดศัตรูพุ่งขึ้นฟ้าไประเบิดด้วยกัน',sp:'ไม่มี',spd:'มีสกิลเดียวก็พอแล้ว',ult:'ไม่มี',win:[],lose:[],tip:'กดปุ่มระเบิด แล้วทุกอย่างจะจบลง'};
 const CFI='<circle cx="14" cy="19" r="9.500"/><path d="M19 11l3-3M21 7c2-3 5-3 7-1M26 2v3M29 9l-2-2M31 4l-3 1M9 17c1-3 3-4 5-4"/>';
 ICON.chef={s1:CFI,s2:CFI,s3:CFI,sp:CFI,ct:ICON.zhong.ct,cs:ICON.zhong.cs};MTT.chef=['ลูกมือล้างจาน','เชฟมือไหม้','คนสุดท้ายที่ออกจากครัว'];TRD.chef=['l1 l2 hv','l1 l2 l3','l1 hv','l1 l2 l3 hv','l1 l2 l3 l4'];HVE.chef=['drop',.7,.5,.72];GIRTH.chef=.06;
 if(FXI.EL)FXI.EL.chef=FXI.EL.lian;
