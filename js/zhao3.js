@@ -65,6 +65,8 @@ const ZZI=['<path d="M2 6h16l4 2-4 2H2M2 14h22l5 2-5 2H2M2 22h16l4 2-4 2H2"/>','
  ZZSP=ICON.zhao.sp;
 SKINS.zhao=[sk('ต้นตำรับ',null,ZC1,ZC2),sk('เกราะชาดฉางปัน',{b:'#a8202e'},'#ff4a5a','#fff0e4'),sk('เกราะหยกวสันต์',{b:'#12805c'},'#2ed89a','#eefff4'),sk('เกราะราตรีม่วง',{b:'#5a2ab8'},'#a06aff','#f2e8ff'),sk('เกราะทองอรุณ',{b:'#d08a14',w:'#fff2cc'},'#ffc03a','#fff6cc'),...SKINS.lubu.slice(5)];
 ORDER.push('zhao');for(const c of INFO.zhao.win)INFO[c].lose.push('zhao');for(const c of INFO.zhao.lose)INFO[c].win.push('zhao');
+// the strip on the hero page is drawn before this file loads, so his tile is put in by hand
+{const l=$('#hrC [data-h=lubu]');if(l&&!$('#hrC [data-h=zhao]')){l.insertAdjacentHTML('afterend','<button data-h="zhao"><img alt=""><b>จูล่ง</b></button>');$('#hrC [data-h=zhao]').addEventListener('click',()=>{SND.init();SND.p('ui');heroScr('zhao');SND.voice(INFO.zhao.v+'intro','x')})}}
 TRD.zhao=['l1 l2 hv','l1 l2 l3 s1','l1 l2 hv s1 s3','l1 l2 l3 s1 s2 s3','l1 hv l1 l2 s1 hv s2 s3'];MTT.zhao=['ทหารม้าขาว','ผู้บุกเดี่ยวฉางปัน','มังกรเงินแห่งเสียงสาน'];HVE.zhao=['drop',.7,.4,.7];GIRTH.zhao=.02;
 {const f=HV.fx,p=HV.pal;HV.fx=function(k,x,y,s,d,r,z){if(this.f&&this.f.zy){zW(this.f,()=>G.gfx(GX['z_'+k]?'z_'+k:GX['l_'+k]?'l_'+k:k,x,y,1,s,d,r,z));return}f.call(this,k,x,y,s,d,r,z)};HV.pal=function(f,S){return f.zy?zW(f,()=>GPL.blood.map(LXF)):p.call(this,f,S)}}
 HX.T.zy={r:['#ffffff','#a8b8cc','#3a4a62'],s:'horn',p:'horn',k:['#7ac4ff','#1c62d0','#0a1e4a'],a:['#ffffff','#cfe2f6','#5a7aa8'],u:['#d8f0ff','#2f8cff','#0c2a78'],h:'#3a9aff',b:['#bfe4ff','#2f7ce8','#0c2a6a']};{const o=HX.of;HX.of=function(f){return f&&f.zy?'zy':o.call(this,f)}}
