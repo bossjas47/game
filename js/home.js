@@ -1,5 +1,5 @@
 // The first screen: one big button that always knows what to do next, and four drawers for everything else.
-const HM={G:[['f','สู้',['duel','p2','lad','ev','br'],'<path d="M6 26 20 12M20 6l6 6M22 8 26 4M9 19l5 5M26 26 12 12"/>'],['a','ผจญภัย',['west','np','tower','city','quest'],'<path d="M3 26 12 9l6 10 4-6 7 13zM20 7h.01"/><circle cx="23" cy="7" r="2.5"/>'],['c','ตัวละคร',['hero','gc','pt','ps','ach'],'<circle cx="16" cy="9" r="5"/><path d="M5 28c1-8 5-11 11-11s10 3 11 11z"/>'],['s','สังคม',['fr','wo','iv','rank'],'<circle cx="11" cy="10" r="4"/><circle cx="22" cy="12" r="3.2"/><path d="M3 26c0-6 3-9 8-9s8 3 8 9zM21 18c5 0 8 3 8 8h-6"/>']],
+const HM={G:[['f','สู้',['duel','p2','lad','ev','br'],'<path d="M6 26 20 12M20 6l6 6M22 8 26 4M9 19l5 5M26 26 12 12"/>'],['a','ผจญภัย',['west','np','tower','city','quest'],'<path d="M3 26 12 9l6 10 4-6 7 13zM20 7h.01"/><circle cx="23" cy="7" r="2.5"/>'],['c','ตัวละคร',['hero','gc','ps','ach'],'<circle cx="16" cy="9" r="5"/><path d="M5 28c1-8 5-11 11-11s10 3 11 11z"/>'],['s','สังคม',['fr','wo','iv','rank'],'<circle cx="11" cy="10" r="4"/><circle cx="22" cy="12" r="3.2"/><path d="M3 26c0-6 3-9 8-9s8 3 8 9zM21 18c5 0 8 3 8 8h-6"/>']],
  get t(){return this.G.some(g=>g[0]==cfg.hmt)?cfg.hmt:HUBX.pts()<3?'a':'f'},
  init(){const m=$('#hub .mn'),all=$('#hAll');const nb=(k,id,t,c='')=>`<button data-hm="${k}" data-k="${k}" class="${c}"><b>${t}</b><span id="${id}"></span></button>`;m.insertAdjacentHTML('beforeend',nb('p2','hP2','2 คน เครื่องเดียว','mp2')+nb('np','hNp','เส้นทาง 7 วัน','mnp')+nb('iv','hIv','ชวนเพื่อน','miv'));
   for(const[g,,K]of this.G){const d=document.createElement('div');d.className='hmg';d.dataset.g=g;d.id='hm_'+g;d.setAttribute('role','tabpanel');for(const k of K){const e=m.querySelector(`[data-go=${k}],[data-k=${k}]`);if(e)d.append(e)}m.append(d)}
@@ -19,7 +19,6 @@ const NEXT={
   ()=>{if(window.RCV_&&RCV_.ask())return{t:'ทำรหัสกู้บัญชีเก็บไว้',s:'ลืมรหัสเมื่อไหร่จะได้ไม่เสียของ ใช้เวลาไม่ถึงนาที',f:()=>RCV_.show()}},
   ()=>{if(FE.now()&&FE.gifts().length)return{c:1,t:'รับของขวัญเทศกาล',s:FE.now().f.n,f:()=>FE.home()}},
   ()=>{const n=SPS.ready();if(n>0&&HUBX.pts()>1)return{c:1,t:`รับของบัตรผ่าน ${n} อย่าง`,s:`ถึงขั้น ${SPS.lvl(SPS.d.p)} แล้ว`,f:()=>SPS.open()}},
-  ()=>{if((PT.d.egg|0)>0&&PT.miss().length&&HUBX.pts()>3)return{c:1,t:'มีไข่รอฟัก',s:'ฟักเป็นสัตว์คู่ใจพาไปสู้ด้วยกัน',f:()=>PT.open()}},
   ()=>{const w=PRO.d.we;if(w&&w.run)return{t:`ไปต่อทางสู่ตะวันตก ด่าน ${Math.min(12,w.run.i+1)}`,s:'ค้างไว้กลางทาง พรที่เลือกยังอยู่ครบ',f:()=>westHome()}},
   ()=>{const q=QU.d,i=q.L.findIndex(e=>!e.c);if(i>=0){const e=q.L[i];return{t:QU.name(e,0),s:`ภารกิจวันนี้ เสร็จแล้ว ${q.L.filter(e=>e.c).length} จาก ${q.L.length} · อันนี้ ${e.v}/${e.n}`,f:()=>NEXT.qgo(QU.go(e,0))}}},
   ()=>{const q=QU.d,e=q.W.find(e=>!e.c);if(e)return{t:QU.name(e,1),s:`ภารกิจวันนี้ครบแล้ว ต่อของสัปดาห์ ${e.v}/${e.n}`,f:()=>NEXT.qgo(QU.go(e,1))}},

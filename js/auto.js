@@ -41,8 +41,7 @@ const AUTO={L:0,W:[],bad:0,good:0,up:{},hold:0,
  const fr=GFX.ghost;GFX.ghost=function(f){if((this.lo|0)>1||AUTO.k<.7)return;fr.call(this,f)};
  AUTO.start()}
 // ---- music
-{const M={fire:'battle4',pond:'battle3',dawn:'battle5',sea:'battle5',volcano:'battle4',peach:'battle3',moon:'battle3',hell:'battle4',heaven:'battle5'};MAPS.forEach(m=>{if(M[m.id])m.music=M[m.id]});
- const f=Fighter.prototype,s=f.setForm;f.setForm=function(k){const o=this.form;s.call(this,k);if(k&&!o&&this.form&&G.state=='play'&&!REP.on)SND.music('lubu')}}
+{const f=Fighter.prototype,s=f.setForm;f.setForm=function(k){const o=this.form;s.call(this,k);if(k&&!o&&this.form&&G.state=='play'&&!REP.on)SND.music('lubu')}}
 // ---- speech for the fighters on stage is unpacked while they walk in
 {const s=G.startMatch;G.startMatch=function(...a){const r=s.apply(this,a);setTimeout(()=>SND.cast(G.f||[]),120);return r};const c=CUT.next;CUT.next=function(f){if(f&&this.S&&this.S.l)SND.ready(this.S.l.map(q=>q.k).filter(Boolean).slice(0,60));return c.call(this,f)}}
 

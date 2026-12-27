@@ -29,7 +29,7 @@ const LOB={yaw:0,yv:0,
 <div class="orb" id="lbO"></div>
 <div class="rc_"><button class="ban" id="lbB" data-lb="ban"></button><button class="ps_" data-lb="ps"><i id="lbQ"></i><b>บัตรผ่านซีซัน</b></button><div class="tw_"><button data-lb="gc">${this.ic('gc')}<b>กาชา</b></button><button data-lb="wo">${this.ic('wo')}<b>กิลด์</b></button></div></div>
 <button class="tk" data-lb="nx"><span id="lbT"></span><i id="lbU"></i></button>
-<div class="ft"><div class="nv">${this.thread}${['hero','pt','city'].map(nv).join('')}</div><div class="dms">${dm('west','เนื้อเรื่อง')}${dm('tower','หอคอย')}${dm('all','โหมดอื่น')}</div>
+<div class="ft"><div class="nv">${this.thread}${['hero','city'].map(nv).join('')}</div><div class="dms">${dm('west','เนื้อเรื่อง')}${dm('tower','หอคอย')}${dm('all','โหมดอื่น')}</div>
 <div class="go_"><button class="rk_" data-lb="lad"><i id="lbE"></i><span><b id="lbR"></b><small id="lbW"></small></span></button><button class="big" data-lb="duel">${this.bar()}<b>เข้าสู้</b><small>ดวลบอทหรือออนไลน์</small><i class="sw_"></i></button></div></div>`;
   $('#hub').appendChild(e);e.querySelector('.fr_').style.setProperty('--fr',HX.ring('oct',HX.G,'#ff3a3a'));const c=[['#ff9a5a','#c8202a','#4a0614'],['#8ab0ff','#3a4ac0','#141450'],['#c8a0ff','#6a3ab8','#220a4a']];$$('#lob .dm>i').forEach((i,k)=>i.style.backgroundImage=this.dia(c[k]));
   new MutationObserver(()=>this.cash()).observe($('#hG'),{childList:true,characterData:true,subtree:true});this.hand()},
