@@ -7,7 +7,7 @@ const int = v => Number.isFinite(+v) ? Math.floor(+v) : NaN;
 // kinds of note, by the start of the tag. size: longest content, n: how many of these one player may keep
 export const KINDS = [
   [/^bualf-save$/, { save: 1, size: 400000 }], [/^bualf-rc1$/, { save: 1, size: 4000 }],
-  [/^bualf-rk1-(\d+)$/, { size: 60000, fn: "daily" }], [/^bualf-ld1-([\w-]{1,20})$/, { size: 60000, fn: "ladder" }],
+  [/^bualf-rk1-(\d+)$/, { size: 60000, fn: "daily" }], [/^bualf-ld[12]-([\w-]{1,20})$/, { size: 60000, fn: "ladder" }],
   [/^bualf-wk1-(\d+)$/, { size: 400, fn: "week" }], [/^bualf-wb1-(\d+)$/, { size: 2000, fn: "boss" }], [/^bualf-gw1-(\d+)$/, { size: 2000, fn: "war" }],
   [/^bualf-c1-(\d+)(-\w{1,16})?$/, { size: 6000, fn: "chat" }], [/^bualf-g[1l]\d?(-[\w-]{1,24})?$/, { size: 6000 }], [/^bualf-gh1-\w{8}$/, { size: 9000 }],
   [/^bualf-gf1-[2-9A-Z]{8}$/, { size: 2500 }], [/^bualf-iv1-[\w-]{1,24}$/, { size: 1000 }], [/^bualf-(mk1|ml1|rp1|py1)$/, { size: 6000 }], [/^lotushavoc-(pc1|pl1)$/, { size: 60000 }], [/^lotushavoc-pa1-[2-9A-Z]{8}$/, { size: 1000 }], [/^lotushavoc-st1-[\w-]{1,20}$/, { size: 6000 }]
