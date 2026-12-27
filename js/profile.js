@@ -27,9 +27,11 @@ const ACC={d:{cur:'',u:{}},guest:0,
   async out(){PRO.save();WORLD.cloud(1);if(SYNC.me()&&SYNC.dirty)await Promise.race([SYNC.flush(),new Promise(y=>setTimeout(y,5000))]);PRO.save=PRO.later=()=>{};this.d.cur='';this.save();FR.stop();location.href=location.pathname}
 };ACC.load();
 const PRO={d:null,def(){return{v:1,uid:'',key:'',ch:['lian','heng'],sk:{},use:{},rk:[],fl:0,star:{},gold:600,rice:600,jade:10,fr:{},wins:0,sec:0,city:null,seen:{}}},
-  load(){let d=null;try{d=JSON.parse(localStorage[ACC.slot()]||'null')}catch(e){}this.d=Object.assign(this.def(),d&&d.v?d:{});this.d.ch=this.d.ch.filter(c=>!GONE[c]);if(GONE[cfg.foe])cfg.foe='';if(cfg.t2)cfg.t2=cfg.t2.map(c=>GONE[c]?'':c);const h=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');this.sg=this.sig();if(!this.d.uid){this.d.uid=h(8);this.d.key=h(16);this.save()}if(!this.has(cfg.me))cfg.me='lian'},
+  load(){let d=null;try{d=JSON.parse(localStorage[ACC.slot()]||'null')}catch(e){}this.d=Object.assign(this.def(),d&&d.v?d:{});this.gd={};if(d&&d.v&&d.gold===null){this.d.gold=100000;setTimeout(()=>toast('ทองที่หายเพราะบั๊กโหมด 2v2 คืนให้ 100,000 แล้ว'),6000)}this.pure();this.d.ch=this.d.ch.filter(c=>!GONE[c]);if(GONE[cfg.foe])cfg.foe='';if(cfg.t2)cfg.t2=cfg.t2.map(c=>GONE[c]?'':c);const h=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');this.sg=this.sig();if(!this.d.uid){this.d.uid=h(8);this.d.key=h(16);this.save()}if(!this.has(cfg.me))cfg.me='lian'},
   sig(){const{t,sec,day,...o}=this.d;return JSON.stringify(o)},
-  save(){clearTimeout(this.sv);this.sv=0;const s=this.sig(),ch=s!==this.sg;if(ch){this.sg=s;this.d.t=Date.now()}try{localStorage[ACC.slot()]=JSON.stringify(this.d)}catch(e){}if(this.rdy){WORLD.cloud();if(ch)SYNC.touch()}},later(){if(!this.sv)this.sv=setTimeout(()=>this.save(),1500)},
+  // a purse is always a number: a bad sum falls back to the last good one
+  pure(){const d=this.d,o=this.gd||(this.gd={});for(const k of['gold','rice','jade'])if(Number.isFinite(d[k]))o[k]=d[k];else d[k]=o[k]||0},
+  save(){clearTimeout(this.sv);this.sv=0;this.pure();const s=this.sig(),ch=s!==this.sg;if(ch){this.sg=s;this.d.t=Date.now()}try{localStorage[ACC.slot()]=JSON.stringify(this.d)}catch(e){}if(this.rdy){WORLD.cloud();if(ch)SYNC.touch()}},later(){if(!this.sv)this.sv=setTimeout(()=>this.save(),1500)},
   has(c){return this.d.ch.includes(c)},
   own(c,i){return i==0||i<5&&(this.d.sk[c]||[]).includes(i)||i==13&&((this.d.tr||{})[c]||0)>4||i>=5&&this.d.rk.includes(['win','city','time','story','s1','s2','s3','week'][i-5])},
   idx(c){const i=this.d.use[c]||0;return this.own(c,i)?i:0},skinOf(c){return SKINS[c][this.idx(c)]},

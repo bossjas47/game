@@ -47,8 +47,7 @@ class XPet{constructor(f){this.f=f;const[a,b,c]=xBig(),g=this.g=new THREE.Group(
  F.kill=function(){if(this.xpt){this.xpt.kill();this.xpt=null}K.call(this)}}
 const XBAL={rv:.05,rd:16,rp:0,pc:8,pd:14,tn:5,hl:.012,pw:5};
 // ---------- the entrance and the end
-{const st=G.step,ko=G.ko,sr=G.startRound;
- G.startRound=function(first){sr.call(this,first);if(first&&!this.train&&!G.tw&&!G.tm)for(const f of this.f)if(f.xx)f.q.push({t:f===this.f[0]?.03:1.25,f:()=>{G.gfx('x_in',f.x,0,f.face,1,1.35)}})};
+{const st=G.step,ko=G.ko;
  G.step=function(dt){st.call(this,dt);const K=this.xko;if(K){if(this.koW!==K.w||!this.fin)this.xko=null;else if((K.t-=dt)<=0){this.xko=null;const{w,l}=K,X=clamp(l.x+l.vx*.1,-5.4,5.4);l.vx=0;l.x=X;this.ts=1;this.tsT=0;G.gfx('x_ko',X,0,w.face,1,2.5);this.xkw={t:1.45,w}}}const Q=this.xkw;if(Q){if(!this.fin||this.koW!==Q.w)this.xkw=null;else if((Q.t-=dt)<=0){this.xkw=null;G.say('เกลี้ยงชาม!','go xsm',1500);SND.voice('x_fin',Q.w.id)}}if(this.state=='intro'&&!this.tw&&!this.tm)for(const f of this.f)if(f.xx&&f.q.length){for(const q of f.q)q.t-=dt;const L=f.q.filter(q=>q.t<=0);f.q=f.q.filter(q=>q.t>0);L.forEach(q=>q.f())}};
  G.ko=function(w,l){const live=!this.fin&&!this.train&&!this.tw&&!this.tm,m=live&&w&&w.xx&&w.wins+1>=(this.need||2);ko.call(this,w,l);if(!m||!this.fin)return;this.after=3.4;this.xko={t:.17,w,l}}}
 // ---------- everything he does happens in the colours he wears
