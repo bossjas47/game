@@ -113,17 +113,21 @@ const CGZ={X:0,BP:[-.435,-.225,0],PM:[[4.10,.44],[4.40,.68],[4.70,.94],[5.00,1.2
   else{const u=clamp((t-13.62)/1.38);S=[X-D*(.35+.1*u),1.05,(4.9-.9*u)*(port?1.25:1),X-D*.45,.72];k=12}
   const cut=c.ks!==k||t<.03;c.ks=k;_t1.set(S[0],S[1],S[2]);_t2.set(S[3],S[4],S[5]||0);const e=cut?1:1-Math.exp(-dt*r);cp.lerp(_t1,e);cl.lerp(_t2,e);G.sh*=Math.exp(-dt*3.2);const s=Math.min(1,G.sh)*(k==9?.20:.24);cam.position.set(cp.x+Math.sin(rt*61)*s,Math.max(.25,cp.y+Math.sin(rt*73+1)*s),cp.z);cam.up.set(0,1,0);cam.lookAt(cl);cam.clearViewOffset();return true}
 };
+const CGDIR=c=>c&&c.f&&c.f.form==2?CGR:c&&c.f&&c.f.form==3?CGP:CGZ,CGALL=fn=>[CGZ,CGR,CGP].forEach(fn);
+// the same props, dressed for the trade of the day
+const cgHat=k=>CGG('hat'+k,()=>{if(!k)return cfHat().geo();const g=new GB();CKH[k](g);return g.geo().translate(0,-.10,0)});
+CGZ.begin=function(c){const k=ckOf(c.f);this.s0=null;this.b.visible=false;const m=this.b.children[0];if(!m.g0_)m.g0_=m.geometry;m.geometry=k?CGbmb(k):m.g0_;this.bl.visible=!k;this.H.geometry=cgHat(k)};
 {const go=CHD.go,bo=CHD.body,vi=CHD.vic,ti=CHD.tick,ca=CHD.cam,of=CHD.off,pd=c=>c.big&&c.f&&c.f.rig;
- CHD.go=function(f){go.call(this,f);const b=this.big=!!(f.cx&&f.form);this.k_=null;if(CGZ.g)CGZ.g.visible=false;if(!b)return;CGZ.make(this);CGZ.s0=null;CGZ.b.visible=false;const D=this.D,o=this.o;this.X0=f.x;this.X1=D>0?clamp(f.x,-6.2,4.2):clamp(f.x,-4.2,6.2);(this.V||[]).forEach((v,i)=>{v.cdl=this.X1+D*(.40+i*1.0);if(Math.abs(v.cdl)>7.2)v.cdl=this.X1-D*(1.0+i*.4)});CGZ.cb(f)};
+ CHD.go=function(f){go.call(this,f);const b=this.big=!!(f.cx&&f.form);this.k_=null;CGALL(z=>{if(z.g)z.g.visible=false});if(!b)return;const Z=CGDIR(this);Z.make(this);Z.begin(this);const D=this.D,o=this.o;this.X0=f.x;this.X1=D>0?clamp(f.x,-6.2,4.2):clamp(f.x,-4.2,6.2);(this.V||[]).forEach((v,i)=>{v.cdl=this.X1+D*(.40+i*1.0);if(Math.abs(v.cdl)>7.2)v.cdl=this.X1-D*(1.0+i*.4)});CGZ.cb(f);Z.lay&&Z.lay(this)};
  // a blow in the middle of a gulp would leave him scaled
  CGZ.cb=f=>{for(const k in f.rig.n){const m=f.rig.n[k];if(m.s0_){m.scale.copy(m.s0_);m.s0_=0}}};
- CHD.body=function(f,dt){return this.on&&pd(this)?CGZ.body(this,f,dt):bo.call(this,f,dt)};CHD.vic=function(f,dt,rt){return pd(this)?CGZ.vic(this,f,dt,rt):vi.call(this,f,dt,rt)};
+ CHD.body=function(f,dt){return this.on&&pd(this)?CGDIR(this).body(this,f,dt):bo.call(this,f,dt)};CHD.vic=function(f,dt,rt){return pd(this)?CGDIR(this).vic(this,f,dt,rt):vi.call(this,f,dt,rt)};
  CHD.tick=function(dt){if(!pd(this))return ti.call(this,dt);this.watch(dt);if(G.state=='intro'||G.state=='title'){this.off();return}if(REP.on){if(this.g.visible){this.g.visible=false;this.hid=1}return}if(this.hid){this.hid=0;this.g.visible=!!RU.on}if(!this.g.visible||!pd(this))return;
-  this.t+=dt;CGZ.run(this,dt);if(this.on&&this.t>=this.L){this.on=0;SND.duck(1);this.free()}};
- CHD.cam=function(dt){if(!pd(this))return ca.call(this,dt);if(this.on<2||G.state!='play'||REP.on)return false;return CGZ.cam(this,dt)};
- CHD.off=function(){const f=this.f;if(this.big&&f&&f.rig)CGZ.unball(f.rig);of.call(this);this.big=0;if(CGZ.g)CGZ.g.visible=false};
+  this.t+=dt;CGDIR(this).run(this,dt);if(this.on&&this.t>=this.L){this.on=0;SND.duck(1);this.free()}};
+ CHD.cam=function(dt){if(!pd(this))return ca.call(this,dt);if(this.on<2||G.state!='play'||REP.on)return false;return CGDIR(this).cam(this,dt)};
+ CHD.off=function(){const f=this.f;if(this.big&&f&&f.rig){CGZ.unball(f.rig);f.rig.nof=0;if(f.rig.c1_){f.rig.mat.color.copy(f.rig.c1_);f.rig.c1_=0}}of.call(this);this.big=0;CGALL(z=>{if(z.g)z.g.visible=false})};
  // ready before it is needed
- const sf=Fighter.prototype.setForm;Fighter.prototype.setForm=function(k){sf.call(this,k);if(k&&this.cx&&!REP.on)setTimeout(()=>{if(this.rigs&&this.rigs[1]&&!CGZ.g){CHD.make();CGZ.make(CHD)}},2600)};
+ const sf=Fighter.prototype.setForm;Fighter.prototype.setForm=function(k){sf.call(this,k);if(k&&this.cx&&!REP.on)setTimeout(()=>{if(this.rigs&&this.form){const Z=CGDIR({f:this});if(!Z.g){CHD.make();Z.make(CHD)}}},2600)};
  const rs=Fighter.prototype.reset;Fighter.prototype.reset=function(){if(this.cx&&this.rigs)for(const r of this.rigs)if(r&&r.by_)r.by_.visible=false;rs.call(this)};
  const p=SND.p;SND.p=function(k){if(!/^ce[a-z]$/.test(k||''))return p.apply(this,arguments);if(this.hush||!this.ctx)return;
   if(k=='cek'){this.noise(.05,6200,2400,.8,.8,'bandpass');this.tone(.16,900,180,.4,'triangle')}

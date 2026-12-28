@@ -173,7 +173,7 @@ const PACE={hz:60,n:1,L:[],p:0,r:-99,
   ms(){return this.n*1000/this.hz},
   snap(s){const v=1/this.hz,k=Math.max(1,Math.round(s/v));return Math.abs(s-k*v)<v*.35?k*v:s}};
 // ---------- camera & loop
-const GIRTH={bajie:.10,niumo:.12,wujing:.04,lubu:.04,zhong:.05},GAP=(a,b)=>.84+(GIRTH[a.id]||0)+(GIRTH[b.id]||0);
+const GIRTH={bajie:.10,niumo:.12,wujing:.04,lubu:.04,zhong:.05},GAP=(a,b)=>a.thr_||b.thr_?0:.84+(GIRTH[a.id]||0)+(GIRTH[b.id]||0);
 let nxF=0,fpC=0,fpT=0;
 const cp=new V3(0,2,9),cl=new V3(0,1.3,0),_t1=new V3(),_t2=new V3();let snT=0,last=0,acc=0,rt=0,dimK=0,fpsA=16,fpsN=0;
 function camera(dt){if(!G.f||!G.f[1]&&!G.tw&&!CUT.on&&!MV.on)return;if(REP.on){REP.cam(dt);return}if(CUT.on){CUT.cam(dt);return}if(MV.on){MV.cam(dt);return}const st=G.state,[a,b]=G.tw?G.tw.cam():G.tm?G.tm.cam():G.f,mx=(a.x+b.x)/2,sep=Math.abs(a.x-b.x),my=Math.max(a.y,b.y),tf=Math.tan(cam.fov*PI/360);let k=5.5;

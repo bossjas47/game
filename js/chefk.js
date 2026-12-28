@@ -1,0 +1,48 @@
+// What he wears, and what he calls a bomb while he wears it. ck: '' his whites, 'su' the sushi counter, 'bq' the grill at the end of the street.
+const CKN={su:'เชฟซูชิ',bq:'เชฟหมูกระทะ'},ckOf=f=>f&&f.sk_&&f.sk_.ck||'',ckNow=()=>{const f=(G.f||[]).find(f=>f.id=='chef');return ckOf(f)};
+const CKB={
+ // a roll as thick as a drum. r = size, the cut faces look along z
+ maki(g,l,p,r,F,o={}){const m=new THREE.Matrix4().compose(new V3(...p),new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.rot||[0,0,0]))),new V3(1,1,1)),E=o.rot||[0,0,0],at=(x,y,z)=>{const v=new V3(x*r,y*r,z*r).applyMatrix4(m);return[v.x,v.y,v.z]},q=(x)=>{const e=new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(...E)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...x))));return[e.x,e.y,e.z]},w=o.w||.72;
+  g.add(cyl(r,r,r*w*2,18),['#0e1a14','#2c4a34',p[1]-r,p[1]+r],p,q([PI/2,0,0]),1,.03);for(let i=0;i<9;i++){const a=i/9*TAU;g.add(box(r*.05,r*.05,r*w*1.9),'#3a5c42',at(Math.cos(a)*.995,Math.sin(a)*.995,0),q([0,0,a]),1,0)}
+  for(const s of[-1,1]){g.add(cyl(r*.90,r*.90,r*.10,18),'#fbf8f0',at(0,0,s*(w+.03)),q([PI/2,0,0]),1,.03);for(let i=0;i<16;i++){const a=i*2.4,k=.56+.27*((i*.618)%1);g.add(ico(r*.085,1),i%3?'#ffffff':'#e8e2d6',at(Math.cos(a)*k,Math.sin(a)*k,s*(w+.08)),[i,i,0],[1,.7,.7],.02)}
+   g.add(box(r*.42,r*.40,r*.10),['#ff6a2a','#ffa06a',p[1]-r*.3,p[1]+r*.4],at(-.17,.14,s*(w+.10)),q([0,0,.2]),1,.03);for(let i=0;i<3;i++)g.add(box(r*.40,r*.035,r*.03),'#ffe0cc',at(-.17,.02+.12*i,s*(w+.155)),q([0,0,.2]),1,0);g.add(box(r*.30,r*.30,r*.10),'#ffd23a',at(.24,.10,s*(w+.10)),q([0,0,-.2]),1,.03);g.add(cyl(r*.20,r*.20,r*.10,10),'#5ac83a',at(.04,-.28,s*(w+.10)),q([PI/2,0,0]),1,.02);g.add(cyl(r*.12,r*.12,r*.03,10),'#d8ffb0',at(.04,-.28,s*(w+.155)),q([PI/2,0,0]),1,0)}
+  const t=at(0,1.0,0),u=at(.05,1.42,.06);g.add(cyl(r*.17,r*.20,r*.14,8),'#8a5a30',t,q([0,0,0]),1,.03);cfFuse(g,l,at(0,1.08,0),[u[0]-t[0],u[1]-t[1],u[2]-t[2]],F)},
+ // one piece of salmon on a pillow of rice, tied to a fuse
+ nigiri(g,l,p,r,F,o={}){const E=o.rot||[0,0,0],m=new THREE.Matrix4().compose(new V3(...p),new THREE.Quaternion().setFromEuler(new THREE.Euler(...E)),new V3(1,1,1)),at=(x,y,z)=>{const v=new V3(x*r,y*r,z*r).applyMatrix4(m);return[v.x,v.y,v.z]};
+  g.add(ico(r,2),['#e0dace','#fffdf6',p[1]-r*.6,p[1]+r*.4],p,E,[1.35,.62,.74],.05);for(let i=0;i<14;i++){const a=i*2.4,h=-.35+.5*((i*.618)%1);g.add(ico(r*.10,1),'#ffffff',at(Math.cos(a)*1.22*Math.sqrt(1-h*h),h*.62,Math.sin(a)*.68*Math.sqrt(1-h*h)),[i,i,0],[1.3,.8,.8],0)}
+  g.add(ico(r,2),['#ff5a1e','#ff9a5a',p[1]+r*.2,p[1]+r*.8],at(0,.46,0),E,[1.52,.30,.80],.03);for(let i=0;i<5;i++)g.add(box(r*.06,r*.10,r*1.20),'#ffd8c0',at(-.95+.46*i,.66-.10*Math.abs(i-2)*.8,0),[E[0],E[1]+.35,E[2]+(2-i)*.10],1,0);
+  g.add(cyl(1,1,r*.34,12).scale(r*.82,1,r*.86).rotateZ(PI/2),'#14241a',at(0,.10,0),E,1,.02);const t=at(0,.86,0);cfFuse(g,l,t,[r*.1,r*.6,r*.2],F)},
+ // a clay stove, a pan with a hill in the middle, and pork that has been waiting
+ pan(g,l,p,r,F,o={}){const E=o.rot||[0,0,0],m=new THREE.Matrix4().compose(new V3(...p),new THREE.Quaternion().setFromEuler(new THREE.Euler(...E)),new V3(1,1,1)),at=(x,y,z)=>{const v=new V3(x*r,y*r,z*r).applyMatrix4(m);return[v.x,v.y,v.z]},q=(...x)=>{const e=new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(...E)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...x))));return[e.x,e.y,e.z]};
+  g.add(cyl(r*.86,r*.60,r*.95,14),['#8a3e20','#d8804a',p[1]-r,p[1]+r*.2],at(0,-.45,0),E,1,.04);for(const y of[-.12,-.82])g.add(tor(r*(y>-.5?.85:.65),r*.05,5,18),'#6a2c14',at(0,y,0),q(PI/2,0,0),1,.02);for(let i=0;i<8;i++){const a=i/8*TAU+.2;l.add(box(r*.16,r*.24,r*.06),i%2?'#ff8a1e':'#ffd23a',at(Math.cos(a)*.76,-.52,Math.sin(a)*.76),q(0,-a+PI/2,0),1,.02)}
+  g.add(cyl(r*1.18,r*.86,r*.20,18),['#9aa0aa','#e8ecf2',p[1]-r*.1,p[1]+r*.2],at(0,.10,0),E,1,.03);g.add(cyl(r*1.06,r*1.06,r*.03,18),'#e8b86a',at(0,.19,0),E,1,.02);g.add(new THREE.SphereGeometry(r*.80,14,6,0,TAU,0,PI/2),['#7a808a','#dfe4ea',p[1],p[1]+r],at(0,.14,0),E,[1,.86,1],.03);for(let i=0;i<10;i++){const a=i/10*TAU;g.add(box(r*.05,r*.30,r*.07),'#3a3a42',at(Math.cos(a)*.66,.50,Math.sin(a)*.66),q(0,-a,.62),1,0)}
+  for(let i=0;i<6;i++){const a=i/6*TAU+.35,k=.52;g.add(box(r*.44,r*.05,r*.30),i%2?'#ff9a90':'#d8604a',at(Math.cos(a)*k,.66,Math.sin(a)*k),q(0,-a,-.62),1,.06);g.add(box(r*.10,r*.055,r*.30),'#fff0e4',at(Math.cos(a)*(k+.12),.58,Math.sin(a)*(k+.12)),q(0,-a,-.62),1,.03)}g.add(box(r*.24,r*.16,r*.24),'#fffaf0',at(0,.90,0),q(0,.5,0),1,.05);
+  for(let i=0;i<7;i++){const a=i/7*TAU,z=i%3;g.add(z?ico(r*.13,1):cyl(r*.10,r*.10,r*.10,8),z==1?'#5ac83a':z?'#ffb04a':'#f4ffe0',at(Math.cos(a)*.95,.25,Math.sin(a)*.95),[i,i,0],[1.2,.7,1],.06)}
+  const t=at(0,1.0,0);cfFuse(g,l,t,[r*.1,r*.45,r*.15],F)},
+ // cooking gas. For the red one, who thought it was water
+ gas(g,l,p,r,F){const B=(y,k)=>[p[0],p[1]+y*r,p[2]];g.add(cyl(r*.80,r*.80,r*1.25,16),['#b82a14','#ff6a3a',p[1]-r,p[1]+r],B(-.05),[0,0,0],1,.03);for(const s of[-1,1])g.add(ico(r*.80,2),s>0?['#e0502a','#ff8a5a',p[1]+r*.5,p[1]+r*1.1]:['#8a1c0c','#c8341a',p[1]-r*1.2,p[1]-r*.6],B(s*.58-.05),[0,0,0],[1,.55,1],.03);g.add(cyl(r*.825,r*.825,r*.30,16),'#fbf4e6',B(-.02),[0,0,0],1,.02);for(let i=0;i<8;i++){const a=i/8*TAU;g.add(cone(r*.11,r*.24,4),'#e8341a',[p[0]+Math.cos(a)*r*.84,p[1]-r*.01,p[2]+Math.sin(a)*r*.84],[0,-a,0],[.4,1,1],0)}g.add(tor(r*.835,r*.03,4,20),'#6a1408',B(.30),[PI/2,0,0],1,0);
+  for(let i=0;i<9;i++){const a=i/9*TAU;if(i==2)continue;g.add(box(r*.06,r*.34,r*.30),'#d8401e',[p[0]+Math.cos(a)*r*.46,p[1]+r*1.02,p[2]+Math.sin(a)*r*.46],[0,-a,0],1,.02)}g.add(tor(r*.47,r*.055,5,18),'#ff7a4a',B(1.20),[PI/2,0,0],1,.02);g.add(cyl(r*.10,r*.12,r*.30,8),'#d8b04a',B(.98),[0,0,0],1,.03);g.add(tor(r*.13,r*.045,5,10),'#4a4a52',B(1.14),[PI/2,0,0],1,.02);
+  for(let i=0;i<9;i++){const a=i*2.4,h=.5+.4*((i*.618)%1);spike(l,B(1.10),[p[0]+Math.cos(a)*r*.30,p[1]+r*(1.1+h),p[2]+Math.sin(a)*r*.30],r*.15,['#fff0a0','#ffb02a','#ff6a1e'][i%3],4,.6)}F&&F.push(B(1.5),B(1.2))}
+};
+// ---------- hats, drawn on a skull whose top is at .17
+const CKH={
+ su(g){g.add(cyl(.204,.200,.054,16),['#f4eee2','#ffffff',.08,.16],[-.006,.118,0],[0,0,.07],1,.03);g.add(cyl(.050,.050,.012,14).rotateZ(PI/2),'#e0202c',[.200,.126,0],[0,0,.07],1,0);for(const s of[-1,1])g.add(box(.010,.030,.010),'#1f3f78',[.196,.124,s*.085],[0,s*-.4,0],1,0);
+  spike(g,[-.198,.112,.03],[-.330,.150,.110],.042,'#fbf6ee',4,.4);spike(g,[-.198,.108,.03],[-.345,.050,.090],.038,'#e4dccc',4,.4);g.add(ico(.028),'#ffffff',[-.200,.112,.034],[0,0,0],1,.05);
+  g.add(cyl(.176,.196,.115,16),['#dfe6f0','#ffffff',.14,.26],[-.010,.196,0],[0,0,.07],1,.03);g.add(cyl(.1995,.1995,.022,16),'#1f3f78',[-.009,.156,0],[0,0,.07],1,.02);g.add(cyl(.166,.176,.022,16),'#e8eef6',[-.014,.258,0],[0,0,.07],1,.03);
+  CKB.nigiri(g,{add(){}},[-.016,.312,0],.088,null,{rot:[0,.35,.05]})},
+ bq(g){g.add(new THREE.SphereGeometry(.206,16,8,0,TAU,0,PI*.52),['#a81420','#e8343e',.06,.24],[-.012,.070,0],[0,0,.10],[1,.98,1.02],.03);for(let i=0;i<26;i++){const a=i*2.4,h=.10+.86*((i*.618)%1),q=Math.sqrt(1-h*h);g.add(box(.030,.030,.030),'#fff6ea',[-.012+Math.cos(a)*q*.196,.070+h*.196,Math.sin(a)*q*.200],[i,a,0],[.8,.8,.8],0)}
+  g.add(cyl(.212,.210,.034,16),['#7a0e18','#c82430',.05,.11],[-.010,.078,0],[0,0,.10],1,.03);spike(g,[-.205,.060,.02],[-.350,.075,.115],.050,'#d82a36',4,.4);spike(g,[-.205,.056,.02],[-.330,-.050,.085],.046,'#a81420',4,.4);g.add(ico(.032),'#e8343e',[-.208,.062,.026],[0,0,0],1,.05);
+  // a leaf behind the ear, for later
+  spike(g,[.02,.05,.19],[-.05,.20,.245],.055,'#5ac83a',5,.5);spike(g,[.02,.05,.19],[.06,.18,.235],.045,'#8ae05a',5,.5)}
+};
+// ---------- the pantry of each trade, on the back of the small body
+const CKP={
+ su(c,l,F){c.add(box(.16,.20,.46),['#7a4a24','#c08a4a',-.34,-.12],[-.285,-.235,0],[0,0,.05],1,.05);for(const z of[-.20,0,.20])c.add(box(.172,.024,.030),'#5a3418',[-.285,-.150,z],[0,0,.05],1,.02);CKB.maki(c,l,[-.330,.045,.02],.168,F,{rot:[0,-.5,0],w:.62});CKB.nigiri(c,l,[-.250,-.075,.270],.090,F,{rot:[0,1.2,.2]});CKB.nigiri(c,l,[-.270,-.110,-.270],.094,F,{rot:[0,1.9,-.1]});CKB.maki(c,l,[-.385,-.250,.17],.082,F,{rot:[.2,-1.2,0]});CKB.maki(c,l,[-.385,-.260,-.15],.082,F,{rot:[-.2,-1.9,0]});
+  // chopsticks, crossed
+  for(const s of[-1,1])tube(c,[-.17,.14,s*.20],[-.42,-.40,-s*.14],.011,.016,'#c8302a',5)},
+ bq(c,l,F){CKB.pan(c,l,[-.340,-.040,0],.205,F,{rot:[0,.3,.16]});c.add(box(.13,.16,.34),['#3a3a42','#6a6a76',-.44,-.28],[-.27,-.355,0],[0,0,.04],1,.05);for(const s of[-1,1]){let a=[-.20,-.06,s*.25];for(let i=0;i<4;i++){const b=[-.20-.05*i,-.13-.075*i,s*(.27+.012*(i%2))];c.add(ico(.040,1),['#8a2a1c','#d8604a',b[1]-.04,b[1]+.04],b,[0,0,.4],[1,1.35,1],.03);a=b}cfFuse(c,l,[a[0],a[1]-.05,a[2]],[-.05,-.05,s*.06],F)}}
+};
+const CKW={
+ su(){const g=new GB();tube(g,[-.20,0,0],[.16,0,0],.022,.020,['#8a5a2c','#c89858',-.02,.02],7);g.add(box(.44,.026,.20),['#a87838','#e8c078',-.02,.02],[.42,0,0],[0,0,0],1,.04);g.add(cyl(.10,.10,.026,12),'#dcb068',[.64,0,0],[0,0,0],1,.03);g.add(box(.10,.028,.11),'#c89858',[.18,0,0],[0,0,0],1,.03);for(let i=0;i<9;i++)g.add(ico(.026),i%2?'#ffffff':'#f0eadc',[.50+.05*(i%4),.026,-.07+.05*(i%3)],[i,i,0],[1.3,.7,.8],0);return g},
+ bq(){const g=new GB();for(const s of[-1,1]){tube(g,[-.20,s*.03,0],[.52,s*.075,0],.016,.015,['#8a8e98','#e0e4ec',-.05,.05],6);tube(g,[.52,s*.075,0],[.74,s*.022,0],.016,.013,'#d0d4dc',6)}g.add(tor(.036,.013,5,10),'#a8acb6',[-.215,0,0],[0,0,0],1,0);g.add(box(.26,.030,.17),['#b8402c','#ff9a8a',-.08,.08],[.80,0,0],[.2,0,.18],1,.08);g.add(box(.05,.032,.17),'#fff2e6',[.90,.02,0],[.2,0,.18],1,.04);g.add(box(.035,.032,.17),'#fff2e6',[.76,-.006,0],[.2,0,.18],1,.04);return g}
+};
