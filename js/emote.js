@@ -20,4 +20,4 @@ $('#app').addEventListener('click',e=>{const b=e.target.closest('[data-em],#emB'
 addEventListener('keydown',e=>{if(/^Digit[1-8]$/.test(e.code)&&EM.can()&&!e.repeat&&!/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||''))EM.say(+e.code[5]-1)});
 {const c=G.counter,k=G.ko;G.counter=function(d,a){c.call(G,d,a);if(MV.on||CUT.on||G.tut||G.train||G.tm||G.tw)return;EM.bot(d,[0,6],.35);EM.bot(a,[2,1],.4)};G.ko=function(w,l){k.call(G,w,l);if(MV.on||CUT.on||G.tut||G.train||G.tm||G.tw)return;EM.bot(w,[6,1,0],.4);EM.bot(l,[2,7,4],.4)}}
 // against bots the button steps aside; the number keys still work
-new MutationObserver(()=>$('#app').classList.toggle('slo',$('#app').dataset.s=='fight'&&!NET.on)).observe($('#app'),{attributes:true,attributeFilter:['data-s']});
+new MutationObserver(()=>$('#app').classList.toggle('slo',$('#app').dataset.s=='fight'&&!NET.on&&!G.gb)).observe($('#app'),{attributes:true,attributeFilter:['data-s']});
