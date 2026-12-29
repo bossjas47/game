@@ -109,7 +109,7 @@ const CGV='<path d="M12 3h8M13 3v20a3 3 0 0 0 6 0V3M13 13h6M16 18h0M23 7l2-2M24 
  F.tick=function(dt){T.call(this,dt);if(this.cx)this.spd=(this.D.spd||1)*(this.form?fpOf(this).sp:1)};
  // the tube works once a match; afterwards his three buttons are ordinary ones
  F.press=function(b){if(!this.cx)return pr.call(this,b);if(this.form){if(b=='du'||this.st=='atk'&&/^(s4|q4|cu|cq|cx)$/.test(this.mn))return;if(b=='u'){this.feast();return}const id=this.id;this.id='chef2';try{return pr.call(this,b)}finally{this.id=id}}
-  if(b!='s2')return pr.call(this,b);if(CGN.rk()){CGN.no(this);return}if(G.lock||G.state!='play'||G.fin||G.cine||this.dead||this.hp<=0||CHF.h||this.st=='atk'&&/^s/.test(this.mn))return;this.fro=this.fz=0;this.y=0;this.vy=0;this.vx=0;this.buf=[];this.o=this.foes()[0]||this.o;this.brew();const q=G.tm&&G.tm.raid||G.tw&&G.f.some(f=>f.boss_&&!f.dead);this.start(q?'s3':'s2')};
+  if(b!='s2')return pr.call(this,b);if(G.lock||G.state!='play'||G.fin||G.cine||this.dead||this.hp<=0||CHF.h||this.st=='atk'&&/^s/.test(this.mn))return;this.fro=this.fz=0;this.y=0;this.vy=0;this.vx=0;this.buf=[];this.o=this.foes()[0]||this.o;this.brew();const q=G.tm&&G.tm.raid||G.tw&&G.f.some(f=>f.boss_&&!f.dead);this.start(q?'s3':'s2')};
  // nothing lands on him while he is busy changing
  F.update=function(dt,inp){if(this.cx&&this.ei==999&&this.m&&this.m.e){this.ei=0;while(this.ei<this.m.e.length&&this.m.e[this.ei][0]<=this.t)this.ei++}const r=ud.call(this,dt,inp);if(this.cx&&this.st=='atk'&&(this.mn=='s4'||this.mn=='q4'||!this.form&&/^s[23]$/.test(this.mn)))this.vx=0;return r};
  // a guest is told only that the shape changed; keep his place in the scene

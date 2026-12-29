@@ -1,8 +1,6 @@
-// House rules. Three flavours are for fun: when points are at stake the tube stays in his pocket.
-const CGN={rk:()=>!!(LD.live||LD2.live||G.rkb),no(f){if(f!==G.me||this.t&&performance.now()-this.t<1500)return;this.t=performance.now();SND.p('ui');toast('แรงก์ห้ามใช้ยา ใช้ได้ทุกโหมดที่เหลือ')},
- SK:[[],[],[],[]],TX:['ปกติ','เขียว','แดง','ม่วง']};
-{const v=CGF.vial;CGF.vial=function(){v.call(this);const b=this.bt;if(b){const k=CGN.rk();b.style.opacity=k?.34:'';b.style.filter=k?'grayscale(1)':''}};
- // the smallest one has the smallest voice
+// His page, his smallest voice, and what he owns.
+const CGN={TX:['ปกติ','เขียว','แดง','ม่วง']};
+{ // the smallest one has the smallest voice
  const o=SND.voice;SND.voice=function(k,ch){const t=/^c[fg]_/.test(k)&&ch=='chef'&&(G.f||[]).some(f=>f.cx&&f.form==3);if(!t)return o.call(this,k,ch);this.vpr=1.34;try{return o.call(this,k,ch)}finally{this.vpr=0}};
  // his page: four bodies to look at, and what each can do
  const he=heroScr,kit=z=>{const L=$$('#hrS li');$('#hero').classList.toggle('c2_',!!z);(z?CGS[z].map((n,i)=>[CGIS[z][i],n]):[[CFI,'ตู้ม!'],[CGV,'ยาปรุงลับ 3 รส']]).forEach(([g,n],i)=>{if(!L[i])return;L[i].querySelector('svg').innerHTML=g;L[i].querySelector('span').textContent=n});

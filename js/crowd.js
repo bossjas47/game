@@ -28,7 +28,6 @@ const RIV={N:88,T0:Date.UTC(2026,11,20)-7*36e5,
   if(d.lad){const two=bk=='lad2',c=put('lad',this.sea(two?LD2:LD,two?'t':'l'),20);d.all=(d.all|0)+c}else{const a=d.all|0;let c=0;for(const k of['win','city','time'])c=Math.max(c,put(k,this.day(k),10));d.all=a+c}return d},
  // ---------- somebody sits down across from you
  pick(T,k,n,no=[]){const r=T.d.rp,F=this.sea(T,k),U=this.met||(this.met=[]),L=F.filter(s=>!no.includes(s.b.i)).map(s=>[Math.abs(s.r-r)+R(110)+(U.includes(s.b.i)?260:0),s]).sort((a,b)=>a[0]-b[0]).slice(0,n).map(a=>a[1]);for(const s of L)U.unshift(s.b.i);U.length=Math.min(U.length,14);return L.map(s=>({...s.b,r:s.r}))},
- ok(T){return T.d.rp<BOTCAP},
  sk(b){const i=b.s;return i&&SKINS[b.c][i]&&!SKINS[b.c][i].rank&&!SKINS[b.c][i].kit&&!SKINS[b.c][i].ck&&i<5?i:0},
  mine(){return NET.clean(ACC.name||cfg.nick||'')},
  // one against one
@@ -40,10 +39,10 @@ const RIV={N:88,T0:Date.UTC(2026,11,20)-7*36e5,
  next(){const two=G.rkb==2;$('.quit').click();setTimeout(()=>two?Q2.solo():QM.start(),30)}
 };
 Object.defineProperty(G,'gb',{get(){return!!(this.rkb&&this.gbF&&this.gbF===this.f)},configurable:true});
-{// people first: the wait passes both rooms before anybody else is called in, and nobody is called in over a fight
- const t=QM.tick,s=QM.start;QM.start=function(){this.bt=17+Math.floor(R(12));return s.apply(this,arguments)};
- QM.tick=function(){t.call(this);if(!this.on||this.t<this.bt||G.state!='title'||CITY.on||CUT.on||!RIV.ok(LD)||NET.cs.size||NET.on||!this.hosting&&this.t<this.bt+6)return;RIV.one()};
- const q=Q2.tick,o=Q2.solo;Q2.solo=function(){this.bt=20+Math.floor(R(13));return o.apply(this,arguments)};
- Q2.tick=function(){if(this.on&&this.o.r=='s'&&G.state=='title'&&!this.go_&&!NET.cs.size&&this.n()<=1&&this.t+1>=this.bt&&(this.hosting||this.t>this.bt+6)&&!(NET.on&&!NET.host)&&RIV.ok(LD2)){RIV.two();return}return q.call(this)};
+{// people first: ten seconds, through both rooms, before anybody else is called in; and nobody is called in over a fight
+ const t=QM.tick,s=QM.start;QM.start=function(){this.bt=10;return s.apply(this,arguments)};
+ QM.tick=function(){t.call(this);if(!this.on||this.t<this.bt||G.state!='title'||CITY.on||CUT.on||NET.on||NET.cs.size&&this.t<this.bt+8)return;RIV.one()};
+ const q=Q2.tick,o=Q2.solo;Q2.solo=function(){this.bt=10;return o.apply(this,arguments)};
+ Q2.tick=function(){if(this.on&&this.o.r=='s'&&G.state=='title'&&!this.go_&&(!NET.cs.size||this.t>=this.bt+8)&&this.n()<=1&&this.t+1>=this.bt&&!(NET.on&&!NET.host)){RIV.two();return}return q.call(this)};
  // an online quest is an online quest, whoever was awake
  const r=result;result=function(w){const g=G.gb&&!TN.run&&!NET.on,me=g&&(G.tm?w.team==G.me.team:w===G.me);if(me)QU.hit('net');r.apply(this,arguments);setTimeout(()=>{if(G.state=='result')$('#again').textContent=g?'หาคู่ต่อ':'สู้อีกครั้ง'},1510)}}
