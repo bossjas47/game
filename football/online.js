@@ -2,7 +2,7 @@
 // ไม่มีเซิร์ฟเวอร์ของเกมเอง: ข้อมูลฝากไว้บนรีเลย์สาธารณะหลายตัว (Nostr, NIP-78)
 // เซฟถูกเข้ารหัสด้วยชื่อ+รหัสก่อนส่ง ส่วนแถวในตารางอันดับเปิดอ่านได้ทุกคนและมีลายเซ็นของเจ้าของกำกับ
 const ONL = (() => {
-  const SITE = 'https://bossjas47.github.io/game/football/', LIVE = true, D_S = 'sntt-save1', D_H = 'sntt-hof1', KEY = 'career-sim-v1';
+  const SITE = window.claude ? 'https://bossjas47.github.io/game/football/' : location.origin + location.pathname.replace(/index\.html$/, ''), LIVE = true, D_S = 'sntt-save1', D_H = 'sntt-hof1', KEY = 'career-sim-v1';
   const RL = window.TEST_RELAYS || ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net', 'wss://nostr.mom', 'wss://offchain.pub'];
   const BAN = []; // กุญแจสาธารณะที่เจ้าของเกมไม่ให้ขึ้นตาราง
   const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return 1; } catch { return 0; } } };
@@ -56,7 +56,7 @@ const ONL = (() => {
   const stamp = () => { ls.set('career-t' + sfx(), String(tnow())); dirty = 1; touch(); };
   function save(G) { const s = G ? JSON.stringify(G) : null; if (s === ls.get(KEY + sfx())) return; ls.set(KEY + sfx(), s); stamp(); }
   function saveH() { ls.set('career-hof' + sfx(), JSON.stringify(H())); stamp(); }
-  function retired(e0) { const e = okE(JSON.parse(JSON.stringify(e0))); if (!e) return null; const h = H(), i = h.findIndex(x => x.i === e.i); if (i >= 0 && JSON.stringify({ ...h[i], up: 0 }) === JSON.stringify({ ...e, up: 0 })) return e; if (i < 0) h.unshift({ ...e, up: 0 }); else h[i] = { ...e, up: h[i].up }; if (h.length > 40) h.length = 40; saveH(); return e; }
+  function retired(e0) { const e = okE(JSON.parse(JSON.stringify(e0))); if (!e) return null; const h = H(), i = h.findIndex(x => x.i === e.i), bare = ({ up, gb, ...q }) => JSON.stringify(q); if (i >= 0 && bare(h[i]) === bare(e)) { if (e.gb != null && h[i].gb !== e.gb) { h[i] = { ...e, up: h[i].up }; ls.set('career-hof' + sfx(), JSON.stringify(h)); } return e; } if (i < 0) h.unshift({ ...e, up: 0 }); else h[i] = { ...e, up: h[i].up }; if (h.length > 40) h.length = 40; saveH(); return e; }
   const pack = () => JSON.stringify({ n: D.u[D.cur]?.n, g: js(ls.get(KEY + sfx()), null), h: H(), t: +ls.get('career-t' + sfx()) || 0 });
   function take(o) { ls.set(KEY + sfx(), o.g && o.g.v === 1 ? JSON.stringify(o.g) : null); ls.set('career-hof' + sfx(), JSON.stringify(Array.isArray(o.h) ? o.h : [])); ls.set('career-t' + sfx(), String(+o.t || 0)); hof = null; }
 

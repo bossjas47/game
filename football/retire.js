@@ -13,7 +13,7 @@ const rid = () => Array.from({ length: 8 }, () => 'abcdefghjkmnpqrstuvwxyz234567
 function clubAps() { const m = new Map(); G.hist.forEach(h => m.set(h.c, (m.get(h.c) || 0) + h.ap)); return [...m].sort((a, b) => b[1] - a[1]); }
 function careerE() { // ย่อทั้งอาชีพเป็นแถวเดียว
   const t = totals(), ca = clubAps(), cs = [...new Set(G.trans.map(x => x.to))].slice(-10), l = lk(G.p.look), lo = {}; for (const k in LK0) lo[k] = l[k];
-  return { i: G.id || (G.id = rid()), n: G.p.name, na: G.p.nat, po: G.p.pos, nu: G.p.num, ag: G.p.age, y: G.y, cl: cs, b: ca[0]?.[0] ?? G.club, ap: t.ap, g: t.g, a: t.a, cs: t.cs, cp: G.caps.ap, cg: G.caps.g, pk: G.peak, tb: cnt(G.tro, troK, 6), ab: cnt(G.aw, awK, 3), ac: Object.keys(G.ach || {}).length, nx: G.bye?.nx || '', lk: lo };
+  return { i: G.id || (G.id = rid()), n: G.p.name, na: G.p.nat, po: G.p.pos, nu: G.p.num, ag: G.p.age, y: G.y, cl: cs, b: ca[0]?.[0] ?? G.club, ap: t.ap, g: t.g, a: t.a, cs: t.cs, cp: G.caps.ap, cg: G.caps.g, pk: G.peak, tb: cnt(G.tro, troK, 6), ab: cnt(G.aw, awK, 3), gb: G.aw.filter(x => /^ดาวซัลโว/.test(x.n)).length, ac: Object.keys(G.ach || {}).length, nx: G.bye?.nx || '', lk: lo };
 }
 function legacy() { const e = careerE(), sc = scoreOf(e); return { sc, n: tierOf(sc), e, parts: scoreParts(e) }; }
 
@@ -30,7 +30,7 @@ function okE(x) {
   const lo = {}, L = x.lk || {}, mx = { s: SK.length, h: HAIRN.length, c: HC.length, b: BEARD.length, f: FACE.length, e: EYE.length, br: BROW.length, n: NOSE.length, m: MOU.length, x: ACC.length, sl: 2 };
   for (const k in LK0) { const v = L[k]; lo[k] = k in mx ? (I(v, 0, mx[k] - 1) ? v : LK0[k]) : k === 'kk' ? (own(KITP, v) ? v : LK0.kk) : typeof v === 'string' && hex.test(v) ? v : LK0[k]; }
   const e = { i: x.i, n: cleanTx(x.n, 28) || 'นักเตะนิรนาม', na: x.na, po: x.po, nu: x.nu, ag: x.ag, y: x.y, cl: [...x.cl], b: x.b, ap: x.ap, g: x.g, a: x.a, cs: x.cs, cp: x.cp, cg: x.cg, pk: x.pk, tb: [...x.tb], ab: [...x.ab], ac: x.ac, nx: own(NXT, x.nx) ? x.nx : '', lk: lo };
-  e.sc = scoreOf(e); return e;
+  if (I(x.gb, 0, s)) e.gb = x.gb; e.sc = scoreOf(e); return e;
 }
 
 // ---------- ชีวิตหลังแขวนสตั๊ด ----------
