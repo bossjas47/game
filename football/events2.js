@@ -147,7 +147,7 @@ const ACH = [
 ];
 function checkAch() { const t = totals(); for (const [id, n, , f] of ACH) if (!G.ach[id] && f(t)) { G.ach[id] = G.p.age; (G.newA = G.newA || []).push(n); news(`ความสำเร็จใหม่: ${n}`); } }
 function fixSave() { // เติมช่องข้อมูลที่เซฟเก่ายังไม่มี
-  G.q ??= []; G.sk ??= []; G.mc ??= {}; G.ach ??= {}; G.jr ??= []; G.jrn ??= G.jr.length; G.hatn ??= 0; G.sow ??= 0; G.bigback ??= 0; G.mt ??= 0; G.last ??= 0;
+  G.q ??= []; G.sk ??= []; G.mc ??= {}; G.ach ??= {}; G.jr ??= []; G.jrn ??= G.jr.length; G.hatn ??= 0; G.sow ??= 0; G.bigback ??= 0; G.mt ??= 0; G.last ??= 0; lifeFix();
   if (G.pend?.k === 'ret' && !G.bye) { G.id ??= rid(); G.bye = { f: !!G.pend.f }; G.pend = { k: 'bye', s: 'say', f: !!G.pend.f }; } // คนที่แขวนสตั๊ดไปก่อนมีพิธีอำลา ได้ย้อนมาเดินพิธี
 }
 

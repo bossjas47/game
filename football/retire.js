@@ -13,7 +13,7 @@ const rid = () => Array.from({ length: 8 }, () => 'abcdefghjkmnpqrstuvwxyz234567
 function clubAps() { const m = new Map(); G.hist.forEach(h => m.set(h.c, (m.get(h.c) || 0) + h.ap)); return [...m].sort((a, b) => b[1] - a[1]); }
 function careerE() { // ย่อทั้งอาชีพเป็นแถวเดียว
   const t = totals(), ca = clubAps(), cs = [...new Set(G.trans.map(x => x.to))].slice(-10), l = lk(G.p.look), lo = {}; for (const k in LK0) lo[k] = l[k];
-  return { i: G.id || (G.id = rid()), n: G.p.name, na: G.p.nat, po: G.p.pos, nu: G.p.num, ag: G.p.age, y: G.y, cl: cs, b: ca[0]?.[0] ?? G.club, ap: t.ap, g: t.g, a: t.a, cs: t.cs, cp: G.caps.ap, cg: G.caps.g, pk: G.peak, tb: cnt(G.tro, troK, 6), ab: cnt(G.aw, awK, 3), gb: G.aw.filter(x => /^ดาวซัลโว/.test(x.n)).length, ac: Object.keys(G.ach || {}).length, nx: G.bye?.nx || '', lk: lo };
+  return { i: G.id || (G.id = rid()), n: G.p.name, na: G.p.nat, po: G.p.pos, nu: G.p.num, ag: G.p.age, y: G.ry ?? G.y, cl: cs, b: ca[0]?.[0] ?? G.club, ap: t.ap, g: t.g, a: t.a, cs: t.cs, cp: G.caps.ap, cg: G.caps.g, pk: G.peak, tb: cnt(G.tro, troK, 6), ab: cnt(G.aw, awK, 3), gb: G.aw.filter(x => /^ดาวซัลโว/.test(x.n)).length, ac: Object.keys(G.ach || {}).length, nx: G.bye?.nx || '', lk: lo };
 }
 function legacy() { const e = careerE(), sc = scoreOf(e); return { sc, n: tierOf(sc), e, parts: scoreParts(e) }; }
 
@@ -77,7 +77,7 @@ function doBye(v) {
   else if (P.s === 'pen') { P.d = +v; P.kd = roll(.45) ? pick([0, 1, 2].filter(i => i !== P.d)) : ri(0, 2); B.pen = P.kd !== P.d; B.cr = Math.round((4000 + G.fa * 260 + G.fm * 330) * rnd(.85, 1.1) / 100) * 100; P.s = 'penr'; }
   else if (P.s === 'penr') P.s = 'next';
   else if (P.s === 'next') { const N = NXT[v]; if (!N || !N.if()) return; const q = nxQ(v), r = R() * 100, t = r < q * .55 ? 2 : r < q * .55 + 48 ? 1 : 0, y0 = G.y; B.nx = v; B.t = t; B.ep = [[y0 + 1, N.a], [y0 + ri(3, 5), N.m[t]], [y0 + ri(11, 16), N.z[t]]]; B.hon = honours(); P.s = 'ep'; }
-  else if (P.s === 'ep') { checkAch(); G.pend = { k: 'ret', f: B.f }; return 'done'; }
+  else if (P.s === 'ep') { checkAch(); G.ry = G.y; G.pend = { k: 'ret', f: B.f }; return 'done'; }
 }
 function lastCall() { // ประกาศ/ถอนคำประกาศฤดูกาลสุดท้าย
   if (G.last) { G.last = 0; const c = eff({ fa: -6, tr: -4 }); news(`${G.p.name} เปลี่ยนใจ ยังไม่แขวนสตั๊ด`); return c; }

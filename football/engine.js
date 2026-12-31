@@ -327,7 +327,7 @@ function finish(m) {
   else if (e.t === 'C') note = koCup(m);
   else note = koEu(m);
   logM(m, note);
-  G.m = null; G.ci++; tick(); checkAch();
+  lifeMatch(m); G.m = null; G.ci++; tick(); checkAch();
   if (!G.pend) maybeEvent(m);
 }
 const why18 = m => m.why === 'นั่งสำรอง' || m.why === 'ไม่มีชื่อ';
@@ -394,7 +394,7 @@ function grow(fr) {
 }
 function tick() { // ทุก 4 นัด
   G.evc++; if (G.evc % 4) return;
-  grow(4 / Math.max(34, G.cal.length)); driftInt();
+  grow(4 / Math.max(34, G.cal.length)); driftInt(); lifeTick();
 }
 
 // ---------- ความสนใจของสโมสร ----------
@@ -516,7 +516,7 @@ function accept(o) {
   G.club = o.id; G.tr = o.loan ? 58 : [42, 50, 58, 66][o.role]; G.fa = rv ? 25 : 38; G.mo = cl(G.mo + 8, 0, 100); G.rt = []; delete G.int[o.id]; G.join = absD(mid ? today() : 0);
   if (rv) news(`แฟน ${CL[old].n} เผาเสื้อประท้วง: "ย้ายไปอยู่กับคู่แค้น"`);
   if (mid) { G.ss = newSS(); G.stro = []; buildCal(true); G.cup = { on: false }; G.eu = null; G.tgt = target(); }
-  G.adapt = !o.loan && lgOf(o.id) !== lgOf(old);
+  G.adapt = !o.loan && lgOf(o.id) !== lgOf(old); lifeMove(old, o.id);
   checkAch(); afterWindow(mid);
 }
 function afterWindow(mid) { G.pend = mid ? null : { k: 'pre' }; }
@@ -579,29 +579,10 @@ function tourAfter(m) {
 }
 
 // ---------- จบฤดูกาล ----------
-function endSeason() {
-  G.ci = G.cal.length; advance(999, true);
-  const k = myLg(), t = table(k), pos = t.indexOf(G.club) + 1, s = G.ss, av = seasonAvg(), L = LG[k], aw = [];
-  const champs = {}; for (const x in G.L) champs[x] = table(x)[0];
-  if (pos === 1) trophy('แชมป์' + L.n);
-  // แชมป์ถ้วยทวีป
-  const cw = {}; for (const c in G.cont) { cw[c] = G.stro.includes(CONTN[c]) ? G.club : wpick([...G.cont[c], ...GUEST[CONTG[c]]].filter(i => i !== G.club), i => Math.exp((S(i) - 80) * .32)); }
-  // รางวัล
-  if (s.L[0] >= 20) {
-    const top = Math.round(L.top + nrm() * 3); if (isAtt() && s.L[1] >= top) aw.push(`ดาวซัลโว${L.n} (${s.L[1]} ประตู)`);
-    const dq = isDef() ? .2 : 0;
-    if (av >= 7.35 - dq && pos <= 8) aw.push(`ทีมยอดเยี่ยมแห่งปี ${L.n}`);
-    if (av >= 7.55 - dq && pos <= 6 && roll(.35 + (av + dq - 7.5) * 2)) aw.push(`นักเตะยอดเยี่ยมแห่งปี ${L.n}`);
-    if (G.p.age <= 21 && av >= 7.1 - dq && roll(.5 + (av + dq - 7.1) * 2)) aw.push(`ดาวรุ่งยอดเยี่ยม ${L.n}`);
-    if (isGK() && s.cs >= roundsN(k) * .42) aw.push(`ถุงมือทองคำ ${L.n}`);
-  }
-  let bd = 0; if (LG[k].pr >= 74 && s.ap >= 25) {
-    const z = (av - 7.1) * 38 + (s.g + s.a * .6) * (isAtt() ? .55 : .9) + (ovr() - 84) * 3 + G.stro.length * 6 + (G.stro.includes(CONTN.UCL) ? 14 : 0) + (LG[k].pr - 90) * .5 + (isDef() ? 6 : 0);
-    if (z > 12) { bd = Math.max(1, Math.round(lerp([[12, 30], [25, 18], [38, 8], [50, 3], [58, 1]], z + rnd(-3, 3)))); if (bd === 1) { aw.push('บัลลงดอร์'); G.fm = 100; } }
-  }
-  aw.forEach(x => G.aw.push({ y: G.y, n: x })); if (aw.length) up('fm', aw.length * 4);
-  // เป้าหมายโค้ช
-  const hit = tgtNow(G.tgt) >= G.tgt.n; G.tr = cl(G.tr + (hit ? 9 : -7), 0, 100); if (hit) G.money += G.con.wage * 5;
+function contWin() {
+  const cw = {}; for (const c in G.cont) { cw[c] = G.stro.includes(CONTN[c]) ? G.club : wpick([...G.cont[c], ...GUEST[CONTG[c]]].filter(i => i !== G.club), i => Math.exp((S(i) - 80) * .32)); } return cw;
+}
+function worldRoll(cw, L) { // โลกฟุตบอลหมุนไปหนึ่งปี: เลื่อนชั้น ตกชั้น โควตาทวีป และพลังทีม
   // เลื่อน-ตกชั้น
   const mv = { up: [], dn: [] }; let rel = false;
   const T0 = {}; for (const x in G.L) T0[x] = table(x);
@@ -622,6 +603,32 @@ function endSeason() {
   // พลังทีมเปลี่ยนตามเวลา
   CL.forEach(c => { G.S[c.id] = cl(G.S[c.id] + (c.s - G.S[c.id]) * .16 + nrm() * 1.05, 54, 91); });
   G.cont = C; G.prev = T0;
+  return { mv, rel, C };
+}
+function endSeason() {
+  G.ci = G.cal.length; advance(999, true);
+  const k = myLg(), t = table(k), pos = t.indexOf(G.club) + 1, s = G.ss, av = seasonAvg(), L = LG[k], aw = [];
+  const champs = {}; for (const x in G.L) champs[x] = table(x)[0];
+  if (pos === 1) trophy('แชมป์' + L.n);
+  // แชมป์ถ้วยทวีป
+  const cw = contWin();
+  // รางวัล
+  if (s.L[0] >= 20) {
+    const top = Math.round(L.top + nrm() * 3); if (isAtt() && s.L[1] >= top) aw.push(`ดาวซัลโว${L.n} (${s.L[1]} ประตู)`);
+    const dq = isDef() ? .2 : 0;
+    if (av >= 7.35 - dq && pos <= 8) aw.push(`ทีมยอดเยี่ยมแห่งปี ${L.n}`);
+    if (av >= 7.55 - dq && pos <= 6 && roll(.35 + (av + dq - 7.5) * 2)) aw.push(`นักเตะยอดเยี่ยมแห่งปี ${L.n}`);
+    if (G.p.age <= 21 && av >= 7.1 - dq && roll(.5 + (av + dq - 7.1) * 2)) aw.push(`ดาวรุ่งยอดเยี่ยม ${L.n}`);
+    if (isGK() && s.cs >= roundsN(k) * .42) aw.push(`ถุงมือทองคำ ${L.n}`);
+  }
+  let bd = 0; if (LG[k].pr >= 74 && s.ap >= 25) {
+    const z = (av - 7.1) * 38 + (s.g + s.a * .6) * (isAtt() ? .55 : .9) + (ovr() - 84) * 3 + G.stro.length * 6 + (G.stro.includes(CONTN.UCL) ? 14 : 0) + (LG[k].pr - 90) * .5 + (isDef() ? 6 : 0);
+    if (z > 12) { bd = Math.max(1, Math.round(lerp([[12, 30], [25, 18], [38, 8], [50, 3], [58, 1]], z + rnd(-3, 3)))); if (bd === 1) { aw.push('บัลลงดอร์'); G.fm = 100; } }
+  }
+  aw.forEach(x => G.aw.push({ y: G.y, n: x })); if (aw.length) up('fm', aw.length * 4);
+  // เป้าหมายโค้ช
+  const hit = tgtNow(G.tgt) >= G.tgt.n; G.tr = cl(G.tr + (hit ? 9 : -7), 0, 100); if (hit) G.money += G.con.wage * 5;
+  const { mv, rel, C } = worldRoll(cw, L);
   const h = { ...stint(), pos, tr: [...G.stro], aw, bd, n: [...s.n], eu: s.E[0] || undefined }; checkAch(); h.lg = k; G.hist.unshift(h);
   if (av >= 7.25 && s.ap >= 22 && G.p.age <= 25) G.p.pot = Math.min(96, G.p.pot + rnd(0, 1.2)); if (s.ap < 8 && G.p.age >= 19 && G.p.age <= 25) G.p.pot -= .7;
   news(`จบฤดูกาล ${sy(G.y)}: ${CL[G.club].n} อันดับ ${pos} ใน${L.n}`);
@@ -639,13 +646,14 @@ function summer() {
   if (G.parent) { news(`หมดสัญญายืมตัว กลับ ${CL[G.parent].n}`); G.club = G.parent; G.parent = null; G.tr = 50; }
   G.ss = newSS(); G.free = !lgOf(G.club) || (G.rel && G.con.end - G.y > 0 && ovr() > S(G.club) + 4);
   if (G.free && !lgOf(G.club)) { G.gone = G.club; }
+  lifeYear();
   if (G.last) return retire(false);
   if (canRetire() && (G.p.age >= 41 || ovr() < 52)) return retire(true);
   openWindow(false);
 }
 function totals() {
   const t = { ap: 0, g: 0, a: 0, cs: 0, yc: 0, rc: 0 }; G.hist.forEach(h => { for (const k in t) t[k] += h[k] || 0; });
-  if (G.pend?.k !== 'end' && G.pend?.k !== 'tour' && !['ret', 'bye'].includes(G.pend?.k)) for (const k in t) t[k] += G.ss[k] || 0; return t;
+  if (G.pend?.k !== 'end' && G.pend?.k !== 'tour' && !['ret', 'bye', 'mg'].includes(G.pend?.k)) for (const k in t) t[k] += G.ss[k] || 0; return t;
 }
 // ---------- ทีมงานส่วนตัวและทรัพย์สิน ----------
 const STAFF = {
@@ -677,6 +685,8 @@ function eff(r) { // ใช้ผลกระทบ คืนข้อควา�
   if (r.wg) { G.con.wage = +(G.con.wage * r.wg).toFixed(2); c.push([true, `ค่าเหนื่อย +${Math.round((r.wg - 1) * 100)}%`]); }
   if (r.cs) { G.S[G.club] = cl(G.S[G.club] + r.cs, 54, 91); c.push([r.cs > 0, r.cs > 0 ? 'ทีมแข็งแกร่งขึ้น' : 'ทีมอ่อนลง']); }
   if (r.it) { intList(8).forEach(([i, v]) => G.int[i] = Math.min(92, v + r.it)); c.push([true, 'สโมสรอื่นสนใจมากขึ้น']); }
+  if (r.lb) for (const [k, d] of r.lb) { const p = lfP(k); if (p) { p.b = cl(p.b + d, 0, 100); c.push([d > 0, `${p.n} ${d > 0 ? 'รักคุณมากขึ้น' : 'ห่างจากคุณ'}`]); } }
+  if (r.fl) { G.lf.soc.f *= r.fl; c.push([r.fl > 1, `ผู้ติดตาม ${r.fl > 1 ? '+' : ''}${Math.round((r.fl - 1) * 100)}%`]); }
   if (r.sk) { const n = giveSkl(r.sk); if (n) c.push(n); }
   if (r.q) G.q.push({ id: r.q[0], at: G.evc + r.q[1], x: r.q[2] || null, c: G.club });
   return c;
